@@ -5960,7 +5960,7 @@ fn emit_anchor_guard(o: &mut String) {
 /// top-level destroys.
 fn free_batch_storages(model: &StreamModel) -> String {
     let mut s = String::new();
-    for (storage, _) in model.circs().iter().filter(|c| !c.local_only).flat_map(circ_storages) {
+    for (storage, _) in model.circs().iter().filter(|c| c.runtime_init).flat_map(circ_storages) {
         // Braced: these are emitted several to a line, and an unbraced body
         // makes the next `if` read as guarded (-Wmisleading-indentation).
         let _ = write!(s, "if( {storage} != &local_{storage}[0] ) {{ TA_Free( {storage} ); }} ");

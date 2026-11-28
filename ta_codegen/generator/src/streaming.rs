@@ -285,8 +285,8 @@ pub struct CircState {
     pub id: String,
     /// Storage layout: one buffer (Plain) or one per field (Class).
     pub layout: CircBufLayout,
-    /// Initialised with `CIRCBUF_INIT_LOCAL_ONLY`: the storage never leaves the stack.
-    pub local_only: bool,
+    /// Some `CIRCBUF_INIT` sizes it at run time, so the storage can be on the heap.
+    pub runtime_init: bool,
 }
 
 /// A cursor-parity branch carried as stream state — the general handle for a
@@ -6484,13 +6484,13 @@ fn collect_circ_prologs(stmts: &[Statement], out: &mut Vec<CircState>) {
                     out.push(CircState {
                         id: id.clone(),
                         layout: layout.clone(),
-                        local_only: false,
+                        runtime_init: false,
                     });
                 }
             }
-            Statement::CircBuf(CircBuf::InitLocalOnly { id, .. }) => {
+            Statement::CircBuf(CircBuf::Init { id, .. }) => {
                 if let Some(c) = out.iter_mut().find(|c| c.id == *id) {
-                    c.local_only = true;
+                    c.runtime_init = true;
                 }
             }
             Statement::While { body, .. }
