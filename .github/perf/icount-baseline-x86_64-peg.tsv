@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=peg stream_iters=1024 trend_strength=0.500000
-#commit	02928d2e2fb391f3ef723ffbeb96aeaba8c17b5b
-#generated	2026-11-24T03:34:18Z
+#commit	0461a3c7a9296c2bad0fade48d03b8c92bc506a3
+#generated	2026-11-28T13:56:25Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -68,7 +68,7 @@ AO	open	0	420142
 AO	openfill	0	400166
 AO	peek	0	43023
 AO	update	0	80911
-APO	batch	0	220217
+APO	batch	0	220214
 APO	open	0	311669
 APO	openfill	0	311299
 APO	peek	0	144400
@@ -544,7 +544,7 @@ DONCHIAN	openfill	0	2964801
 DONCHIAN	peek	0	295949
 DONCHIAN	update	0	275192
 DOSC	batch	0	684608
-DOSC	open	0	604963
+DOSC	open	0	604962
 DOSC	openfill	0	684841
 DOSC	peek	0	62480
 DOSC	update	0	88193
@@ -565,7 +565,7 @@ EFI	peek	0	41999
 EFI	update	0	54285
 EMA	batch	0	140010
 EMA	open	0	100098
-EMA	openfill	0	140091
+EMA	openfill	0	140078
 EMA	peek	0	34832
 EMA	update	0	46094
 EMV	batch	0	477909
@@ -580,7 +580,7 @@ ER	peek	0	43710
 ER	update	0	79730
 ERI	batch	0	240070
 ERI	open	0	100202
-ERI	openfill	0	220180
+ERI	openfill	0	220176
 ERI	peek	0	54285
 ERI	update	0	66578
 EXP	batch	0	880082
@@ -753,14 +753,14 @@ MACDEXT	open	0	643565
 MACDEXT	openfill	0	641992
 MACDEXT	peek	0	203790
 MACDEXT	update	0	368658
-MACDFIX	batch	0	299846
+MACDFIX	batch	0	299844
 MACDFIX	open	0	200057
 MACDFIX	openfill	0	339880
 MACDFIX	peek	0	55310
 MACDFIX	update	0	77840
 MACDV	batch	0	898951
 MACDV	open	0	834576
-MACDV	openfill	0	1014320
+MACDV	openfill	0	996643
 MACDV	peek	0	95250
 MACDV	update	0	118029
 MAENV	batch	0	180331
@@ -914,8 +914,8 @@ PPO	openfill	0	601021
 PPO	peek	0	158736
 PPO	update	0	237584
 PSO	batch	0	2309856
-PSO	open	0	1966752
-PSO	openfill	0	3333754
+PSO	open	0	1953529
+PSO	openfill	0	3286247
 PSO	peek	0	202340
 PSO	update	0	251096
 PVI	batch	0	300084
@@ -1028,9 +1028,9 @@ SMA	open	0	100222
 SMA	openfill	0	140157
 SMA	peek	0	31760
 SMA	update	0	57358
-SMI	batch	0	2682664
+SMI	batch	0	2630922
 SMI	open	0	2747293
-SMI	openfill	0	2849509
+SMI	openfill	0	2838865
 SMI	peek	0	235533
 SMI	update	0	258654
 SORTINO	batch	0	1286506
@@ -1053,9 +1053,9 @@ SSF	open	0	220309
 SSF	openfill	0	260308
 SSF	peek	0	37904
 SSF	update	0	53262
-STC	batch	0	1804108
-STC	open	0	1772865
-STC	openfill	0	1870813
+STC	batch	0	1800125
+STC	open	0	1766889
+STC	openfill	0	1807031
 STC	peek	0	91216
 STC	update	0	149932
 STDDEV	batch	0	607725
@@ -1148,9 +1148,9 @@ TRIMA	open	0	260216
 TRIMA	openfill	0	300146
 TRIMA	peek	0	46096
 TRIMA	update	0	95246
-TRIX	batch	0	359107
+TRIX	batch	0	359106
 TRIX	open	0	339259
-TRIX	openfill	0	359196
+TRIX	openfill	0	359193
 TRIX	peek	0	46096
 TRIX	update	0	59406
 TSF	batch	0	606329
@@ -1160,7 +1160,7 @@ TSF	peek	0	61456
 TSF	update	0	96744
 TSI	batch	0	420065
 TSI	open	0	400208
-TSI	openfill	0	420171
+TSI	openfill	0	420168
 TSI	peek	0	49168
 TSI	update	0	64525
 TYPPRICE	batch	0	40131
@@ -1210,7 +1210,7 @@ WAD	peek	0	45247
 WAD	update	0	56708
 WAVETREND	batch	0	866393
 WAVETREND	open	0	826737
-WAVETREND	openfill	0	926480
+WAVETREND	openfill	0	926471
 WAVETREND	peek	0	79397
 WAVETREND	update	0	105984
 WCLPRICE	batch	0	40133
@@ -1234,7 +1234,7 @@ ZIGZAG	openfill	0	480171
 ZIGZAG	peek	0	61434
 ZIGZAG	update	0	80510
 ZLEMA	batch	0	199858
-ZLEMA	open	0	160139
+ZLEMA	open	0	160134
 ZLEMA	openfill	0	200057
 ZLEMA	peek	0	48143
 ZLEMA	update	0	60429
