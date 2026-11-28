@@ -5500,7 +5500,7 @@ fn emit_circ_capture(o: &mut String, model: &StreamModel, n: &str) {
             );
         }
     }
-    if !model.circs().is_empty() {
+    if !free_batch.is_empty() {
         let _ = writeln!(o, "      {free_batch}");
     }
 }
@@ -5955,11 +5955,12 @@ fn emit_anchor_guard(o: &mut String) {
     let _ = writeln!(o, "   }}");
 }
 
-/// `if (buf != &local_buf[0]) TA_Free(buf);` for every batch circ storage —
-/// the frees a failure path owes for the withheld top-level destroys.
+/// `if (buf != &local_buf[0]) TA_Free(buf);` for every batch circ storage that
+/// can be on the heap — the frees a failure path owes for the withheld
+/// top-level destroys.
 fn free_batch_storages(model: &StreamModel) -> String {
     let mut s = String::new();
-    for (storage, _) in model.circs().iter().flat_map(circ_storages) {
+    for (storage, _) in model.circs().iter().filter(|c| !c.local_only).flat_map(circ_storages) {
         // Braced: these are emitted several to a line, and an unbraced body
         // makes the next `if` read as guarded (-Wmisleading-indentation).
         let _ = write!(s, "if( {storage} != &local_{storage}[0] ) {{ TA_Free( {storage} ); }} ");

@@ -1672,7 +1672,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
 
       /* Capture the live batch state into the handle. */
       sp = (struct TA_HT_DCPHASE_Stream *)TA_Malloc( sizeof(*sp) );
-      if( !sp ) { if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } return TA_ALLOC_ERR; }
+      if( !sp ) { return TA_ALLOC_ERR; }
       memset( sp, 0, sizeof(*sp) );
       sp->period = period;
       sp->periodWMASum = periodWMASum;
@@ -1721,19 +1721,18 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_HT_DCPHASE_OpenImpl( struct TA_HT_DCPHAS
       sp->maxIdx_smoothPrice = maxIdx_smoothPrice;
       sp->streamParity = historyLen % 2;
       sp->ringCap_trailingWMAIdx = (int)(today - trailingWMAIdx);
-      if( sp->ringCap_trailingWMAIdx < 1 || sp->ringCap_trailingWMAIdx > historyLen ) { if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(327); }
+      if( sp->ringCap_trailingWMAIdx < 1 || sp->ringCap_trailingWMAIdx > historyLen ) { TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(327); }
       { size_t allocN = (size_t)(sp->ringCap_trailingWMAIdx > 0 ? sp->ringCap_trailingWMAIdx : 1);
         sp->ring_trailingWMAIdx_inReal = (double *)TA_Malloc( sizeof(double) * allocN );
-        if( !sp->ring_trailingWMAIdx_inReal ) { if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+        if( !sp->ring_trailingWMAIdx_inReal ) { TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
         memcpy( sp->ring_trailingWMAIdx_inReal, inReal + (historyLen - sp->ringCap_trailingWMAIdx), sizeof(double) * (size_t)sp->ringCap_trailingWMAIdx );
       }
       sp->ringPos_trailingWMAIdx = 0;
       sp->cbSize_smoothPrice = maxIdx_smoothPrice + 1;
-      if( sp->cbSize_smoothPrice < 1 || sp->cbSize_smoothPrice > historyLen + 1 ) { if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(328); }
+      if( sp->cbSize_smoothPrice < 1 || sp->cbSize_smoothPrice > historyLen + 1 ) { TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(328); }
       sp->cb_smoothPrice = (double *)TA_Malloc( sizeof(double) * (size_t)sp->cbSize_smoothPrice );
-      if( !sp->cb_smoothPrice ) { if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
+      if( !sp->cb_smoothPrice ) { TA_HT_DCPHASE_ReleaseImpl( sp ); return TA_ALLOC_ERR; }
       memcpy( sp->cb_smoothPrice, smoothPrice, sizeof(double) * (size_t)sp->cbSize_smoothPrice );
-      if( smoothPrice != &local_smoothPrice[0] ) { TA_Free( smoothPrice ); } 
       sp->outRangeBegIdx = *outBegIdx;
       sp->outRangeCount = *outNBElement;
       sp->cur_outReal = outReal[(*outNBElement - 1) * outStride];
