@@ -399,6 +399,14 @@
    #include <emmintrin.h>
    #define TA_COLOR_MAX(c, o) _mm_cvtsd_f64( _mm_max_sd( _mm_set_sd( (double)(o) ), _mm_set_sd( (double)(c) ) ) )
    #define TA_COLOR_MIN(c, o) _mm_cvtsd_f64( _mm_min_sd( _mm_set_sd( (double)(c) ), _mm_set_sd( (double)(o) ) ) )
+   /* The candlestick decisions are `&` / `|` chains on purpose, and clang warns
+    * about one whose operand holds a call. Not popped: the warning is reported
+    * at the chain, in the including file. */
+   #if defined( __clang__ ) && defined( __has_warning )
+      #if __has_warning( "-Wbitwise-instead-of-logical" )
+         #pragma clang diagnostic ignored "-Wbitwise-instead-of-logical"
+      #endif
+   #endif
 #else
    #define TA_COLOR_MAX(c, o) ( (c) >= (o) ? (double)(c) : (double)(o) )
    #define TA_COLOR_MIN(c, o) ( (c) >= (o) ? (double)(o) : (double)(c) )
