@@ -4991,7 +4991,6 @@ static ErrorNumber test_index_range_xlang(CodegenPipe *cp, const CodegenLanguage
     static const int NB = 8;
     double data[8] = { 10.0, 11.0, 12.0, 11.5, 13.0, 12.5, 14.0, 13.5 };
     unsigned int f, c;
-    int nbChecked = 0;
 
     for( f = 0; f < sizeof(FUNCS)/sizeof(FUNCS[0]); f++ )
     {
@@ -5057,7 +5056,6 @@ static ErrorNumber test_index_range_xlang(CodegenPipe *cp, const CodegenLanguage
                        rc, (int)tc->expected);
                 return TA_INDEX_RANGE_XLANG_MISMATCH;
             }
-            nbChecked++;
         }
     }
     return TA_TEST_PASS;
@@ -6354,10 +6352,8 @@ static void write_markdown_report(const char *filepath, const char *languageFilt
 
     /* Collect which languages to include */
     int showLang[NUM_LANGUAGES];
-    int numShown = 0;
     for( unsigned int li = 0; li < NUM_LANGUAGES; li++ ) {
         showLang[li] = language_matches_filter(languageFilter, ALL_LANGUAGES[li].name);
-        if( showLang[li] ) numShown++;
     }
 
     /* Git SHA */
@@ -10406,7 +10402,7 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
         return TA_CODEGEN_ALLOC_FAILED;
     }
 
-    int nopen = 0, nrequested = 0;
+    int nrequested = 0;
     for( int s = 0; s < nsv; s++ )
     {
         XlangServer *sv = &servers[s];
@@ -10414,7 +10410,7 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
         { sv->open = 0; continue; }
         nrequested++;
         if( codegen_pipe_open(&sv->cp, sv->argv) == TA_TEST_PASS )
-        { sv->open = 1; nopen++; printf("server up: %-4s (pid=%d)\n", sv->display, sv->cp.child_pid); }
+        { sv->open = 1; printf("server up: %-4s (pid=%d)\n", sv->display, sv->cp.child_pid); }
         else
         {
             printf("FAILED to start %s server (%s). Build the servers first "
@@ -10478,9 +10474,8 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
      * golden half) seed the totals -- NOT added after printing the
      * per-server rows below, or a Golden Check mismatch would print loudly
      * and then vanish from the PASS/FAIL verdict at the bottom of this
-     * function, which reads totalMism alone. No restart count: there is no
-     * process to restart. */
-    long long totalMism = ctx.cNativeMism, totalCases = ctx.cNativeCases, totalRestarts = 0;
+     * function, which reads totalMism alone. */
+    long long totalMism = ctx.cNativeMism, totalCases = ctx.cNativeCases;
     int transcOver;
     printf("\n---------------------------------------------\n");
     printf("golden cases: %lld   (in-process C library; %lld with non-empty output = %.0f%% non-vacuous)\n",
@@ -10499,7 +10494,6 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
                servers[s].restarts ? " (server restarted)" : "");
         totalMism += servers[s].mism;
         totalCases += servers[s].cases;
-        totalRestarts += servers[s].restarts;
     }
     if( ctx.tolCases > 0 )
         printf("  (%lld tolerance-lane call(s) compared at their language's "
