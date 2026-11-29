@@ -567,7 +567,6 @@
       private int barsSinceRebuild;
       private int termRing_Idx;
       private int maxIdx_termRing;
-      private int cbSize_termRing;
       private double[] cb_termRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -619,7 +618,6 @@
          this.barsSinceRebuild = other.barsSinceRebuild;
          this.termRing_Idx = other.termRing_Idx;
          this.maxIdx_termRing = other.maxIdx_termRing;
-         this.cbSize_termRing = other.cbSize_termRing;
          this.cb_termRing = other.cb_termRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1037,7 +1035,6 @@
       sp.barsSinceRebuild = barsSinceRebuild;
       sp.termRing_Idx = termRing_Idx;
       sp.maxIdx_termRing = maxIdx_termRing;
-      sp.cbSize_termRing = capCb_termRing;
       sp.cb_termRing = termRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

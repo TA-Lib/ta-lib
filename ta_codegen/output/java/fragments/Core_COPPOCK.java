@@ -610,7 +610,6 @@
       private int ringPos_roc2Idx;
       private int ringCap_roc2Idx;
       private double[] ring_roc2Idx_inReal;
-      private int cbSize_sRing;
       private double[] cb_sRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -671,7 +670,6 @@
          this.ringPos_roc2Idx = other.ringPos_roc2Idx;
          this.ringCap_roc2Idx = other.ringCap_roc2Idx;
          this.ring_roc2Idx_inReal = other.ring_roc2Idx_inReal.clone();
-         this.cbSize_sRing = other.cbSize_sRing;
          this.cb_sRing = other.cb_sRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1140,7 +1138,6 @@
       sp.ringPos_roc2Idx = 0;
       sp.ringCap_roc2Idx = cap_roc2Idx;
       sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-      sp.cbSize_sRing = capCb_sRing;
       sp.cb_sRing = sRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

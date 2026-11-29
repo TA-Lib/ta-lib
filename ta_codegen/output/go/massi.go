@@ -373,7 +373,6 @@ type MASSIStream struct {
 	total            float64
 	ratioRing_Idx    int32
 	maxIdx_ratioRing int32
-	cbSize_ratioRing int32
 	cb_ratioRing     []float64
 	cur_outReal      float64
 	outRangeBegIdx   int
@@ -678,7 +677,6 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	sp.total = total
 	sp.ratioRing_Idx = ratioRing_Idx
 	sp.maxIdx_ratioRing = maxIdx_ratioRing
-	sp.cbSize_ratioRing = capCb_ratioRing
 	sp.cb_ratioRing = ratioRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

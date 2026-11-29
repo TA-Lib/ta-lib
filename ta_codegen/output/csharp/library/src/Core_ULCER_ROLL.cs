@@ -507,7 +507,6 @@ public partial class Core
       internal int winPos_i;
       internal int winCap_i;
       internal double[] win_i_inReal = [];
-      internal int cbSize_sqDrawdown;
       internal double[] cb_sqDrawdown = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -560,7 +559,6 @@ public partial class Core
          this.winCap_i = other.winCap_i;
          this.win_i_inReal = new double[other.win_i_inReal.Length];
          Array.Copy( other.win_i_inReal, this.win_i_inReal, other.win_i_inReal.Length );
-         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
          this.cb_sqDrawdown = new double[other.cb_sqDrawdown.Length];
          Array.Copy( other.cb_sqDrawdown, this.cb_sqDrawdown, other.cb_sqDrawdown.Length );
          this.cur_outReal = other.cur_outReal;
@@ -861,7 +859,6 @@ public partial class Core
       sp.winPos_i = 0;
       sp.winCap_i = cap_i;
       sp.win_i_inReal = capWin_i_inReal;
-      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
       sp.cb_sqDrawdown = sqDrawdown;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

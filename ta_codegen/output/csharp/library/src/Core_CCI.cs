@@ -636,7 +636,6 @@ public partial class Core
       internal int flatRun;
       internal int circBuffer_Idx;
       internal int maxIdx_circBuffer;
-      internal int cbSize_circBuffer;
       internal double[] cb_circBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -688,7 +687,6 @@ public partial class Core
          this.flatRun = other.flatRun;
          this.circBuffer_Idx = other.circBuffer_Idx;
          this.maxIdx_circBuffer = other.maxIdx_circBuffer;
-         this.cbSize_circBuffer = other.cbSize_circBuffer;
          this.cb_circBuffer = new double[other.cb_circBuffer.Length];
          Array.Copy( other.cb_circBuffer, this.cb_circBuffer, other.cb_circBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1132,7 +1130,6 @@ public partial class Core
       sp.flatRun = flatRun;
       sp.circBuffer_Idx = circBuffer_Idx;
       sp.maxIdx_circBuffer = maxIdx_circBuffer;
-      sp.cbSize_circBuffer = capCb_circBuffer;
       sp.cb_circBuffer = circBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

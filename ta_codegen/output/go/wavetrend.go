@@ -473,7 +473,6 @@ type WAVETRENDStream struct {
 	sumSignal          float64
 	wtBuffer_Idx       int32
 	maxIdx_wtBuffer    int32
-	cbSize_wtBuffer    int32
 	cb_wtBuffer        []float64
 	cur_outWT1         float64
 	cur_outWT2         float64
@@ -855,7 +854,6 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	sp.sumSignal = sumSignal
 	sp.wtBuffer_Idx = wtBuffer_Idx
 	sp.maxIdx_wtBuffer = maxIdx_wtBuffer
-	sp.cbSize_wtBuffer = capCb_wtBuffer
 	sp.cb_wtBuffer = wtBuffer
 	sp.cur_outWT1 = outWT1[(*outNBElement-1)*outStride]
 	sp.cur_outWT2 = outWT2[(*outNBElement-1)*outStride]

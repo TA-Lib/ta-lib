@@ -945,19 +945,11 @@ export class CkspStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_hhBuf: number = 0;
-  /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_llBuf: number = 0;
   /** @internal */
   cb_llBuf: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_hsBuf: number = 0;
-  /** @internal */
   cb_hsBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_lsBuf: number = 0;
   /** @internal */
   cb_lsBuf: Float64Array = new Float64Array(1);
   /** @internal */
@@ -1211,13 +1203,9 @@ export class CkspStream {
     c.lsBuf_Idx = this.lsBuf_Idx;
     c.maxIdx_lsBuf = this.maxIdx_lsBuf;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_hhBuf = this.cbSize_hhBuf;
     c.cb_hhBuf = this.cb_hhBuf.slice();
-    c.cbSize_llBuf = this.cbSize_llBuf;
     c.cb_llBuf = this.cb_llBuf.slice();
-    c.cbSize_hsBuf = this.cbSize_hsBuf;
     c.cb_hsBuf = this.cb_hsBuf.slice();
-    c.cbSize_lsBuf = this.cbSize_lsBuf;
     c.cb_lsBuf = this.cb_lsBuf.slice();
     c.cur_outHighStop = this.cur_outHighStop;
     c.cur_outLowStop = this.cur_outLowStop;
@@ -1920,13 +1908,9 @@ function ckspOpenImpl(
   sp.lsBuf_Idx = lsBuf_Idx;
   sp.maxIdx_lsBuf = maxIdx_lsBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_hhBuf = capCb_hhBuf;
   sp.cb_hhBuf = hhBuf;
-  sp.cbSize_llBuf = capCb_llBuf;
   sp.cb_llBuf = llBuf;
-  sp.cbSize_hsBuf = capCb_hsBuf;
   sp.cb_hsBuf = hsBuf;
-  sp.cbSize_lsBuf = capCb_lsBuf;
   sp.cb_lsBuf = lsBuf;
   sp.cur_outHighStop = outHighStop[(outNBElement.value - 1) * outStride];
   sp.cur_outLowStop = outLowStop[(outNBElement.value - 1) * outStride];

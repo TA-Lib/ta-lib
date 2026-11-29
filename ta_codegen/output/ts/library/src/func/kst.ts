@@ -927,23 +927,13 @@ export class KstStream {
   /** @internal */
   ring_den4_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_ring1: number = 0;
-  /** @internal */
   cb_ring1: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_ring2: number = 0;
   /** @internal */
   cb_ring2: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_ring3: number = 0;
-  /** @internal */
   cb_ring3: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_ring4: number = 0;
-  /** @internal */
   cb_ring4: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_sigRing: number = 0;
   /** @internal */
   cb_sigRing: Float64Array = new Float64Array(1);
   /** @internal */
@@ -1239,15 +1229,10 @@ export class KstStream {
     c.ringPos_den4 = this.ringPos_den4;
     c.ringCap_den4 = this.ringCap_den4;
     c.ring_den4_inReal = this.ring_den4_inReal.slice();
-    c.cbSize_ring1 = this.cbSize_ring1;
     c.cb_ring1 = this.cb_ring1.slice();
-    c.cbSize_ring2 = this.cbSize_ring2;
     c.cb_ring2 = this.cb_ring2.slice();
-    c.cbSize_ring3 = this.cbSize_ring3;
     c.cb_ring3 = this.cb_ring3.slice();
-    c.cbSize_ring4 = this.cbSize_ring4;
     c.cb_ring4 = this.cb_ring4.slice();
-    c.cbSize_sigRing = this.cbSize_sigRing;
     c.cb_sigRing = this.cb_sigRing.slice();
     c.cur_outKST = this.cur_outKST;
     c.cur_outKSTSignal = this.cur_outKSTSignal;
@@ -1837,15 +1822,10 @@ function kstOpenImpl(
   sp.ringPos_den4 = 0;
   sp.ringCap_den4 = cap_den4;
   sp.ring_den4_inReal = capRing_den4_inReal;
-  sp.cbSize_ring1 = capCb_ring1;
   sp.cb_ring1 = ring1;
-  sp.cbSize_ring2 = capCb_ring2;
   sp.cb_ring2 = ring2;
-  sp.cbSize_ring3 = capCb_ring3;
   sp.cb_ring3 = ring3;
-  sp.cbSize_ring4 = capCb_ring4;
   sp.cb_ring4 = ring4;
-  sp.cbSize_sigRing = capCb_sigRing;
   sp.cb_sigRing = sigRing;
   sp.cur_outKST = outKST[(outNBElement.value - 1) * outStride];
   sp.cur_outKSTSignal = outKSTSignal[(outNBElement.value - 1) * outStride];

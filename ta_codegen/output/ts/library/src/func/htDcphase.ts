@@ -938,8 +938,6 @@ export class HtDcphaseStream {
   /** @internal */
   ring_trailingWMAIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_smoothPrice: number = 0;
-  /** @internal */
   cb_smoothPrice: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -1448,7 +1446,6 @@ export class HtDcphaseStream {
     c.ringPos_trailingWMAIdx = this.ringPos_trailingWMAIdx;
     c.ringCap_trailingWMAIdx = this.ringCap_trailingWMAIdx;
     c.ring_trailingWMAIdx_inReal = this.ring_trailingWMAIdx_inReal.slice();
-    c.cbSize_smoothPrice = this.cbSize_smoothPrice;
     c.cb_smoothPrice = this.cb_smoothPrice.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -2437,7 +2434,6 @@ function htDcphaseOpenImpl(
   sp.ringPos_trailingWMAIdx = 0;
   sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
   sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-  sp.cbSize_smoothPrice = capCb_smoothPrice;
   sp.cb_smoothPrice = smoothPrice;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

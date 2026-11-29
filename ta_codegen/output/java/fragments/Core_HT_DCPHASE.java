@@ -1002,7 +1002,6 @@
       private int ringPos_trailingWMAIdx;
       private int ringCap_trailingWMAIdx;
       private double[] ring_trailingWMAIdx_inReal;
-      private int cbSize_smoothPrice;
       private double[] cb_smoothPrice;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -1095,7 +1094,6 @@
          this.ringPos_trailingWMAIdx = other.ringPos_trailingWMAIdx;
          this.ringCap_trailingWMAIdx = other.ringCap_trailingWMAIdx;
          this.ring_trailingWMAIdx_inReal = other.ring_trailingWMAIdx_inReal.clone();
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = other.cb_smoothPrice.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -2084,7 +2082,6 @@
       sp.ringPos_trailingWMAIdx = 0;
       sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
       sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

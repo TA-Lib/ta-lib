@@ -726,9 +726,7 @@ public partial class Core
       internal int maxIdx_ring;
       internal int sorted_Idx;
       internal int maxIdx_sorted;
-      internal int cbSize_ring;
       internal double[] cb_ring = [];
-      internal int cbSize_sorted;
       internal double[] cb_sorted = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -780,10 +778,8 @@ public partial class Core
          this.maxIdx_ring = other.maxIdx_ring;
          this.sorted_Idx = other.sorted_Idx;
          this.maxIdx_sorted = other.maxIdx_sorted;
-         this.cbSize_ring = other.cbSize_ring;
          this.cb_ring = new double[other.cb_ring.Length];
          Array.Copy( other.cb_ring, this.cb_ring, other.cb_ring.Length );
-         this.cbSize_sorted = other.cbSize_sorted;
          this.cb_sorted = new double[other.cb_sorted.Length];
          Array.Copy( other.cb_sorted, this.cb_sorted, other.cb_sorted.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1237,9 +1233,7 @@ public partial class Core
       sp.maxIdx_ring = maxIdx_ring;
       sp.sorted_Idx = sorted_Idx;
       sp.maxIdx_sorted = maxIdx_sorted;
-      sp.cbSize_ring = capCb_ring;
       sp.cb_ring = ring;
-      sp.cbSize_sorted = capCb_sorted;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

@@ -869,7 +869,6 @@
       private double sumSignal;
       private int dsBuffer_Idx;
       private int maxIdx_dsBuffer;
-      private int cbSize_dsBuffer;
       private double[] cb_dsBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -930,7 +929,6 @@
          this.sumSignal = other.sumSignal;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
-         this.cbSize_dsBuffer = other.cbSize_dsBuffer;
          this.cb_dsBuffer = other.cb_dsBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1394,7 +1392,6 @@
       sp.sumSignal = sumSignal;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-      sp.cbSize_dsBuffer = capCb_dsBuffer;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

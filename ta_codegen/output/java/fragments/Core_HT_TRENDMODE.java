@@ -1170,7 +1170,6 @@
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private int cbSize_smoothPrice;
       private double[] cb_smoothPrice;
       private int cur_outInteger;
       private int outRangeBegIdx;
@@ -1273,7 +1272,6 @@
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = other.cb_smoothPrice.clone();
          this.cur_outInteger = other.cur_outInteger;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -2505,7 +2503,6 @@
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outInteger = outInteger[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

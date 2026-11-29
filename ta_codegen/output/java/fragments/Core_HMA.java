@@ -922,7 +922,6 @@
       private int winPos_jHalf;
       private int winCap_jHalf;
       private double[] win_jHalf_inReal;
-      private int cbSize_dRing;
       private double[] cb_dRing;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -999,7 +998,6 @@
          this.winPos_jHalf = other.winPos_jHalf;
          this.winCap_jHalf = other.winCap_jHalf;
          this.win_jHalf_inReal = other.win_jHalf_inReal.clone();
-         this.cbSize_dRing = other.cbSize_dRing;
          this.cb_dRing = other.cb_dRing.clone();
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -1430,7 +1428,6 @@
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = 1;
          sp.win_jHalf_inReal = new double[1];
-         sp.cbSize_dRing = 0;
          sp.cb_dRing = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -1989,7 +1986,6 @@
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = cap_jHalf;
          sp.win_jHalf_inReal = capWin_jHalf_inReal;
-         sp.cbSize_dRing = capCb_dRing;
          sp.cb_dRing = dRing;
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;

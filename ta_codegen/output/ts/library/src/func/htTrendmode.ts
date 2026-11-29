@@ -1053,8 +1053,6 @@ export class HtTrendmodeStream {
   /** @internal */
   win_j_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_smoothPrice: number = 0;
-  /** @internal */
   cb_smoothPrice: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outInteger: number = 0;
@@ -1647,7 +1645,6 @@ export class HtTrendmodeStream {
     c.winPos_j = this.winPos_j;
     c.winCap_j = this.winCap_j;
     c.win_j_inReal = this.win_j_inReal.slice();
-    c.cbSize_smoothPrice = this.cbSize_smoothPrice;
     c.cb_smoothPrice = this.cb_smoothPrice.slice();
     c.cur_outInteger = this.cur_outInteger;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -2804,7 +2801,6 @@ function htTrendmodeOpenImpl(
   sp.winPos_j = 0;
   sp.winCap_j = cap_j;
   sp.win_j_inReal = capWin_j_inReal;
-  sp.cbSize_smoothPrice = capCb_smoothPrice;
   sp.cb_smoothPrice = smoothPrice;
   sp.cur_outInteger = outInteger[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

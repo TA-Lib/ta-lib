@@ -546,7 +546,6 @@
       private int flatRun;
       private int circBuffer_Idx;
       private int maxIdx_circBuffer;
-      private int cbSize_circBuffer;
       private double[] cb_circBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -598,7 +597,6 @@
          this.flatRun = other.flatRun;
          this.circBuffer_Idx = other.circBuffer_Idx;
          this.maxIdx_circBuffer = other.maxIdx_circBuffer;
-         this.cbSize_circBuffer = other.cbSize_circBuffer;
          this.cb_circBuffer = other.cb_circBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1039,7 +1037,6 @@
       sp.flatRun = flatRun;
       sp.circBuffer_Idx = circBuffer_Idx;
       sp.maxIdx_circBuffer = maxIdx_circBuffer;
-      sp.cbSize_circBuffer = capCb_circBuffer;
       sp.cb_circBuffer = circBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

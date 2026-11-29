@@ -521,8 +521,6 @@ export class CmfStream {
   /** @internal */
   maxIdx_mfv: number = 0;
   /** @internal */
-  cbSize_mfv: number = 0;
-  /** @internal */
   cb_mfv_flow: Float64Array = new Float64Array(1);
   /** @internal */
   cb_mfv_volume: Float64Array = new Float64Array(1);
@@ -668,7 +666,6 @@ export class CmfStream {
     c.nullRun = this.nullRun;
     c.mfv_Idx = this.mfv_Idx;
     c.maxIdx_mfv = this.maxIdx_mfv;
-    c.cbSize_mfv = this.cbSize_mfv;
     c.cb_mfv_flow = this.cb_mfv_flow.slice();
     c.cb_mfv_volume = this.cb_mfv_volume.slice();
     c.cur_outReal = this.cur_outReal;
@@ -893,7 +890,6 @@ function cmfOpenImpl(
   sp.nullRun = nullRun;
   sp.mfv_Idx = mfv_Idx;
   sp.maxIdx_mfv = maxIdx_mfv;
-  sp.cbSize_mfv = capCb_mfv;
   sp.cb_mfv_flow = mfv_flow;
   sp.cb_mfv_volume = mfv_volume;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

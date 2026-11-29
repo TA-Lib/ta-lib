@@ -396,7 +396,6 @@ fn state_fields_from(
         }
     }
     for circ in model.circs() {
-        fields.push((format!("cbSize_{}", circ.id), "int".into(), "0".into()));
         for (storage, ty) in streaming::circ_storages(circ) {
             let (t, d) = if matches!(ty, VarType::Integer) {
                 ("int[]", "new int[1]")
@@ -2571,8 +2570,6 @@ fn emit_capture(
         }
     }
     for circ in model.circs() {
-        let id = &circ.id;
-        let _ = writeln!(o, "      sp.cbSize_{id} = capCb_{id};");
         for (storage, _) in streaming::circ_storages(circ) {
             // MOVE the live batch buffer (contents AND rotation phase).
             let _ = writeln!(o, "      sp.cb_{storage} = {storage};");

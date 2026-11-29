@@ -512,8 +512,6 @@ export class AlmaStream {
   /** @internal */
   win_j_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_weights: number = 0;
-  /** @internal */
   cb_weights: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -633,7 +631,6 @@ export class AlmaStream {
     c.winPos_j = this.winPos_j;
     c.winCap_j = this.winCap_j;
     c.win_j_inReal = this.win_j_inReal.slice();
-    c.cbSize_weights = this.cbSize_weights;
     c.cb_weights = this.cb_weights.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -733,7 +730,6 @@ function almaOpenImpl(
     sp.winPos_j = 0;
     sp.winCap_j = 1;
     sp.win_j_inReal = new Float64Array(1);
-    sp.cbSize_weights = 0;
     sp.cb_weights = new Float64Array(1);
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
@@ -815,7 +811,6 @@ function almaOpenImpl(
   sp.winPos_j = 0;
   sp.winCap_j = cap_j;
   sp.win_j_inReal = capWin_j_inReal;
-  sp.cbSize_weights = capCb_weights;
   sp.cb_weights = weights;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

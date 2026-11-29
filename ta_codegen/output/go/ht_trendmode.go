@@ -607,7 +607,6 @@ type HT_TRENDMODEStream struct {
 	winPos_j                   int32
 	winCap_j                   int32
 	win_j_inReal               []float64
-	cbSize_smoothPrice         int32
 	cb_smoothPrice             []float64
 	cur_outInteger             int32
 	outRangeBegIdx             int
@@ -1705,7 +1704,6 @@ func (c *Core) htTrendmodeOpenImpl(sp *HT_TRENDMODEStream, inReal []float64, sta
 	sp.winPos_j = 0
 	sp.winCap_j = cap_j
 	sp.win_j_inReal = capWin_j_inReal
-	sp.cbSize_smoothPrice = capCb_smoothPrice
 	sp.cb_smoothPrice = smoothPrice
 	sp.cur_outInteger = outInteger[(*outNBElement-1)*outStride]
 	return Success

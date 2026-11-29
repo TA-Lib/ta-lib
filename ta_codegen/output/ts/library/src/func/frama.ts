@@ -558,8 +558,6 @@ export class FramaStream {
   /** @internal */
   maxIdx_slot: number = 0;
   /** @internal */
-  cbSize_slot: number = 0;
-  /** @internal */
   cb_slot_sufHigh: Float64Array = new Float64Array(1);
   /** @internal */
   cb_slot_sufLow: Float64Array = new Float64Array(1);
@@ -727,7 +725,6 @@ export class FramaStream {
     c.lastSlot = this.lastSlot;
     c.slot_Idx = this.slot_Idx;
     c.maxIdx_slot = this.maxIdx_slot;
-    c.cbSize_slot = this.cbSize_slot;
     c.cb_slot_sufHigh = this.cb_slot_sufHigh.slice();
     c.cb_slot_sufLow = this.cb_slot_sufLow.slice();
     c.cb_slot_oldHigh = this.cb_slot_oldHigh.slice();
@@ -1061,7 +1058,6 @@ function framaOpenImpl(
   sp.lastSlot = lastSlot;
   sp.slot_Idx = slot_Idx;
   sp.maxIdx_slot = maxIdx_slot;
-  sp.cbSize_slot = capCb_slot;
   sp.cb_slot_sufHigh = slot_sufHigh;
   sp.cb_slot_sufLow = slot_sufLow;
   sp.cb_slot_oldHigh = slot_oldHigh;

@@ -551,7 +551,6 @@ type HT_SINEStream struct {
 	ringPos_trailingWMAIdx     int32
 	ringCap_trailingWMAIdx     int32
 	ring_trailingWMAIdx_inReal []float64
-	cbSize_smoothPrice         int32
 	cb_smoothPrice             []float64
 	cur_outSine                float64
 	cur_outLeadSine            float64
@@ -1429,7 +1428,6 @@ func (c *Core) htSineOpenImpl(sp *HT_SINEStream, inReal []float64, startIdx int3
 	sp.ringPos_trailingWMAIdx = 0
 	sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx
 	sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal
-	sp.cbSize_smoothPrice = capCb_smoothPrice
 	sp.cb_smoothPrice = smoothPrice
 	sp.cur_outSine = outSine[(*outNBElement-1)*outStride]
 	sp.cur_outLeadSine = outLeadSine[(*outNBElement-1)*outStride]

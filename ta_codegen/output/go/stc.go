@@ -662,17 +662,11 @@ type STCStream struct {
 	maxIdx_pfSufHi   int32
 	pfSufLo_Idx      int32
 	maxIdx_pfSufLo   int32
-	cbSize_lineRing  int32
 	cb_lineRing      []float64
-	cbSize_lineSufHi int32
 	cb_lineSufHi     []float64
-	cbSize_lineSufLo int32
 	cb_lineSufLo     []float64
-	cbSize_pfRing    int32
 	cb_pfRing        []float64
-	cbSize_pfSufHi   int32
 	cb_pfSufHi       []float64
-	cbSize_pfSufLo   int32
 	cb_pfSufLo       []float64
 	cur_outReal      float64
 	outRangeBegIdx   int
@@ -1460,17 +1454,11 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	sp.maxIdx_pfSufHi = maxIdx_pfSufHi
 	sp.pfSufLo_Idx = pfSufLo_Idx
 	sp.maxIdx_pfSufLo = maxIdx_pfSufLo
-	sp.cbSize_lineRing = capCb_lineRing
 	sp.cb_lineRing = lineRing
-	sp.cbSize_lineSufHi = capCb_lineSufHi
 	sp.cb_lineSufHi = lineSufHi
-	sp.cbSize_lineSufLo = capCb_lineSufLo
 	sp.cb_lineSufLo = lineSufLo
-	sp.cbSize_pfRing = capCb_pfRing
 	sp.cb_pfRing = pfRing
-	sp.cbSize_pfSufHi = capCb_pfSufHi
 	sp.cb_pfSufHi = pfSufHi
-	sp.cbSize_pfSufLo = capCb_pfSufLo
 	sp.cb_pfSufLo = pfSufLo
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

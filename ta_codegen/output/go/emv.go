@@ -281,7 +281,6 @@ type EMVStream struct {
 	prevMid            float64
 	rawBuffer_Idx      int32
 	maxIdx_rawBuffer   int32
-	cbSize_rawBuffer   int32
 	cb_rawBuffer       []float64
 	cur_outReal        float64
 	outRangeBegIdx     int
@@ -515,7 +514,6 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	sp.prevMid = prevMid
 	sp.rawBuffer_Idx = rawBuffer_Idx
 	sp.maxIdx_rawBuffer = maxIdx_rawBuffer
-	sp.cbSize_rawBuffer = capCb_rawBuffer
 	sp.cb_rawBuffer = rawBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

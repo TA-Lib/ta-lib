@@ -536,8 +536,6 @@ export class MfiStream {
   /** @internal */
   maxIdx_mflow: number = 0;
   /** @internal */
-  cbSize_mflow: number = 0;
-  /** @internal */
   cb_mflow_positive: Float64Array = new Float64Array(1);
   /** @internal */
   cb_mflow_negative: Float64Array = new Float64Array(1);
@@ -687,7 +685,6 @@ export class MfiStream {
     c.nullRun = this.nullRun;
     c.mflow_Idx = this.mflow_Idx;
     c.maxIdx_mflow = this.maxIdx_mflow;
-    c.cbSize_mflow = this.cbSize_mflow;
     c.cb_mflow_positive = this.cb_mflow_positive.slice();
     c.cb_mflow_negative = this.cb_mflow_negative.slice();
     c.cur_outReal = this.cur_outReal;
@@ -942,7 +939,6 @@ function mfiOpenImpl(
   sp.nullRun = nullRun;
   sp.mflow_Idx = mflow_Idx;
   sp.maxIdx_mflow = maxIdx_mflow;
-  sp.cbSize_mflow = capCb_mflow;
   sp.cb_mflow_positive = mflow_positive;
   sp.cb_mflow_negative = mflow_negative;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

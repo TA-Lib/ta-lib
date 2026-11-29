@@ -650,7 +650,6 @@
       private int lastSlot;
       private int slot_Idx;
       private int maxIdx_slot;
-      private int cbSize_slot;
       private double[] cb_slot_sufHigh;
       private double[] cb_slot_sufLow;
       private double[] cb_slot_oldHigh;
@@ -705,7 +704,6 @@
          this.lastSlot = other.lastSlot;
          this.slot_Idx = other.slot_Idx;
          this.maxIdx_slot = other.maxIdx_slot;
-         this.cbSize_slot = other.cbSize_slot;
          this.cb_slot_sufHigh = other.cb_slot_sufHigh.clone();
          this.cb_slot_sufLow = other.cb_slot_sufLow.clone();
          this.cb_slot_oldHigh = other.cb_slot_oldHigh.clone();
@@ -1150,7 +1148,6 @@
       sp.lastSlot = lastSlot;
       sp.slot_Idx = slot_Idx;
       sp.maxIdx_slot = maxIdx_slot;
-      sp.cbSize_slot = capCb_slot;
       sp.cb_slot_sufHigh = slot_sufHigh;
       sp.cb_slot_sufLow = slot_sufLow;
       sp.cb_slot_oldHigh = slot_oldHigh;

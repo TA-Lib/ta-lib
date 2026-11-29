@@ -771,8 +771,6 @@ export class HmaStream {
   /** @internal */
   win_jHalf_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_dRing: number = 0;
-  /** @internal */
   cb_dRing: Float64Array = new Float64Array(1);
   /** @internal */
   outRangeBegIdx: number = 0;
@@ -1034,7 +1032,6 @@ export class HmaStream {
     c.winPos_jHalf = this.winPos_jHalf;
     c.winCap_jHalf = this.winCap_jHalf;
     c.win_jHalf_inReal = this.win_jHalf_inReal.slice();
-    c.cbSize_dRing = this.cbSize_dRing;
     c.cb_dRing = this.cb_dRing.slice();
     c.outRangeBegIdx = this.outRangeBegIdx;
     c.outRangeCount = this.outRangeCount;
@@ -1265,7 +1262,6 @@ function hmaOpenImpl(
     sp.winPos_jHalf = 0;
     sp.winCap_jHalf = 1;
     sp.win_jHalf_inReal = new Float64Array(1);
-    sp.cbSize_dRing = 0;
     sp.cb_dRing = new Float64Array(1);
     outBegIdx.value = fillLb;
     outNBElement.value = historyLen - fillLb;
@@ -1816,7 +1812,6 @@ function hmaOpenImpl(
     sp.winPos_jHalf = 0;
     sp.winCap_jHalf = cap_jHalf;
     sp.win_jHalf_inReal = capWin_jHalf_inReal;
-    sp.cbSize_dRing = capCb_dRing;
     sp.cb_dRing = dRing;
     sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
     return RetCode.SUCCESS;

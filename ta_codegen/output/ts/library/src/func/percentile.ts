@@ -1113,11 +1113,7 @@ export class PercentileStream {
   /** @internal */
   maxIdx_sorted: number = 0;
   /** @internal */
-  cbSize_ring: number = 0;
-  /** @internal */
   cb_ring: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_sorted: number = 0;
   /** @internal */
   cb_sorted: Float64Array = new Float64Array(1);
   /** @internal */
@@ -1252,9 +1248,7 @@ export class PercentileStream {
     c.maxIdx_ring = this.maxIdx_ring;
     c.sorted_Idx = this.sorted_Idx;
     c.maxIdx_sorted = this.maxIdx_sorted;
-    c.cbSize_ring = this.cbSize_ring;
     c.cb_ring = this.cb_ring.slice();
-    c.cbSize_sorted = this.cbSize_sorted;
     c.cb_sorted = this.cb_sorted.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -2465,9 +2459,7 @@ function percentileOpenImpl(
   sp.maxIdx_ring = maxIdx_ring;
   sp.sorted_Idx = sorted_Idx;
   sp.maxIdx_sorted = maxIdx_sorted;
-  sp.cbSize_ring = capCb_ring;
   sp.cb_ring = ring;
-  sp.cbSize_sorted = capCb_sorted;
   sp.cb_sorted = sorted;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

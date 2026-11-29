@@ -1097,7 +1097,6 @@ public partial class Core
       internal int ringPos_trailingWMAIdx;
       internal int ringCap_trailingWMAIdx;
       internal double[] ring_trailingWMAIdx_inReal = [];
-      internal int cbSize_smoothPrice;
       internal double[] cb_smoothPrice = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -1199,7 +1198,6 @@ public partial class Core
          this.ringCap_trailingWMAIdx = other.ringCap_trailingWMAIdx;
          this.ring_trailingWMAIdx_inReal = new double[other.ring_trailingWMAIdx_inReal.Length];
          Array.Copy( other.ring_trailingWMAIdx_inReal, this.ring_trailingWMAIdx_inReal, other.ring_trailingWMAIdx_inReal.Length );
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = new double[other.cb_smoothPrice.Length];
          Array.Copy( other.cb_smoothPrice, this.cb_smoothPrice, other.cb_smoothPrice.Length );
          this.cur_outReal = other.cur_outReal;
@@ -2189,7 +2187,6 @@ public partial class Core
       sp.ringPos_trailingWMAIdx = 0;
       sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
       sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

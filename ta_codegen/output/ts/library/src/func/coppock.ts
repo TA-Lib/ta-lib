@@ -587,8 +587,6 @@ export class CoppockStream {
   /** @internal */
   ring_roc2Idx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_sRing: number = 0;
-  /** @internal */
   cb_sRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -760,7 +758,6 @@ export class CoppockStream {
     c.ringPos_roc2Idx = this.ringPos_roc2Idx;
     c.ringCap_roc2Idx = this.ringCap_roc2Idx;
     c.ring_roc2Idx_inReal = this.ring_roc2Idx_inReal.slice();
-    c.cbSize_sRing = this.cbSize_sRing;
     c.cb_sRing = this.cb_sRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1109,7 +1106,6 @@ function coppockOpenImpl(
   sp.ringPos_roc2Idx = 0;
   sp.ringCap_roc2Idx = cap_roc2Idx;
   sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-  sp.cbSize_sRing = capCb_sRing;
   sp.cb_sRing = sRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

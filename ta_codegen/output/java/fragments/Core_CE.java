@@ -760,9 +760,7 @@
       private int llBuf_Idx;
       private int maxIdx_llBuf;
       private double lag1_inClose;
-      private int cbSize_hhBuf;
       private double[] cb_hhBuf;
-      private int cbSize_llBuf;
       private double[] cb_llBuf;
       private double cur_outRealLong;
       private double cur_outRealShort;
@@ -820,9 +818,7 @@
          this.llBuf_Idx = other.llBuf_Idx;
          this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_hhBuf = other.cbSize_hhBuf;
          this.cb_hhBuf = other.cb_hhBuf.clone();
-         this.cbSize_llBuf = other.cbSize_llBuf;
          this.cb_llBuf = other.cb_llBuf.clone();
          this.cur_outRealLong = other.cur_outRealLong;
          this.cur_outRealShort = other.cur_outRealShort;
@@ -1360,9 +1356,7 @@
       sp.llBuf_Idx = llBuf_Idx;
       sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_hhBuf = capCb_hhBuf;
       sp.cb_hhBuf = hhBuf;
-      sp.cbSize_llBuf = capCb_llBuf;
       sp.cb_llBuf = llBuf;
       sp.cur_outRealLong = outRealLong[(outNBElement.value - 1) * outStride];
       sp.cur_outRealShort = outRealShort[(outNBElement.value - 1) * outStride];

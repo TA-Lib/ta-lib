@@ -637,7 +637,6 @@ public partial class Core
       internal int nullRun;
       internal int mflow_Idx;
       internal int maxIdx_mflow;
-      internal int cbSize_mflow;
       internal double[] cb_mflow_positive = [];
       internal double[] cb_mflow_negative = [];
       internal double cur_outReal;
@@ -689,7 +688,6 @@ public partial class Core
          this.nullRun = other.nullRun;
          this.mflow_Idx = other.mflow_Idx;
          this.maxIdx_mflow = other.maxIdx_mflow;
-         this.cbSize_mflow = other.cbSize_mflow;
          this.cb_mflow_positive = new double[other.cb_mflow_positive.Length];
          Array.Copy( other.cb_mflow_positive, this.cb_mflow_positive, other.cb_mflow_positive.Length );
          this.cb_mflow_negative = new double[other.cb_mflow_negative.Length];
@@ -1041,7 +1039,6 @@ public partial class Core
       sp.nullRun = nullRun;
       sp.mflow_Idx = mflow_Idx;
       sp.maxIdx_mflow = maxIdx_mflow;
-      sp.cbSize_mflow = capCb_mflow;
       sp.cb_mflow_positive = mflow_positive;
       sp.cb_mflow_negative = mflow_negative;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

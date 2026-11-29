@@ -431,8 +431,6 @@ export class UlcerRollStream {
   /** @internal */
   win_i_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_sqDrawdown: number = 0;
-  /** @internal */
   cb_sqDrawdown: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -583,7 +581,6 @@ export class UlcerRollStream {
     c.winPos_i = this.winPos_i;
     c.winCap_i = this.winCap_i;
     c.win_i_inReal = this.win_i_inReal.slice();
-    c.cbSize_sqDrawdown = this.cbSize_sqDrawdown;
     c.cb_sqDrawdown = this.cb_sqDrawdown.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -777,7 +774,6 @@ function ulcerRollOpenImpl(
   sp.winPos_i = 0;
   sp.winCap_i = cap_i;
   sp.win_i_inReal = capWin_i_inReal;
-  sp.cbSize_sqDrawdown = capCb_sqDrawdown;
   sp.cb_sqDrawdown = sqDrawdown;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

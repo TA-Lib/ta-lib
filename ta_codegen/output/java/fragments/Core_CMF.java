@@ -536,7 +536,6 @@
       private int nullRun;
       private int mfv_Idx;
       private int maxIdx_mfv;
-      private int cbSize_mfv;
       private double[] cb_mfv_flow;
       private double[] cb_mfv_volume;
       private double cur_outReal;
@@ -587,7 +586,6 @@
          this.nullRun = other.nullRun;
          this.mfv_Idx = other.mfv_Idx;
          this.maxIdx_mfv = other.maxIdx_mfv;
-         this.cbSize_mfv = other.cbSize_mfv;
          this.cb_mfv_flow = other.cb_mfv_flow.clone();
          this.cb_mfv_volume = other.cb_mfv_volume.clone();
          this.cur_outReal = other.cur_outReal;
@@ -898,7 +896,6 @@
       sp.nullRun = nullRun;
       sp.mfv_Idx = mfv_Idx;
       sp.maxIdx_mfv = maxIdx_mfv;
-      sp.cbSize_mfv = capCb_mfv;
       sp.cb_mfv_flow = mfv_flow;
       sp.cb_mfv_volume = mfv_volume;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

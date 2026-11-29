@@ -1044,7 +1044,6 @@ public partial class Core
       internal int winPos_jHalf;
       internal int winCap_jHalf;
       internal double[] win_jHalf_inReal = [];
-      internal int cbSize_dRing;
       internal double[] cb_dRing = [];
       internal int outRangeBegIdx;
       internal int outRangeCount;
@@ -1125,7 +1124,6 @@ public partial class Core
          this.winCap_jHalf = other.winCap_jHalf;
          this.win_jHalf_inReal = new double[other.win_jHalf_inReal.Length];
          Array.Copy( other.win_jHalf_inReal, this.win_jHalf_inReal, other.win_jHalf_inReal.Length );
-         this.cbSize_dRing = other.cbSize_dRing;
          this.cb_dRing = new double[other.cb_dRing.Length];
          Array.Copy( other.cb_dRing, this.cb_dRing, other.cb_dRing.Length );
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1561,7 +1559,6 @@ public partial class Core
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = 1;
          sp.win_jHalf_inReal = new double[1];
-         sp.cbSize_dRing = 0;
          sp.cb_dRing = new double[1];
          outBegIdx = fillLb;
          outNBElement = historyLen - fillLb;
@@ -2111,7 +2108,6 @@ public partial class Core
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = cap_jHalf;
          sp.win_jHalf_inReal = capWin_jHalf_inReal;
-         sp.cbSize_dRing = capCb_dRing;
          sp.cb_dRing = dRing;
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;

@@ -892,8 +892,6 @@ export class WavetrendStream {
   /** @internal */
   maxIdx_wtBuffer: number = 0;
   /** @internal */
-  cbSize_wtBuffer: number = 0;
-  /** @internal */
   cb_wtBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outWT1: number = 0;
@@ -1116,7 +1114,6 @@ export class WavetrendStream {
     c.sumSignal = this.sumSignal;
     c.wtBuffer_Idx = this.wtBuffer_Idx;
     c.maxIdx_wtBuffer = this.maxIdx_wtBuffer;
-    c.cbSize_wtBuffer = this.cbSize_wtBuffer;
     c.cb_wtBuffer = this.cb_wtBuffer.slice();
     c.cur_outWT1 = this.cur_outWT1;
     c.cur_outWT2 = this.cur_outWT2;
@@ -1688,7 +1685,6 @@ function wavetrendOpenImpl(
   sp.sumSignal = sumSignal;
   sp.wtBuffer_Idx = wtBuffer_Idx;
   sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-  sp.cbSize_wtBuffer = capCb_wtBuffer;
   sp.cb_wtBuffer = wtBuffer;
   sp.cur_outWT1 = outWT1[(outNBElement.value - 1) * outStride];
   sp.cur_outWT2 = outWT2[(outNBElement.value - 1) * outStride];

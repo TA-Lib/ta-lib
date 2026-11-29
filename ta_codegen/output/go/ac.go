@@ -333,7 +333,6 @@ type ACStream struct {
 	ringPos_trailingSlowIdx      int32
 	ringCap_trailingSlowIdx      int32
 	ring_trailingSlowIdx_derived []float64
-	cbSize_oscBuffer             int32
 	cb_oscBuffer                 []float64
 	cur_outReal                  float64
 	outRangeBegIdx               int
@@ -617,7 +616,6 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 	sp.ringPos_trailingSlowIdx = 0
 	sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx
 	sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived
-	sp.cbSize_oscBuffer = capCb_oscBuffer
 	sp.cb_oscBuffer = oscBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

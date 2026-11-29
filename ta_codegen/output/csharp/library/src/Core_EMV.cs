@@ -560,7 +560,6 @@ public partial class Core
       internal double prevMid;
       internal int rawBuffer_Idx;
       internal int maxIdx_rawBuffer;
-      internal int cbSize_rawBuffer;
       internal double[] cb_rawBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -610,7 +609,6 @@ public partial class Core
          this.prevMid = other.prevMid;
          this.rawBuffer_Idx = other.rawBuffer_Idx;
          this.maxIdx_rawBuffer = other.maxIdx_rawBuffer;
-         this.cbSize_rawBuffer = other.cbSize_rawBuffer;
          this.cb_rawBuffer = new double[other.cb_rawBuffer.Length];
          Array.Copy( other.cb_rawBuffer, this.cb_rawBuffer, other.cb_rawBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -866,7 +864,6 @@ public partial class Core
       sp.prevMid = prevMid;
       sp.rawBuffer_Idx = rawBuffer_Idx;
       sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-      sp.cbSize_rawBuffer = capCb_rawBuffer;
       sp.cb_rawBuffer = rawBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

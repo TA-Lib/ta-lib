@@ -611,7 +611,6 @@ public partial class Core
       internal int winPos_j;
       internal int winCap_j;
       internal double[] win_j_inReal = [];
-      internal int cbSize_weights;
       internal double[] cb_weights = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -665,7 +664,6 @@ public partial class Core
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = new double[other.win_j_inReal.Length];
          Array.Copy( other.win_j_inReal, this.win_j_inReal, other.win_j_inReal.Length );
-         this.cbSize_weights = other.cbSize_weights;
          this.cb_weights = new double[other.cb_weights.Length];
          Array.Copy( other.cb_weights, this.cb_weights, other.cb_weights.Length );
          this.cur_outReal = other.cur_outReal;
@@ -837,7 +835,6 @@ public partial class Core
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
-         sp.cbSize_weights = 0;
          sp.cb_weights = new double[1];
          outBegIdx = fillLb;
          outNBElement = historyLen - fillLb;
@@ -919,7 +916,6 @@ public partial class Core
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_weights = capCb_weights;
       sp.cb_weights = weights;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

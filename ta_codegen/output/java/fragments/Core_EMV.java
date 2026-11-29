@@ -476,7 +476,6 @@
       private double prevMid;
       private int rawBuffer_Idx;
       private int maxIdx_rawBuffer;
-      private int cbSize_rawBuffer;
       private double[] cb_rawBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -526,7 +525,6 @@
          this.prevMid = other.prevMid;
          this.rawBuffer_Idx = other.rawBuffer_Idx;
          this.maxIdx_rawBuffer = other.maxIdx_rawBuffer;
-         this.cbSize_rawBuffer = other.cbSize_rawBuffer;
          this.cb_rawBuffer = other.cb_rawBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -779,7 +777,6 @@
       sp.prevMid = prevMid;
       sp.rawBuffer_Idx = rawBuffer_Idx;
       sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-      sp.cbSize_rawBuffer = capCb_rawBuffer;
       sp.cb_rawBuffer = rawBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

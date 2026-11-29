@@ -551,8 +551,6 @@ export class RogerssatchellStream {
   /** @internal */
   maxIdx_termRing: number = 0;
   /** @internal */
-  cbSize_termRing: number = 0;
-  /** @internal */
   cb_termRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -742,7 +740,6 @@ export class RogerssatchellStream {
     c.barsSinceRebuild = this.barsSinceRebuild;
     c.termRing_Idx = this.termRing_Idx;
     c.maxIdx_termRing = this.maxIdx_termRing;
-    c.cbSize_termRing = this.cbSize_termRing;
     c.cb_termRing = this.cb_termRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1029,7 +1026,6 @@ function rogerssatchellOpenImpl(
   sp.barsSinceRebuild = barsSinceRebuild;
   sp.termRing_Idx = termRing_Idx;
   sp.maxIdx_termRing = maxIdx_termRing;
-  sp.cbSize_termRing = capCb_termRing;
   sp.cb_termRing = termRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

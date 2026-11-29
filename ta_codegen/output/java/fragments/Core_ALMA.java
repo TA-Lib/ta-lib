@@ -527,7 +527,6 @@
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private int cbSize_weights;
       private double[] cb_weights;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -580,7 +579,6 @@
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
-         this.cbSize_weights = other.cbSize_weights;
          this.cb_weights = other.cb_weights.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -753,7 +751,6 @@
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
-         sp.cbSize_weights = 0;
          sp.cb_weights = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -835,7 +832,6 @@
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_weights = capCb_weights;
       sp.cb_weights = weights;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

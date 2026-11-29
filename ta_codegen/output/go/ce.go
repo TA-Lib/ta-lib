@@ -418,9 +418,7 @@ type CEStream struct {
 	llBuf_Idx        int32
 	maxIdx_llBuf     int32
 	lag1_inClose     float64
-	cbSize_hhBuf     int32
 	cb_hhBuf         []float64
-	cbSize_llBuf     int32
 	cb_llBuf         []float64
 	cur_outRealLong  float64
 	cur_outRealShort float64
@@ -835,9 +833,7 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	sp.llBuf_Idx = llBuf_Idx
 	sp.maxIdx_llBuf = maxIdx_llBuf
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_hhBuf = capCb_hhBuf
 	sp.cb_hhBuf = hhBuf
-	sp.cbSize_llBuf = capCb_llBuf
 	sp.cb_llBuf = llBuf
 	sp.cur_outRealLong = outRealLong[(*outNBElement-1)*outStride]
 	sp.cur_outRealShort = outRealShort[(*outNBElement-1)*outStride]

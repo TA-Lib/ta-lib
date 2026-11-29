@@ -626,7 +626,6 @@ public partial class Core
       internal int nullRun;
       internal int mfv_Idx;
       internal int maxIdx_mfv;
-      internal int cbSize_mfv;
       internal double[] cb_mfv_flow = [];
       internal double[] cb_mfv_volume = [];
       internal double cur_outReal;
@@ -677,7 +676,6 @@ public partial class Core
          this.nullRun = other.nullRun;
          this.mfv_Idx = other.mfv_Idx;
          this.maxIdx_mfv = other.maxIdx_mfv;
-         this.cbSize_mfv = other.cbSize_mfv;
          this.cb_mfv_flow = new double[other.cb_mfv_flow.Length];
          Array.Copy( other.cb_mfv_flow, this.cb_mfv_flow, other.cb_mfv_flow.Length );
          this.cb_mfv_volume = new double[other.cb_mfv_volume.Length];
@@ -994,7 +992,6 @@ public partial class Core
       sp.nullRun = nullRun;
       sp.mfv_Idx = mfv_Idx;
       sp.maxIdx_mfv = maxIdx_mfv;
-      sp.cbSize_mfv = capCb_mfv;
       sp.cb_mfv_flow = mfv_flow;
       sp.cb_mfv_volume = mfv_volume;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

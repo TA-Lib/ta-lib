@@ -494,7 +494,6 @@ type DOSCStream struct {
 	sumSignal         float64
 	dsBuffer_Idx      int32
 	maxIdx_dsBuffer   int32
-	cbSize_dsBuffer   int32
 	cb_dsBuffer       []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -900,7 +899,6 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	sp.sumSignal = sumSignal
 	sp.dsBuffer_Idx = dsBuffer_Idx
 	sp.maxIdx_dsBuffer = maxIdx_dsBuffer
-	sp.cbSize_dsBuffer = capCb_dsBuffer
 	sp.cb_dsBuffer = dsBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

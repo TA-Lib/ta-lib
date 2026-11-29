@@ -972,7 +972,6 @@ public partial class Core
       internal int term_Idx;
       internal int maxIdx_term;
       internal double lag1_inClose;
-      internal int cbSize_term;
       internal double[] cb_term_closeMinusTrueLow = [];
       internal double[] cb_term_trueRange = [];
       internal double cur_outReal;
@@ -1034,7 +1033,6 @@ public partial class Core
          this.term_Idx = other.term_Idx;
          this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_term = other.cbSize_term;
          this.cb_term_closeMinusTrueLow = new double[other.cb_term_closeMinusTrueLow.Length];
          Array.Copy( other.cb_term_closeMinusTrueLow, this.cb_term_closeMinusTrueLow, other.cb_term_closeMinusTrueLow.Length );
          this.cb_term_trueRange = new double[other.cb_term_trueRange.Length];
@@ -1732,7 +1730,6 @@ public partial class Core
       sp.term_Idx = term_Idx;
       sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_term = capCb_term;
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];

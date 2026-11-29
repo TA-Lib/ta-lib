@@ -801,9 +801,7 @@ public partial class Core
       internal int llBuf_Idx;
       internal int maxIdx_llBuf;
       internal double lag1_inClose;
-      internal int cbSize_hhBuf;
       internal double[] cb_hhBuf = [];
-      internal int cbSize_llBuf;
       internal double[] cb_llBuf = [];
       internal double cur_outRealLong;
       internal double cur_outRealShort;
@@ -861,10 +859,8 @@ public partial class Core
          this.llBuf_Idx = other.llBuf_Idx;
          this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_hhBuf = other.cbSize_hhBuf;
          this.cb_hhBuf = new double[other.cb_hhBuf.Length];
          Array.Copy( other.cb_hhBuf, this.cb_hhBuf, other.cb_hhBuf.Length );
-         this.cbSize_llBuf = other.cbSize_llBuf;
          this.cb_llBuf = new double[other.cb_llBuf.Length];
          Array.Copy( other.cb_llBuf, this.cb_llBuf, other.cb_llBuf.Length );
          this.cur_outRealLong = other.cur_outRealLong;
@@ -1321,9 +1317,7 @@ public partial class Core
       sp.llBuf_Idx = llBuf_Idx;
       sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_hhBuf = capCb_hhBuf;
       sp.cb_hhBuf = hhBuf;
-      sp.cbSize_llBuf = capCb_llBuf;
       sp.cb_llBuf = llBuf;
       sp.cur_outRealLong = outRealLong[(outNBElement - 1) * outStride];
       sp.cur_outRealShort = outRealShort[(outNBElement - 1) * outStride];

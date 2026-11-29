@@ -298,7 +298,6 @@ type CVIStream struct {
 	emaBeta         float64
 	emaRing_Idx     int32
 	maxIdx_emaRing  int32
-	cbSize_emaRing  int32
 	cb_emaRing      []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -512,7 +511,6 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	sp.emaBeta = emaBeta
 	sp.emaRing_Idx = emaRing_Idx
 	sp.maxIdx_emaRing = maxIdx_emaRing
-	sp.cbSize_emaRing = capCb_emaRing
 	sp.cb_emaRing = emaRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

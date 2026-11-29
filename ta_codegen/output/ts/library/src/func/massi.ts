@@ -673,8 +673,6 @@ export class MassiStream {
   /** @internal */
   maxIdx_ratioRing: number = 0;
   /** @internal */
-  cbSize_ratioRing: number = 0;
-  /** @internal */
   cb_ratioRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -806,7 +804,6 @@ export class MassiStream {
     c.total = this.total;
     c.ratioRing_Idx = this.ratioRing_Idx;
     c.maxIdx_ratioRing = this.maxIdx_ratioRing;
-    c.cbSize_ratioRing = this.cbSize_ratioRing;
     c.cb_ratioRing = this.cb_ratioRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1160,7 +1157,6 @@ function massiOpenImpl(
   sp.total = total;
   sp.ratioRing_Idx = ratioRing_Idx;
   sp.maxIdx_ratioRing = maxIdx_ratioRing;
-  sp.cbSize_ratioRing = capCb_ratioRing;
   sp.cb_ratioRing = ratioRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

@@ -1238,9 +1238,7 @@ type PERCENTILEStream struct {
 	maxIdx_ring     int32
 	sorted_Idx      int32
 	maxIdx_sorted   int32
-	cbSize_ring     int32
 	cb_ring         []float64
-	cbSize_sorted   int32
 	cb_sorted       []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -3158,9 +3156,7 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	sp.maxIdx_ring = maxIdx_ring
 	sp.sorted_Idx = sorted_Idx
 	sp.maxIdx_sorted = maxIdx_sorted
-	sp.cbSize_ring = capCb_ring
 	sp.cb_ring = ring
-	sp.cbSize_sorted = capCb_sorted
 	sp.cb_sorted = sorted
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

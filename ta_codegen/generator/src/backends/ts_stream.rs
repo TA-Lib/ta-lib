@@ -336,7 +336,6 @@ fn state_fields_from(
         }
     }
     for circ in model.circs() {
-        fields.push(field(format!("cbSize_{}", circ.id), CType::Int32, "0"));
         for (storage, ty) in streaming::circ_storages(circ) {
             let f = if matches!(ty, VarType::Integer) {
                 field(format!("cb_{storage}"), CType::IntPtr, "new Int32Array(1)")
@@ -1601,8 +1600,6 @@ fn emit_capture_stores(
         }
     }
     for circ in model.circs() {
-        let id = &circ.id;
-        let _ = writeln!(o, "  sp.cbSize_{id} = capCb_{id};");
         for (storage, _) in streaming::circ_storages(circ) {
             let _ = writeln!(o, "  sp.cb_{storage} = {storage};");
         }

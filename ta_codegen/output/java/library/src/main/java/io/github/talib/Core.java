@@ -1227,7 +1227,6 @@ public final class Core {
       private int ringPos_trailingSlowIdx;
       private int ringCap_trailingSlowIdx;
       private double[] ring_trailingSlowIdx_derived;
-      private int cbSize_oscBuffer;
       private double[] cb_oscBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -1285,7 +1284,6 @@ public final class Core {
          this.ringPos_trailingSlowIdx = other.ringPos_trailingSlowIdx;
          this.ringCap_trailingSlowIdx = other.ringCap_trailingSlowIdx;
          this.ring_trailingSlowIdx_derived = other.ring_trailingSlowIdx_derived.clone();
-         this.cbSize_oscBuffer = other.cbSize_oscBuffer;
          this.cb_oscBuffer = other.cb_oscBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1677,7 +1675,6 @@ public final class Core {
       sp.ringPos_trailingSlowIdx = 0;
       sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx;
       sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived;
-      sp.cbSize_oscBuffer = capCb_oscBuffer;
       sp.cb_oscBuffer = oscBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -9670,7 +9667,6 @@ public final class Core {
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private int cbSize_weights;
       private double[] cb_weights;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -9723,7 +9719,6 @@ public final class Core {
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
-         this.cbSize_weights = other.cbSize_weights;
          this.cb_weights = other.cb_weights.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -9896,7 +9891,6 @@ public final class Core {
          sp.winPos_j = 0;
          sp.winCap_j = 1;
          sp.win_j_inReal = new double[1];
-         sp.cbSize_weights = 0;
          sp.cb_weights = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -9978,7 +9972,6 @@ public final class Core {
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_weights = capCb_weights;
       sp.cb_weights = weights;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -22795,7 +22788,6 @@ public final class Core {
       private int flatRun;
       private int circBuffer_Idx;
       private int maxIdx_circBuffer;
-      private int cbSize_circBuffer;
       private double[] cb_circBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -22847,7 +22839,6 @@ public final class Core {
          this.flatRun = other.flatRun;
          this.circBuffer_Idx = other.circBuffer_Idx;
          this.maxIdx_circBuffer = other.maxIdx_circBuffer;
-         this.cbSize_circBuffer = other.cbSize_circBuffer;
          this.cb_circBuffer = other.cb_circBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -23288,7 +23279,6 @@ public final class Core {
       sp.flatRun = flatRun;
       sp.circBuffer_Idx = circBuffer_Idx;
       sp.maxIdx_circBuffer = maxIdx_circBuffer;
-      sp.cbSize_circBuffer = capCb_circBuffer;
       sp.cb_circBuffer = circBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -86510,9 +86500,7 @@ public final class Core {
       private int llBuf_Idx;
       private int maxIdx_llBuf;
       private double lag1_inClose;
-      private int cbSize_hhBuf;
       private double[] cb_hhBuf;
-      private int cbSize_llBuf;
       private double[] cb_llBuf;
       private double cur_outRealLong;
       private double cur_outRealShort;
@@ -86570,9 +86558,7 @@ public final class Core {
          this.llBuf_Idx = other.llBuf_Idx;
          this.maxIdx_llBuf = other.maxIdx_llBuf;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_hhBuf = other.cbSize_hhBuf;
          this.cb_hhBuf = other.cb_hhBuf.clone();
-         this.cbSize_llBuf = other.cbSize_llBuf;
          this.cb_llBuf = other.cb_llBuf.clone();
          this.cur_outRealLong = other.cur_outRealLong;
          this.cur_outRealShort = other.cur_outRealShort;
@@ -87110,9 +87096,7 @@ public final class Core {
       sp.llBuf_Idx = llBuf_Idx;
       sp.maxIdx_llBuf = maxIdx_llBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_hhBuf = capCb_hhBuf;
       sp.cb_hhBuf = hhBuf;
-      sp.cbSize_llBuf = capCb_llBuf;
       sp.cb_llBuf = llBuf;
       sp.cur_outRealLong = outRealLong[(outNBElement.value - 1) * outStride];
       sp.cur_outRealShort = outRealShort[(outNBElement.value - 1) * outStride];
@@ -92907,13 +92891,9 @@ public final class Core {
       private int lsBuf_Idx;
       private int maxIdx_lsBuf;
       private double lag1_inClose;
-      private int cbSize_hhBuf;
       private double[] cb_hhBuf;
-      private int cbSize_llBuf;
       private double[] cb_llBuf;
-      private int cbSize_hsBuf;
       private double[] cb_hsBuf;
-      private int cbSize_lsBuf;
       private double[] cb_lsBuf;
       private double cur_outHighStop;
       private double cur_outLowStop;
@@ -92979,13 +92959,9 @@ public final class Core {
          this.lsBuf_Idx = other.lsBuf_Idx;
          this.maxIdx_lsBuf = other.maxIdx_lsBuf;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_hhBuf = other.cbSize_hhBuf;
          this.cb_hhBuf = other.cb_hhBuf.clone();
-         this.cbSize_llBuf = other.cbSize_llBuf;
          this.cb_llBuf = other.cb_llBuf.clone();
-         this.cbSize_hsBuf = other.cbSize_hsBuf;
          this.cb_hsBuf = other.cb_hsBuf.clone();
-         this.cbSize_lsBuf = other.cbSize_lsBuf;
          this.cb_lsBuf = other.cb_lsBuf.clone();
          this.cur_outHighStop = other.cur_outHighStop;
          this.cur_outLowStop = other.cur_outLowStop;
@@ -93793,13 +93769,9 @@ public final class Core {
       sp.lsBuf_Idx = lsBuf_Idx;
       sp.maxIdx_lsBuf = maxIdx_lsBuf;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_hhBuf = capCb_hhBuf;
       sp.cb_hhBuf = hhBuf;
-      sp.cbSize_llBuf = capCb_llBuf;
       sp.cb_llBuf = llBuf;
-      sp.cbSize_hsBuf = capCb_hsBuf;
       sp.cb_hsBuf = hsBuf;
-      sp.cbSize_lsBuf = capCb_lsBuf;
       sp.cb_lsBuf = lsBuf;
       sp.cur_outHighStop = outHighStop[(outNBElement.value - 1) * outStride];
       sp.cur_outLowStop = outLowStop[(outNBElement.value - 1) * outStride];
@@ -94427,7 +94399,6 @@ public final class Core {
       private int nullRun;
       private int mfv_Idx;
       private int maxIdx_mfv;
-      private int cbSize_mfv;
       private double[] cb_mfv_flow;
       private double[] cb_mfv_volume;
       private double cur_outReal;
@@ -94478,7 +94449,6 @@ public final class Core {
          this.nullRun = other.nullRun;
          this.mfv_Idx = other.mfv_Idx;
          this.maxIdx_mfv = other.maxIdx_mfv;
-         this.cbSize_mfv = other.cbSize_mfv;
          this.cb_mfv_flow = other.cb_mfv_flow.clone();
          this.cb_mfv_volume = other.cb_mfv_volume.clone();
          this.cur_outReal = other.cur_outReal;
@@ -94789,7 +94759,6 @@ public final class Core {
       sp.nullRun = nullRun;
       sp.mfv_Idx = mfv_Idx;
       sp.maxIdx_mfv = maxIdx_mfv;
-      sp.cbSize_mfv = capCb_mfv;
       sp.cb_mfv_flow = mfv_flow;
       sp.cb_mfv_volume = mfv_volume;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -97253,7 +97222,6 @@ public final class Core {
       private int ringPos_roc2Idx;
       private int ringCap_roc2Idx;
       private double[] ring_roc2Idx_inReal;
-      private int cbSize_sRing;
       private double[] cb_sRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -97314,7 +97282,6 @@ public final class Core {
          this.ringPos_roc2Idx = other.ringPos_roc2Idx;
          this.ringCap_roc2Idx = other.ringCap_roc2Idx;
          this.ring_roc2Idx_inReal = other.ring_roc2Idx_inReal.clone();
-         this.cbSize_sRing = other.cbSize_sRing;
          this.cb_sRing = other.cb_sRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -97783,7 +97750,6 @@ public final class Core {
       sp.ringPos_roc2Idx = 0;
       sp.ringCap_roc2Idx = cap_roc2Idx;
       sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-      sp.cbSize_sRing = capCb_sRing;
       sp.cb_sRing = sRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -104065,7 +104031,6 @@ public final class Core {
       private double emaBeta;
       private int emaRing_Idx;
       private int maxIdx_emaRing;
-      private int cbSize_emaRing;
       private double[] cb_emaRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -104116,7 +104081,6 @@ public final class Core {
          this.emaBeta = other.emaBeta;
          this.emaRing_Idx = other.emaRing_Idx;
          this.maxIdx_emaRing = other.maxIdx_emaRing;
-         this.cbSize_emaRing = other.cbSize_emaRing;
          this.cb_emaRing = other.cb_emaRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -104356,7 +104320,6 @@ public final class Core {
       sp.emaBeta = emaBeta;
       sp.emaRing_Idx = emaRing_Idx;
       sp.maxIdx_emaRing = maxIdx_emaRing;
-      sp.cbSize_emaRing = capCb_emaRing;
       sp.cb_emaRing = emaRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -107605,7 +107568,6 @@ public final class Core {
       private double sumSignal;
       private int dsBuffer_Idx;
       private int maxIdx_dsBuffer;
-      private int cbSize_dsBuffer;
       private double[] cb_dsBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -107666,7 +107628,6 @@ public final class Core {
          this.sumSignal = other.sumSignal;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
-         this.cbSize_dsBuffer = other.cbSize_dsBuffer;
          this.cb_dsBuffer = other.cb_dsBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -108130,7 +108091,6 @@ public final class Core {
       sp.sumSignal = sumSignal;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-      sp.cbSize_dsBuffer = capCb_dsBuffer;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -112470,7 +112430,6 @@ public final class Core {
       private double prevMid;
       private int rawBuffer_Idx;
       private int maxIdx_rawBuffer;
-      private int cbSize_rawBuffer;
       private double[] cb_rawBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -112520,7 +112479,6 @@ public final class Core {
          this.prevMid = other.prevMid;
          this.rawBuffer_Idx = other.rawBuffer_Idx;
          this.maxIdx_rawBuffer = other.maxIdx_rawBuffer;
-         this.cbSize_rawBuffer = other.cbSize_rawBuffer;
          this.cb_rawBuffer = other.cb_rawBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -112773,7 +112731,6 @@ public final class Core {
       sp.prevMid = prevMid;
       sp.rawBuffer_Idx = rawBuffer_Idx;
       sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-      sp.cbSize_rawBuffer = capCb_rawBuffer;
       sp.cb_rawBuffer = rawBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -119241,7 +119198,6 @@ public final class Core {
       private int lastSlot;
       private int slot_Idx;
       private int maxIdx_slot;
-      private int cbSize_slot;
       private double[] cb_slot_sufHigh;
       private double[] cb_slot_sufLow;
       private double[] cb_slot_oldHigh;
@@ -119296,7 +119252,6 @@ public final class Core {
          this.lastSlot = other.lastSlot;
          this.slot_Idx = other.slot_Idx;
          this.maxIdx_slot = other.maxIdx_slot;
-         this.cbSize_slot = other.cbSize_slot;
          this.cb_slot_sufHigh = other.cb_slot_sufHigh.clone();
          this.cb_slot_sufLow = other.cb_slot_sufLow.clone();
          this.cb_slot_oldHigh = other.cb_slot_oldHigh.clone();
@@ -119741,7 +119696,6 @@ public final class Core {
       sp.lastSlot = lastSlot;
       sp.slot_Idx = slot_Idx;
       sp.maxIdx_slot = maxIdx_slot;
-      sp.cbSize_slot = capCb_slot;
       sp.cb_slot_sufHigh = slot_sufHigh;
       sp.cb_slot_sufLow = slot_sufLow;
       sp.cb_slot_oldHigh = slot_oldHigh;
@@ -123017,7 +122971,6 @@ public final class Core {
       private int winPos_jHalf;
       private int winCap_jHalf;
       private double[] win_jHalf_inReal;
-      private int cbSize_dRing;
       private double[] cb_dRing;
       private int outRangeBegIdx;
       private int outRangeCount;
@@ -123094,7 +123047,6 @@ public final class Core {
          this.winPos_jHalf = other.winPos_jHalf;
          this.winCap_jHalf = other.winCap_jHalf;
          this.win_jHalf_inReal = other.win_jHalf_inReal.clone();
-         this.cbSize_dRing = other.cbSize_dRing;
          this.cb_dRing = other.cb_dRing.clone();
          this.outRangeBegIdx = other.outRangeBegIdx;
          this.outRangeCount = other.outRangeCount;
@@ -123525,7 +123477,6 @@ public final class Core {
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = 1;
          sp.win_jHalf_inReal = new double[1];
-         sp.cbSize_dRing = 0;
          sp.cb_dRing = new double[1];
          outBegIdx.value = fillLb;
          outNBElement.value = historyLen - fillLb;
@@ -124084,7 +124035,6 @@ public final class Core {
          sp.winPos_jHalf = 0;
          sp.winCap_jHalf = cap_jHalf;
          sp.win_jHalf_inReal = capWin_jHalf_inReal;
-         sp.cbSize_dRing = capCb_dRing;
          sp.cb_dRing = dRing;
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
@@ -127259,7 +127209,6 @@ public final class Core {
       private int ringPos_trailingWMAIdx;
       private int ringCap_trailingWMAIdx;
       private double[] ring_trailingWMAIdx_inReal;
-      private int cbSize_smoothPrice;
       private double[] cb_smoothPrice;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -127352,7 +127301,6 @@ public final class Core {
          this.ringPos_trailingWMAIdx = other.ringPos_trailingWMAIdx;
          this.ringCap_trailingWMAIdx = other.ringCap_trailingWMAIdx;
          this.ring_trailingWMAIdx_inReal = other.ring_trailingWMAIdx_inReal.clone();
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = other.cb_smoothPrice.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -128341,7 +128289,6 @@ public final class Core {
       sp.ringPos_trailingWMAIdx = 0;
       sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
       sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -131261,7 +131208,6 @@ public final class Core {
       private int ringPos_trailingWMAIdx;
       private int ringCap_trailingWMAIdx;
       private double[] ring_trailingWMAIdx_inReal;
-      private int cbSize_smoothPrice;
       private double[] cb_smoothPrice;
       private double cur_outSine;
       private double cur_outLeadSine;
@@ -131356,7 +131302,6 @@ public final class Core {
          this.ringPos_trailingWMAIdx = other.ringPos_trailingWMAIdx;
          this.ringCap_trailingWMAIdx = other.ringCap_trailingWMAIdx;
          this.ring_trailingWMAIdx_inReal = other.ring_trailingWMAIdx_inReal.clone();
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = other.cb_smoothPrice.clone();
          this.cur_outSine = other.cur_outSine;
          this.cur_outLeadSine = other.cur_outLeadSine;
@@ -132381,7 +132326,6 @@ public final class Core {
       sp.ringPos_trailingWMAIdx = 0;
       sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
       sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outSine = outSine[(outNBElement.value - 1) * outStride];
       sp.cur_outLeadSine = outLeadSine[(outNBElement.value - 1) * outStride];
@@ -135689,7 +135633,6 @@ public final class Core {
       private int winPos_j;
       private int winCap_j;
       private double[] win_j_inReal;
-      private int cbSize_smoothPrice;
       private double[] cb_smoothPrice;
       private int cur_outInteger;
       private int outRangeBegIdx;
@@ -135792,7 +135735,6 @@ public final class Core {
          this.winPos_j = other.winPos_j;
          this.winCap_j = other.winCap_j;
          this.win_j_inReal = other.win_j_inReal.clone();
-         this.cbSize_smoothPrice = other.cbSize_smoothPrice;
          this.cb_smoothPrice = other.cb_smoothPrice.clone();
          this.cur_outInteger = other.cur_outInteger;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -137024,7 +136966,6 @@ public final class Core {
       sp.winPos_j = 0;
       sp.winCap_j = cap_j;
       sp.win_j_inReal = capWin_j_inReal;
-      sp.cbSize_smoothPrice = capCb_smoothPrice;
       sp.cb_smoothPrice = smoothPrice;
       sp.cur_outInteger = outInteger[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -143327,15 +143268,10 @@ public final class Core {
       private int ringPos_den4;
       private int ringCap_den4;
       private double[] ring_den4_inReal;
-      private int cbSize_ring1;
       private double[] cb_ring1;
-      private int cbSize_ring2;
       private double[] cb_ring2;
-      private int cbSize_ring3;
       private double[] cb_ring3;
-      private int cbSize_ring4;
       private double[] cb_ring4;
-      private int cbSize_sigRing;
       private double[] cb_sigRing;
       private double cur_outKST;
       private double cur_outKSTSignal;
@@ -143416,15 +143352,10 @@ public final class Core {
          this.ringPos_den4 = other.ringPos_den4;
          this.ringCap_den4 = other.ringCap_den4;
          this.ring_den4_inReal = other.ring_den4_inReal.clone();
-         this.cbSize_ring1 = other.cbSize_ring1;
          this.cb_ring1 = other.cb_ring1.clone();
-         this.cbSize_ring2 = other.cbSize_ring2;
          this.cb_ring2 = other.cb_ring2.clone();
-         this.cbSize_ring3 = other.cbSize_ring3;
          this.cb_ring3 = other.cb_ring3.clone();
-         this.cbSize_ring4 = other.cbSize_ring4;
          this.cb_ring4 = other.cb_ring4.clone();
-         this.cbSize_sigRing = other.cbSize_sigRing;
          this.cb_sigRing = other.cb_sigRing.clone();
          this.cur_outKST = other.cur_outKST;
          this.cur_outKSTSignal = other.cur_outKSTSignal;
@@ -144103,15 +144034,10 @@ public final class Core {
       sp.ringPos_den4 = 0;
       sp.ringCap_den4 = cap_den4;
       sp.ring_den4_inReal = capRing_den4_inReal;
-      sp.cbSize_ring1 = capCb_ring1;
       sp.cb_ring1 = ring1;
-      sp.cbSize_ring2 = capCb_ring2;
       sp.cb_ring2 = ring2;
-      sp.cbSize_ring3 = capCb_ring3;
       sp.cb_ring3 = ring3;
-      sp.cbSize_ring4 = capCb_ring4;
       sp.cb_ring4 = ring4;
-      sp.cbSize_sigRing = capCb_sigRing;
       sp.cb_sigRing = sigRing;
       sp.cur_outKST = outKST[(outNBElement.value - 1) * outStride];
       sp.cur_outKSTSignal = outKSTSignal[(outNBElement.value - 1) * outStride];
@@ -164899,7 +164825,6 @@ public final class Core {
       private double total;
       private int ratioRing_Idx;
       private int maxIdx_ratioRing;
-      private int cbSize_ratioRing;
       private double[] cb_ratioRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -164952,7 +164877,6 @@ public final class Core {
          this.total = other.total;
          this.ratioRing_Idx = other.ratioRing_Idx;
          this.maxIdx_ratioRing = other.maxIdx_ratioRing;
-         this.cbSize_ratioRing = other.cbSize_ratioRing;
          this.cb_ratioRing = other.cb_ratioRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -165299,7 +165223,6 @@ public final class Core {
       sp.total = total;
       sp.ratioRing_Idx = ratioRing_Idx;
       sp.maxIdx_ratioRing = maxIdx_ratioRing;
-      sp.cbSize_ratioRing = capCb_ratioRing;
       sp.cb_ratioRing = ratioRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -169583,9 +169506,7 @@ public final class Core {
       private int maxIdx_ring;
       private int sorted_Idx;
       private int maxIdx_sorted;
-      private int cbSize_ring;
       private double[] cb_ring;
-      private int cbSize_sorted;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -169637,9 +169558,7 @@ public final class Core {
          this.maxIdx_ring = other.maxIdx_ring;
          this.sorted_Idx = other.sorted_Idx;
          this.maxIdx_sorted = other.maxIdx_sorted;
-         this.cbSize_ring = other.cbSize_ring;
          this.cb_ring = other.cb_ring.clone();
-         this.cbSize_sorted = other.cbSize_sorted;
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -170094,9 +170013,7 @@ public final class Core {
       sp.maxIdx_ring = maxIdx_ring;
       sp.sorted_Idx = sorted_Idx;
       sp.maxIdx_sorted = maxIdx_sorted;
-      sp.cbSize_ring = capCb_ring;
       sp.cb_ring = ring;
-      sp.cbSize_sorted = capCb_sorted;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -171190,7 +171107,6 @@ public final class Core {
       private int nullRun;
       private int mflow_Idx;
       private int maxIdx_mflow;
-      private int cbSize_mflow;
       private double[] cb_mflow_positive;
       private double[] cb_mflow_negative;
       private double cur_outReal;
@@ -171242,7 +171158,6 @@ public final class Core {
          this.nullRun = other.nullRun;
          this.mflow_Idx = other.mflow_Idx;
          this.maxIdx_mflow = other.maxIdx_mflow;
-         this.cbSize_mflow = other.cbSize_mflow;
          this.cb_mflow_positive = other.cb_mflow_positive.clone();
          this.cb_mflow_negative = other.cb_mflow_negative.clone();
          this.cur_outReal = other.cur_outReal;
@@ -171588,7 +171503,6 @@ public final class Core {
       sp.nullRun = nullRun;
       sp.mflow_Idx = mflow_Idx;
       sp.maxIdx_mflow = maxIdx_mflow;
-      sp.cbSize_mflow = capCb_mflow;
       sp.cb_mflow_positive = mflow_positive;
       sp.cb_mflow_negative = mflow_negative;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -185819,9 +185733,7 @@ public final class Core {
       private int maxIdx_ring;
       private int sorted_Idx;
       private int maxIdx_sorted;
-      private int cbSize_ring;
       private double[] cb_ring;
-      private int cbSize_sorted;
       private double[] cb_sorted;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -185873,9 +185785,7 @@ public final class Core {
          this.maxIdx_ring = other.maxIdx_ring;
          this.sorted_Idx = other.sorted_Idx;
          this.maxIdx_sorted = other.maxIdx_sorted;
-         this.cbSize_ring = other.cbSize_ring;
          this.cb_ring = other.cb_ring.clone();
-         this.cbSize_sorted = other.cbSize_sorted;
          this.cb_sorted = other.cb_sorted.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -186282,9 +186192,7 @@ public final class Core {
       sp.maxIdx_ring = maxIdx_ring;
       sp.sorted_Idx = sorted_Idx;
       sp.maxIdx_sorted = maxIdx_sorted;
-      sp.cbSize_ring = capCb_ring;
       sp.cb_ring = ring;
-      sp.cbSize_sorted = capCb_sorted;
       sp.cb_sorted = sorted;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -199975,7 +199883,6 @@ public final class Core {
       private int barsSinceRebuild;
       private int termRing_Idx;
       private int maxIdx_termRing;
-      private int cbSize_termRing;
       private double[] cb_termRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -200027,7 +199934,6 @@ public final class Core {
          this.barsSinceRebuild = other.barsSinceRebuild;
          this.termRing_Idx = other.termRing_Idx;
          this.maxIdx_termRing = other.maxIdx_termRing;
-         this.cbSize_termRing = other.cbSize_termRing;
          this.cb_termRing = other.cb_termRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -200445,7 +200351,6 @@ public final class Core {
       sp.barsSinceRebuild = barsSinceRebuild;
       sp.termRing_Idx = termRing_Idx;
       sp.maxIdx_termRing = maxIdx_termRing;
-      sp.cbSize_termRing = capCb_termRing;
       sp.cb_termRing = termRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -219447,17 +219352,11 @@ public final class Core {
       private int maxIdx_pfSufHi;
       private int pfSufLo_Idx;
       private int maxIdx_pfSufLo;
-      private int cbSize_lineRing;
       private double[] cb_lineRing;
-      private int cbSize_lineSufHi;
       private double[] cb_lineSufHi;
-      private int cbSize_lineSufLo;
       private double[] cb_lineSufLo;
-      private int cbSize_pfRing;
       private double[] cb_pfRing;
-      private int cbSize_pfSufHi;
       private double[] cb_pfSufHi;
-      private int cbSize_pfSufLo;
       private double[] cb_pfSufLo;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -219531,17 +219430,11 @@ public final class Core {
          this.maxIdx_pfSufHi = other.maxIdx_pfSufHi;
          this.pfSufLo_Idx = other.pfSufLo_Idx;
          this.maxIdx_pfSufLo = other.maxIdx_pfSufLo;
-         this.cbSize_lineRing = other.cbSize_lineRing;
          this.cb_lineRing = other.cb_lineRing.clone();
-         this.cbSize_lineSufHi = other.cbSize_lineSufHi;
          this.cb_lineSufHi = other.cb_lineSufHi.clone();
-         this.cbSize_lineSufLo = other.cbSize_lineSufLo;
          this.cb_lineSufLo = other.cb_lineSufLo.clone();
-         this.cbSize_pfRing = other.cbSize_pfRing;
          this.cb_pfRing = other.cb_pfRing.clone();
-         this.cbSize_pfSufHi = other.cbSize_pfSufHi;
          this.cb_pfSufHi = other.cb_pfSufHi.clone();
-         this.cbSize_pfSufLo = other.cbSize_pfSufLo;
          this.cb_pfSufLo = other.cb_pfSufLo.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -220348,17 +220241,11 @@ public final class Core {
       sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
       sp.pfSufLo_Idx = pfSufLo_Idx;
       sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
-      sp.cbSize_lineRing = capCb_lineRing;
       sp.cb_lineRing = lineRing;
-      sp.cbSize_lineSufHi = capCb_lineSufHi;
       sp.cb_lineSufHi = lineSufHi;
-      sp.cbSize_lineSufLo = capCb_lineSufLo;
       sp.cb_lineSufLo = lineSufLo;
-      sp.cbSize_pfRing = capCb_pfRing;
       sp.cb_pfRing = pfRing;
-      sp.cbSize_pfSufHi = capCb_pfSufHi;
       sp.cb_pfSufHi = pfSufHi;
-      sp.cbSize_pfSufLo = capCb_pfSufLo;
       sp.cb_pfSufLo = pfSufLo;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -239846,7 +239733,6 @@ public final class Core {
       private int winPos_i;
       private int winCap_i;
       private double[] win_i_inReal;
-      private int cbSize_sqDrawdown;
       private double[] cb_sqDrawdown;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -239898,7 +239784,6 @@ public final class Core {
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
          this.win_i_inReal = other.win_i_inReal.clone();
-         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
          this.cb_sqDrawdown = other.cb_sqDrawdown.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -240200,7 +240085,6 @@ public final class Core {
       sp.winPos_i = 0;
       sp.winCap_i = cap_i;
       sp.win_i_inReal = capWin_i_inReal;
-      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
       sp.cb_sqDrawdown = sqDrawdown;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;
@@ -241177,7 +241061,6 @@ public final class Core {
       private int term_Idx;
       private int maxIdx_term;
       private double lag1_inClose;
-      private int cbSize_term;
       private double[] cb_term_closeMinusTrueLow;
       private double[] cb_term_trueRange;
       private double cur_outReal;
@@ -241239,7 +241122,6 @@ public final class Core {
          this.term_Idx = other.term_Idx;
          this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_term = other.cbSize_term;
          this.cb_term_closeMinusTrueLow = other.cb_term_closeMinusTrueLow.clone();
          this.cb_term_trueRange = other.cb_term_trueRange.clone();
          this.cur_outReal = other.cur_outReal;
@@ -241949,7 +241831,6 @@ public final class Core {
       sp.term_Idx = term_Idx;
       sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_term = capCb_term;
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
@@ -249954,7 +249835,6 @@ public final class Core {
       private double sumSignal;
       private int wtBuffer_Idx;
       private int maxIdx_wtBuffer;
-      private int cbSize_wtBuffer;
       private double[] cb_wtBuffer;
       private double cur_outWT1;
       private double cur_outWT2;
@@ -250014,7 +249894,6 @@ public final class Core {
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
-         this.cbSize_wtBuffer = other.cbSize_wtBuffer;
          this.cb_wtBuffer = other.cb_wtBuffer.clone();
          this.cur_outWT1 = other.cur_outWT1;
          this.cur_outWT2 = other.cur_outWT2;
@@ -250508,7 +250387,6 @@ public final class Core {
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-      sp.cbSize_wtBuffer = capCb_wtBuffer;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement.value - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement.value - 1) * outStride];

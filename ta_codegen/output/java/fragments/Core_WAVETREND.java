@@ -858,7 +858,6 @@
       private double sumSignal;
       private int wtBuffer_Idx;
       private int maxIdx_wtBuffer;
-      private int cbSize_wtBuffer;
       private double[] cb_wtBuffer;
       private double cur_outWT1;
       private double cur_outWT2;
@@ -918,7 +917,6 @@
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
-         this.cbSize_wtBuffer = other.cbSize_wtBuffer;
          this.cb_wtBuffer = other.cb_wtBuffer.clone();
          this.cur_outWT1 = other.cur_outWT1;
          this.cur_outWT2 = other.cur_outWT2;
@@ -1412,7 +1410,6 @@
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-      sp.cbSize_wtBuffer = capCb_wtBuffer;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement.value - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement.value - 1) * outStride];

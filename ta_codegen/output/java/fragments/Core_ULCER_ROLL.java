@@ -421,7 +421,6 @@
       private int winPos_i;
       private int winCap_i;
       private double[] win_i_inReal;
-      private int cbSize_sqDrawdown;
       private double[] cb_sqDrawdown;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -473,7 +472,6 @@
          this.winPos_i = other.winPos_i;
          this.winCap_i = other.winCap_i;
          this.win_i_inReal = other.win_i_inReal.clone();
-         this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
          this.cb_sqDrawdown = other.cb_sqDrawdown.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -775,7 +773,6 @@
       sp.winPos_i = 0;
       sp.winCap_i = cap_i;
       sp.win_i_inReal = capWin_i_inReal;
-      sp.cbSize_sqDrawdown = capCb_sqDrawdown;
       sp.cb_sqDrawdown = sqDrawdown;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

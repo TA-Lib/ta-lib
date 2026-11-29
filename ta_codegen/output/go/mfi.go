@@ -366,7 +366,6 @@ type MFIStream struct {
 	nullRun           int32
 	mflow_Idx         int32
 	maxIdx_mflow      int32
-	cbSize_mflow      int32
 	cb_mflow_positive []float64
 	cb_mflow_negative []float64
 	cur_outReal       float64
@@ -727,7 +726,6 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 	sp.nullRun = nullRun
 	sp.mflow_Idx = mflow_Idx
 	sp.maxIdx_mflow = maxIdx_mflow
-	sp.cbSize_mflow = capCb_mflow
 	sp.cb_mflow_positive = mflow_positive
 	sp.cb_mflow_negative = mflow_negative
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

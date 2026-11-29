@@ -525,7 +525,6 @@ type HMAStream struct {
 	winPos_jHalf                int32
 	winCap_jHalf                int32
 	win_jHalf_inReal            []float64
-	cbSize_dRing                int32
 	cb_dRing                    []float64
 	outRangeBegIdx              int
 	outRangeCount               int
@@ -1082,7 +1081,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.winPos_jHalf = 0
 		sp.winCap_jHalf = 1
 		sp.win_jHalf_inReal = make([]float64, 1)
-		sp.cbSize_dRing = 0
 		sp.cb_dRing = make([]float64, 1)
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
@@ -1526,7 +1524,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		sp.winPos_jHalf = 0
 		sp.winCap_jHalf = cap_jHalf
 		sp.win_jHalf_inReal = capWin_jHalf_inReal
-		sp.cbSize_dRing = capCb_dRing
 		sp.cb_dRing = dRing
 		sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 		return Success

@@ -476,8 +476,6 @@ export class EmvStream {
   /** @internal */
   maxIdx_rawBuffer: number = 0;
   /** @internal */
-  cbSize_rawBuffer: number = 0;
-  /** @internal */
   cb_rawBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -612,7 +610,6 @@ export class EmvStream {
     c.prevMid = this.prevMid;
     c.rawBuffer_Idx = this.rawBuffer_Idx;
     c.maxIdx_rawBuffer = this.maxIdx_rawBuffer;
-    c.cbSize_rawBuffer = this.cbSize_rawBuffer;
     c.cb_rawBuffer = this.cb_rawBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -784,7 +781,6 @@ function emvOpenImpl(
   sp.prevMid = prevMid;
   sp.rawBuffer_Idx = rawBuffer_Idx;
   sp.maxIdx_rawBuffer = maxIdx_rawBuffer;
-  sp.cbSize_rawBuffer = capCb_rawBuffer;
   sp.cb_rawBuffer = rawBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

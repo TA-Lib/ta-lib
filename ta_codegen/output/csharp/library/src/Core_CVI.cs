@@ -564,7 +564,6 @@ public partial class Core
       internal double emaBeta;
       internal int emaRing_Idx;
       internal int maxIdx_emaRing;
-      internal int cbSize_emaRing;
       internal double[] cb_emaRing = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -615,7 +614,6 @@ public partial class Core
          this.emaBeta = other.emaBeta;
          this.emaRing_Idx = other.emaRing_Idx;
          this.maxIdx_emaRing = other.maxIdx_emaRing;
-         this.cbSize_emaRing = other.cbSize_emaRing;
          this.cb_emaRing = new double[other.cb_emaRing.Length];
          Array.Copy( other.cb_emaRing, this.cb_emaRing, other.cb_emaRing.Length );
          this.cur_outReal = other.cur_outReal;
@@ -856,7 +854,6 @@ public partial class Core
       sp.emaBeta = emaBeta;
       sp.emaRing_Idx = emaRing_Idx;
       sp.maxIdx_emaRing = maxIdx_emaRing;
-      sp.cbSize_emaRing = capCb_emaRing;
       sp.cb_emaRing = emaRing;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

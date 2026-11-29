@@ -949,7 +949,6 @@ public partial class Core
       internal double sumSignal;
       internal int dsBuffer_Idx;
       internal int maxIdx_dsBuffer;
-      internal int cbSize_dsBuffer;
       internal double[] cb_dsBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -1010,7 +1009,6 @@ public partial class Core
          this.sumSignal = other.sumSignal;
          this.dsBuffer_Idx = other.dsBuffer_Idx;
          this.maxIdx_dsBuffer = other.maxIdx_dsBuffer;
-         this.cbSize_dsBuffer = other.cbSize_dsBuffer;
          this.cb_dsBuffer = new double[other.cb_dsBuffer.Length];
          Array.Copy( other.cb_dsBuffer, this.cb_dsBuffer, other.cb_dsBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1473,7 +1471,6 @@ public partial class Core
       sp.sumSignal = sumSignal;
       sp.dsBuffer_Idx = dsBuffer_Idx;
       sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-      sp.cbSize_dsBuffer = capCb_dsBuffer;
       sp.cb_dsBuffer = dsBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

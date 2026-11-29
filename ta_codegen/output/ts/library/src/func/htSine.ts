@@ -964,8 +964,6 @@ export class HtSineStream {
   /** @internal */
   ring_trailingWMAIdx_inReal: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_smoothPrice: number = 0;
-  /** @internal */
   cb_smoothPrice: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outSine: number = 0;
@@ -1516,7 +1514,6 @@ export class HtSineStream {
     c.ringPos_trailingWMAIdx = this.ringPos_trailingWMAIdx;
     c.ringCap_trailingWMAIdx = this.ringCap_trailingWMAIdx;
     c.ring_trailingWMAIdx_inReal = this.ring_trailingWMAIdx_inReal.slice();
-    c.cbSize_smoothPrice = this.cbSize_smoothPrice;
     c.cb_smoothPrice = this.cb_smoothPrice.slice();
     c.cur_outSine = this.cur_outSine;
     c.cur_outLeadSine = this.cur_outLeadSine;
@@ -2525,7 +2522,6 @@ function htSineOpenImpl(
   sp.ringPos_trailingWMAIdx = 0;
   sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx;
   sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal;
-  sp.cbSize_smoothPrice = capCb_smoothPrice;
   sp.cb_smoothPrice = smoothPrice;
   sp.cur_outSine = outSine[(outNBElement.value - 1) * outStride];
   sp.cur_outLeadSine = outLeadSine[(outNBElement.value - 1) * outStride];

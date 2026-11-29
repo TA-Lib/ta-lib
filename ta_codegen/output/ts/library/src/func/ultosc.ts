@@ -751,8 +751,6 @@ export class UltoscStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_term: number = 0;
-  /** @internal */
   cb_term_closeMinusTrueLow: Float64Array = new Float64Array(1);
   /** @internal */
   cb_term_trueRange: Float64Array = new Float64Array(1);
@@ -985,7 +983,6 @@ export class UltoscStream {
     c.term_Idx = this.term_Idx;
     c.maxIdx_term = this.maxIdx_term;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_term = this.cbSize_term;
     c.cb_term_closeMinusTrueLow = this.cb_term_closeMinusTrueLow.slice();
     c.cb_term_trueRange = this.cb_term_trueRange.slice();
     c.cur_outReal = this.cur_outReal;
@@ -1528,7 +1525,6 @@ function ultoscOpenImpl(
   sp.term_Idx = term_Idx;
   sp.maxIdx_term = maxIdx_term;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_term = capCb_term;
   sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
   sp.cb_term_trueRange = term_trueRange;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

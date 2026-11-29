@@ -957,7 +957,6 @@ public partial class Core
       internal double sumSignal;
       internal int wtBuffer_Idx;
       internal int maxIdx_wtBuffer;
-      internal int cbSize_wtBuffer;
       internal double[] cb_wtBuffer = [];
       internal double cur_outWT1;
       internal double cur_outWT2;
@@ -1017,7 +1016,6 @@ public partial class Core
          this.sumSignal = other.sumSignal;
          this.wtBuffer_Idx = other.wtBuffer_Idx;
          this.maxIdx_wtBuffer = other.maxIdx_wtBuffer;
-         this.cbSize_wtBuffer = other.cbSize_wtBuffer;
          this.cb_wtBuffer = new double[other.cb_wtBuffer.Length];
          Array.Copy( other.cb_wtBuffer, this.cb_wtBuffer, other.cb_wtBuffer.Length );
          this.cur_outWT1 = other.cur_outWT1;
@@ -1486,7 +1484,6 @@ public partial class Core
       sp.sumSignal = sumSignal;
       sp.wtBuffer_Idx = wtBuffer_Idx;
       sp.maxIdx_wtBuffer = maxIdx_wtBuffer;
-      sp.cbSize_wtBuffer = capCb_wtBuffer;
       sp.cb_wtBuffer = wtBuffer;
       sp.cur_outWT1 = outWT1[(outNBElement - 1) * outStride];
       sp.cur_outWT2 = outWT2[(outNBElement - 1) * outStride];

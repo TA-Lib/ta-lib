@@ -527,8 +527,6 @@ export class CciStream {
   /** @internal */
   maxIdx_circBuffer: number = 0;
   /** @internal */
-  cbSize_circBuffer: number = 0;
-  /** @internal */
   cb_circBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -717,7 +715,6 @@ export class CciStream {
     c.flatRun = this.flatRun;
     c.circBuffer_Idx = this.circBuffer_Idx;
     c.maxIdx_circBuffer = this.maxIdx_circBuffer;
-    c.cbSize_circBuffer = this.cbSize_circBuffer;
     c.cb_circBuffer = this.cb_circBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1017,7 +1014,6 @@ function cciOpenImpl(
   sp.flatRun = flatRun;
   sp.circBuffer_Idx = circBuffer_Idx;
   sp.maxIdx_circBuffer = maxIdx_circBuffer;
-  sp.cbSize_circBuffer = capCb_circBuffer;
   sp.cb_circBuffer = circBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

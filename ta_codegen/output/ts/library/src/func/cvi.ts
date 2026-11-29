@@ -494,8 +494,6 @@ export class CviStream {
   /** @internal */
   maxIdx_emaRing: number = 0;
   /** @internal */
-  cbSize_emaRing: number = 0;
-  /** @internal */
   cb_emaRing: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -614,7 +612,6 @@ export class CviStream {
     c.emaBeta = this.emaBeta;
     c.emaRing_Idx = this.emaRing_Idx;
     c.maxIdx_emaRing = this.maxIdx_emaRing;
-    c.cbSize_emaRing = this.cbSize_emaRing;
     c.cb_emaRing = this.cb_emaRing.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -788,7 +785,6 @@ function cviOpenImpl(
   sp.emaBeta = emaBeta;
   sp.emaRing_Idx = emaRing_Idx;
   sp.maxIdx_emaRing = maxIdx_emaRing;
-  sp.cbSize_emaRing = capCb_emaRing;
   sp.cb_emaRing = emaRing;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

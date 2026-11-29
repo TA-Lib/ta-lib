@@ -739,7 +739,6 @@ public partial class Core
       internal double total;
       internal int ratioRing_Idx;
       internal int maxIdx_ratioRing;
-      internal int cbSize_ratioRing;
       internal double[] cb_ratioRing = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -792,7 +791,6 @@ public partial class Core
          this.total = other.total;
          this.ratioRing_Idx = other.ratioRing_Idx;
          this.maxIdx_ratioRing = other.maxIdx_ratioRing;
-         this.cbSize_ratioRing = other.cbSize_ratioRing;
          this.cb_ratioRing = new double[other.cb_ratioRing.Length];
          Array.Copy( other.cb_ratioRing, this.cb_ratioRing, other.cb_ratioRing.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1140,7 +1138,6 @@ public partial class Core
       sp.total = total;
       sp.ratioRing_Idx = ratioRing_Idx;
       sp.maxIdx_ratioRing = maxIdx_ratioRing;
-      sp.cbSize_ratioRing = capCb_ratioRing;
       sp.cb_ratioRing = ratioRing;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

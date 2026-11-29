@@ -707,7 +707,6 @@ public partial class Core
       internal int lastSlot;
       internal int slot_Idx;
       internal int maxIdx_slot;
-      internal int cbSize_slot;
       internal double[] cb_slot_sufHigh = [];
       internal double[] cb_slot_sufLow = [];
       internal double[] cb_slot_oldHigh = [];
@@ -762,7 +761,6 @@ public partial class Core
          this.lastSlot = other.lastSlot;
          this.slot_Idx = other.slot_Idx;
          this.maxIdx_slot = other.maxIdx_slot;
-         this.cbSize_slot = other.cbSize_slot;
          this.cb_slot_sufHigh = new double[other.cb_slot_sufHigh.Length];
          Array.Copy( other.cb_slot_sufHigh, this.cb_slot_sufHigh, other.cb_slot_sufHigh.Length );
          this.cb_slot_sufLow = new double[other.cb_slot_sufLow.Length];
@@ -1179,7 +1177,6 @@ public partial class Core
       sp.lastSlot = lastSlot;
       sp.slot_Idx = slot_Idx;
       sp.maxIdx_slot = maxIdx_slot;
-      sp.cbSize_slot = capCb_slot;
       sp.cb_slot_sufHigh = slot_sufHigh;
       sp.cb_slot_sufLow = slot_sufLow;
       sp.cb_slot_oldHigh = slot_oldHigh;

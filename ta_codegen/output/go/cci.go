@@ -311,7 +311,6 @@ type CCIStream struct {
 	flatRun           int32
 	circBuffer_Idx    int32
 	maxIdx_circBuffer int32
-	cbSize_circBuffer int32
 	cb_circBuffer     []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -658,7 +657,6 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 	sp.flatRun = flatRun
 	sp.circBuffer_Idx = circBuffer_Idx
 	sp.maxIdx_circBuffer = maxIdx_circBuffer
-	sp.cbSize_circBuffer = capCb_circBuffer
 	sp.cb_circBuffer = circBuffer
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

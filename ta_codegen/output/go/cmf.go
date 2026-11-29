@@ -314,7 +314,6 @@ type CMFStream struct {
 	nullRun         int32
 	mfv_Idx         int32
 	maxIdx_mfv      int32
-	cbSize_mfv      int32
 	cb_mfv_flow     []float64
 	cb_mfv_volume   []float64
 	cur_outReal     float64
@@ -585,7 +584,6 @@ func (c *Core) cmfOpenImpl(sp *CMFStream, inHigh, inLow, inClose, inVolume []flo
 	sp.nullRun = nullRun
 	sp.mfv_Idx = mfv_Idx
 	sp.maxIdx_mfv = maxIdx_mfv
-	sp.cbSize_mfv = capCb_mfv
 	sp.cb_mfv_flow = mfv_flow
 	sp.cb_mfv_volume = mfv_volume
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

@@ -818,8 +818,6 @@ export class DoscStream {
   /** @internal */
   maxIdx_dsBuffer: number = 0;
   /** @internal */
-  cbSize_dsBuffer: number = 0;
-  /** @internal */
   cb_dsBuffer: Float64Array = new Float64Array(1);
   /** @internal */
   cur_outReal: number = 0;
@@ -959,7 +957,6 @@ export class DoscStream {
     c.sumSignal = this.sumSignal;
     c.dsBuffer_Idx = this.dsBuffer_Idx;
     c.maxIdx_dsBuffer = this.maxIdx_dsBuffer;
-    c.cbSize_dsBuffer = this.cbSize_dsBuffer;
     c.cb_dsBuffer = this.cb_dsBuffer.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -1430,7 +1427,6 @@ function doscOpenImpl(
   sp.sumSignal = sumSignal;
   sp.dsBuffer_Idx = dsBuffer_Idx;
   sp.maxIdx_dsBuffer = maxIdx_dsBuffer;
-  sp.cbSize_dsBuffer = capCb_dsBuffer;
   sp.cb_dsBuffer = dsBuffer;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

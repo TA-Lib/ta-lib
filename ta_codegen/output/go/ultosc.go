@@ -493,7 +493,6 @@ type ULTOSCStream struct {
 	term_Idx                  int32
 	maxIdx_term               int32
 	lag1_inClose              float64
-	cbSize_term               int32
 	cb_term_closeMinusTrueLow []float64
 	cb_term_trueRange         []float64
 	cur_outReal               float64
@@ -1124,7 +1123,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	sp.term_Idx = term_Idx
 	sp.maxIdx_term = maxIdx_term
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_term = capCb_term
 	sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow
 	sp.cb_term_trueRange = term_trueRange
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]

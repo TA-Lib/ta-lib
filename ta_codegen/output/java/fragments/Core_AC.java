@@ -594,7 +594,6 @@
       private int ringPos_trailingSlowIdx;
       private int ringCap_trailingSlowIdx;
       private double[] ring_trailingSlowIdx_derived;
-      private int cbSize_oscBuffer;
       private double[] cb_oscBuffer;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -652,7 +651,6 @@
          this.ringPos_trailingSlowIdx = other.ringPos_trailingSlowIdx;
          this.ringCap_trailingSlowIdx = other.ringCap_trailingSlowIdx;
          this.ring_trailingSlowIdx_derived = other.ring_trailingSlowIdx_derived.clone();
-         this.cbSize_oscBuffer = other.cbSize_oscBuffer;
          this.cb_oscBuffer = other.cb_oscBuffer.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1044,7 +1042,6 @@
       sp.ringPos_trailingSlowIdx = 0;
       sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx;
       sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived;
-      sp.cbSize_oscBuffer = capCb_oscBuffer;
       sp.cb_oscBuffer = oscBuffer;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

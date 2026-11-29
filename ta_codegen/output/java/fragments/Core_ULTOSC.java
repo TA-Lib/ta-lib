@@ -896,7 +896,6 @@
       private int term_Idx;
       private int maxIdx_term;
       private double lag1_inClose;
-      private int cbSize_term;
       private double[] cb_term_closeMinusTrueLow;
       private double[] cb_term_trueRange;
       private double cur_outReal;
@@ -958,7 +957,6 @@
          this.term_Idx = other.term_Idx;
          this.maxIdx_term = other.maxIdx_term;
          this.lag1_inClose = other.lag1_inClose;
-         this.cbSize_term = other.cbSize_term;
          this.cb_term_closeMinusTrueLow = other.cb_term_closeMinusTrueLow.clone();
          this.cb_term_trueRange = other.cb_term_trueRange.clone();
          this.cur_outReal = other.cur_outReal;
@@ -1668,7 +1666,6 @@
       sp.term_Idx = term_Idx;
       sp.maxIdx_term = maxIdx_term;
       sp.lag1_inClose = inClose[historyLen - 1];
-      sp.cbSize_term = capCb_term;
       sp.cb_term_closeMinusTrueLow = term_closeMinusTrueLow;
       sp.cb_term_trueRange = term_trueRange;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

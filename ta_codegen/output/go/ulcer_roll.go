@@ -268,7 +268,6 @@ type ULCER_ROLLStream struct {
 	winPos_i          int32
 	winCap_i          int32
 	win_i_inReal      []float64
-	cbSize_sqDrawdown int32
 	cb_sqDrawdown     []float64
 	cur_outReal       float64
 	outRangeBegIdx    int
@@ -595,7 +594,6 @@ func (c *Core) ulcerRollOpenImpl(sp *ULCER_ROLLStream, inReal []float64, startId
 	sp.winPos_i = 0
 	sp.winCap_i = cap_i
 	sp.win_i_inReal = capWin_i_inReal
-	sp.cbSize_sqDrawdown = capCb_sqDrawdown
 	sp.cb_sqDrawdown = sqDrawdown
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

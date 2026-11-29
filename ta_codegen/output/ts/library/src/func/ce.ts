@@ -677,11 +677,7 @@ export class CeStream {
   /** @internal */
   lag1_inClose: number = 0;
   /** @internal */
-  cbSize_hhBuf: number = 0;
-  /** @internal */
   cb_hhBuf: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_llBuf: number = 0;
   /** @internal */
   cb_llBuf: Float64Array = new Float64Array(1);
   /** @internal */
@@ -898,9 +894,7 @@ export class CeStream {
     c.llBuf_Idx = this.llBuf_Idx;
     c.maxIdx_llBuf = this.maxIdx_llBuf;
     c.lag1_inClose = this.lag1_inClose;
-    c.cbSize_hhBuf = this.cbSize_hhBuf;
     c.cb_hhBuf = this.cb_hhBuf.slice();
-    c.cbSize_llBuf = this.cbSize_llBuf;
     c.cb_llBuf = this.cb_llBuf.slice();
     c.cur_outRealLong = this.cur_outRealLong;
     c.cur_outRealShort = this.cur_outRealShort;
@@ -1313,9 +1307,7 @@ function ceOpenImpl(
   sp.llBuf_Idx = llBuf_Idx;
   sp.maxIdx_llBuf = maxIdx_llBuf;
   sp.lag1_inClose = inClose[historyLen - 1];
-  sp.cbSize_hhBuf = capCb_hhBuf;
   sp.cb_hhBuf = hhBuf;
-  sp.cbSize_llBuf = capCb_llBuf;
   sp.cb_llBuf = llBuf;
   sp.cur_outRealLong = outRealLong[(outNBElement.value - 1) * outStride];
   sp.cur_outRealShort = outRealShort[(outNBElement.value - 1) * outStride];

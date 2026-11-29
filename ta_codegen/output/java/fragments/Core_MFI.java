@@ -545,7 +545,6 @@
       private int nullRun;
       private int mflow_Idx;
       private int maxIdx_mflow;
-      private int cbSize_mflow;
       private double[] cb_mflow_positive;
       private double[] cb_mflow_negative;
       private double cur_outReal;
@@ -597,7 +596,6 @@
          this.nullRun = other.nullRun;
          this.mflow_Idx = other.mflow_Idx;
          this.maxIdx_mflow = other.maxIdx_mflow;
-         this.cbSize_mflow = other.cbSize_mflow;
          this.cb_mflow_positive = other.cb_mflow_positive.clone();
          this.cb_mflow_negative = other.cb_mflow_negative.clone();
          this.cur_outReal = other.cur_outReal;
@@ -943,7 +941,6 @@
       sp.nullRun = nullRun;
       sp.mflow_Idx = mflow_Idx;
       sp.maxIdx_mflow = maxIdx_mflow;
-      sp.cbSize_mflow = capCb_mflow;
       sp.cb_mflow_positive = mflow_positive;
       sp.cb_mflow_negative = mflow_negative;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];

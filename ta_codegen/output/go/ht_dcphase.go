@@ -542,7 +542,6 @@ type HT_DCPHASEStream struct {
 	ringPos_trailingWMAIdx     int32
 	ringCap_trailingWMAIdx     int32
 	ring_trailingWMAIdx_inReal []float64
-	cbSize_smoothPrice         int32
 	cb_smoothPrice             []float64
 	cur_outReal                float64
 	outRangeBegIdx             int
@@ -1410,7 +1409,6 @@ func (c *Core) htDcphaseOpenImpl(sp *HT_DCPHASEStream, inReal []float64, startId
 	sp.ringPos_trailingWMAIdx = 0
 	sp.ringCap_trailingWMAIdx = cap_trailingWMAIdx
 	sp.ring_trailingWMAIdx_inReal = capRing_trailingWMAIdx_inReal
-	sp.cbSize_smoothPrice = capCb_smoothPrice
 	sp.cb_smoothPrice = smoothPrice
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

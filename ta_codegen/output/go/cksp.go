@@ -625,13 +625,9 @@ type CKSPStream struct {
 	lsBuf_Idx       int32
 	maxIdx_lsBuf    int32
 	lag1_inClose    float64
-	cbSize_hhBuf    int32
 	cb_hhBuf        []float64
-	cbSize_llBuf    int32
 	cb_llBuf        []float64
-	cbSize_hsBuf    int32
 	cb_hsBuf        []float64
-	cbSize_lsBuf    int32
 	cb_lsBuf        []float64
 	cur_outHighStop float64
 	cur_outLowStop  float64
@@ -1309,13 +1305,9 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	sp.lsBuf_Idx = lsBuf_Idx
 	sp.maxIdx_lsBuf = maxIdx_lsBuf
 	sp.lag1_inClose = inClose[historyLen-1]
-	sp.cbSize_hhBuf = capCb_hhBuf
 	sp.cb_hhBuf = hhBuf
-	sp.cbSize_llBuf = capCb_llBuf
 	sp.cb_llBuf = llBuf
-	sp.cbSize_hsBuf = capCb_hsBuf
 	sp.cb_hsBuf = hsBuf
-	sp.cbSize_lsBuf = capCb_lsBuf
 	sp.cb_lsBuf = lsBuf
 	sp.cur_outHighStop = outHighStop[(*outNBElement-1)*outStride]
 	sp.cur_outLowStop = outLowStop[(*outNBElement-1)*outStride]

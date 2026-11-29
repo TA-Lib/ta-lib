@@ -678,7 +678,6 @@ public partial class Core
       internal int ringPos_trailingSlowIdx;
       internal int ringCap_trailingSlowIdx;
       internal double[] ring_trailingSlowIdx_derived = [];
-      internal int cbSize_oscBuffer;
       internal double[] cb_oscBuffer = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -738,7 +737,6 @@ public partial class Core
          this.ringCap_trailingSlowIdx = other.ringCap_trailingSlowIdx;
          this.ring_trailingSlowIdx_derived = new double[other.ring_trailingSlowIdx_derived.Length];
          Array.Copy( other.ring_trailingSlowIdx_derived, this.ring_trailingSlowIdx_derived, other.ring_trailingSlowIdx_derived.Length );
-         this.cbSize_oscBuffer = other.cbSize_oscBuffer;
          this.cb_oscBuffer = new double[other.cb_oscBuffer.Length];
          Array.Copy( other.cb_oscBuffer, this.cb_oscBuffer, other.cb_oscBuffer.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1135,7 +1133,6 @@ public partial class Core
       sp.ringPos_trailingSlowIdx = 0;
       sp.ringCap_trailingSlowIdx = cap_trailingSlowIdx;
       sp.ring_trailingSlowIdx_derived = capRing_trailingSlowIdx_derived;
-      sp.cbSize_oscBuffer = capCb_oscBuffer;
       sp.cb_oscBuffer = oscBuffer;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

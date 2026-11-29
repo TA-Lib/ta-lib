@@ -661,7 +661,6 @@ public partial class Core
       internal int barsSinceRebuild;
       internal int termRing_Idx;
       internal int maxIdx_termRing;
-      internal int cbSize_termRing;
       internal double[] cb_termRing = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -713,7 +712,6 @@ public partial class Core
          this.barsSinceRebuild = other.barsSinceRebuild;
          this.termRing_Idx = other.termRing_Idx;
          this.maxIdx_termRing = other.maxIdx_termRing;
-         this.cbSize_termRing = other.cbSize_termRing;
          this.cb_termRing = new double[other.cb_termRing.Length];
          Array.Copy( other.cb_termRing, this.cb_termRing, other.cb_termRing.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1136,7 +1134,6 @@ public partial class Core
       sp.barsSinceRebuild = barsSinceRebuild;
       sp.termRing_Idx = termRing_Idx;
       sp.maxIdx_termRing = maxIdx_termRing;
-      sp.cbSize_termRing = capCb_termRing;
       sp.cb_termRing = termRing;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

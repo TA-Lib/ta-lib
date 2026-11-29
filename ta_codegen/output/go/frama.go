@@ -407,7 +407,6 @@ type FRAMAStream struct {
 	lastSlot        int32
 	slot_Idx        int32
 	maxIdx_slot     int32
-	cbSize_slot     int32
 	cb_slot_sufHigh []float64
 	cb_slot_sufLow  []float64
 	cb_slot_oldHigh []float64
@@ -792,7 +791,6 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 	sp.lastSlot = lastSlot
 	sp.slot_Idx = slot_Idx
 	sp.maxIdx_slot = maxIdx_slot
-	sp.cbSize_slot = capCb_slot
 	sp.cb_slot_sufHigh = slot_sufHigh
 	sp.cb_slot_sufLow = slot_sufLow
 	sp.cb_slot_oldHigh = slot_oldHigh

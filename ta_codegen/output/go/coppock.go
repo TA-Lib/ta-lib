@@ -378,7 +378,6 @@ type COPPOCKStream struct {
 	ringPos_roc2Idx     int32
 	ringCap_roc2Idx     int32
 	ring_roc2Idx_inReal []float64
-	cbSize_sRing        int32
 	cb_sRing            []float64
 	cur_outReal         float64
 	outRangeBegIdx      int
@@ -796,7 +795,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	sp.ringPos_roc2Idx = 0
 	sp.ringCap_roc2Idx = cap_roc2Idx
 	sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal
-	sp.cbSize_sRing = capCb_sRing
 	sp.cb_sRing = sRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

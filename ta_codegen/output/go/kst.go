@@ -738,15 +738,10 @@ type KSTStream struct {
 	ringPos_den4      int32
 	ringCap_den4      int32
 	ring_den4_inReal  []float64
-	cbSize_ring1      int32
 	cb_ring1          []float64
-	cbSize_ring2      int32
 	cb_ring2          []float64
-	cbSize_ring3      int32
 	cb_ring3          []float64
-	cbSize_ring4      int32
 	cb_ring4          []float64
-	cbSize_sigRing    int32
 	cb_sigRing        []float64
 	cur_outKST        float64
 	cur_outKSTSignal  float64
@@ -1594,15 +1589,10 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	sp.ringPos_den4 = 0
 	sp.ringCap_den4 = cap_den4
 	sp.ring_den4_inReal = capRing_den4_inReal
-	sp.cbSize_ring1 = capCb_ring1
 	sp.cb_ring1 = ring1
-	sp.cbSize_ring2 = capCb_ring2
 	sp.cb_ring2 = ring2
-	sp.cbSize_ring3 = capCb_ring3
 	sp.cb_ring3 = ring3
-	sp.cbSize_ring4 = capCb_ring4
 	sp.cb_ring4 = ring4
-	sp.cbSize_sigRing = capCb_sigRing
 	sp.cb_sigRing = sigRing
 	sp.cur_outKST = outKST[(*outNBElement-1)*outStride]
 	sp.cur_outKSTSignal = outKSTSignal[(*outNBElement-1)*outStride]

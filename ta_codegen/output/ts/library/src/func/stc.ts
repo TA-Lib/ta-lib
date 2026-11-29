@@ -1011,27 +1011,15 @@ export class StcStream {
   /** @internal */
   maxIdx_pfSufLo: number = 0;
   /** @internal */
-  cbSize_lineRing: number = 0;
-  /** @internal */
   cb_lineRing: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_lineSufHi: number = 0;
   /** @internal */
   cb_lineSufHi: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_lineSufLo: number = 0;
-  /** @internal */
   cb_lineSufLo: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_pfRing: number = 0;
   /** @internal */
   cb_pfRing: Float64Array = new Float64Array(1);
   /** @internal */
-  cbSize_pfSufHi: number = 0;
-  /** @internal */
   cb_pfSufHi: Float64Array = new Float64Array(1);
-  /** @internal */
-  cbSize_pfSufLo: number = 0;
   /** @internal */
   cb_pfSufLo: Float64Array = new Float64Array(1);
   /** @internal */
@@ -1338,17 +1326,11 @@ export class StcStream {
     c.maxIdx_pfSufHi = this.maxIdx_pfSufHi;
     c.pfSufLo_Idx = this.pfSufLo_Idx;
     c.maxIdx_pfSufLo = this.maxIdx_pfSufLo;
-    c.cbSize_lineRing = this.cbSize_lineRing;
     c.cb_lineRing = this.cb_lineRing.slice();
-    c.cbSize_lineSufHi = this.cbSize_lineSufHi;
     c.cb_lineSufHi = this.cb_lineSufHi.slice();
-    c.cbSize_lineSufLo = this.cbSize_lineSufLo;
     c.cb_lineSufLo = this.cb_lineSufLo.slice();
-    c.cbSize_pfRing = this.cbSize_pfRing;
     c.cb_pfRing = this.cb_pfRing.slice();
-    c.cbSize_pfSufHi = this.cbSize_pfSufHi;
     c.cb_pfSufHi = this.cb_pfSufHi.slice();
-    c.cbSize_pfSufLo = this.cbSize_pfSufLo;
     c.cb_pfSufLo = this.cb_pfSufLo.slice();
     c.cur_outReal = this.cur_outReal;
     c.outRangeBegIdx = this.outRangeBegIdx;
@@ -2202,17 +2184,11 @@ function stcOpenImpl(
   sp.maxIdx_pfSufHi = maxIdx_pfSufHi;
   sp.pfSufLo_Idx = pfSufLo_Idx;
   sp.maxIdx_pfSufLo = maxIdx_pfSufLo;
-  sp.cbSize_lineRing = capCb_lineRing;
   sp.cb_lineRing = lineRing;
-  sp.cbSize_lineSufHi = capCb_lineSufHi;
   sp.cb_lineSufHi = lineSufHi;
-  sp.cbSize_lineSufLo = capCb_lineSufLo;
   sp.cb_lineSufLo = lineSufLo;
-  sp.cbSize_pfRing = capCb_pfRing;
   sp.cb_pfRing = pfRing;
-  sp.cbSize_pfSufHi = capCb_pfSufHi;
   sp.cb_pfSufHi = pfSufHi;
-  sp.cbSize_pfSufLo = capCb_pfSufLo;
   sp.cb_pfSufLo = pfSufLo;
   sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
   return RetCode.SUCCESS;

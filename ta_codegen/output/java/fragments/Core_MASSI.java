@@ -647,7 +647,6 @@
       private double total;
       private int ratioRing_Idx;
       private int maxIdx_ratioRing;
-      private int cbSize_ratioRing;
       private double[] cb_ratioRing;
       private double cur_outReal;
       private int outRangeBegIdx;
@@ -700,7 +699,6 @@
          this.total = other.total;
          this.ratioRing_Idx = other.ratioRing_Idx;
          this.maxIdx_ratioRing = other.maxIdx_ratioRing;
-         this.cbSize_ratioRing = other.cbSize_ratioRing;
          this.cb_ratioRing = other.cb_ratioRing.clone();
          this.cur_outReal = other.cur_outReal;
          this.outRangeBegIdx = other.outRangeBegIdx;
@@ -1047,7 +1045,6 @@
       sp.total = total;
       sp.ratioRing_Idx = ratioRing_Idx;
       sp.maxIdx_ratioRing = maxIdx_ratioRing;
-      sp.cbSize_ratioRing = capCb_ratioRing;
       sp.cb_ratioRing = ratioRing;
       sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
       return RetCode.SUCCESS;

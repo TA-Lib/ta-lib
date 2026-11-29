@@ -320,7 +320,6 @@ type ROGERSSATCHELLStream struct {
 	barsSinceRebuild   int32
 	termRing_Idx       int32
 	maxIdx_termRing    int32
-	cbSize_termRing    int32
 	cb_termRing        []float64
 	cur_outReal        float64
 	outRangeBegIdx     int
@@ -673,7 +672,6 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 	sp.barsSinceRebuild = barsSinceRebuild
 	sp.termRing_Idx = termRing_Idx
 	sp.maxIdx_termRing = maxIdx_termRing
-	sp.cbSize_termRing = capCb_termRing
 	sp.cb_termRing = termRing
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success

@@ -704,7 +704,6 @@ public partial class Core
       internal int ringPos_roc2Idx;
       internal int ringCap_roc2Idx;
       internal double[] ring_roc2Idx_inReal = [];
-      internal int cbSize_sRing;
       internal double[] cb_sRing = [];
       internal double cur_outReal;
       internal int outRangeBegIdx;
@@ -767,7 +766,6 @@ public partial class Core
          this.ringCap_roc2Idx = other.ringCap_roc2Idx;
          this.ring_roc2Idx_inReal = new double[other.ring_roc2Idx_inReal.Length];
          Array.Copy( other.ring_roc2Idx_inReal, this.ring_roc2Idx_inReal, other.ring_roc2Idx_inReal.Length );
-         this.cbSize_sRing = other.cbSize_sRing;
          this.cb_sRing = new double[other.cb_sRing.Length];
          Array.Copy( other.cb_sRing, this.cb_sRing, other.cb_sRing.Length );
          this.cur_outReal = other.cur_outReal;
@@ -1239,7 +1237,6 @@ public partial class Core
       sp.ringPos_roc2Idx = 0;
       sp.ringCap_roc2Idx = cap_roc2Idx;
       sp.ring_roc2Idx_inReal = capRing_roc2Idx_inReal;
-      sp.cbSize_sRing = capCb_sRing;
       sp.cb_sRing = sRing;
       sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
       return RetCode.Success;

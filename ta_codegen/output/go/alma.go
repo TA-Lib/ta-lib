@@ -353,7 +353,6 @@ type ALMAStream struct {
 	winPos_j        int32
 	winCap_j        int32
 	win_j_inReal    []float64
-	cbSize_weights  int32
 	cb_weights      []float64
 	cur_outReal     float64
 	outRangeBegIdx  int
@@ -553,7 +552,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 		sp.winPos_j = 0
 		sp.winCap_j = 1
 		sp.win_j_inReal = make([]float64, 1)
-		sp.cbSize_weights = 0
 		sp.cb_weights = make([]float64, 1)
 		*outBegIdx = fillLb
 		*outNBElement = historyLen - fillLb
@@ -628,7 +626,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	sp.winPos_j = 0
 	sp.winCap_j = cap_j
 	sp.win_j_inReal = capWin_j_inReal
-	sp.cbSize_weights = capCb_weights
 	sp.cb_weights = weights
 	sp.cur_outReal = outReal[(*outNBElement-1)*outStride]
 	return Success
