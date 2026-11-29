@@ -489,17 +489,19 @@ impl Core {
         slowLookback = self.ma_lookback(optInSlowPeriod, optInMAType).unwrap_or(usize::MAX);
         windowed = if optInMAType == MAType::SMA || optInMAType == MAType::WMA || optInMAType == MAType::TRIMA || optInMAType == MAType::HMA { 1 } else { 0 };
         zeroRun = 0;
-        // for( i = (*outBegIdx) - slowLookback; i < (*outBegIdx); i += 1 )
         i = *outBegIdx - slowLookback;
-        while i < *outBegIdx {
-            zeroRun = if inReal[i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
-            i += 1;
+        if i < *outBegIdx {
+            let _wn: usize = *outBegIdx - i;
+            let _w0 = &inReal[i..][.._wn];
+            for _wk in 0.._wn {
+                zeroRun = if _w0[_wk].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            }
         }
         if windowed != 0 {
             // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
             while i < *outNBElement {
-                zeroRun = if inReal[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+                zeroRun = if inReal[*outBegIdx + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = outReal[i];
                 if zeroRun > slowLookback {
                     zeroRun = slowLookback;
@@ -807,7 +809,7 @@ impl Core {
             // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
             while i < *outNBElement {
-                zeroRun = if inReal[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+                zeroRun = if inReal[*outBegIdx + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = sc_outReal[i];
                 if zeroRun > slowLookback {
                     zeroRun = slowLookback;

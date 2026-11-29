@@ -173,11 +173,14 @@ impl Core {
             // float array, so a double-sized byte copy would reinterpret and
             // over-read it (#137). Forward order keeps the in-place case correct (#94).
             inIdx = startIdx;
-            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < *outNBElement {
-                outReal[i] = inReal[{ let _v = inIdx; inIdx += 1; _v }] as f64;
-                i += 1;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
+                let _w0 = &inReal[inIdx..][.._wn];
+                let _w1 = &mut outReal[i..][.._wn];
+                for _wk in 0.._wn {
+                    _w1[_wk] = _w0[_wk] as f64;
+                }
             }
             return RetCode::Success;
         }

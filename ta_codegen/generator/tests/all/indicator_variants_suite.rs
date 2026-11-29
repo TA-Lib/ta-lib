@@ -1096,7 +1096,7 @@ fn an_answered_cross_call_guard_is_folded_in_every_ported_backend() {
     // Literal floors. Without them an emitter that stopped assigning the literal
     // would read green on a corpus with nothing left to check.
     assert!(common::sweep_filtered() || scanned >= 200, "only {scanned} indicators in the corpus");
-    assert!(assigns >= 100, "only {assigns} success assignments seen — the sweep found nothing");
+    assert!(common::sweep_filtered() || assigns >= 100, "only {assigns} success assignments seen — the sweep found nothing");
     // C#, TS and Rust drop a code no later statement reads, with its assignment,
     // so only the sites that read it again remain, and only those can hold a
     // guard.

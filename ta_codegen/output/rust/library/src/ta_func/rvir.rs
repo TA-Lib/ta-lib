@@ -197,11 +197,14 @@ impl Core {
         // other. Scaling by one half is exact, so the spelling of the average is
         // not a variant: 0.5*(a+b) is one rounding of a+b, as are (a+b)/2 and
         // 0.5*a + 0.5*b.
-        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < *outNBElement {
-            outReal[i] = (0.5 * (tempHigh[i] + outReal[i])) as f64;
-            i += 1;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
+            let _w0 = &mut outReal[i..][.._wn];
+            let _w1 = &tempHigh[i..][.._wn];
+            for _wk in 0.._wn {
+                _w0[_wk] = (0.5 * (_w1[_wk] + _w0[_wk])) as f64;
+            }
         }
         return RetCode::Success;
     }

@@ -324,7 +324,7 @@ impl Core {
         i = 0;
         if i < stageLen {
             let _wn: usize = stageLen - i;
-            let _w0 = &inClose[(*outBegIdx + i) as usize..][.._wn];
+            let _w0 = &inClose[*outBegIdx + i..][.._wn];
             let _w1 = &mut tempDev[i..][.._wn];
             let _w2 = &tempKCM[i..][.._wn];
             for _wk in 0.._wn {
@@ -787,7 +787,7 @@ impl Core {
         // for( i = 0; i < stageLen; i += 1 )
         i = 0;
         while i < stageLen {
-            tempDev[i] = inClose[(*outBegIdx + i) as usize] - (tempDev[i] + tempKCM[i]) / 2.0;
+            tempDev[i] = inClose[*outBegIdx + i] - (tempDev[i] + tempKCM[i]) / 2.0;
             i += 1;
         }
         // The compression band: the simple mean of the true range, not an ATR.

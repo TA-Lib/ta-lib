@@ -436,24 +436,32 @@ impl Core {
             *outBegIdx = startIdx;
             // Now do a tight loop to calculate the upper/lower band at the same time.
             if optInNbDevUp == optInNbDevDn {
-                // for( i = 0; i < (*outNBElement); i += 1 )
                 i = 0;
-                while i < *outNBElement {
-                    tempReal = outRealUpperBand[i] * optInNbDevUp;
-                    tempReal2 = outRealMiddleBand[i];
-                    outRealUpperBand[i] = tempReal2 + tempReal;
-                    outRealLowerBand[i] = tempReal2 - tempReal;
-                    i += 1;
+                if i < *outNBElement {
+                    let _wn: usize = *outNBElement - i;
+                    let _w0 = &mut outRealLowerBand[i..][.._wn];
+                    let _w1 = &outRealMiddleBand[i..][.._wn];
+                    let _w2 = &mut outRealUpperBand[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tempReal = _w2[_wk] * optInNbDevUp;
+                        tempReal2 = _w1[_wk];
+                        _w2[_wk] = tempReal2 + tempReal;
+                        _w0[_wk] = tempReal2 - tempReal;
+                    }
                 }
             } else {
-                // for( i = 0; i < (*outNBElement); i += 1 )
                 i = 0;
-                while i < *outNBElement {
-                    tempReal = outRealUpperBand[i];
-                    tempReal2 = outRealMiddleBand[i];
-                    outRealUpperBand[i] = fmadd!(tempReal, optInNbDevUp, tempReal2);
-                    outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
-                    i += 1;
+                if i < *outNBElement {
+                    let _wn: usize = *outNBElement - i;
+                    let _w0 = &mut outRealLowerBand[i..][.._wn];
+                    let _w1 = &outRealMiddleBand[i..][.._wn];
+                    let _w2 = &mut outRealUpperBand[i..][.._wn];
+                    for _wk in 0.._wn {
+                        tempReal = _w2[_wk];
+                        tempReal2 = _w1[_wk];
+                        _w2[_wk] = fmadd!(tempReal, optInNbDevUp, tempReal2);
+                        _w0[_wk] = tempReal2 - tempReal * optInNbDevDn;
+                    }
                 }
             }
             return RetCode::Success;
@@ -519,23 +527,33 @@ impl Core {
         };
         // Now do a tight loop to calculate the upper/lower band at the same time.
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < *outNBElement {
-                tempReal = tempBuffer2[i] * optInNbDevUp;
-                tempReal2 = outRealMiddleBand[i];
-                outRealUpperBand[i] = tempReal2 + tempReal;
-                outRealLowerBand[i] = tempReal2 - tempReal;
-                i += 1;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
+                let _w0 = &mut outRealLowerBand[i..][.._wn];
+                let _w1 = &outRealMiddleBand[i..][.._wn];
+                let _w2 = &mut outRealUpperBand[i..][.._wn];
+                let _w3 = &tempBuffer2[i..][.._wn];
+                for _wk in 0.._wn {
+                    tempReal = _w3[_wk] * optInNbDevUp;
+                    tempReal2 = _w1[_wk];
+                    _w2[_wk] = tempReal2 + tempReal;
+                    _w0[_wk] = tempReal2 - tempReal;
+                }
             }
         } else {
-            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < *outNBElement {
-                tempReal2 = outRealMiddleBand[i];
-                outRealUpperBand[i] = fmadd!(tempBuffer2[i], optInNbDevUp, tempReal2) as f64;
-                outRealLowerBand[i] = (tempReal2 - tempBuffer2[i] * optInNbDevDn) as f64;
-                i += 1;
+            if i < *outNBElement {
+                let _wn: usize = *outNBElement - i;
+                let _w0 = &mut outRealLowerBand[i..][.._wn];
+                let _w1 = &outRealMiddleBand[i..][.._wn];
+                let _w2 = &mut outRealUpperBand[i..][.._wn];
+                let _w3 = &tempBuffer2[i..][.._wn];
+                for _wk in 0.._wn {
+                    tempReal2 = _w1[_wk];
+                    _w2[_wk] = fmadd!(_w3[_wk], optInNbDevUp, tempReal2) as f64;
+                    _w0[_wk] = (tempReal2 - _w3[_wk] * optInNbDevDn) as f64;
+                }
             }
         }
         return RetCode::Success;

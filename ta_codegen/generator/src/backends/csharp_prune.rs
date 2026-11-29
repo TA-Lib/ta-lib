@@ -4,7 +4,9 @@
 //!
 //! Line-based, over the emitter's own layout: one statement per line, space
 //! indentation, a declaration's scope ending where indentation drops below it.
-//! It only removes, so a name it wrongly dropped fails to compile. A line goes
+//! It only removes, so a name it wrongly dropped fails to compile, except where a
+//! field shares the name (a stream method's locals mirror the handle's fields):
+//! a read the scan missed then binds to the field. A line goes
 //! only when it is the whole statement `<Type> <name>[ = <value>];` or
 //! `<name> = <value>;` with a value free of calls, allocation and increments,
 //! and only when the statement before it is closed: a braceless `if` body is
@@ -94,7 +96,9 @@ fn unread_lines(lines: &[&str], dropped: &[bool]) -> Vec<usize> {
         let mut writes = vec![k];
         let mut read = false;
         for (j, l) in lines.iter().enumerate().skip(k + 1) {
-            if !l.trim().is_empty() && indent_of(l) < depth {
+            let t = l.trim();
+            // A switch's sections share one scope, below their labels.
+            if !t.is_empty() && indent_of(l) < depth && !t.starts_with("case ") && t != "default:" {
                 break;
             }
             if dropped[j] || !mentions(l, name) {

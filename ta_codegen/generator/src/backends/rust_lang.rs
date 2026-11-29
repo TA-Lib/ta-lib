@@ -5101,6 +5101,10 @@ fn expr_is_usize(expr: &Expr, ctx: &RustRenderCtx) -> bool {
         }
         // Integer literals infer usize from array index context
         Expr::Cast(VarType::Index | VarType::Integer, _) | Expr::IntLiteral(_) => true,
+        Expr::PointerDeref(name) => {
+            !ctx.sentinel_vars.contains(name)
+                && (ctx.index_vars.contains(name) || name == "outBegIdx" || name == "outNBElement")
+        }
         // PostIncrement/PostDecrement/PreIncrement/PreDecrement on usize vars produce usize
         Expr::PostIncrement(inner)
         | Expr::PostDecrement(inner)

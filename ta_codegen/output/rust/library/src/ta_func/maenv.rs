@@ -194,13 +194,17 @@ impl Core {
         *outNBElement = _xr0.count;
         upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
         dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
-        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < *outNBElement {
-            middle = outRealMiddleBand[i];
-            outRealUpperBand[i] = middle * upFactor;
-            outRealLowerBand[i] = middle * dnFactor;
-            i += 1;
+        if i < *outNBElement {
+            let _wn: usize = *outNBElement - i;
+            let _w0 = &mut outRealLowerBand[i..][.._wn];
+            let _w1 = &outRealMiddleBand[i..][.._wn];
+            let _w2 = &mut outRealUpperBand[i..][.._wn];
+            for _wk in 0.._wn {
+                middle = _w1[_wk];
+                _w2[_wk] = middle * upFactor;
+                _w0[_wk] = middle * dnFactor;
+            }
         }
         return RetCode::Success;
     }
