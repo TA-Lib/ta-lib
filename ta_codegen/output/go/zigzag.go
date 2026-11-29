@@ -35,6 +35,10 @@
 
 package talib
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) zigzagLookback(optInSensitivity float64, optInMinTrendLength int32) int32 {
 	if optInSensitivity == RealDefault {
 		optInSensitivity = 5.0

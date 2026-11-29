@@ -184,8 +184,42 @@ pub fn generate(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &Reg
     if let Some(m) = func.alt_marker(Tier::Batch, Lang::Go) {
         let _ = write!(out, "\n// {m}\n");
     }
+    if rounds_explicitly(&body) {
+        out.push_str(ROUNDING_NOTE);
+    }
     out.push_str(&body);
     out
+}
+
+const ROUNDING_NOTE: &str = "\n// float64(x*y) and float64(<literal>) round where C rounds: without the\n\
+// conversion Go may fuse a product into a multiply-add, or fold a constant\n\
+// expression exactly, and the last bit then differs from C's.\n";
+
+/// Whether `body` holds a `float64(..)` whose argument is a literal or has a
+/// product outside any nested parentheses: the two forms [`round`] and the
+/// literal operands emit, as opposed to a plain conversion.
+fn rounds_explicitly(body: &str) -> bool {
+    body.match_indices("float64(").any(|(at, m)| {
+        if at > 0 && body.as_bytes()[at - 1].is_ascii_alphanumeric() {
+            return false;
+        }
+        let arg = &body[at + m.len()..];
+        let (mut depth, mut product, mut end) = (0usize, false, arg.len());
+        for (i, c) in arg.char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' if depth == 0 => {
+                    end = i;
+                    break;
+                }
+                ')' => depth -= 1,
+                '*' if depth == 0 => product = true,
+                _ => {}
+            }
+        }
+        let arg = &arg[..end];
+        product || arg.parse::<f64>().is_ok()
+    })
 }
 
 pub(super) struct Services<'a> {

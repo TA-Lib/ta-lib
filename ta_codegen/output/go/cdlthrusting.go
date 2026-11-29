@@ -37,6 +37,10 @@ package talib
 
 import "math"
 
+// float64(x*y) and float64(<literal>) round where C rounds: without the
+// conversion Go may fuse a product into a multiply-add, or fold a constant
+// expression exactly, and the last bit then differs from C's.
+
 func (c *Core) cdlthrustingLookback() int32 {
 	candles := c.candles()
 	BodyLong_avgPeriod := int32(candles[CandleSettingTypeBodyLong].AvgPeriod)
