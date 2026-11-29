@@ -2220,7 +2220,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000008 },
       ],
       '{}', dispatch),
-    FuncInfo.of('SHARPE', 'Statistic Functions', 'Rolling Sharpe Ratio', 0x42000008,
+    FuncInfo.of('SHARPE', 'Statistic Functions', 'Rolling Sharpe Ratio', 0x42000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
       ],

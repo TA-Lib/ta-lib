@@ -10289,7 +10289,6 @@ const LINES: readonly string[] = [
   '\t\t<Flags>',
   '\t\t\t<Flag>Streaming</Flag>',
   '\t\t\t<Flag>Can Output NaN or +/-Inf</Flag>',
-  '\t\t\t<Flag>Positive Input</Flag>',
   '\t\t</Flags>',
   '\t\t<RequiredInputArguments>',
   '\t\t\t<RequiredInputArgument>',

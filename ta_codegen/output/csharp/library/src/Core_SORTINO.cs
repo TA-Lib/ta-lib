@@ -547,7 +547,7 @@ public partial class Core
    /// <item><description>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</description></item>
    /// <item><description>The MAR is per bar, in the same unit as the returns. For an annual rate <c>R</c>, pass <c>(1+R)^(1/A) − 1</c>, where <c>A</c> is the annualization; it is not de-annualized for you.</description></item>
    /// <item><description>An annualization of 1 gives the raw per-bar ratio.</description></item>
-   /// <item><description>The input is assumed positive, as a price is. A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</description></item>
+   /// <item><description><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -640,7 +640,7 @@ public partial class Core
    /// <item><description>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</description></item>
    /// <item><description>The MAR is per bar, in the same unit as the returns. For an annual rate <c>R</c>, pass <c>(1+R)^(1/A) − 1</c>, where <c>A</c> is the annualization; it is not de-annualized for you.</description></item>
    /// <item><description>An annualization of 1 gives the raw per-bar ratio.</description></item>
-   /// <item><description>The input is assumed positive, as a price is. A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</description></item>
+   /// <item><description><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to

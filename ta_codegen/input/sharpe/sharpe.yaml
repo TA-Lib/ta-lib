@@ -1,7 +1,7 @@
 name: SHARPE
 group: Statistic Functions
 hint: Rolling Sharpe Ratio
-flags: [stream, nan_inf_output, positive_input]
+flags: [stream, nan_inf_output]
 inputs:
   - name: inReal
     type: real

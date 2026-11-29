@@ -5255,7 +5255,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "SHARPE",
         group: FunctionGroup.StatisticFunctions,
         hint: "Rolling Sharpe Ratio",
-        flags: FuncFlags.Stream | FuncFlags.NanInfOutput | FuncFlags.PositiveInput,
+        flags: FuncFlags.Stream | FuncFlags.NanInfOutput,
         unstableId: null,
         inputs:
         [

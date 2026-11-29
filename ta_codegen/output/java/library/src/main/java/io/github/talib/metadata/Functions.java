@@ -4020,7 +4020,7 @@ public final class Functions {
 
    private static FuncInfo f_SHARPE() {
       return new FuncInfo(
-         "SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 0x42000008,
+         "SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 0x42000000,
          List.of(
             new InputInfo(InputType.REAL, "inReal", 0x00000000)
          ),

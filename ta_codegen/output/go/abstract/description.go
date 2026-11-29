@@ -10296,7 +10296,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<Flags>
 			<Flag>Streaming</Flag>
 			<Flag>Can Output NaN or +/-Inf</Flag>
-			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>

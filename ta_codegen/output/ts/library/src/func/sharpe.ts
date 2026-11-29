@@ -488,8 +488,8 @@ export function sharpeDisplayShift(outputIdx: number, options?: SharpeOptions): 
  *   rate `R`, pass `(1+R)^(1/A) − 1`, where `A` is the annualization; it is not
  *   de-annualized for you.
  * - An annualization of 1 gives the raw per-bar ratio.
- * - The input is assumed positive, as a price is. A zero price leaves no return to
- *   measure from it: the return of the bar after it counts as 0.
+ * - A zero price leaves no return to measure from it: the return of the bar after
+ *   it counts as 0.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
