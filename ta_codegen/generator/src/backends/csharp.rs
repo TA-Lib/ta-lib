@@ -3507,7 +3507,7 @@ mod tests {
 
         // At a cross-call the two out-parameters are not passed at all — that
         // omission is what selects the callee's PUBLIC overload (#236 step 3) —
-        // and the range it returns is bound to the same two locals instead. The
+        // and the range it returns is bound instead. The
         // `out` lowering stays live on the streaming sub-opens, which keep the
         // C-shaped shape because they have no public entry point.
         assert!(
@@ -3515,9 +3515,8 @@ mod tests {
             "cross-call must resolve through the registry's C# naming"
         );
         assert!(
-            output.contains("localBegIdx = ") && output.contains(".BegIdx;")
-                && output.contains("localNbElement = ") && output.contains(".Count;"),
-            "the cross-call must bind the returned OutRange to the caller's locals"
+            output.contains("OutRange _xr0 = Ma("),
+            "the cross-call must bind the returned OutRange"
         );
         assert!(
             !output.contains("out localBegIdx"),

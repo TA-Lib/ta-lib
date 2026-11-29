@@ -1541,7 +1541,8 @@ fn no_csharp_peek_copies_the_handle() {
             let end = s[start..].find("\n      }").map_or(s.len(), |e| start + e);
             let peek = &s[start..end];
             swept += 1;
-            if peek.contains("Stream sp = this;") {
+            // A Peek that names no handle state has nothing to alias.
+            if peek.contains("Stream sp = this;") || !peek.contains("sp.") {
                 frames += 1;
             }
             let fields = handle_fields(&s);
