@@ -803,6 +803,7 @@ impl AlmaStream {
             let mut w: usize = 0_usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
+            let mut pkIdx0: usize = 0;
             if sp.optInTimePeriod == 1 {
                 *outReal = inReal;
                 return Ok(*outReal);
@@ -814,7 +815,8 @@ impl AlmaStream {
             // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
             j = sp.lookbackTotal;
             loop {
-                sum += sp.cb_weights[w] * (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 });
+                pkIdx0 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
+                sum += sp.cb_weights[w] * (if pkIdx0 != pkSlot0 { sp.win_j_inReal[pkIdx0 as usize] } else { pkVal0 });
                 w += 1;
                 if j == 0 { break; }
                 j -= 1;

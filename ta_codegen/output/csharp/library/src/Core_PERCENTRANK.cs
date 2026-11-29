@@ -524,12 +524,14 @@ public partial class Core
          double cur_outReal = 0.0;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
+         int pkIdx0 = 0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          current = inReal;
          count = 0;
          for( i = sp.optInTimePeriod; i >= 1; i -= 1 ) {
-            count += (((((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0) < current) ? 1 : 0;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            count += (((pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0) < current) ? 1 : 0;
          }
          /* Divide, then scale. (count/N)*100 and 100*count/N are different
           * doubles and the reference implementations round the first way.

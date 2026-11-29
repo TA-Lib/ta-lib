@@ -1384,6 +1384,7 @@
          double pkVal0 = 0.0;
          int pkSlot1 = -1;
          double pkVal1 = 0.0;
+         int pkIdx0 = 0;
          pkSlot0 = sp.winPos_j;
          pkVal0 = inReal;
          adjustedPrevPeriod = Math.fma(0.075, period, 0.54);
@@ -1588,7 +1589,8 @@
          tempReal = 0.0;
          for( j = 0; j < 50; j += 1 ) {
             if( j < DCPeriodInt ) {
-               tempReal += (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+               pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               tempReal += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
             }
          }
          if( DCPeriodInt > 0 ) {

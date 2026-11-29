@@ -1436,7 +1436,7 @@ impl BetaStream {
                 x = -shift_x;
             }
             pkIdx0 = ((({ let _v = i; i += 1; _v }) as i32) & sp.xMask) as usize;
-            tmp_real = if (pkIdx0 as usize) != pkSlot1 { sp.x_inReal1[pkIdx0 as usize] } else { pkVal1 };
+            tmp_real = if pkIdx0 != pkSlot1 { sp.x_inReal1[pkIdx0 as usize] } else { pkVal1 };
             if last_price_y != 0.0 {
                 y = (tmp_real - last_price_y) / last_price_y - shift_y;
             } else {

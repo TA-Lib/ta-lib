@@ -552,6 +552,7 @@ public partial class Core
          double cur_outReal = 0.0;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
+         int pkIdx0 = 0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          /* The two windows are NOT co-terminal: the extrema span the
@@ -564,7 +565,8 @@ public partial class Core
          prev = highest;
          sumChange = 0.0;
          for( i = sp.optInTimePeriod; i >= 0; i -= 1 ) {
-            tempReal = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+            pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+            tempReal = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
             if( i < sp.optInTimePeriod ) {
                sumChange += Math.Abs(tempReal - prev);
                highest = MaxGt(tempReal, highest);

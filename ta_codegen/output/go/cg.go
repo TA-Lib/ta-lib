@@ -691,13 +691,13 @@ func (sp *CGStream) Update(inReal float64) (float64, error) {
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
 		for j = lookbackTotal; j >= 0; j -= 1 {
-			var _T15 int32
+			var _T10 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T15 = winPos_j + winCap_j - j - winCap_j
+				_T10 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T15 = winPos_j + winCap_j - j
+				_T10 = winPos_j + winCap_j - j
 			}
-			den += win_j_inReal[_T15]
+			den += win_j_inReal[_T10]
 			num += den
 		}
 		sp.den = den
@@ -711,13 +711,13 @@ func (sp *CGStream) Update(inReal float64) (float64, error) {
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
 		for j = lookbackTotal; j >= 0; j -= 1 {
-			var _T16 int32
+			var _T11 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T16 = winPos_j + winCap_j - j - winCap_j
+				_T11 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T16 = winPos_j + winCap_j - j
+				_T11 = winPos_j + winCap_j - j
 			}
-			x = math.Abs(win_j_inReal[_T16])
+			x = math.Abs(win_j_inReal[_T11])
 			if x >= maxAbs {
 				maxAbs = x
 				maxAt = k
@@ -772,13 +772,13 @@ func (sp *CGStream) Update(inReal float64) (float64, error) {
 		ylim2 = sp.ylim2
 		ylim3 = sp.ylim3
 		for j = lookbackTotal; j >= 0; j -= 1 {
-			var _T17 int32
+			var _T12 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T17 = winPos_j + winCap_j - j - winCap_j
+				_T12 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T17 = winPos_j + winCap_j - j
+				_T12 = winPos_j + winCap_j - j
 			}
-			x = win_j_inReal[_T17]
+			x = win_j_inReal[_T12]
 			den += x
 			num += den
 			y = math.Abs(float64(x * scale2Mid))
@@ -850,13 +850,13 @@ func (sp *CGStream) Update(inReal float64) (float64, error) {
 				winPos_j = sp.winPos_j
 				win_j_inReal = sp.win_j_inReal
 				for j = lookbackTotal; j >= 0; j -= 1 {
-					var _T18 int32
+					var _T13 int32
 					if winPos_j+winCap_j-j >= winCap_j {
-						_T18 = winPos_j + winCap_j - j - winCap_j
+						_T13 = winPos_j + winCap_j - j - winCap_j
 					} else {
-						_T18 = winPos_j + winCap_j - j
+						_T13 = winPos_j + winCap_j - j
 					}
-					y = float64(win_j_inReal[_T18] * scale)
+					y = float64(win_j_inReal[_T13] * scale)
 					t = float64(y * invWidth)
 					a = t + 6755399441055744.0 - 6755399441055744.0
 					t = float64(a * width)
@@ -887,13 +887,13 @@ func (sp *CGStream) Update(inReal float64) (float64, error) {
 				winPos_j = sp.winPos_j
 				win_j_inReal = sp.win_j_inReal
 				for j = lookbackTotal; j >= 0; j -= 1 {
-					var _T19 int32
+					var _T14 int32
 					if winPos_j+winCap_j-j >= winCap_j {
-						_T19 = winPos_j + winCap_j - j - winCap_j
+						_T14 = winPos_j + winCap_j - j - winCap_j
 					} else {
-						_T19 = winPos_j + winCap_j - j
+						_T14 = winPos_j + winCap_j - j
 					}
-					y = float64(win_j_inReal[_T19] * scale)
+					y = float64(win_j_inReal[_T14] * scale)
 					t = float64(y * invWidthSq)
 					a = t + 6755399441055744.0 - 6755399441055744.0
 					t = float64(a * widthSq)
@@ -1054,6 +1054,11 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 	ylim := sp.ylim
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
+	var pkIdx0 int32
+	var pkIdx1 int32
+	var pkIdx2 int32
+	var pkIdx3 int32
+	var pkIdx4 int32
 	pkSlot0 = sp.winPos_j
 	pkVal0 = inReal
 	fits = 0
@@ -1109,19 +1114,14 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 			} else {
 				_T0 = winPos_j + winCap_j - j
 			}
-			var _T2 float64
-			if _T0 != pkSlot0 {
-				var _T1 int32
-				if winPos_j+winCap_j-j >= winCap_j {
-					_T1 = winPos_j + winCap_j - j - winCap_j
-				} else {
-					_T1 = winPos_j + winCap_j - j
-				}
-				_T2 = win_j_inReal[_T1]
+			pkIdx0 = _T0
+			var _T1 float64
+			if pkIdx0 != pkSlot0 {
+				_T1 = win_j_inReal[pkIdx0]
 			} else {
-				_T2 = pkVal0
+				_T1 = pkVal0
 			}
-			den += _T2
+			den += _T1
 			num += den
 		}
 	} else if fits == 0 {
@@ -1133,25 +1133,20 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
 		for j = lookbackTotal; j >= 0; j -= 1 {
-			var _T3 int32
+			var _T2 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T3 = winPos_j + winCap_j - j - winCap_j
+				_T2 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T3 = winPos_j + winCap_j - j
+				_T2 = winPos_j + winCap_j - j
 			}
-			var _T5 float64
-			if _T3 != pkSlot0 {
-				var _T4 int32
-				if winPos_j+winCap_j-j >= winCap_j {
-					_T4 = winPos_j + winCap_j - j - winCap_j
-				} else {
-					_T4 = winPos_j + winCap_j - j
-				}
-				_T5 = win_j_inReal[_T4]
+			pkIdx1 = _T2
+			var _T3 float64
+			if pkIdx1 != pkSlot0 {
+				_T3 = win_j_inReal[pkIdx1]
 			} else {
-				_T5 = pkVal0
+				_T3 = pkVal0
 			}
-			x = math.Abs(_T5)
+			x = math.Abs(_T3)
 			if x >= maxAbs {
 				maxAbs = x
 				maxAt = k
@@ -1196,25 +1191,20 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 		ylim2 = sp.ylim2
 		ylim3 = sp.ylim3
 		for j = lookbackTotal; j >= 0; j -= 1 {
-			var _T6 int32
+			var _T4 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T6 = winPos_j + winCap_j - j - winCap_j
+				_T4 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T6 = winPos_j + winCap_j - j
+				_T4 = winPos_j + winCap_j - j
 			}
-			var _T8 float64
-			if _T6 != pkSlot0 {
-				var _T7 int32
-				if winPos_j+winCap_j-j >= winCap_j {
-					_T7 = winPos_j + winCap_j - j - winCap_j
-				} else {
-					_T7 = winPos_j + winCap_j - j
-				}
-				_T8 = win_j_inReal[_T7]
+			pkIdx2 = _T4
+			var _T5 float64
+			if pkIdx2 != pkSlot0 {
+				_T5 = win_j_inReal[pkIdx2]
 			} else {
-				_T8 = pkVal0
+				_T5 = pkVal0
 			}
-			x = _T8
+			x = _T5
 			den += x
 			num += den
 			y = math.Abs(float64(x * scale2Mid))
@@ -1277,25 +1267,20 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 				winPos_j = sp.winPos_j
 				win_j_inReal = sp.win_j_inReal
 				for j = lookbackTotal; j >= 0; j -= 1 {
-					var _T9 int32
+					var _T6 int32
 					if winPos_j+winCap_j-j >= winCap_j {
-						_T9 = winPos_j + winCap_j - j - winCap_j
+						_T6 = winPos_j + winCap_j - j - winCap_j
 					} else {
-						_T9 = winPos_j + winCap_j - j
+						_T6 = winPos_j + winCap_j - j
 					}
-					var _T11 float64
-					if _T9 != pkSlot0 {
-						var _T10 int32
-						if winPos_j+winCap_j-j >= winCap_j {
-							_T10 = winPos_j + winCap_j - j - winCap_j
-						} else {
-							_T10 = winPos_j + winCap_j - j
-						}
-						_T11 = win_j_inReal[_T10]
+					pkIdx3 = _T6
+					var _T7 float64
+					if pkIdx3 != pkSlot0 {
+						_T7 = win_j_inReal[pkIdx3]
 					} else {
-						_T11 = pkVal0
+						_T7 = pkVal0
 					}
-					y = float64(_T11 * scale)
+					y = float64(_T7 * scale)
 					t = float64(y * invWidth)
 					a = t + 6755399441055744.0 - 6755399441055744.0
 					t = float64(a * width)
@@ -1311,25 +1296,20 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 				winPos_j = sp.winPos_j
 				win_j_inReal = sp.win_j_inReal
 				for j = lookbackTotal; j >= 0; j -= 1 {
-					var _T12 int32
+					var _T8 int32
 					if winPos_j+winCap_j-j >= winCap_j {
-						_T12 = winPos_j + winCap_j - j - winCap_j
+						_T8 = winPos_j + winCap_j - j - winCap_j
 					} else {
-						_T12 = winPos_j + winCap_j - j
+						_T8 = winPos_j + winCap_j - j
 					}
-					var _T14 float64
-					if _T12 != pkSlot0 {
-						var _T13 int32
-						if winPos_j+winCap_j-j >= winCap_j {
-							_T13 = winPos_j + winCap_j - j - winCap_j
-						} else {
-							_T13 = winPos_j + winCap_j - j
-						}
-						_T14 = win_j_inReal[_T13]
+					pkIdx4 = _T8
+					var _T9 float64
+					if pkIdx4 != pkSlot0 {
+						_T9 = win_j_inReal[pkIdx4]
 					} else {
-						_T14 = pkVal0
+						_T9 = pkVal0
 					}
-					y = float64(_T14 * scale)
+					y = float64(_T9 * scale)
 					t = float64(y * invWidthSq)
 					a = t + 6755399441055744.0 - 6755399441055744.0
 					t = float64(a * widthSq)

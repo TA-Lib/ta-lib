@@ -724,6 +724,7 @@ TA_LIB_API TA_RetCode TA_ALMA_Peek( const TA_ALMA_Stream *stream, double inReal,
    double *win_j_inReal;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
+   int pkIdx0 = 0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
@@ -740,7 +741,8 @@ TA_LIB_API TA_RetCode TA_ALMA_Peek( const TA_ALMA_Stream *stream, double inReal,
    w = 0;
    for( j = sp->lookbackTotal; j >= 0; j -= 1 )
    {
-      sum += cb_weights[w] * ((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0);
+      pkIdx0 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
+      sum += cb_weights[w] * ((pkIdx0 != pkSlot0) ? win_j_inReal[pkIdx0] : pkVal0);
       w += 1;
    }
    *outReal= sum;

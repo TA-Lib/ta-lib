@@ -10830,9 +10830,13 @@ impl PeekRewrite<'_> {
                 if armed.is_empty() {
                     return Expr::ArrayAccess(name.clone(), Box::new(idx));
                 }
-                let idx = if has_side_effect(&idx) {
-                    // The select names the index twice, so a load that moves a
-                    // counter has to move it once, before the comparison.
+                // The select names the index twice, so a load that moves a
+                // counter has to move it once, before the comparison; a wrapped
+                // ring index is hoisted too where the hoist runs exactly when
+                // the load would.
+                let wrapped = matches!(idx, Expr::Ternary(..));
+                let hoisted = has_side_effect(&idx) || (wrapped && self.cond_depth == 0);
+                let idx = if hoisted {
                     assert_eq!(
                         self.cond_depth, 0,
                         "peek: a load of `{name}` moves a counter from inside a \
@@ -10856,7 +10860,7 @@ impl PeekRewrite<'_> {
                     let sh = &self.out.shadows[k];
                     out = Expr::Ternary(
                         Box::new(Expr::BinOp(
-                            Box::new(self.as_slot(idx.clone())),
+                            Box::new(if hoisted { idx.clone() } else { self.as_slot(idx.clone()) }),
                             BinOp::NotEq,
                             Box::new(Expr::Var(sh.slot_var.clone())),
                         )),

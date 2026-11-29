@@ -1219,6 +1219,11 @@
          double ylim = sp.ylim;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
+         int pkIdx0 = 0;
+         int pkIdx1 = 0;
+         int pkIdx2 = 0;
+         int pkIdx3 = 0;
+         int pkIdx4 = 0;
          pkSlot0 = sp.winPos_j;
          pkVal0 = inReal;
          /* Between bars the sums hold the window less its oldest value. */
@@ -1269,7 +1274,8 @@
             num = 0.0;
             den = 0.0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               den += (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+               pkIdx0 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               den += (pkIdx0 != pkSlot0) ? sp.win_j_inReal[pkIdx0] : pkVal0;
                num += den;
             }
          } else if( fits == 0 ) {
@@ -1280,7 +1286,8 @@
             maxAt = 0;
             k = 0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               x = Math.abs((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0);
+               pkIdx1 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               x = Math.abs((pkIdx1 != pkSlot0) ? sp.win_j_inReal[pkIdx1] : pkVal0);
                if( x >= maxAbs ) {
                   maxAbs = x;
                   maxAt = k;
@@ -1336,7 +1343,8 @@
             den = 0.0;
             k = 0;
             for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-               x = (((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0;
+               pkIdx2 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+               x = (pkIdx2 != pkSlot0) ? sp.win_j_inReal[pkIdx2] : pkVal0;
                den += x;
                num += den;
                y = Math.abs(x * scale2Mid);
@@ -1395,7 +1403,8 @@
                numC = 0.0;
                if( limbs == 2 ) {
                   for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-                     y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+                     pkIdx3 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+                     y = ((pkIdx3 != pkSlot0) ? sp.win_j_inReal[pkIdx3] : pkVal0) * scale;
                      t = y * invWidth;
                      a = t + 6.755399441055744e15 - 6.755399441055744e15;
                      t = a * width;
@@ -1407,7 +1416,8 @@
                   }
                } else {
                   for( j = sp.lookbackTotal; j >= 0; j -= 1 ) {
-                     y = ((((sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j) != pkSlot0) ? sp.win_j_inReal[(sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j] : pkVal0) * scale;
+                     pkIdx4 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
+                     y = ((pkIdx4 != pkSlot0) ? sp.win_j_inReal[pkIdx4] : pkVal0) * scale;
                      t = y * invWidthSq;
                      a = t + 6.755399441055744e15 - 6.755399441055744e15;
                      t = a * widthSq;

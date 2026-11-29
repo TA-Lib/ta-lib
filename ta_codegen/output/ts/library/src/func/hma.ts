@@ -861,6 +861,7 @@ export class HmaStream {
       let trailingFull = sp.trailingFull;
       let pkSlot0 = -1;
       let pkVal0 = 0;
+      let pkIdx0 = 0;
       pkSlot0 = sp.winPos_jFull;
       pkVal0 = inReal;
       tempReal = inReal;
@@ -874,7 +875,8 @@ export class HmaStream {
         periodSumFull = 0.0;
         rw = 1.0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) !== pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
           periodSubFull += tempReal2;
           periodSumFull += tempReal2 * rw;
           rw += 1;
@@ -908,6 +910,8 @@ export class HmaStream {
       let pkVal0 = 0;
       let pkSlot1 = -1;
       let pkVal1 = 0;
+      let pkIdx0 = 0;
+      let pkIdx1 = 0;
       pkSlot0 = sp.winPos_jFull;
       pkVal0 = inReal;
       pkSlot1 = sp.winPos_jHalf;
@@ -924,7 +928,8 @@ export class HmaStream {
         periodSumFull = 0.0;
         rw = 1.0;
         for (jFull = sp.lookbackFull; jFull >= 0; jFull -= 1) {
-          tempReal2 = (((sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull) !== pkSlot0) ? sp.win_jFull_inReal[(sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull] : pkVal0;
+          pkIdx0 = (sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull) ? sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull : sp.winPos_jFull + sp.winCap_jFull - jFull;
+          tempReal2 = (pkIdx0 !== pkSlot0) ? sp.win_jFull_inReal[pkIdx0] : pkVal0;
           periodSubFull += tempReal2;
           periodSumFull += tempReal2 * rw;
           rw += 1;
@@ -943,7 +948,8 @@ export class HmaStream {
         periodSumHalf = 0.0;
         rw = 1.0;
         for (jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1) {
-          tempReal2 = (((sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf) !== pkSlot1) ? sp.win_jHalf_inReal[(sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf] : pkVal1;
+          pkIdx1 = (sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf) ? sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf : sp.winPos_jHalf + sp.winCap_jHalf - jHalf;
+          tempReal2 = (pkIdx1 !== pkSlot1) ? sp.win_jHalf_inReal[pkIdx1] : pkVal1;
           subHalf += tempReal2;
           periodSumHalf += tempReal2 * rw;
           rw += 1;

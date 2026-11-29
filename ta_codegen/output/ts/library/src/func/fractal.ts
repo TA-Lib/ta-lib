@@ -593,6 +593,8 @@ export class FractalStream {
     let pkVal0 = 0;
     let pkSlot1 = -1;
     let pkVal1 = 0;
+    let pkIdx0 = 0;
+    let pkIdx1 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inHigh;
     pkSlot1 = sp.winPos_i;
@@ -602,8 +604,10 @@ export class FractalStream {
     otherHigh = 0.0;
     otherLow = 0.0;
     for (i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1) {
-      tempHigh = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-      tempLow = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+      pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      tempHigh = (pkIdx0 !== pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+      pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      tempLow = (pkIdx1 !== pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
       if (i === sp.optInRightBars) {
         pivotHigh = tempHigh;
         pivotLow = tempLow;

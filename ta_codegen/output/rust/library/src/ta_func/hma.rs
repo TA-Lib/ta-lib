@@ -1771,6 +1771,7 @@ impl HmaStream {
                 let mut periodSumFull = sp.periodSumFull;
                 let mut pkSlot0: usize = usize::MAX;
                 let mut pkVal0: f64 = 0.0_f64;
+                let mut pkIdx0: usize = 0;
                 pkSlot0 = sp.winPos_jFull as usize;
                 pkVal0 = inReal;
                 tempReal = inReal;
@@ -1782,7 +1783,8 @@ impl HmaStream {
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                     jFull = sp.lookbackFull;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize] } else { pkVal0 };
+                        pkIdx0 = (if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize;
+                        tempReal2 = if pkIdx0 != pkSlot0 { sp.win_jFull_inReal[pkIdx0 as usize] } else { pkVal0 };
                         periodSumFull += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
@@ -1813,6 +1815,8 @@ impl HmaStream {
                 let mut pkVal0: f64 = 0.0_f64;
                 let mut pkSlot1: usize = usize::MAX;
                 let mut pkVal1: f64 = 0.0_f64;
+                let mut pkIdx0: usize = 0;
+                let mut pkIdx1: usize = 0;
                 pkSlot0 = sp.winPos_jFull as usize;
                 pkVal0 = inReal;
                 pkSlot1 = sp.winPos_jHalf as usize;
@@ -1827,7 +1831,8 @@ impl HmaStream {
                     // for( jFull = sp.lookbackFull; jFull >= 0; jFull -= 1 )
                     jFull = sp.lookbackFull;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize) != pkSlot0 { sp.win_jFull_inReal[(if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize] } else { pkVal0 };
+                        pkIdx0 = (if sp.winPos_jFull + sp.winCap_jFull - jFull >= sp.winCap_jFull { sp.winPos_jFull + sp.winCap_jFull - jFull - sp.winCap_jFull } else { sp.winPos_jFull + sp.winCap_jFull - jFull }) as usize;
+                        tempReal2 = if pkIdx0 != pkSlot0 { sp.win_jFull_inReal[pkIdx0 as usize] } else { pkVal0 };
                         periodSumFull += tempReal2 * rw;
                         rw += 1 as f64;
                         if jFull == 0 { break; }
@@ -1844,7 +1849,8 @@ impl HmaStream {
                     // for( jHalf = sp.lookbackHalf; jHalf >= 0; jHalf -= 1 )
                     jHalf = sp.lookbackHalf;
                     loop {
-                        tempReal2 = if ((if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize) != pkSlot1 { sp.win_jHalf_inReal[(if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize] } else { pkVal1 };
+                        pkIdx1 = (if sp.winPos_jHalf + sp.winCap_jHalf - jHalf >= sp.winCap_jHalf { sp.winPos_jHalf + sp.winCap_jHalf - jHalf - sp.winCap_jHalf } else { sp.winPos_jHalf + sp.winCap_jHalf - jHalf }) as usize;
+                        tempReal2 = if pkIdx1 != pkSlot1 { sp.win_jHalf_inReal[pkIdx1 as usize] } else { pkVal1 };
                         periodSumHalf += tempReal2 * rw;
                         rw += 1 as f64;
                         if jHalf == 0 { break; }

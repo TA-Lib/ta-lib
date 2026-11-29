@@ -635,6 +635,7 @@ impl VhfStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
+            let mut pkIdx0: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inReal;
             // The two windows are NOT co-terminal: the extrema span the
@@ -648,7 +649,8 @@ impl VhfStream {
             // for( i = sp.optInTimePeriod; i >= 0; i -= 1 )
             i = sp.optInTimePeriod as usize;
             loop {
-                tempReal = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
+                tempReal = if pkIdx0 != pkSlot0 { sp.win_i_inReal[pkIdx0 as usize] } else { pkVal0 };
                 if i < (sp.optInTimePeriod as usize) {
                     sumChange += (tempReal - prev).abs();
                     highest = c_max(tempReal, highest);

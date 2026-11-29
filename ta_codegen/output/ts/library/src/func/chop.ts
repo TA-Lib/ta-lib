@@ -523,6 +523,9 @@ export class ChopStream {
     let pkVal1 = 0;
     let pkSlot2 = -1;
     let pkVal2 = 0;
+    let pkIdx0 = 0;
+    let pkIdx1 = 0;
+    let pkIdx2 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inHigh;
     pkSlot1 = sp.winPos_i;
@@ -539,8 +542,10 @@ export class ChopStream {
     prevClose = 0.0;
     for (i = sp.optInTimePeriod; i >= 0; i -= 1) {
       if (i < sp.optInTimePeriod) {
-        tempHT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inHigh[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
-        tempLT = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot1) ? sp.win_i_inLow[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal1;
+        pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+        tempHT = (pkIdx0 !== pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
+        pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+        tempLT = (pkIdx1 !== pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
         trueHigh = tempHT;
         if (prevClose > trueHigh) {
           trueHigh = prevClose;
@@ -557,7 +562,8 @@ export class ChopStream {
           lowest = tempLT;
         }
       }
-      prevClose = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot2) ? sp.win_i_inClose[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal2;
+      pkIdx2 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      prevClose = (pkIdx2 !== pkSlot2) ? sp.win_i_inClose[pkIdx2] : pkVal2;
     }
     /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
      * a NaN box, or a NaN sum over a non-empty box, must reach the log

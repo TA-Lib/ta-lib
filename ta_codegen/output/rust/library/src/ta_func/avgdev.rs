@@ -577,13 +577,16 @@ impl AvgdevStream {
             let mut i: usize = 0_usize;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
+            let mut pkIdx0: usize = 0;
+            let mut pkIdx1: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inReal;
             todaySum = 0.0;
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todaySum += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
+                todaySum += if pkIdx0 != pkSlot0 { sp.win_i_inReal[pkIdx0 as usize] } else { pkVal0 };
                 i += 1;
             }
             todayMean = todaySum / (sp.optInTimePeriod as f64);
@@ -591,7 +594,8 @@ impl AvgdevStream {
             // for( i = 0; i < ((sp.optInTimePeriod) as usize); i += 1 )
             i = 0;
             while i < (sp.optInTimePeriod as usize) {
-                todayDev += ((if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 }) - todayMean).abs();
+                pkIdx1 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
+                todayDev += ((if pkIdx1 != pkSlot0 { sp.win_i_inReal[pkIdx1 as usize] } else { pkVal0 }) - todayMean).abs();
                 i += 1;
             }
             *outReal = todayDev / (sp.optInTimePeriod as f64);

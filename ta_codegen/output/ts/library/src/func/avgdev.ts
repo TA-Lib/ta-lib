@@ -433,16 +433,20 @@ export class AvgdevStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
+    let pkIdx1 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inReal;
     todaySum = 0.0;
     for (i = 0; i < sp.optInTimePeriod; i += 1) {
-      todaySum += (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+      pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      todaySum += (pkIdx0 !== pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
     }
     todayMean = todaySum / sp.optInTimePeriod;
     todayDev = 0.0;
     for (i = 0; i < sp.optInTimePeriod; i += 1) {
-      todayDev += Math.abs(((((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0) - todayMean);
+      pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      todayDev += Math.abs(((pkIdx1 !== pkSlot0) ? sp.win_i_inReal[pkIdx1] : pkVal0) - todayMean);
     }
     cur_outReal = todayDev / sp.optInTimePeriod;
     return cur_outReal;

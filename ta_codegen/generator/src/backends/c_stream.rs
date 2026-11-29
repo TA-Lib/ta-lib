@@ -4648,8 +4648,16 @@ fn counts_as_adds(stmts: &[Statement]) -> Vec<Statement> {
                 compound: true,
             })
         };
+        // A peek hoist groups its index assignment with the statement in a block.
         let in_body = |body: Vec<Statement>| -> Vec<Statement> {
-            body.into_iter().map(|s| counted(&s).unwrap_or(s)).collect()
+            body.into_iter()
+                .map(|s| match s {
+                    Statement::Block { body } => {
+                        Statement::Block { body: body.into_iter().map(|s| counted(&s).unwrap_or(s)).collect() }
+                    }
+                    s => counted(&s).unwrap_or(s),
+                })
+                .collect()
         };
         streaming::rewrite_stmts(stmts, &|e| e, &|s| {
             Some(match s {

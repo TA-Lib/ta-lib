@@ -1804,6 +1804,7 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       double *win_jFull_inReal;
       int pkSlot0 = -1;
       double pkVal0 = 0.0;
+      int pkIdx0 = 0;
 
       barsSinceReseedFull = sp->barsSinceReseedFull;
       periodSubFull = sp->periodSubFull;
@@ -1826,7 +1827,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
-            tempReal2 = (((sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull) != pkSlot0) ? win_jFull_inReal[(sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull] : pkVal0;
+            pkIdx0 = (sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull;
+            tempReal2 = (pkIdx0 != pkSlot0) ? win_jFull_inReal[pkIdx0] : pkVal0;
             periodSubFull += tempReal2;
             periodSumFull += tempReal2 * rw;
             rw += 1;
@@ -1867,6 +1869,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
       double pkVal0 = 0.0;
       int pkSlot1 = -1;
       double pkVal1 = 0.0;
+      int pkIdx0 = 0;
+      int pkIdx1 = 0;
 
       barsSinceReseedFull = sp->barsSinceReseedFull;
       barsSinceReseedHalf = sp->barsSinceReseedHalf;
@@ -1900,7 +1904,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
          rw = 1.0;
          for( jFull = sp->lookbackFull; jFull >= 0; jFull -= 1 )
          {
-            tempReal2 = (((sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull) != pkSlot0) ? win_jFull_inReal[(sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull] : pkVal0;
+            pkIdx0 = (sp->winPos_jFull + sp->winCap_jFull - jFull >= sp->winCap_jFull) ? sp->winPos_jFull + sp->winCap_jFull - jFull - sp->winCap_jFull : sp->winPos_jFull + sp->winCap_jFull - jFull;
+            tempReal2 = (pkIdx0 != pkSlot0) ? win_jFull_inReal[pkIdx0] : pkVal0;
             periodSubFull += tempReal2;
             periodSumFull += tempReal2 * rw;
             rw += 1;
@@ -1921,7 +1926,8 @@ TA_LIB_API TA_RetCode TA_HMA_Peek( const TA_HMA_Stream *stream, double inReal, d
          rw = 1.0;
          for( jHalf = sp->lookbackHalf; jHalf >= 0; jHalf -= 1 )
          {
-            tempReal2 = (((sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf) != pkSlot1) ? win_jHalf_inReal[(sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf] : pkVal1;
+            pkIdx1 = (sp->winPos_jHalf + sp->winCap_jHalf - jHalf >= sp->winCap_jHalf) ? sp->winPos_jHalf + sp->winCap_jHalf - jHalf - sp->winCap_jHalf : sp->winPos_jHalf + sp->winCap_jHalf - jHalf;
+            tempReal2 = (pkIdx1 != pkSlot1) ? win_jHalf_inReal[pkIdx1] : pkVal1;
             subHalf += tempReal2;
             periodSumHalf += tempReal2 * rw;
             rw += 1;

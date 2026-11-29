@@ -579,6 +579,7 @@ impl PercentrankStream {
             let mut current: f64 = 0.0_f64;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
+            let mut pkIdx0: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inReal;
             current = inReal;
@@ -586,7 +587,8 @@ impl PercentrankStream {
             // for( i = sp.optInTimePeriod; i >= 1; i -= 1 )
             i = sp.optInTimePeriod as usize;
             loop {
-                if (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 }) < current {
+                pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
+                if (if pkIdx0 != pkSlot0 { sp.win_i_inReal[pkIdx0 as usize] } else { pkVal0 }) < current {
                     count += 1;
                 }
                 if i == 1 { break; }

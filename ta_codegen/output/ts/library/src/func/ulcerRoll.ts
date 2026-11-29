@@ -518,6 +518,7 @@ export class UlcerRollStream {
     let highestAge = sp.highestAge;
     let pkSlot0 = -1;
     let pkVal0 = 0;
+    let pkIdx0 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inReal;
     value = inReal;
@@ -525,7 +526,8 @@ export class UlcerRollStream {
       highest = value;
       highestAge = 0;
       for (i = 0; i < sp.optInTimePeriod; i += 1) {
-        tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) !== pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+        pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+        tmp = (pkIdx0 !== pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
         if (tmp > highest) {
           highest = tmp;
           highestAge = i;

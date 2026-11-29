@@ -270,30 +270,30 @@ func (sp *IMIStream) Update(inOpen, inClose float64) (float64, error) {
 	win_i_inClose = sp.win_i_inClose
 	win_i_inOpen = sp.win_i_inOpen
 	for i = optInTimePeriod - 1; i >= 0; i -= 1 {
-		var _T7 int32
+		var _T5 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T7 = winPos_i + winCap_i - i - winCap_i
+			_T5 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T7 = winPos_i + winCap_i - i
+			_T5 = winPos_i + winCap_i - i
 		}
-		var _T8 int32
+		var _T6 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T8 = winPos_i + winCap_i - i - winCap_i
+			_T6 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T8 = winPos_i + winCap_i - i
+			_T6 = winPos_i + winCap_i - i
 		}
-		diff = win_i_inClose[_T7] - win_i_inOpen[_T8]
+		diff = win_i_inClose[_T5] - win_i_inOpen[_T6]
 		up = float64((diff + math.Abs(diff)) * 0.5)
 		upsum += up
 		downsum += up - diff
 	}
-	var _T9 float64
+	var _T7 float64
 	if upsum+downsum == 0.0 {
-		_T9 = 50.0
+		_T7 = 50.0
 	} else {
-		_T9 = float64(100.0 * (upsum / (upsum + downsum)))
+		_T7 = float64(100.0 * (upsum / (upsum + downsum)))
 	}
-	sp.cur_outReal = _T9
+	sp.cur_outReal = _T7
 	sp.winPos_i = sp.winPos_i + 1
 	if sp.winPos_i >= sp.winCap_i {
 		sp.winPos_i = 0
@@ -322,6 +322,8 @@ func (sp *IMIStream) Peek(inOpen, inClose float64) (float64, error) {
 	var pkVal0 float64
 	pkSlot1 := int32(-1)
 	var pkVal1 float64
+	var pkIdx0 int32
+	var pkIdx1 int32
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inOpen
 	pkSlot1 = sp.winPos_i
@@ -340,48 +342,38 @@ func (sp *IMIStream) Peek(inOpen, inClose float64) (float64, error) {
 		} else {
 			_T0 = winPos_i + winCap_i - i
 		}
+		pkIdx0 = _T0
+		var _T1 int32
+		if winPos_i+winCap_i-i >= winCap_i {
+			_T1 = winPos_i + winCap_i - i - winCap_i
+		} else {
+			_T1 = winPos_i + winCap_i - i
+		}
+		pkIdx1 = _T1
 		var _T2 float64
-		if _T0 != pkSlot1 {
-			var _T1 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T1 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T1 = winPos_i + winCap_i - i
-			}
-			_T2 = win_i_inClose[_T1]
+		if pkIdx0 != pkSlot1 {
+			_T2 = win_i_inClose[pkIdx0]
 		} else {
 			_T2 = pkVal1
 		}
-		var _T3 int32
-		if winPos_i+winCap_i-i >= winCap_i {
-			_T3 = winPos_i + winCap_i - i - winCap_i
+		var _T3 float64
+		if pkIdx1 != pkSlot0 {
+			_T3 = win_i_inOpen[pkIdx1]
 		} else {
-			_T3 = winPos_i + winCap_i - i
+			_T3 = pkVal0
 		}
-		var _T5 float64
-		if _T3 != pkSlot0 {
-			var _T4 int32
-			if winPos_i+winCap_i-i >= winCap_i {
-				_T4 = winPos_i + winCap_i - i - winCap_i
-			} else {
-				_T4 = winPos_i + winCap_i - i
-			}
-			_T5 = win_i_inOpen[_T4]
-		} else {
-			_T5 = pkVal0
-		}
-		diff = _T2 - _T5
+		diff = _T2 - _T3
 		up = float64((diff + math.Abs(diff)) * 0.5)
 		upsum += up
 		downsum += up - diff
 	}
-	var _T6 float64
+	var _T4 float64
 	if upsum+downsum == 0.0 {
-		_T6 = 50.0
+		_T4 = 50.0
 	} else {
-		_T6 = float64(100.0 * (upsum / (upsum + downsum)))
+		_T4 = float64(100.0 * (upsum / (upsum + downsum)))
 	}
-	cur_outReal = _T6
+	cur_outReal = _T4
 	return cur_outReal, nil
 }
 
@@ -445,13 +437,13 @@ func (c *Core) imiOpenImpl(sp *IMIStream, inOpen, inClose []float64, startIdx, o
 			upsum += up
 			downsum += up - diff
 		}
-		var _T10 float64
+		var _T8 float64
 		if upsum+downsum == 0.0 {
-			_T10 = 50.0
+			_T8 = 50.0
 		} else {
-			_T10 = float64(100.0 * (upsum / (upsum + downsum)))
+			_T8 = float64(100.0 * (upsum / (upsum + downsum)))
 		}
-		outReal[outIdx*outStride] = _T10
+		outReal[outIdx*outStride] = _T8
 		startIdx += 1
 		outIdx += 1
 	}

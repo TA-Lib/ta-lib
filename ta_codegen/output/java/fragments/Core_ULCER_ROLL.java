@@ -530,6 +530,7 @@
          int highestAge = sp.highestAge;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
+         int pkIdx0 = 0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          value = inReal;
@@ -537,7 +538,8 @@
             highest = value;
             highestAge = 0;
             for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
-               tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+               pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+               tmp = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
                if( tmp > highest ) {
                   highest = tmp;
                   highestAge = i;
