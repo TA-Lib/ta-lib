@@ -69,12 +69,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::mavp`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -558,7 +552,6 @@ pub struct MavpStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MavpStreamState {
     optInMinPeriod: i32,
     optInMaxPeriod: i32,
@@ -571,11 +564,6 @@ struct MavpStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn mavp_step_impl(sp: &mut MavpStreamState, inReal: f64, inPeriods: f64, outReal: &mut f64) {
         let mut cp: i32 = inPeriods as i32;
@@ -915,11 +903,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MavpStream {
     /// Commit one closed bar.
     ///

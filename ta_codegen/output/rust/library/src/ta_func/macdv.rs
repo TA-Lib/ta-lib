@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::macdv`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -742,7 +736,6 @@ pub struct MacdvStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MacdvStreamState {
     optInSignalPeriod: i32,
     prevFast: f64,
@@ -764,11 +757,6 @@ struct MacdvStreamState {
     cur_outMACDVHist: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn macdv_step_impl(sp: &mut MacdvStreamState, inHigh: f64, inLow: f64, inClose: f64, outMACDV: &mut f64, outMACDVSignal: &mut f64, outMACDVHist: &mut f64) {
@@ -1341,11 +1329,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MacdvStream {
     /// Commit one closed bar.
     ///

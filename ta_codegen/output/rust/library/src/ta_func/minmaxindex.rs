@@ -61,12 +61,6 @@ use super::*;
 
 /* Using minmaxindex_ALT1 for TA_ALT={BATCH,RUST} */
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::minmaxindex`]: the number of leading input values consumed
     /// before the first output value can be produced.
@@ -362,7 +356,6 @@ pub struct MinmaxindexStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MinmaxindexStreamState {
     highest: f64,
     lowest: f64,
@@ -377,11 +370,6 @@ struct MinmaxindexStreamState {
     cur_outMaxIdx: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn minmaxindex_step_impl(sp: &mut MinmaxindexStreamState, inReal: f64, outMinIdx: &mut i32, outMaxIdx: &mut i32) {
         let mut tmpHigh: f64 = 0.0_f64;
@@ -669,11 +657,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MinmaxindexStream {
     /// Commit one closed bar.
     ///

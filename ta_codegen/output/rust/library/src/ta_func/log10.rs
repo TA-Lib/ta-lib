@@ -56,12 +56,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::log10`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -242,16 +236,10 @@ pub struct Log10Stream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct Log10StreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn log10_step_impl(sp: &mut Log10StreamState, inReal: f64, outReal: &mut f64) {
         *outReal = inReal.log10();
@@ -393,11 +381,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Log10Stream {
     /// Commit one closed bar.
     ///

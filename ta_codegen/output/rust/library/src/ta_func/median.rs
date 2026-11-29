@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::median`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -463,7 +457,6 @@ pub struct MedianStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MedianStreamState {
     scalars: MedianStreamScalars,
     cb_ring: Vec<f64>,
@@ -471,7 +464,6 @@ struct MedianStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MedianStreamScalars {
     lookbackTotal: usize,
     lowerIdx: usize,
@@ -481,11 +473,6 @@ struct MedianStreamScalars {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn median_step_impl(sp: &mut MedianStreamScalars, cb_ring: &mut [f64], cb_sorted: &mut [f64], inReal: f64, outReal: &mut f64) {
         let mut newValue: f64 = 0.0_f64;
@@ -913,11 +900,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MedianStream {
     /// Commit one closed bar.
     ///

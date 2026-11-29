@@ -60,12 +60,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kstext`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -674,7 +668,6 @@ pub struct KstextStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KstextStreamState {
     sub0: RocStream,
     sub1: MaStream,
@@ -689,11 +682,6 @@ struct KstextStreamState {
     cur_outKSTSignal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn kstext_step_impl(sp: &mut KstextStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) -> Result<(), RetCode> {
         let mut cur_kstBuffer: f64 = 0.0_f64;
@@ -1140,11 +1128,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KstextStream {
     /// Commit one closed bar.
     ///

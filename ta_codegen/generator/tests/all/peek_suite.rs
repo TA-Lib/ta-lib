@@ -1507,9 +1507,7 @@ fn body_reads(body: &str, name: &str) -> bool {
 /// the NEXT bar — and the purge is what takes the stores with them, which is
 /// what lets `temps_used` drop the declaration. Nothing else would say if that
 /// stopped: the shape is a `-Wall` warning in C and no CI job compiles with
-/// `-Werror`, while the other three backends' compilers cannot see it at all
-/// (the Rust crate allows the lint wholesale, CS0219 does not fire on a
-/// non-constant, javac has no such diagnostic).
+/// `-Werror`, while the other backends' compilers see only their own rendering.
 #[test]
 fn no_peek_frame_declares_a_local_nothing_reads() {
     let (mut swept, mut locals, mut seeded) = (0usize, 0usize, 0usize);

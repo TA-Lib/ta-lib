@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ha`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -424,7 +418,6 @@ pub struct HaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct HaStreamState {
     haOpen: f64,
     haClose: f64,
@@ -434,11 +427,6 @@ struct HaStreamState {
     cur_outHAClose: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ha_step_impl(sp: &mut HaStreamState, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outHAOpen: &mut f64, outHAHigh: &mut f64, outHALow: &mut f64, outHAClose: &mut f64) {
         let mut haHigh: f64 = 0.0_f64;
@@ -737,11 +725,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl HaStream {
     /// Commit one closed bar.
     ///

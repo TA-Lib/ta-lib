@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::wavetrend`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -664,7 +658,6 @@ pub struct WavetrendStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct WavetrendStreamState {
     optInSignalPeriod: i32,
     k1: f64,
@@ -684,11 +677,6 @@ struct WavetrendStreamState {
     cur_outWT2: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn wavetrend_step_impl(sp: &mut WavetrendStreamState, inHigh: f64, inLow: f64, inClose: f64, outWT1: &mut f64, outWT2: &mut f64) {
@@ -1196,11 +1184,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl WavetrendStream {
     /// Commit one closed bar.
     ///

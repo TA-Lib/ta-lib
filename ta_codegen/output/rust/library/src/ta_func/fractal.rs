@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::fractal`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -398,7 +392,6 @@ pub struct FractalStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct FractalStreamState {
     optInLeftBars: i32,
     optInRightBars: i32,
@@ -410,11 +403,6 @@ struct FractalStreamState {
     cur_outSwingLow: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn fractal_step_impl(sp: &mut FractalStreamState, inHigh: f64, inLow: f64, outSwingHigh: &mut i32, outSwingLow: &mut i32) {
         let mut i: usize = 0_usize;
@@ -691,11 +679,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl FractalStream {
     /// Commit one closed bar.
     ///

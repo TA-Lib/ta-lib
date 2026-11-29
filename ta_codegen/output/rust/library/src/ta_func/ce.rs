@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ce`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -598,7 +592,6 @@ pub struct CeStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CeStreamState {
     scalars: CeStreamScalars,
     cb_hhBuf: Vec<f64>,
@@ -606,7 +599,6 @@ struct CeStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CeStreamScalars {
     optInMultiplier: f64,
     lastP: usize,
@@ -622,11 +614,6 @@ struct CeStreamScalars {
     cur_outRealShort: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ce_step_impl(sp: &mut CeStreamScalars, cb_hhBuf: &mut [f64], cb_llBuf: &mut [f64], inHigh: f64, inLow: f64, inClose: f64, outRealLong: &mut f64, outRealShort: &mut f64) {
         let mut ip: usize = 0_usize;
@@ -1097,11 +1084,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CeStream {
     /// Commit one closed bar.
     ///

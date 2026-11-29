@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::mcgd`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -323,18 +317,12 @@ pub struct McgdStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct McgdStreamState {
     prevMD: f64,
     period: f64,
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn mcgd_step_impl(sp: &mut McgdStreamState, inReal: f64, outReal: &mut f64) {
         let mut tempMD: f64 = 0.0_f64;
@@ -537,11 +525,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl McgdStream {
     /// Commit one closed bar.
     ///

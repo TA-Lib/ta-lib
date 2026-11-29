@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::eri`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -453,7 +447,6 @@ pub struct EriStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct EriStreamState {
     optInTimePeriod: i32,
     prevMA: f64,
@@ -463,11 +456,6 @@ struct EriStreamState {
     cur_outBearPower: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn eri_step_impl(sp: &mut EriStreamState, inHigh: f64, inLow: f64, inClose: f64, outBullPower: &mut f64, outBearPower: &mut f64) {
         if sp.optInTimePeriod == 1 {
@@ -822,11 +810,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl EriStream {
     /// Commit one closed bar.
     ///

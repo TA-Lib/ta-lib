@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdlmathold`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -1262,7 +1256,6 @@ pub struct CdlmatholdStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CdlmatholdStreamState {
     optInPenetration: f64,
     BodyPeriodTotal: [f64; 5 as usize],
@@ -1297,11 +1290,6 @@ struct CdlmatholdStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdlmathold_step_impl(sp: &mut CdlmatholdStreamState, cs_body_long: &CandleSetting, cs_body_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         let mut BodyPeriodTotalRange1: f64 = 0.0_f64;
@@ -3706,11 +3694,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CdlmatholdStream {
     /// Commit one closed bar.
     ///

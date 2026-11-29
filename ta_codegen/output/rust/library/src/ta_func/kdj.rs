@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kdj`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -435,7 +429,6 @@ pub struct KdjStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KdjStreamState {
     sub0: StochStream,
     cur_outK: f64,
@@ -443,11 +436,6 @@ struct KdjStreamState {
     cur_outJ: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn kdj_step_impl(sp: &mut KdjStreamState, inHigh: f64, inLow: f64, inClose: f64, outK: &mut f64, outD: &mut f64, outJ: &mut f64) -> Result<(), RetCode> {
         let mut cur_outK: f64 = 0.0_f64;
@@ -709,11 +697,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KdjStream {
     /// Commit one closed bar.
     ///

@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::kst`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -936,7 +930,6 @@ pub struct KstStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct KstStreamState {
     optInSMA1Period: i32,
     optInSMA2Period: i32,
@@ -979,11 +972,6 @@ struct KstStreamState {
     cur_outKSTSignal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn kst_step_impl(sp: &mut KstStreamState, inReal: f64, outKST: &mut f64, outKSTSignal: &mut f64) {
         let mut prior: f64 = 0.0_f64;
@@ -1603,11 +1591,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl KstStream {
     /// Commit one closed bar.
     ///

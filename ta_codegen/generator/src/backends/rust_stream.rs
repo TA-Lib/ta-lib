@@ -758,9 +758,6 @@ fn dispatch_trio(method: &str, verb: &str) -> String {
     t
 }
 
-/// The lint preamble shared by every tier's generated `impl Core` block.
-const IMPL_ALLOW: &str = "#[allow(unused_variables)]\n#[allow(dead_code)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\n";
-
 #[allow(clippy::too_many_arguments)]
 fn emit_loop(
     o: &mut String,
@@ -780,7 +777,7 @@ fn emit_loop(
     emit_state_struct_from(o, func, &fields, &split);
 
     let taped = registry.in_tape_set(&func.name.to_lowercase());
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
     emit_step(o, func, model, &typing, &split, enums, registry, helpers, counter);
     if taped {
         emit_step_tape_impl(o, func, &[model], None, &typing, &split, enums, registry, helpers, counter);
@@ -1211,7 +1208,7 @@ fn emit_state_struct_decl(
         }
         let _ = writeln!(o, "    {name}: {rty},");
     };
-    let head = "#[derive(Debug, Clone)]\n#[allow(non_snake_case, dead_code)]\nstruct";
+    let head = "#[derive(Debug, Clone)]\nstruct";
     let _ = writeln!(o, "{head} {state} {{");
     if split.is_split() {
         let _ = writeln!(o, "    scalars: {},", split.sp_ty);
@@ -3398,7 +3395,7 @@ fn emit_update_and_peek(
     let step_try = if step_fallible { "?" } else { "" };
     let _ = writeln!(
         o,
-        "#[allow(non_snake_case)]\n#[allow(unused_variables)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\nimpl {handle} {{"
+        "impl {handle} {{"
     );
     let _ = writeln!(
         o,
@@ -3789,7 +3786,7 @@ fn emit_tape_methods(
 fn emit_tape_impl_head(o: &mut String, func: &FuncDef) {
     let _ = writeln!(
         o,
-        "#[allow(non_snake_case)]\n#[allow(unused_variables)]\n#[allow(unused_mut)]\n#[allow(unused_assignments)]\n#[allow(unused_parens)]\nimpl {} {{",
+        "impl {} {{",
         stream_type_name(func)
     );
 }
@@ -3942,7 +3939,7 @@ fn emit_dual_mode(
     emit_handle_struct(o, func);
     emit_state_struct_from(o, func, &union_fields, &split);
 
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step: one function, the mode re-derived from the stored param ------
     let opt_real_params: Vec<String> = func
@@ -4193,7 +4190,7 @@ fn emit_dispatch(
         );
     }
     let _ = writeln!(o, "}}\n");
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step ---------------------------------------------------------------
     emit_step_sig(o, func, &split, true);
@@ -4784,7 +4781,7 @@ fn emit_period_bank(
     let split = StateSplit::of(func, &state_fields, &[]);
     emit_state_struct_decl(o, func, &state, &state_fields, &split, &[("bank", bank_note)]);
 
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
 
     // --- step: the bar into the tape, then ALL slots; output the clamped-period slot
     // Infallible, as the slots' tape steps are, so it retains its own value.
@@ -6054,7 +6051,7 @@ fn emit_composed(
     emit_state_struct_from(o, func, &fields, &split);
 
     // --- impl Core ----------------------------------------------------------
-    let _ = writeln!(o, "{IMPL_ALLOW}impl Core {{");
+    let _ = writeln!(o, "impl Core {{");
     emit_composed_step(
         o, func, cp, &typing, &split, &outputs, enums, registry, helpers, counter, false,
     );

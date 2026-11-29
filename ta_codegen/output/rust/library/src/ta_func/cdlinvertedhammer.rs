@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdlinvertedhammer`]: the number of leading input values consumed
     /// before the first output value can be produced.
@@ -654,7 +648,6 @@ pub struct CdlinvertedhammerStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CdlinvertedhammerStreamState {
     BodyPeriodTotal: f64,
     ShadowLongPeriodTotal: f64,
@@ -673,11 +666,6 @@ struct CdlinvertedhammerStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdlinvertedhammer_step_impl(sp: &mut CdlinvertedhammerStreamState, cs_body_short: &CandleSetting, cs_shadow_long: &CandleSetting, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         let mut ringPosL_BodyTrailingIdx: usize = 0_usize;
@@ -1981,11 +1969,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CdlinvertedhammerStream {
     /// Commit one closed bar.
     ///

@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdladvanceblock`]: the number of leading input values consumed
     /// before the first output value can be produced.
@@ -2652,7 +2646,6 @@ pub struct CdladvanceblockStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CdladvanceblockStreamState {
     ShadowShortPeriodTotal: [f64; 3 as usize],
     ShadowLongPeriodTotal: [f64; 2 as usize],
@@ -2698,11 +2691,6 @@ struct CdladvanceblockStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdladvanceblock_step_impl(sp: &mut CdladvanceblockStreamState, cs_body_long: &CandleSetting, cs_far: &CandleSetting, cs_near: &CandleSetting, cs_shadow_long: &CandleSetting, cs_shadow_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         let mut ShadowShortPeriodTotalRange0: f64 = 0.0_f64;
@@ -8279,11 +8267,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CdladvanceblockStream {
     /// Commit one closed bar.
     ///

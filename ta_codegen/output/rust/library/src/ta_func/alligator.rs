@@ -57,12 +57,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::alligator`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -492,7 +486,6 @@ pub struct AlligatorStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct AlligatorStreamState {
     sub0: MedpriceStream,
     sub1: RmaStream,
@@ -503,11 +496,6 @@ struct AlligatorStreamState {
     cur_outLips: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn alligator_step_impl(sp: &mut AlligatorStreamState, inHigh: f64, inLow: f64, outJaw: &mut f64, outTeeth: &mut f64, outLips: &mut f64) -> Result<(), RetCode> {
         let mut cur_tempMP: f64 = 0.0_f64;
@@ -810,11 +798,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl AlligatorStream {
     /// Commit one closed bar.
     ///

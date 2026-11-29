@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::supertrend`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -534,7 +528,6 @@ pub struct SupertrendStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SupertrendStreamState {
     optInMultiplier: f64,
     isUptrend: usize,
@@ -549,11 +542,6 @@ struct SupertrendStreamState {
     cur_outTrend: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn supertrend_step_impl(sp: &mut SupertrendStreamState, inHigh: f64, inLow: f64, inClose: f64, outSupertrend: &mut f64, outTrend: &mut i32) {
         let mut val2: f64 = 0.0_f64;
@@ -959,11 +947,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SupertrendStream {
     /// Commit one closed bar.
     ///

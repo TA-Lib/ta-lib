@@ -847,8 +847,7 @@ fn no_rust_peek_copies_the_handle() {
         // that does not exist (issue #353; C deletes it too, #344). A read is
         // any word-boundary mention besides the declaration itself and the
         // target of a plain store — `return Ok(cur_x)` or an RHS use keeps the
-        // local legitimately, and rustc will never flag the dead one (lib.rs
-        // blanket-allows unused_variables/unused_assignments).
+        // local legitimately.
         for cur in cur_locals_declared(peek) {
             let read = peek.lines().any(|l| {
                 let t = l.trim();

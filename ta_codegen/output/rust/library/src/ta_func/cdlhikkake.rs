@@ -64,12 +64,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdlhikkake`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -378,7 +372,6 @@ pub struct CdlhikkakeStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CdlhikkakeStreamState {
     patternResult: i32,
     cd: usize,
@@ -391,11 +384,6 @@ struct CdlhikkakeStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdlhikkake_step_impl(sp: &mut CdlhikkakeStreamState, _inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         if sp.lag1_inHigh < sp.lag2_inHigh &&
@@ -684,11 +672,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CdlhikkakeStream {
     /// Commit one closed bar.
     ///

@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::massi`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -528,7 +522,6 @@ pub struct MassiStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MassiStreamState {
     optInK_1: f64,
     emaBeta: f64,
@@ -541,11 +534,6 @@ struct MassiStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn massi_step_impl(sp: &mut MassiStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
         let mut hl: f64 = 0.0_f64;
@@ -922,11 +910,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MassiStream {
     /// Commit one closed bar.
     ///

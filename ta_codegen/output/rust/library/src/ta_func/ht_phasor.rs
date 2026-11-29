@@ -58,12 +58,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ht_phasor`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -605,7 +599,6 @@ pub struct HtPhasorStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct HtPhasorStreamState {
     period: f64,
     periodWMASum: f64,
@@ -655,11 +648,6 @@ struct HtPhasorStreamState {
     cur_outQuadrature: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn ht_phasor_step_impl(sp: &mut HtPhasorStreamState, inReal: f64, outInPhase: &mut f64, outQuadrature: &mut f64) {
@@ -1349,11 +1337,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl HtPhasorStream {
     /// Commit one closed bar.
     ///

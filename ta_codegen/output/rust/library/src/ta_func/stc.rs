@@ -64,12 +64,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::stc`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -749,7 +743,6 @@ pub struct StcStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StcStreamState {
     scalars: StcStreamScalars,
     cb_lineRing: Vec<f64>,
@@ -761,7 +754,6 @@ struct StcStreamState {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct StcStreamScalars {
     prevFast: f64,
     prevSlow: f64,
@@ -785,11 +777,6 @@ struct StcStreamScalars {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn stc_step_impl(sp: &mut StcStreamScalars, cb_lineRing: &mut [f64], cb_lineSufHi: &mut [f64], cb_lineSufLo: &mut [f64], cb_pfRing: &mut [f64], cb_pfSufHi: &mut [f64], cb_pfSufLo: &mut [f64], inReal: f64, outReal: &mut f64) {
         let mut tempReal: f64 = 0.0_f64;
@@ -1449,11 +1436,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl StcStream {
     /// Commit one closed bar.
     ///

@@ -59,12 +59,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::ichimoku`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -417,7 +411,6 @@ pub struct IchimokuStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct IchimokuStreamState {
     sub0: MidpriceStream,
     sub1: MidpriceStream,
@@ -429,11 +422,6 @@ struct IchimokuStreamState {
     cur_outSenkouSpanB: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn ichimoku_step_impl(sp: &mut IchimokuStreamState, inHigh: f64, inLow: f64, outTenkanSen: &mut f64, outKijunSen: &mut f64, outSenkouSpanA: &mut f64, outSenkouSpanB: &mut f64) -> Result<(), RetCode> {
         let mut cur_tempT: f64 = 0.0_f64;
@@ -751,11 +739,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl IchimokuStream {
     /// Commit one closed bar.
     ///

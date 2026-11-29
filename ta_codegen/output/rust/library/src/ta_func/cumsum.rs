@@ -56,12 +56,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cumsum`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -256,17 +250,11 @@ pub struct CumsumStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CumsumStreamState {
     total: f64,
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cumsum_step_impl(sp: &mut CumsumStreamState, inReal: f64, outReal: &mut f64) {
         sp.total += inReal;
@@ -428,11 +416,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CumsumStream {
     /// Commit one closed bar.
     ///

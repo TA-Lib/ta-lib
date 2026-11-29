@@ -63,12 +63,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::linearreg_slope`]: the number of leading input values consumed
     /// before the first output value can be produced.
@@ -435,7 +429,6 @@ pub struct LinearregSlopeStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct LinearregSlopeStreamState {
     optInTimePeriod: i32,
     lookbackTotal: usize,
@@ -454,11 +447,6 @@ struct LinearregSlopeStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn linearreg_slope_step_impl(sp: &mut LinearregSlopeStreamState, inReal: f64, outReal: &mut f64) {
         let mut windowStart: usize = 0_usize;
@@ -878,11 +866,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl LinearregSlopeStream {
     /// Commit one closed bar.
     ///

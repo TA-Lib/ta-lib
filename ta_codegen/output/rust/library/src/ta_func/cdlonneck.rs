@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdlonneck`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -695,7 +689,6 @@ pub struct CdlonneckStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct CdlonneckStreamState {
     EqualPeriodTotal: f64,
     BodyLongPeriodTotal: f64,
@@ -714,11 +707,6 @@ struct CdlonneckStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdlonneck_step_impl(sp: &mut CdlonneckStreamState, cs_body_long: &CandleSetting, cs_equal: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         let mut ringPosL_BodyLongTrailingIdx: usize = 0_usize;
@@ -1968,11 +1956,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl CdlonneckStream {
     /// Commit one closed bar.
     ///

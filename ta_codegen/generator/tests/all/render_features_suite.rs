@@ -2450,10 +2450,6 @@ fn rust_backend_emits_candle_settings_from_core() {
         rust_out.contains("self.candle_settings.body_long.factor"),
         "Rust output should unpack body_long.factor"
     );
-    assert!(
-        rust_out.contains("#[allow(non_snake_case)]"),
-        "Rust output should have non_snake_case allow attribute"
-    );
 }
 
 #[test]

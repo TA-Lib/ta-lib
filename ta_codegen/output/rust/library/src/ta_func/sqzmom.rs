@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::sqzmom`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -572,7 +566,6 @@ pub struct SqzmomStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SqzmomStreamState {
     optInNbDev: f64,
     optInFactorWide: f64,
@@ -589,11 +582,6 @@ struct SqzmomStreamState {
     cur_outSqueeze: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn sqzmom_step_impl(sp: &mut SqzmomStreamState, inHigh: f64, inLow: f64, inClose: f64, outMomentum: &mut f64, outSqueeze: &mut i32) -> Result<(), RetCode> {
         let mut band: f64 = 0.0_f64;
@@ -1038,11 +1026,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SqzmomStream {
     /// Commit one closed bar.
     ///

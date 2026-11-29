@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::midpoint`]: the number of leading input values consumed before
     /// the first output value can be produced.
@@ -444,7 +438,6 @@ pub struct MidpointStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct MidpointStreamState {
     lowest: f64,
     highest: f64,
@@ -458,11 +451,6 @@ struct MidpointStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn midpoint_step_impl(sp: &mut MidpointStreamState, inReal: f64, outReal: &mut f64) {
         let mut tmpLow: f64 = 0.0_f64;
@@ -761,11 +749,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl MidpointStream {
     /// Commit one closed bar.
     ///

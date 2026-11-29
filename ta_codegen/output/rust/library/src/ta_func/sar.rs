@@ -61,12 +61,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::sar`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -546,7 +540,6 @@ pub struct SarStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct SarStreamState {
     optInAcceleration: f64,
     optInMaximum: f64,
@@ -559,11 +552,6 @@ struct SarStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     #[inline(always)]
     fn sar_step_impl(sp: &mut SarStreamState, inHigh: f64, inLow: f64, outReal: &mut f64) {
@@ -1061,11 +1049,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl SarStream {
     /// Commit one closed bar.
     ///

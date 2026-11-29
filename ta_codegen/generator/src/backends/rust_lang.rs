@@ -615,13 +615,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
     let func = &elected;
 
     out.push_str(
-        "// Allow non-snake-case names to maintain TA-Lib API compatibility\n\
-         #[allow(non_snake_case)]\n\
-         #[allow(unused_variables)]\n\
-         #[allow(dead_code)]\n\
-         #[allow(unused_mut)]\n\
-         #[allow(unused_assignments)]\n\
-         impl Core {\n",
+        "impl Core {\n",
     );
 
     out.push_str(&gen_lookback(func, &snake, enums, registry, helpers));

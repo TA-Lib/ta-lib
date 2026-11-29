@@ -62,12 +62,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::cdl3blackcrows`]: the number of leading input values consumed
     /// before the first output value can be produced.
@@ -1924,7 +1918,6 @@ pub struct Cdl3blackcrowsStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct Cdl3blackcrowsStreamState {
     ShadowVeryShortPeriodTotal: [f64; 3 as usize],
     range1: f64,
@@ -1948,11 +1941,6 @@ struct Cdl3blackcrowsStreamState {
     cur_outInteger: i32,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn cdl3blackcrows_step_impl(sp: &mut Cdl3blackcrowsStreamState, cs_shadow_very_short: &CandleSetting, inOpen: f64, inHigh: f64, inLow: f64, inClose: f64, outInteger: &mut i32) {
         let mut range0: f64 = 0.0_f64;
@@ -5653,11 +5641,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Cdl3blackcrowsStream {
     /// Commit one closed bar.
     ///

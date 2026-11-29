@@ -65,12 +65,6 @@
 // Import types from parent module
 use super::*;
 
-// Allow non-snake-case names to maintain TA-Lib API compatibility
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
 impl Core {
     /// Lookback period for [`Core::trima`]: the number of leading input values consumed before the
     /// first output value can be produced.
@@ -543,7 +537,6 @@ pub struct TrimaStream {
 }
 
 #[derive(Debug, Clone)]
-#[allow(non_snake_case, dead_code)]
 struct TrimaStreamState {
     optInTimePeriod: i32,
     numerator: f64,
@@ -560,11 +553,6 @@ struct TrimaStreamState {
     cur_outReal: f64,
 }
 
-#[allow(unused_variables)]
-#[allow(dead_code)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl Core {
     fn trima_step_impl(sp: &mut TrimaStreamState, inReal: f64, outReal: &mut f64) {
         if sp.optInTimePeriod % 2 == 1 {
@@ -1244,11 +1232,6 @@ impl Core {
 
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl TrimaStream {
     /// Commit one closed bar.
     ///
@@ -1392,11 +1375,6 @@ impl TrimaStream {
     }
 }
 
-#[allow(non_snake_case)]
-#[allow(unused_variables)]
-#[allow(unused_mut)]
-#[allow(unused_assignments)]
-#[allow(unused_parens)]
 impl TrimaStream {
     pub(crate) fn step_tape(&mut self, tape: &[f64], tapeBase: usize, tapeMask: usize, inReal: f64) -> f64 {
         let mut outReal: f64 = 0.0_f64;
