@@ -537,11 +537,13 @@ pub enum FuncId {
     SSF,
     /// Central Pivot Range — [`Core::cpr`](crate::Core::cpr).
     CPR,
+    /// Ulcer Index, rolling high — [`Core::ulcer_roll`](crate::Core::ulcer_roll).
+    ULCER_ROLL,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 247;
+    pub const COUNT: usize = 248;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -902,7 +904,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 247] = [
+static FUNC_TABLE: [FuncInfo; 248] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3620,10 +3622,21 @@ static FUNC_TABLE: [FuncInfo; 247] = [
         outputs: &[OutputInfo { param_name: "outRealUpperBand", kind: OutputType::Real, flags: OutputFlags(0x00000800) }, OutputInfo { param_name: "outRealMiddleBand", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, OutputInfo { param_name: "outRealLowerBand", kind: OutputType::Real, flags: OutputFlags(0x00001000) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::ULCER_ROLL,
+        name: "ULCER_ROLL",
+        group: Group::VolatilityIndicators,
+        hint: "Ulcer Index, rolling high",
+        flags: FuncFlags(0x02000008),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 10000, default: 14, suggested: (4, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 247] = [
+static ATTRIBUTES: [&str; 248] = [
     "{}",
     "{}",
     "{}",
@@ -3863,6 +3876,7 @@ static ATTRIBUTES: [&str; 247] = [
     "{}",
     "{}",
     "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}",
+    "{}",
     "{}",
     "{}",
     "{}",
@@ -4136,6 +4150,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "MAENV" => FuncId::MAENV,
         "SSF" => FuncId::SSF,
         "CPR" => FuncId::CPR,
+        "ULCER_ROLL" => FuncId::ULCER_ROLL,
         _ => return None,
     })
 }
@@ -4648,6 +4663,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::MAENV => self.core.maenv_lookback(self.int_opt[0], self.real_opt[1], self.real_opt[2], MAType::try_from(self.int_opt[3])?),
             FuncId::SSF => self.core.ssf_lookback(self.int_opt[0]),
             FuncId::CPR => self.core.cpr_lookback(),
+            FuncId::ULCER_ROLL => self.core.ulcer_roll_lookback(self.int_opt[0]),
         }
     }
 
@@ -4908,6 +4924,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::MAENV => self.core.maenv_display_shift(self.int_opt[0], self.real_opt[1], self.real_opt[2], MAType::try_from(self.int_opt[3])?, output_idx),
             FuncId::SSF => self.core.ssf_display_shift(self.int_opt[0], output_idx),
             FuncId::CPR => self.core.cpr_display_shift(output_idx),
+            FuncId::ULCER_ROLL => self.core.ulcer_roll_display_shift(self.int_opt[0], output_idx),
         }
     }
 
@@ -8355,6 +8372,18 @@ impl<'a> ParamHolder<'a> {
                 self.real_out[0] = Some(o0);
                 self.real_out[1] = Some(o1);
                 self.real_out[2] = Some(o2);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::ULCER_ROLL => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.ulcer_roll(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
+                self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
                     Err(e) => e,

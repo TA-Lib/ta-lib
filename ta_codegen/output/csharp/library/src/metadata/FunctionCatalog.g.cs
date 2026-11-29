@@ -349,6 +349,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeTsf(),
             MakeTsi(),
             MakeTypprice(),
+            MakeUlcerRoll(),
             MakeUltosc(),
             MakeVar(),
             MakeVhf(),
@@ -6136,6 +6137,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Typprice(
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.RealOut(0)));
+
+    private static FuncInfo MakeUlcerRoll() => new(
+        name: "ULCER_ROLL",
+        group: FunctionGroup.VolatilityIndicators,
+        hint: "Ulcer Index, rolling high",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, []),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 14, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.UlcerRollLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.UlcerRollDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.UlcerRoll(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeUltosc() => new(
         name: "ULTOSC",

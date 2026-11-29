@@ -239030,6 +239030,862 @@ class Core {
      *
      *  Initial  Name/description
      *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  112826 MF,CC  Initial Version (#628).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#ulcerRoll} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+        *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int ulcerRollLookback( int optInTimePeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return -1;
+          }
+          return 2 * (optInTimePeriod - 1) ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#ulcerRoll}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+        *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int ulcerRollDisplayShift( int optInTimePeriod, int outputIdx )
+       {
+          if( ulcerRollLookback( optInTimePeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode ulcerRollImpl( int startIdx,
+                              int endIdx,
+                              double inReal[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outReal[] )
+       {
+          double value = 0;
+          double highest = 0;
+          double tmp = 0;
+          double drawdown = 0;
+          double square = 0;
+          double sumSq = 0;
+          int outIdx = 0;
+          int lookbackTotal = 0;
+          int today = 0;
+          int highestAge = 0;
+          int i = 0;
+          int j = 0;
+          double[] sqDrawdown;
+          int sqDrawdown_Idx = 0;
+          int maxIdx_sqDrawdown = (30)-1;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          lookbackTotal = 2 * (optInTimePeriod - 1);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          sqDrawdown = new double[optInTimePeriod];
+          maxIdx_sqDrawdown = (optInTimePeriod)-1;
+          sqDrawdown_Idx = 0;
+          /* Start on the oldest bar of the first output's window. highestAge counts
+           * the bars since the cached high; the value here has the first bar rescan.
+           */
+          today = startIdx - (optInTimePeriod - 1);
+          highestAge = optInTimePeriod - 1;
+          highest = 0.0;
+          outIdx = 0;
+          while( today <= endIdx ) {
+             value = inReal[today];
+             if( highestAge >= optInTimePeriod - 1 ) {
+                highest = value;
+                highestAge = 0;
+                for( i = 0; i < optInTimePeriod; i += 1 ) {
+                   tmp = inReal[today - i];
+                   if( tmp > highest ) {
+                      highest = tmp;
+                      highestAge = i;
+                   }
+                }
+             } else if( value >= highest ) {
+                highest = value;
+                highestAge = 0;
+             } else {
+                highestAge += 1;
+             }
+             /* A zero high is a bar at its high: no drawdown. */
+             square = 0.0;
+             if( highest != 0.0 ) {
+                drawdown = 100.0 * (value - highest) / highest;
+                square = drawdown * drawdown;
+             }
+             if( today >= startIdx ) {
+                /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+                 * in slot order, makes the last bit of a value depend on startIdx.
+                 * The slot about to be stored is outside the window, so the sum
+                 * goes around it and ends on the new square.
+                 */
+                sumSq = 0.0;
+                for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                sumSq += square;
+                outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+             }
+             sqDrawdown[sqDrawdown_Idx] = square;
+             sqDrawdown_Idx++;
+             if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+             today += 1;
+          }
+          outBegIdx.value = startIdx;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode ulcerRollImpl( int startIdx,
+                              int endIdx,
+                              float inReal[],
+                              int optInTimePeriod,
+                              MInteger outBegIdx,
+                              MInteger outNBElement,
+                              double outReal[] )
+       {
+          double value = 0;
+          double highest = 0;
+          double tmp = 0;
+          double drawdown = 0;
+          double square = 0;
+          double sumSq = 0;
+          int outIdx = 0;
+          int lookbackTotal = 0;
+          int today = 0;
+          int highestAge = 0;
+          int i = 0;
+          int j = 0;
+          double[] sqDrawdown;
+          int sqDrawdown_Idx = 0;
+          int maxIdx_sqDrawdown = (30)-1;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          lookbackTotal = 2 * (optInTimePeriod - 1);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          sqDrawdown = new double[optInTimePeriod];
+          maxIdx_sqDrawdown = (optInTimePeriod)-1;
+          sqDrawdown_Idx = 0;
+          today = startIdx - (optInTimePeriod - 1);
+          highestAge = optInTimePeriod - 1;
+          highest = 0.0;
+          outIdx = 0;
+          while( today <= endIdx ) {
+             value = (double)inReal[today];
+             if( highestAge >= optInTimePeriod - 1 ) {
+                highest = value;
+                highestAge = 0;
+                for( i = 0; i < optInTimePeriod; i += 1 ) {
+                   tmp = (double)inReal[today - i];
+                   if( tmp > highest ) {
+                      highest = tmp;
+                      highestAge = i;
+                   }
+                }
+             } else if( value >= highest ) {
+                highest = value;
+                highestAge = 0;
+             } else {
+                highestAge += 1;
+             }
+             square = 0.0;
+             if( highest != 0.0 ) {
+                drawdown = 100.0 * (value - highest) / highest;
+                square = drawdown * drawdown;
+             }
+             if( today >= startIdx ) {
+                sumSq = 0.0;
+                for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                sumSq += square;
+                outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
+             }
+             sqDrawdown[sqDrawdown_Idx] = square;
+             sqDrawdown_Idx++;
+             if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+             today += 1;
+          }
+          outBegIdx.value = startIdx;
+          outNBElement.value = outIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * The Ulcer Index over a rolling high: the root mean square of the last N
+        * percent drawdowns, each taken from the highest value of the N bars ending
+        * there. It reads downside volatility only: 0 while the series keeps making
+        * new highs, rising with the depth and the duration of declines; upside
+        * swings do not count. The Ulcer Index is the denominator of the Martin
+        * ratio (Ulcer Performance Index).
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ulcer_roll">ta-lib.org/functions/ulcer_roll</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The input is assumed positive.</b> The high of each bar's window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a high near zero is a small divisor and the output can be very large; no error is returned.</li>
+        * <li>The high rolls with each bar, the form StockCharts and TradingView publish: a drawdown is measured from a high up to N-1 bars before its own bar. In Peter Martin's original the high starts over at the first bar of each N-bar window, so a drawdown there is measured only from a high inside the window.</li>
+        * <li>A drawdown reads the N-1 bars before its own and the mean spans N drawdowns, so the first value needs 2N-1 bars.</li>
+        * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the high.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ulcerRollLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input price series.
+        * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+        *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal Root mean square of the percent drawdowns from the rolling
+        *        high. Must hold at least
+        *        {@code endIdx - max(startIdx, ulcerRollLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#max
+        * @see Core#stddev
+        * @see Core#sortino
+        */
+       public OutRange ulcerRoll( int startIdx,
+                                  int endIdx,
+                                  double inReal[],
+                                  int optInTimePeriod,
+                                  double outReal[] )
+       {
+          requireIndexRange("ULCER_ROLL", startIdx, endIdx);
+          int guardStart = clampedStart("ULCER_ROLL", startIdx, ulcerRollLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ULCER_ROLL", "inReal", inReal, guardInLen);
+          requireLength("ULCER_ROLL", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ULCER_ROLL", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * The Ulcer Index over a rolling high: the root mean square of the last N
+        * percent drawdowns, each taken from the highest value of the N bars ending
+        * there. It reads downside volatility only: 0 while the series keeps making
+        * new highs, rising with the depth and the duration of declines; upside
+        * swings do not count. The Ulcer Index is the denominator of the Martin
+        * ratio (Ulcer Performance Index).
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/ulcer_roll">ta-lib.org/functions/ulcer_roll</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The input is assumed positive.</b> The high of each bar's window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a high near zero is a small divisor and the output can be very large; no error is returned.</li>
+        * <li>The high rolls with each bar, the form StockCharts and TradingView publish: a drawdown is measured from a high up to N-1 bars before its own bar. In Peter Martin's original the high starts over at the first bar of each N-bar window, so a drawdown there is measured only from a high inside the window.</li>
+        * <li>A drawdown reads the N-1 bars before its own and the mean spans N drawdowns, so the first value needs 2N-1 bars.</li>
+        * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the high.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#ulcerRollLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input price series.
+        * @param optInTimePeriod Bars in the rolling high, and drawdowns in the mean
+        *        (default 14; range 2..10000; {@code Integer.MIN_VALUE} selects the
+        *        default).
+        * @param outReal Root mean square of the percent drawdowns from the rolling
+        *        high. Must hold at least
+        *        {@code endIdx - max(startIdx, ulcerRollLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#max
+        * @see Core#stddev
+        * @see Core#sortino
+        */
+       public OutRange ulcerRoll( int startIdx,
+                                  int endIdx,
+                                  float inReal[],
+                                  int optInTimePeriod,
+                                  double outReal[] )
+       {
+          requireIndexRange("ULCER_ROLL", startIdx, endIdx);
+          int guardStart = clampedStart("ULCER_ROLL", startIdx, ulcerRollLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ULCER_ROLL", "inReal", inReal, guardInLen);
+          requireLength("ULCER_ROLL", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ULCER_ROLL", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live ULCER_ROLL stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#ulcerRoll} over the same series.
+        * Open with {@link Core#ulcerRollOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class UlcerRollStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double highest;
+          private int highestAge;
+          private int sqDrawdown_Idx;
+          private int maxIdx_sqDrawdown;
+          private int winPos_i;
+          private int winCap_i;
+          private double[] win_i_inReal;
+          private int cbSize_sqDrawdown;
+          private double[] cb_sqDrawdown;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private UlcerRollStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#ulcerRoll} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ULCER_ROLL advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private UlcerRollStream( UlcerRollStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.highest = other.highest;
+             this.highestAge = other.highestAge;
+             this.sqDrawdown_Idx = other.sqDrawdown_Idx;
+             this.maxIdx_sqDrawdown = other.maxIdx_sqDrawdown;
+             this.winPos_i = other.winPos_i;
+             this.winCap_i = other.winCap_i;
+             this.win_i_inReal = other.win_i_inReal.clone();
+             this.cbSize_sqDrawdown = other.cbSize_sqDrawdown;
+             this.cb_sqDrawdown = other.cb_sqDrawdown.clone();
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ULCER_ROLL update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ULCER_ROLL update", "inReal");
+             core.ulcerRollStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ULCER_ROLL peek", "inReal");
+             UlcerRollStream sp = this;
+             double value = 0.0;
+             double tmp = 0.0;
+             double drawdown = 0.0;
+             double square = 0.0;
+             double sumSq = 0.0;
+             int i = 0;
+             int j = 0;
+             double cur_outReal = 0.0;
+             double highest = sp.highest;
+             int highestAge = sp.highestAge;
+             int pkSlot0 = -1;
+             double pkVal0 = 0.0;
+             pkSlot0 = sp.winPos_i;
+             pkVal0 = inReal;
+             value = inReal;
+             if( highestAge >= sp.optInTimePeriod - 1 ) {
+                highest = value;
+                highestAge = 0;
+                for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
+                   tmp = (((sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i) != pkSlot0) ? sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i] : pkVal0;
+                   if( tmp > highest ) {
+                      highest = tmp;
+                      highestAge = i;
+                   }
+                }
+             } else if( value >= highest ) {
+                highest = value;
+                highestAge = 0;
+             } else {
+                highestAge += 1;
+             }
+             /* A zero high is a bar at its high: no drawdown. */
+             square = 0.0;
+             if( highest != 0.0 ) {
+                drawdown = 100.0 * (value - highest) / highest;
+                square = drawdown * drawdown;
+             }
+             /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+              * in slot order, makes the last bit of a value depend on startIdx.
+              * The slot about to be stored is outside the window, so the sum
+              * goes around it and ends on the new square.
+              */
+             sumSq = 0.0;
+             for( j = sp.sqDrawdown_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
+                sumSq += sp.cb_sqDrawdown[j];
+             }
+             for( j = 0; j < sp.sqDrawdown_Idx; j += 1 ) {
+                sumSq += sp.cb_sqDrawdown[j];
+             }
+             sumSq += square;
+             cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public UlcerRollStream clone() {
+             return new UlcerRollStream(this);
+          }
+       }
+       private void ulcerRollStepImpl( UlcerRollStream sp, double inReal )
+       {
+          double value = 0.0;
+          double tmp = 0.0;
+          double drawdown = 0.0;
+          double square = 0.0;
+          double sumSq = 0.0;
+          int i = 0;
+          int j = 0;
+          sp.win_i_inReal[sp.winPos_i] = inReal;
+          value = inReal;
+          if( sp.highestAge >= sp.optInTimePeriod - 1 ) {
+             sp.highest = value;
+             sp.highestAge = 0;
+             for( i = 0; i < sp.optInTimePeriod; i += 1 ) {
+                tmp = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
+                if( tmp > sp.highest ) {
+                   sp.highest = tmp;
+                   sp.highestAge = i;
+                }
+             }
+          } else if( value >= sp.highest ) {
+             sp.highest = value;
+             sp.highestAge = 0;
+          } else {
+             sp.highestAge += 1;
+          }
+          /* A zero high is a bar at its high: no drawdown. */
+          square = 0.0;
+          if( sp.highest != 0.0 ) {
+             drawdown = 100.0 * (value - sp.highest) / sp.highest;
+             square = drawdown * drawdown;
+          }
+          /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+           * in slot order, makes the last bit of a value depend on startIdx.
+           * The slot about to be stored is outside the window, so the sum
+           * goes around it and ends on the new square.
+           */
+          sumSq = 0.0;
+          for( j = sp.sqDrawdown_Idx + 1; j < sp.optInTimePeriod; j += 1 ) {
+             sumSq += sp.cb_sqDrawdown[j];
+          }
+          for( j = 0; j < sp.sqDrawdown_Idx; j += 1 ) {
+             sumSq += sp.cb_sqDrawdown[j];
+          }
+          sumSq += square;
+          sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
+          sp.cb_sqDrawdown[sp.sqDrawdown_Idx] = square;
+          sp.sqDrawdown_Idx = sp.sqDrawdown_Idx + 1;
+          if( sp.sqDrawdown_Idx > sp.maxIdx_sqDrawdown ) {
+             sp.sqDrawdown_Idx = 0;
+          }
+          sp.winPos_i = sp.winPos_i + 1;
+          if( sp.winPos_i >= sp.winCap_i ) {
+             sp.winPos_i = 0;
+          }
+       }
+       private RetCode ulcerRollOpenImpl( UlcerRollStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double value = 0;
+          double highest = 0;
+          double tmp = 0;
+          double drawdown = 0;
+          double square = 0;
+          double sumSq = 0;
+          int outIdx = 0;
+          int lookbackTotal = 0;
+          int today = 0;
+          int highestAge = 0;
+          int i = 0;
+          int j = 0;
+          double[] sqDrawdown;
+          int sqDrawdown_Idx = 0;
+          int maxIdx_sqDrawdown = (30)-1;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 14;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          lookbackTotal = 2 * (optInTimePeriod - 1);
+          if( startIdx < lookbackTotal ) {
+             startIdx = lookbackTotal;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          if( optInTimePeriod < 1 ) return RetCode.INTERNAL_ERROR;
+          sqDrawdown = new double[optInTimePeriod];
+          maxIdx_sqDrawdown = (optInTimePeriod)-1;
+          sqDrawdown_Idx = 0;
+          /* Start on the oldest bar of the first output's window. highestAge counts
+           * the bars since the cached high; the value here has the first bar rescan.
+           */
+          today = startIdx - (optInTimePeriod - 1);
+          highestAge = optInTimePeriod - 1;
+          highest = 0.0;
+          outIdx = 0;
+          while( today <= endIdx ) {
+             value = inReal[today];
+             if( highestAge >= optInTimePeriod - 1 ) {
+                highest = value;
+                highestAge = 0;
+                for( i = 0; i < optInTimePeriod; i += 1 ) {
+                   tmp = inReal[today - i];
+                   if( tmp > highest ) {
+                      highest = tmp;
+                      highestAge = i;
+                   }
+                }
+             } else if( value >= highest ) {
+                highest = value;
+                highestAge = 0;
+             } else {
+                highestAge += 1;
+             }
+             /* A zero high is a bar at its high: no drawdown. */
+             square = 0.0;
+             if( highest != 0.0 ) {
+                drawdown = 100.0 * (value - highest) / highest;
+                square = drawdown * drawdown;
+             }
+             if( today >= startIdx ) {
+                /* Keep this a fresh sum, oldest bar first: a running sum, or a sum
+                 * in slot order, makes the last bit of a value depend on startIdx.
+                 * The slot about to be stored is outside the window, so the sum
+                 * goes around it and ends on the new square.
+                 */
+                sumSq = 0.0;
+                for( j = sqDrawdown_Idx + 1; j < optInTimePeriod; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                for( j = 0; j < sqDrawdown_Idx; j += 1 ) {
+                   sumSq += sqDrawdown[j];
+                }
+                sumSq += square;
+                outReal[outIdx++ * outStride] = Math.sqrt(sumSq / optInTimePeriod);
+             }
+             sqDrawdown[sqDrawdown_Idx] = square;
+             sqDrawdown_Idx++;
+             if( sqDrawdown_Idx > maxIdx_sqDrawdown ) { sqDrawdown_Idx = 0; }
+             today += 1;
+          }
+          outBegIdx.value = startIdx;
+          outNBElement.value = outIdx;
+          /* Capture the live batch state into the handle. */
+          int cap_i = (int)(optInTimePeriod);
+          if( cap_i < 1 || cap_i > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          double[] capWin_i_inReal = new double[cap_i];
+          System.arraycopy(inReal, historyLen - cap_i, capWin_i_inReal, 0, cap_i);
+          int capCb_sqDrawdown = maxIdx_sqDrawdown + 1;
+          if( capCb_sqDrawdown > historyLen + 1 ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.highest = highest;
+          sp.highestAge = highestAge;
+          sp.sqDrawdown_Idx = sqDrawdown_Idx;
+          sp.maxIdx_sqDrawdown = maxIdx_sqDrawdown;
+          sp.winPos_i = 0;
+          sp.winCap_i = cap_i;
+          sp.win_i_inReal = capWin_i_inReal;
+          sp.cbSize_sqDrawdown = capCb_sqDrawdown;
+          sp.cb_sqDrawdown = sqDrawdown;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* ulcerRollOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       UlcerRollStream ulcerRollOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          UlcerRollStream sp = new UlcerRollStream(this);
+          RetCode retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ULCER_ROLL openAndFill", inReal.length, startIdx, ulcerRollLookback(optInTimePeriod));
+          }
+          throw streamFailure("ULCER_ROLL openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind ulcerRollOpen (composition seam). */
+       UlcerRollStream ulcerRollOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+       {
+          UlcerRollStream sp = new UlcerRollStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = ulcerRollOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ULCER_ROLL open", inReal.length, startIdx, ulcerRollLookback(optInTimePeriod));
+          }
+          throw streamFailure("ULCER_ROLL open", retCode);
+       }
+       /**
+        * Open a live ULCER_ROLL stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#ulcerRoll} at that bar.
+        * <p>The history must hold at least {@code ulcerRollLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public UlcerRollStream ulcerRollOpen( double inReal[], int optInTimePeriod )
+       {
+          requireArgument("ULCER_ROLL open", "inReal", inReal);
+          requireHistory("ULCER_ROLL open", inReal.length);
+          return ulcerRollOpenInternal(inReal, 0, optInTimePeriod);
+       }
+       /**
+        * {@link Core#ulcerRollOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#ulcerRoll} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link UlcerRollStream#outRange()}.
+        */
+       public UlcerRollStream ulcerRollOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+       {
+          requireArgument("ULCER_ROLL openAndFill", "inReal", inReal);
+          requireHistory("ULCER_ROLL openAndFill", inReal.length);
+          int guardOutLen = openFillCount("ULCER_ROLL openAndFill", inReal.length, ulcerRollLookback(optInTimePeriod));
+          requireLength("ULCER_ROLL openAndFill", "outReal", outReal, guardOutLen);
+          if( (Object)outReal == (Object)inReal ) {
+             throw streamFailure("ULCER_ROLL openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return ulcerRollOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
      *  DM       Drew McCormack (http://www.trade-strategist.com)
      *  MF       Mario Fortier
      *  DX       Dex Hunter (https://github.com/dexhunter)
@@ -254373,7 +255229,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "9d45d5b798419d4e";
+    static final String SPLICED_GENCODE_DIGEST = "83176edf81e7a7c8";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
@@ -255485,6 +256341,10 @@ public class TaCodegenServe {
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
             new AbsOpt[]{  },
             new AbsOut[]{ new AbsOut(0,"outReal",1) }));
+        ABSTRACT.put("ULCER_ROLL", new AbsFunc("ULCER_ROLL", "Volatility Indicators", "Ulcer Index, rolling high", 33554440,
+            new AbsIn[]{ new AbsIn(1,"inReal",0) },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",14.0, 0,0,0,0,0,0, 2,10000,4,200,1, null) },
+            new AbsOut[]{ new AbsOut(0,"outReal",1) }));
         ABSTRACT.put("ULTOSC", new AbsFunc("ULTOSC", "Momentum Indicators", "Ultimate Oscillator", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod1",0,"First Period","Number of bars for 1st period.",7.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInTimePeriod2",0,"Second Period","Number of bars fro 2nd period",14.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInTimePeriod3",0,"Third Period","Number of bars for 3rd period",28.0, 0,0,0,0,0,0, 1,100000,1,200,1, null) },
@@ -255900,6 +256760,7 @@ public class TaCodegenServe {
         "TA_TSF",
         "TA_TSI",
         "TA_TYPPRICE",
+        "TA_ULCER_ROLL",
         "TA_ULTOSC",
         "TA_VAR",
         "TA_VHF",
@@ -256153,20 +257014,21 @@ public class TaCodegenServe {
             case 230: return handle_TSF(json);
             case 231: return handle_TSI(json);
             case 232: return handle_TYPPRICE(json);
-            case 233: return handle_ULTOSC(json);
-            case 234: return handle_VAR(json);
-            case 235: return handle_VHF(json);
-            case 236: return handle_VIDYA(json);
-            case 237: return handle_VORTEX(json);
-            case 238: return handle_VWAP(json);
-            case 239: return handle_VWMA(json);
-            case 240: return handle_WAD(json);
-            case 241: return handle_WAVETREND(json);
-            case 242: return handle_WCLPRICE(json);
-            case 243: return handle_WILLR(json);
-            case 244: return handle_WMA(json);
-            case 245: return handle_ZIGZAG(json);
-            case 246: return handle_ZLEMA(json);
+            case 233: return handle_ULCER_ROLL(json);
+            case 234: return handle_ULTOSC(json);
+            case 235: return handle_VAR(json);
+            case 236: return handle_VHF(json);
+            case 237: return handle_VIDYA(json);
+            case 238: return handle_VORTEX(json);
+            case 239: return handle_VWAP(json);
+            case 240: return handle_VWMA(json);
+            case 241: return handle_WAD(json);
+            case 242: return handle_WAVETREND(json);
+            case 243: return handle_WCLPRICE(json);
+            case 244: return handle_WILLR(json);
+            case 245: return handle_WMA(json);
+            case 246: return handle_ZIGZAG(json);
+            case 247: return handle_ZLEMA(json);
             default: return null;
         }
     }
@@ -293027,6 +293889,153 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideTypprice(core, json, endIdx, inHigh, inLow, inClose, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_ULCER_ROLL(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.ulcerRollLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+        if (_timed) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                rc = core.ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        } else {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.ulcerRoll(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.ulcerRollOpen(_warm_inReal, optInTimePeriod);
+            } else {
+                Core.UlcerRollStream _wh = core.ulcerRollOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.ulcerRoll(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideUlcerRoll(core, json, endIdx, inReal, optInTimePeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideUlcerRoll(core, json, endIdx, inReal, optInTimePeriod, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -337873,6 +338882,184 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_ULCER_ROLL(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 14;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { rc = c2.ulcerRollImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.ulcerRollLookback(optInTimePeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.ulcerRollOpen(fz_c, optInTimePeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.UlcerRollStream _fh = c2.ulcerRollOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.ulcerRollOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.UlcerRollStream st;
+                try { st = c2.ulcerRollOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.UlcerRollStream sA = c2.ulcerRollOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.UlcerRollStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.ulcerRollOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.ulcerRollOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.UlcerRollStream sD = c2.ulcerRollOpen(fz_c, Integer.MIN_VALUE);
+                Core.UlcerRollStream sE = c2.ulcerRollOpen(fz_c, 14);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { rcS = c2.ulcerRollImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.UlcerRollStream stA = c2.ulcerRollOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_ULTOSC(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -340723,6 +341910,7 @@ public class TaCodegenServe {
         case "TA_TSF": return sv_TSF(json);
         case "TA_TSI": return sv_TSI(json);
         case "TA_TYPPRICE": return sv_TYPPRICE(json);
+        case "TA_ULCER_ROLL": return sv_ULCER_ROLL(json);
         case "TA_ULTOSC": return sv_ULTOSC(json);
         case "TA_VAR": return sv_VAR(json);
         case "TA_VHF": return sv_VHF(json);
@@ -364334,6 +365522,103 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.TyppriceStream st2 = core.typpriceOpenAndFill(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideUlcerRoll(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyUlcerRoll(core, json, endIdx, inReal, optInTimePeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyUlcerRoll(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, RideResult r) {
+        try { r.lb = core.ulcerRollLookback(optInTimePeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_ULCER_ROLL");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.ulcerRoll(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.ulcerRollOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.ulcerRollOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.UlcerRollStream st = core.ulcerRollOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInTimePeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.UlcerRollStream st2 = core.ulcerRollOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < nb; k++) {

@@ -502,6 +502,7 @@ set(LIB_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_TSF.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_TSI.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_TYPPRICE.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_ULCER_ROLL.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_ULTOSC.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_VAR.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_VHF.c"
@@ -870,6 +871,7 @@ if(_TA_BUILD_TOOLS)
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_ema_variation.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_adr.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_rvol.c"
+		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_ulcer_roll.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_variants.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_legacy.c"
 

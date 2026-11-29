@@ -5271,6 +5271,22 @@ func ExampleCore_TYPPRICE() {
 	// Output: 252 values from bar 0: [110.5333, ..., 94.5833]
 }
 
+func ExampleCore_ulcer_roll() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.ULCER_ROLL(0, len(series)-1, series, 14, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 226 values from bar 26: [10.0470, ..., 8.5995]
+}
+
 func ExampleCore_ULTOSC() {
 	high := make([]float64, 252) // your data, oldest first
 	for i := range high {

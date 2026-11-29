@@ -12254,6 +12254,57 @@ static void icount_TYPPRICE(int iters) {
     g_sink += acc + outNBElement;
 }
 
+static void icount_ULCER_ROLL(int iters) {
+    const char *nm = "ULCER_ROLL";
+    int outBegIdx = 0, outNBElement = 0;
+    double acc = 0.0;
+    TA_RetCode rc;
+    TA_ULCER_ROLL_Stream *st = NULL;
+    TA_ULCER_ROLL_Stream *stf = NULL;
+    double v0 = 0.0;
+
+    ICOUNT_ZERO();
+    rc = TA_ULCER_ROLL(0, g_nPoints - 1, g_close, 14, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("ULCER_ROLL/batch");
+    icount_row(nm, "batch", 1, rc);
+    acc += g_outBuf0[0];
+
+    ICOUNT_ZERO();
+    rc = TA_ULCER_ROLL_OpenAndFill(&stf, g_close, g_nPoints, 14, &outBegIdx, &outNBElement, g_outBuf0);
+    ICOUNT_DUMP("ULCER_ROLL/openfill");
+    icount_row(nm, "openfill", 1, rc);
+    acc += g_outBuf0[0];
+    if( stf ) TA_ULCER_ROLL_Close(stf);
+
+    ICOUNT_ZERO();
+    rc = TA_ULCER_ROLL_Open(&st, g_close, g_nPoints, 14, &v0);
+    ICOUNT_DUMP("ULCER_ROLL/open");
+    icount_row(nm, "open", 1, rc);
+
+    if( rc == TA_SUCCESS && st ) {
+        TA_RetCode src = TA_SUCCESS;
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_ULCER_ROLL_Update(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("ULCER_ROLL/update");
+        icount_row(nm, "update", 1, src);
+        ICOUNT_ZERO();
+        for( int it = 0; it < iters; it++ ) {
+            src = TA_ULCER_ROLL_Peek(st, g_close[it & ICOUNT_MASK], &v0);
+            acc += v0;
+        }
+        ICOUNT_DUMP("ULCER_ROLL/peek");
+        icount_row(nm, "peek", 1, src);
+    } else {
+        icount_row(nm, "update", 0, rc);
+        icount_row(nm, "peek", 0, rc);
+    }
+    if( st ) TA_ULCER_ROLL_Close(st);
+    g_sink += acc + outNBElement;
+}
+
 static void icount_ULTOSC(int iters) {
     const char *nm = "ULTOSC";
     int outBegIdx = 0, outNBElement = 0;
@@ -13222,6 +13273,7 @@ static void icount_all(const char *filter, int iters) {
     if( func_matches(filter, "TSF") ) { icount_TSF(iters); fflush(stdout); }
     if( func_matches(filter, "TSI") ) { icount_TSI(iters); fflush(stdout); }
     if( func_matches(filter, "TYPPRICE") ) { icount_TYPPRICE(iters); fflush(stdout); }
+    if( func_matches(filter, "ULCER_ROLL") ) { icount_ULCER_ROLL(iters); fflush(stdout); }
     if( func_matches(filter, "ULTOSC") ) { icount_ULTOSC(iters); fflush(stdout); }
     if( func_matches(filter, "VAR") ) { icount_VAR(iters); fflush(stdout); }
     if( func_matches(filter, "VHF") ) { icount_VHF(iters); fflush(stdout); }

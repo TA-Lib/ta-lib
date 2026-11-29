@@ -248,6 +248,7 @@ struct TA_TRIX_Stream;
 struct TA_TSF_Stream;
 struct TA_TSI_Stream;
 struct TA_TYPPRICE_Stream;
+struct TA_ULCER_ROLL_Stream;
 struct TA_ULTOSC_Stream;
 struct TA_VAR_Stream;
 struct TA_VHF_Stream;
@@ -495,6 +496,7 @@ TA_RetCode TA_TRIX_OpenInternal( struct TA_TRIX_Stream **stream, const double in
 TA_RetCode TA_TSF_OpenInternal( struct TA_TSF_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_TSI_OpenInternal( struct TA_TSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFirstPeriod, int optInSecondPeriod, double *outReal );
 TA_RetCode TA_TYPPRICE_OpenInternal( struct TA_TYPPRICE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, double *outReal );
+TA_RetCode TA_ULCER_ROLL_OpenInternal( struct TA_ULCER_ROLL_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_ULTOSC_OpenInternal( struct TA_ULTOSC_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, double *outReal );
 TA_RetCode TA_VAR_OpenInternal( struct TA_VAR_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInNbDev, double *outReal );
 TA_RetCode TA_VHF_OpenInternal( struct TA_VHF_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
@@ -743,6 +745,7 @@ TA_RetCode TA_TRIX_OpenAndFillInternal( struct TA_TRIX_Stream **stream, const do
 TA_RetCode TA_TSF_OpenAndFillInternal( struct TA_TSF_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_TSI_OpenAndFillInternal( struct TA_TSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInFirstPeriod, int optInSecondPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_TYPPRICE_OpenAndFillInternal( struct TA_TYPPRICE_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_ULCER_ROLL_OpenAndFillInternal( struct TA_ULCER_ROLL_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_ULTOSC_OpenAndFillInternal( struct TA_ULTOSC_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_VAR_OpenAndFillInternal( struct TA_VAR_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double optInNbDev, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_VHF_OpenAndFillInternal( struct TA_VHF_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );

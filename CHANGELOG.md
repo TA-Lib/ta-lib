@@ -25,6 +25,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - SKEW: Rolling Skewness, the adjusted Fisher-Pearson coefficient (#569)
   - SORTINO: Rolling Sortino Ratio, annualized mean excess return over its downside deviation (#572)
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
+  - ULCER_ROLL: Ulcer Index, the root mean square of percent drawdowns from a rolling high (#628)
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_SSF (#609)
 

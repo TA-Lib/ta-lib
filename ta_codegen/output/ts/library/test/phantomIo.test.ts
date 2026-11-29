@@ -273,6 +273,7 @@ import * as m_trix from '../src/func/trix.ts';
 import * as m_tsf from '../src/func/tsf.ts';
 import * as m_tsi from '../src/func/tsi.ts';
 import * as m_typprice from '../src/func/typprice.ts';
+import * as m_ulcerRoll from '../src/func/ulcerRoll.ts';
 import * as m_ultosc from '../src/func/ultosc.ts';
 import * as m_var from '../src/func/var.ts';
 import * as m_vhf from '../src/func/vhf.ts';
@@ -4337,6 +4338,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'ULCER_ROLL',
+    batch: m_ulcerRoll.ulcerRollPositional,
+    body: m_ulcerRoll.ulcerRollImpl,
+    lookback: m_ulcerRoll.ulcerRollLookbackPositional,
+    open: m_ulcerRoll.ulcerRollOpenPositional,
+    fill: m_ulcerRoll.ulcerRollOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
     name: 'ULTOSC',
     batch: m_ultosc.ultoscPositional,
     body: m_ultosc.ultoscImpl,
@@ -4531,7 +4546,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 247;
+const CORPUS = 248;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

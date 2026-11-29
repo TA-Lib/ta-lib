@@ -85,8 +85,8 @@ final class Dispatch {
       "SQZMOM", "SSF", "STC", "STDDEV", "STOCH", "STOCHF", "STOCHRSI", "SUB",
       "SUM", "SUPERTREND", "SWAK_2PHP", "SWAK_BP", "SWAK_BUTTER", "SWAK_GAUSS", "SWAK_HP", "T3",
       "TAN", "TANH", "TEMA", "TRANGE", "TRIMA", "TRIX", "TSF", "TSI",
-      "TYPPRICE", "ULTOSC", "VAR", "VHF", "VIDYA", "VORTEX", "VWAP", "VWMA",
-      "WAD", "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG", "ZLEMA",
+      "TYPPRICE", "ULCER_ROLL", "ULTOSC", "VAR", "VHF", "VIDYA", "VORTEX", "VWAP",
+      "VWMA", "WAD", "WAVETREND", "WCLPRICE", "WILLR", "WMA", "ZIGZAG", "ZLEMA",
    };
 
    /* A function's arm in every entry below is its index in NAMES. ParamHolder
@@ -865,46 +865,49 @@ final class Dispatch {
          case 232: // TYPPRICE
             return core.typprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 233: // ULTOSC
+         case 233: // ULCER_ROLL
+            return core.ulcerRoll(
+               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
+         case 234: // ULTOSC
             return core.ultosc(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0));
-         case 234: // VAR
+         case 235: // VAR
             return core.var(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOpt(1), h.realOutput(0));
-         case 235: // VHF
+         case 236: // VHF
             return core.vhf(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 236: // VIDYA
+         case 237: // VIDYA
             return core.vidya(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.intOpt(1), h.realOutput(0));
-         case 237: // VORTEX
+         case 238: // VORTEX
             return core.vortex(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0), h.realOutput(1));
-         case 238: // VWAP
+         case 239: // VWAP
             return core.vwap(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.price(0, 4), h.realOutput(0));
-         case 239: // VWMA
+         case 240: // VWMA
             return core.vwma(
                startIdx, endIdx, h.realInput(0), h.price(1, 4), h.intOpt(0), h.realOutput(0));
-         case 240: // WAD
+         case 241: // WAD
             return core.wad(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 241: // WAVETREND
+         case 242: // WAVETREND
             return core.wavetrend(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.intOpt(1), h.intOpt(2), h.realOutput(0), h.realOutput(1));
-         case 242: // WCLPRICE
+         case 243: // WCLPRICE
             return core.wclprice(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.realOutput(0));
-         case 243: // WILLR
+         case 244: // WILLR
             return core.willr(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.price(0, 3), h.intOpt(0), h.realOutput(0));
-         case 244: // WMA
+         case 245: // WMA
             return core.wma(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
-         case 245: // ZIGZAG
+         case 246: // ZIGZAG
             return core.zigzag(
                startIdx, endIdx, h.price(0, 1), h.price(0, 2), h.realOpt(0), h.intOpt(1), h.realOutput(0), h.intOutput(1), h.intOutput(2));
-         case 246: // ZLEMA
+         case 247: // ZLEMA
             return core.zlema(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
@@ -1423,33 +1426,35 @@ final class Dispatch {
             return core.tsiLookback(h.intOpt(0), h.intOpt(1));
          case 232: // TYPPRICE
             return core.typpriceLookback();
-         case 233: // ULTOSC
+         case 233: // ULCER_ROLL
+            return core.ulcerRollLookback(h.intOpt(0));
+         case 234: // ULTOSC
             return core.ultoscLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 234: // VAR
+         case 235: // VAR
             return core.varLookback(h.intOpt(0), h.realOpt(1));
-         case 235: // VHF
+         case 236: // VHF
             return core.vhfLookback(h.intOpt(0));
-         case 236: // VIDYA
+         case 237: // VIDYA
             return core.vidyaLookback(h.intOpt(0), h.intOpt(1));
-         case 237: // VORTEX
+         case 238: // VORTEX
             return core.vortexLookback(h.intOpt(0));
-         case 238: // VWAP
+         case 239: // VWAP
             return core.vwapLookback();
-         case 239: // VWMA
+         case 240: // VWMA
             return core.vwmaLookback(h.intOpt(0));
-         case 240: // WAD
+         case 241: // WAD
             return core.wadLookback();
-         case 241: // WAVETREND
+         case 242: // WAVETREND
             return core.wavetrendLookback(h.intOpt(0), h.intOpt(1), h.intOpt(2));
-         case 242: // WCLPRICE
+         case 243: // WCLPRICE
             return core.wclpriceLookback();
-         case 243: // WILLR
+         case 244: // WILLR
             return core.willrLookback(h.intOpt(0));
-         case 244: // WMA
+         case 245: // WMA
             return core.wmaLookback(h.intOpt(0));
-         case 245: // ZIGZAG
+         case 246: // ZIGZAG
             return core.zigzagLookback(h.realOpt(0), h.intOpt(1));
-         case 246: // ZLEMA
+         case 247: // ZLEMA
             return core.zlemaLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
@@ -1964,33 +1969,35 @@ final class Dispatch {
             return core.tsiDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
          case 232: // TYPPRICE
             return core.typpriceDisplayShift(outputIdx);
-         case 233: // ULTOSC
+         case 233: // ULCER_ROLL
+            return core.ulcerRollDisplayShift(h.intOpt(0), outputIdx);
+         case 234: // ULTOSC
             return core.ultoscDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 234: // VAR
+         case 235: // VAR
             return core.varDisplayShift(h.intOpt(0), h.realOpt(1), outputIdx);
-         case 235: // VHF
+         case 236: // VHF
             return core.vhfDisplayShift(h.intOpt(0), outputIdx);
-         case 236: // VIDYA
+         case 237: // VIDYA
             return core.vidyaDisplayShift(h.intOpt(0), h.intOpt(1), outputIdx);
-         case 237: // VORTEX
+         case 238: // VORTEX
             return core.vortexDisplayShift(h.intOpt(0), outputIdx);
-         case 238: // VWAP
+         case 239: // VWAP
             return core.vwapDisplayShift(outputIdx);
-         case 239: // VWMA
+         case 240: // VWMA
             return core.vwmaDisplayShift(h.intOpt(0), outputIdx);
-         case 240: // WAD
+         case 241: // WAD
             return core.wadDisplayShift(outputIdx);
-         case 241: // WAVETREND
+         case 242: // WAVETREND
             return core.wavetrendDisplayShift(h.intOpt(0), h.intOpt(1), h.intOpt(2), outputIdx);
-         case 242: // WCLPRICE
+         case 243: // WCLPRICE
             return core.wclpriceDisplayShift(outputIdx);
-         case 243: // WILLR
+         case 244: // WILLR
             return core.willrDisplayShift(h.intOpt(0), outputIdx);
-         case 244: // WMA
+         case 245: // WMA
             return core.wmaDisplayShift(h.intOpt(0), outputIdx);
-         case 245: // ZIGZAG
+         case 246: // ZIGZAG
             return core.zigzagDisplayShift(h.realOpt(0), h.intOpt(1), outputIdx);
-         case 246: // ZLEMA
+         case 247: // ZLEMA
             return core.zlemaDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);

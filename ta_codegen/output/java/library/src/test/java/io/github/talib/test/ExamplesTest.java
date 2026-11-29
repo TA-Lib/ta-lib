@@ -3578,6 +3578,18 @@ public class ExamplesTest {
         check("TYPPRICE", allFinite(out, r.count()));
     }
 
+    static void ulcerRoll() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.ulcerRoll(0, series.length - 1, series, 14, out);
+        if (!check("ULCER_ROLL", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("ULCER_ROLL", allFinite(out, r.count()));
+    }
+
     static void ultosc() {
         double[] high = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
@@ -4025,6 +4037,7 @@ public class ExamplesTest {
         tsf();
         tsi();
         typprice();
+        ulcerRoll();
         ultosc();
         var();
         vhf();

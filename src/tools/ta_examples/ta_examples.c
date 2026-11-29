@@ -4923,6 +4923,24 @@ static int example_TYPPRICE( void )
    return 0;
 }
 
+static int example_ULCER_ROLL( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_ULCER_ROLL( 0, n - 1, series, 14, &outBegIdx, &outNBElement, out );
+   if( !check( "ULCER_ROLL", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "ULCER_ROLL", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_ULTOSC( void )
 {
    int n = 252;
@@ -5452,6 +5470,7 @@ int main( void )
    example_TSF();
    example_TSI();
    example_TYPPRICE();
+   example_ULCER_ROLL();
    example_ULTOSC();
    example_VAR();
    example_VHF();
@@ -5466,6 +5485,6 @@ int main( void )
    example_WMA();
    example_ZIGZAG();
    example_ZLEMA();
-   printf( "ta_examples: %d examples, %d failures\n", 247, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 248, failures );
    return failures == 0 ? 0 : 1;
 }

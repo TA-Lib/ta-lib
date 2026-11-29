@@ -269,6 +269,7 @@ import * as TRIX from '../engine/func/trix.ts';
 import * as TSF from '../engine/func/tsf.ts';
 import * as TSI from '../engine/func/tsi.ts';
 import * as TYPPRICE from '../engine/func/typprice.ts';
+import * as ULCER_ROLL from '../engine/func/ulcerRoll.ts';
 import * as ULTOSC from '../engine/func/ultosc.ts';
 import * as VAR from '../engine/func/var.ts';
 import * as VHF from '../engine/func/vhf.ts';
@@ -1450,6 +1451,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => TYPPRICE.typpriceLookbackPositional(h.core),
     displayShift: (h, o) => TYPPRICE.typpriceDisplayShiftPositional(o, h.core),
     call: (h, s, e) => TYPPRICE.typpricePositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['ULCER_ROLL', {
+    lookback: (h) => ULCER_ROLL.ulcerRollLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => ULCER_ROLL.ulcerRollDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => ULCER_ROLL.ulcerRollPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['ULTOSC', {
     lookback: (h) => ULTOSC.ultoscLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),
