@@ -21,7 +21,7 @@ Rolling average absolute deviation of a series from its own simple moving averag
 
 **Outputs**
 
-- `outReal`: `line`
+- `outReal`: `line` · `zero` · `positive`
 
 :::
 

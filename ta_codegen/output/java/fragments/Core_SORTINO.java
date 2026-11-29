@@ -494,7 +494,7 @@
     * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li>The input is assumed positive, as a price is. A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -573,7 +573,7 @@
     * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li>The input is assumed positive, as a price is. A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a

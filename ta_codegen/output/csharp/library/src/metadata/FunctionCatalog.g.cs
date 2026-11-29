@@ -899,7 +899,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         outputs:
         [
-            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
         ],
         attributes: "{}",
         lookback: static (core, c) => core.AvgdevLookback(c.IntOpt(0)),
@@ -5255,7 +5255,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "SHARPE",
         group: FunctionGroup.StatisticFunctions,
         hint: "Rolling Sharpe Ratio",
-        flags: FuncFlags.Stream | FuncFlags.NanInfOutput,
+        flags: FuncFlags.Stream | FuncFlags.NanInfOutput | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [
@@ -5430,7 +5430,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "SORTINO",
         group: FunctionGroup.StatisticFunctions,
         hint: "Rolling Sortino Ratio",
-        flags: FuncFlags.Stream | FuncFlags.NanInfOutput,
+        flags: FuncFlags.Stream | FuncFlags.NanInfOutput | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [

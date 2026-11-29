@@ -1144,6 +1144,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>outReal</Name>
 				<Flags>
 					<Flag>Line</Flag>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -10294,6 +10296,7 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<Flags>
 			<Flag>Streaming</Flag>
 			<Flag>Can Output NaN or +/-Inf</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -10674,6 +10677,7 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<Flags>
 			<Flag>Streaming</Flag>
 			<Flag>Can Output NaN or +/-Inf</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>

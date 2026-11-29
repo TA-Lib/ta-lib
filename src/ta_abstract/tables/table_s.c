@@ -430,7 +430,7 @@ static const TA_OptInputParameterInfo *TA_SHARPE_OptInputs[] =
 DEF_FUNCTION( SHARPE,
               TA_GroupId_Statistic,
               "Rolling Sharpe Ratio",
-              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_NAN_INF_OUT
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_NAN_INF_OUT | TA_FUNC_FLG_POSITIVE_INPUT
              );
 /* SHARPE END */
 
@@ -821,7 +821,7 @@ static const TA_OptInputParameterInfo *TA_SORTINO_OptInputs[] =
 DEF_FUNCTION( SORTINO,
               TA_GroupId_Statistic,
               "Rolling Sortino Ratio",
-              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_NAN_INF_OUT
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_NAN_INF_OUT | TA_FUNC_FLG_POSITIVE_INPUT
              );
 /* SORTINO END */
 

@@ -286,7 +286,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
       ],
       [
-        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
       ],
       '{}', dispatch),
     FuncInfo.of('AVGPRICE', 'Price Transform', 'Average Price', 0x03000000,
@@ -2220,7 +2220,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000008 },
       ],
       '{}', dispatch),
-    FuncInfo.of('SHARPE', 'Statistic Functions', 'Rolling Sharpe Ratio', 0x42000000,
+    FuncInfo.of('SHARPE', 'Statistic Functions', 'Rolling Sharpe Ratio', 0x42000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
       ],
@@ -2299,7 +2299,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outSMISignal', key: 'outSmiSignal', flags: 0x00000704 },
       ],
       '{"outputs":{"outSMI":{"levels":[-40,40]}}}', dispatch),
-    FuncInfo.of('SORTINO', 'Statistic Functions', 'Rolling Sortino Ratio', 0x42000000,
+    FuncInfo.of('SORTINO', 'Statistic Functions', 'Rolling Sortino Ratio', 0x42000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
       ],

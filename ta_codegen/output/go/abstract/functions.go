@@ -301,7 +301,7 @@ var registry = [...]FuncInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000001},
+			{OutputReal, "outReal", 0x00000501},
 		},
 		"{}", lookbackAVGDEV, displayShiftAVGDEV, callAVGDEV},
 	{"AVGPRICE", GroupPriceTransform, "Average Price", 0x03000000, -1,
@@ -2235,7 +2235,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000008},
 		},
 		"{}", lookbackSAREXT, displayShiftSAREXT, callSAREXT},
-	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000000, -1,
+	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
@@ -2314,7 +2314,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outSMISignal", 0x00000704},
 		},
 		"{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}", lookbackSMI, displayShiftSMI, callSMI},
-	{"SORTINO", GroupStatisticFunctions, "Rolling Sortino Ratio", 0x42000000, -1,
+	{"SORTINO", GroupStatisticFunctions, "Rolling Sortino Ratio", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},

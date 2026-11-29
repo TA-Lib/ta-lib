@@ -18,7 +18,7 @@ The result is $\pm\infty$ by the sign of $\bar{d}$ when every excess return in t
 - A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.
 - The risk-free rate is per bar, in the same unit as the returns. For an annual rate `R`, pass `(1+R)^(1/A) − 1`, where `A` is the annualization; it is not de-annualized for you.
 - An annualization of 1 gives the raw per-bar ratio.
-- A zero price leaves no return to measure from it: the return of the bar after it counts as 0.
+- The input is assumed positive, as a price is. A zero price leaves no return to measure from it: the return of the bar after it counts as 0.
 
 ## Inputs
 
