@@ -73,9 +73,8 @@
  *
  * {@link io.github.talib.Core#DEFAULT} is the all-defaults instance and is the
  * right choice unless unstable periods, candle settings or the EMA variation
- * need tuning. A
- * {@code Core} is deeply immutable and safe to share across threads with no
- * synchronization; derive a configured one through
+ * need tuning. A {@code Core} is deeply immutable and safe to share across
+ * threads with no synchronization; derive a configured one through
  * {@link io.github.talib.CoreBuilder}:
  *
  * <pre>{@code

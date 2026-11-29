@@ -14,6 +14,8 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   TEMA, TRIX, MACD and the other EMA-based functions from the first element of the input array
   instead of an SMA. Lookbacks are unchanged, and the default (`TA_EMAVariation_SMA_SEED`)
   changes no value. See https://ta-lib.org/api/ema-variant-settings/ (#622)
+- Abstract API: `TA_GetFuncAttributes` and new output flags tell a charting app more about
+  an output, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
@@ -26,8 +28,6 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_SSF (#609)
-- Abstract API: `TA_GetFuncAttributes` and new output flags give a charting app more to draw
-  from, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
 
 ### Faster
 - ~2x to 5x, up to 7x in batch: most candlestick patterns, batch and streaming. Pre-check,
@@ -38,8 +38,8 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
 - Opening a stream on an empty history returns `TA_INSUFFICIENT_HISTORY`, instead of
   `TA_OUT_OF_RANGE_START_INDEX`.
-- Abstract API: the display flags of some existing outputs changed. Candlestick outputs no
-  longer carry `TA_OUT_LINE`, and AVGDEV is no longer flagged as an overlap. (#585)
+- Abstract API: candlestick outputs no longer carry `TA_OUT_LINE`, and AVGDEV is no longer
+  flagged as an overlap. (#585)
 - CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
 
 ### Fixed

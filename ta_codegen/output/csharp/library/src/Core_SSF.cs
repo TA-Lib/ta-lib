@@ -365,8 +365,8 @@ public partial class Core
    /// critical period is the wavelength that divides the pass band from the
    /// reject band: cycles longer than it pass, shorter ones fall off at 12 dB
    /// per octave, and a two-bar alternation is removed entirely. The poles are a
-   /// complex pair, which no EMA of an EMA and neither low-pass <c>SWAK_*</c>
-   /// row can place.
+   /// complex pair, which no EMA of an EMA, <c>SWAK_BUTTER</c> or
+   /// <c>SWAK_GAUSS</c> can place.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -453,8 +453,8 @@ public partial class Core
    /// critical period is the wavelength that divides the pass band from the
    /// reject band: cycles longer than it pass, shorter ones fall off at 12 dB
    /// per octave, and a two-bar alternation is removed entirely. The poles are a
-   /// complex pair, which no EMA of an EMA and neither low-pass <c>SWAK_*</c>
-   /// row can place.
+   /// complex pair, which no EMA of an EMA, <c>SWAK_BUTTER</c> or
+   /// <c>SWAK_GAUSS</c> can place.
    /// </summary>
    /// <remarks>
    /// <para>

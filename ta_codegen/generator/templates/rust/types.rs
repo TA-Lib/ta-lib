@@ -313,12 +313,11 @@ pub enum CandleSettingType {
 ///
 /// A `Core` is **immutable after construction**: it holds the value-affecting
 /// globals — per-function unstable periods, candlestick thresholds and the EMA
-/// variation — and
-/// every indicator method takes `&self` and only *reads* them. That makes
-/// `Core` deeply immutable and `Send + Sync`, so a single instance can be shared
-/// read-only across threads (e.g. wrapped in an `Arc` with concurrent
-/// `core.sma(...)` calls) with no locking and no risk of configuration changing
-/// mid-computation.
+/// variation — and every indicator method takes `&self` and only *reads* them.
+/// That makes `Core` deeply immutable and `Send + Sync`, so a single instance
+/// can be shared read-only across threads (e.g. wrapped in an `Arc` with
+/// concurrent `core.sma(...)` calls) with no locking and no risk of
+/// configuration changing mid-computation.
 ///
 /// Construct one with [`Core::new()`] for all-defaults, or with
 /// [`Core::builder()`] to configure settings up front:

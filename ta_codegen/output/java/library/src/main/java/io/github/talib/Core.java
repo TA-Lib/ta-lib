@@ -217094,8 +217094,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
-    * row can place.
+    * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+    * {@code SWAK_GAUSS} can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>
@@ -217166,8 +217166,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
-    * row can place.
+    * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+    * {@code SWAK_GAUSS} can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>

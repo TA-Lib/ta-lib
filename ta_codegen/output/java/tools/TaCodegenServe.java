@@ -216703,8 +216703,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
-        * row can place.
+        * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+        * {@code SWAK_GAUSS} can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -216775,8 +216775,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
-        * row can place.
+        * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+        * {@code SWAK_GAUSS} can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -253696,7 +253696,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "9ebf8db72931d2da";
+    static final String SPLICED_GENCODE_DIGEST = "e45bae1458dd35e0";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
