@@ -312,7 +312,8 @@ pub enum CandleSettingType {
 /// Provides access to all TA-Lib technical-analysis functions.
 ///
 /// A `Core` is **immutable after construction**: it holds the value-affecting
-/// globals — per-function unstable periods and candlestick thresholds — and
+/// globals — per-function unstable periods, candlestick thresholds and the EMA
+/// variation — and
 /// every indicator method takes `&self` and only *reads* them. That makes
 /// `Core` deeply immutable and `Send + Sync`, so a single instance can be shared
 /// read-only across threads (e.g. wrapped in an `Arc` with concurrent

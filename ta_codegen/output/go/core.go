@@ -73,8 +73,8 @@ type Core struct {
 	emaVariation   EMAVariation
 }
 
-// NewCore returns a Core with C's defaults: no unstable period and the
-// default candlestick settings.
+// NewCore returns a Core with C's defaults: no unstable period, the default
+// candlestick settings and the default EMA variation.
 func NewCore() *Core {
 	return &Core{}
 }

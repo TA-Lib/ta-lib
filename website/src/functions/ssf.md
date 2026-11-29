@@ -7,7 +7,7 @@ description: "John Ehlers' SuperSmoother: a two-pole low-pass smoother with a ze
 
 John Ehlers' SuperSmoother: a two-pole low-pass smoother with a zero at Nyquist, which he recommends for use instead of an EMA and builds most of his later indicators on. Read it as a smoothed price line with less lag than an EMA of comparable smoothness.
 
-Its DC gain is 1, so a flat market returns the price itself and the line sits on the chart with price. The critical period is the wavelength that divides the pass band from the reject band: cycles longer than it pass, shorter ones fall off at 12 dB per octave, and a two-bar alternation is removed entirely. The poles are a complex pair, which no EMA of an EMA and none of the `SWAK_*` rows can place.
+Its DC gain is 1, so a flat market returns the price itself and the line sits on the chart with price. The critical period is the wavelength that divides the pass band from the reject band: cycles longer than it pass, shorter ones fall off at 12 dB per octave, and a two-bar alternation is removed entirely. The poles are a complex pair, which no EMA of an EMA and neither low-pass `SWAK_*` row can place.
 
 ## Chart
 

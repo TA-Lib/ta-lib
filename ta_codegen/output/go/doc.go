@@ -66,9 +66,9 @@
 // # Settings
 //
 // A [Core] holds what every call reads: the unstable periods
-// ([Core.SetUnstablePeriod]) and the candlestick settings
-// ([Core.SetCandleSetting]). A zero Core holds the defaults, as the one
-// [NewCore] returns does.
+// ([Core.SetUnstablePeriod]), the candlestick settings
+// ([Core.SetCandleSetting]) and the EMA variation ([Core.SetEMAVariation]). A
+// zero Core holds the defaults, as the one [NewCore] returns does.
 //
 // # Errors
 //

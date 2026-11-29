@@ -26,11 +26,24 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
 - New MAType (for MA, BBANDS, STOCH etc...):
   - TA_MAType_SSF (#609)
+- Abstract API: `TA_GetFuncAttributes` and new output flags give a charting app more to draw
+  from, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
 
 ### Faster
 - ~2x to 5x, up to 7x in batch: most candlestick patterns, batch and streaming. Pre-check,
   default-settings and branch-free optimizations (#566, #580). Thanks @Yvictor !
 - WCLPRICE: faster in Rust and TypeScript (#598)
+
+### Changed
+- (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
+- Opening a stream on an empty history returns `TA_INSUFFICIENT_HISTORY`, instead of
+  `TA_OUT_OF_RANGE_START_INDEX`.
+- Abstract API: the display flags of some existing outputs changed. Candlestick outputs no
+  longer carry `TA_OUT_LINE`, and AVGDEV is no longer flagged as an overlap. (#585)
+- CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
+
+### Fixed
+- (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.
 
 ## [0.8.3] 2026-10-25
 ### Added

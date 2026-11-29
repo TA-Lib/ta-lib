@@ -429,8 +429,8 @@ export function ssfDisplayShift(outputIdx: number, options?: SsfOptions): number
  * itself and the line sits on the chart with price. The critical period is the
  * wavelength that divides the pass band from the reject band: cycles longer than
  * it pass, shorter ones fall off at 12 dB per octave, and a two-bar alternation is
- * removed entirely. The poles are a complex pair, which no EMA of an EMA and none
- * of the `SWAK_*` rows can place.
+ * removed entirely. The poles are a complex pair, which no EMA of an EMA and
+ * neither low-pass `SWAK_*` row can place.
  *
  * Formula and more info at
  * [ta-lib.org/functions/ssf](https://ta-lib.org/functions/ssf).

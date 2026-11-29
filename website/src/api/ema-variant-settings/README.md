@@ -122,7 +122,7 @@ Mostly a matter of preference: pick the seed of the tool or application you want
 | --- | --- | --- | --- |
 | TA-Lib (default), R `TTR::EMA`, TradingView `ta.ema` | SMA over `period` bars | Bar `period - 1` | `SMA_SEED` |
 | MetaStock | First element | Bar `period - 1` | `FIRST_BAR_SEED` |
-| Tulip Indicators, pandas `ewm(adjust=False)`, TradeStation `XAverage` | First element | Bar 0 | Not supported |
+| Tulip Indicators, pandas `ewm(adjust=False)`, TradeStation `XAverage` | First element | Bar 0 | `FIRST_BAR_SEED`: same EMA values, published from bar `period - 1` |
 
 Two trade-offs beyond that:
 

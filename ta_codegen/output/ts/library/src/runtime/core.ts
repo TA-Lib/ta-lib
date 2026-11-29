@@ -267,7 +267,7 @@ export class Core {
   /** As {@link Core.UNSTABLE_AUTO_PREC_4}, to 8 significant digits. */
   static readonly UNSTABLE_AUTO_PREC_8 = UNSTABLE_AUTO_PREC_8;
 
-  /** Zero unstable periods and the default candle settings. */
+  /** Zero unstable periods, the default candle settings and the default EMA variation. */
   static readonly DEFAULT: Core = new Core();
 
   /** @internal Indexed by `FuncUnstId`. */

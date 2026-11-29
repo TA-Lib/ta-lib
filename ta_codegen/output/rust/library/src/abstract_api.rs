@@ -684,7 +684,7 @@ flag_newtype!(
     /// The function calls a transcendental math function, so a value may differ
     /// slightly between languages, between a stream and a batch call, and
     /// between machines. Not set on a function that reaches one only when an
-    /// MA-type parameter selects MAMA or ALMA.
+    /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
     /// The function assumes its input is positive. A series that reaches or
     /// crosses zero, such as an oscillator or a spread, gets a successful call

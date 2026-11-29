@@ -186,8 +186,9 @@ public final class Core {
          RangeType.HIGH_LOW, 5, 0.05) };
 
    /**
-    * The all-defaults {@code Core}: zero unstable periods and the standard
-    * candle settings. Shared safely because {@code Core} is immutable.
+    * The all-defaults {@code Core}: zero unstable periods, the standard candle
+    * settings and the default EMA variation. Shared safely because {@code Core}
+    * is immutable.
     *
     * <p>Declared after {@link #DEFAULT_CANDLE_SETTINGS} on purpose — static
     * initializers run in textual order, and building it reads that array.
@@ -114825,10 +114826,10 @@ public final class Core {
     * position in its rolling channel into a near-normal distribution. Extreme
     * values become rare and turning points sharp, where a plain channel
     * position spends much of its time pinned near the edges. The output is
-    * centred on zero and stays within ±7.6: the smoothed position is limited to
-    * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-    * Fisher line crossing its Trigger, the same line one bar later, is the
-    * author's entry signal.
+    * centred on zero and stays within about ±7.6: the smoothed position is
+    * limited to ±0.999 before the transform. A peak or trough marks a likely
+    * turn, and the Fisher line crossing its Trigger, the same line one bar
+    * later, is the author's entry signal.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
     * <p><b>Notes</b>
@@ -114901,10 +114902,10 @@ public final class Core {
     * position in its rolling channel into a near-normal distribution. Extreme
     * values become rare and turning points sharp, where a plain channel
     * position spends much of its time pinned near the edges. The output is
-    * centred on zero and stays within ±7.6: the smoothed position is limited to
-    * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-    * Fisher line crossing its Trigger, the same line one bar later, is the
-    * author's entry signal.
+    * centred on zero and stays within about ±7.6: the smoothed position is
+    * limited to ±0.999 before the transform. A peak or trough marks a likely
+    * turn, and the Fisher line crossing its Trigger, the same line one bar
+    * later, is the author's entry signal.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
     * <p><b>Notes</b>
@@ -217093,8 +217094,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-    * can place.
+    * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
+    * row can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>
@@ -217165,8 +217166,8 @@ public final class Core {
     * critical period is the wavelength that divides the pass band from the
     * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
     * per octave, and a two-bar alternation is removed entirely. The poles are a
-    * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-    * can place.
+    * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
+    * row can place.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
     * <p><b>Notes</b>

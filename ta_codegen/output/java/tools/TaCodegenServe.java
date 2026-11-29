@@ -114435,10 +114435,10 @@ class Core {
         * position in its rolling channel into a near-normal distribution. Extreme
         * values become rare and turning points sharp, where a plain channel
         * position spends much of its time pinned near the edges. The output is
-        * centred on zero and stays within ±7.6: the smoothed position is limited to
-        * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-        * Fisher line crossing its Trigger, the same line one bar later, is the
-        * author's entry signal.
+        * centred on zero and stays within about ±7.6: the smoothed position is
+        * limited to ±0.999 before the transform. A peak or trough marks a likely
+        * turn, and the Fisher line crossing its Trigger, the same line one bar
+        * later, is the author's entry signal.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
         * <p><b>Notes</b>
@@ -114511,10 +114511,10 @@ class Core {
         * position in its rolling channel into a near-normal distribution. Extreme
         * values become rare and turning points sharp, where a plain channel
         * position spends much of its time pinned near the edges. The output is
-        * centred on zero and stays within ±7.6: the smoothed position is limited to
-        * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-        * Fisher line crossing its Trigger, the same line one bar later, is the
-        * author's entry signal.
+        * centred on zero and stays within about ±7.6: the smoothed position is
+        * limited to ±0.999 before the transform. A peak or trough marks a likely
+        * turn, and the Fisher line crossing its Trigger, the same line one bar
+        * later, is the author's entry signal.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
         * <p><b>Notes</b>
@@ -216703,8 +216703,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-        * can place.
+        * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
+        * row can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -216775,8 +216775,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-        * can place.
+        * complex pair, which no EMA of an EMA and neither low-pass {@code SWAK_*}
+        * row can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -253696,7 +253696,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "17dbb2c5cb4f3304";
+    static final String SPLICED_GENCODE_DIGEST = "9ebf8db72931d2da";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
