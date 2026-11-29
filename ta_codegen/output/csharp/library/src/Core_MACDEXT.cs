@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -206,7 +204,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      RetCode retCode;
       int tempInteger = 0;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
@@ -339,12 +336,10 @@ public partial class Core
       OutRange _xr1 = Ma(tempInteger, endIdx, inReal, optInSlowPeriod, optInSlowMAType, slowMABuffer);
       outBegIdx1 = _xr1.BegIdx;
       outNbElement1 = _xr1.Count;
-      retCode = RetCode.Success;
       /* Calculate the fast MA. */
       OutRange _xr2 = Ma(tempInteger, endIdx, inReal, optInFastPeriod, optInFastMAType, fastMABuffer);
       outBegIdx2 = _xr2.BegIdx;
       outNbElement2 = _xr2.Count;
-      retCode = RetCode.Success;
       /* Parano tests. Will be removed eventually. */
       if( outBegIdx1 != tempInteger || outBegIdx2 != tempInteger || outNbElement1 != outNbElement2 || outNbElement1 != endIdx - startIdx + 1 + lookbackSignal ) {
          ReturnScratch(ref _rent_fastMABuffer);
@@ -378,7 +373,6 @@ public partial class Core
       OutRange _xr3 = Ma(0, outNbElement1 - 1, fastMABuffer, optInSignalPeriod, optInSignalMAType, outMACDSignal);
       outBegIdx2 = _xr3.BegIdx;
       outNbElement2 = _xr3.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_fastMABuffer);
       ReturnScratch(ref _rent_slowMABuffer);
       /* Calculate the histogram. */
@@ -424,7 +418,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      RetCode retCode;
       int tempInteger = 0;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
@@ -526,11 +519,9 @@ public partial class Core
       OutRange _xr1 = Ma(tempInteger, endIdx, inReal, optInSlowPeriod, optInSlowMAType, slowMABuffer);
       outBegIdx1 = _xr1.BegIdx;
       outNbElement1 = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Ma(tempInteger, endIdx, inReal, optInFastPeriod, optInFastMAType, fastMABuffer);
       outBegIdx2 = _xr2.BegIdx;
       outNbElement2 = _xr2.Count;
-      retCode = RetCode.Success;
       if( outBegIdx1 != tempInteger || outBegIdx2 != tempInteger || outNbElement1 != outNbElement2 || outNbElement1 != endIdx - startIdx + 1 + lookbackSignal ) {
          ReturnScratch(ref _rent_fastMABuffer);
          ReturnScratch(ref _rent_slowMABuffer);
@@ -557,7 +548,6 @@ public partial class Core
       OutRange _xr3 = Ma(0, outNbElement1 - 1, fastMABuffer, optInSignalPeriod, optInSignalMAType, outMACDSignal);
       outBegIdx2 = _xr3.BegIdx;
       outNbElement2 = _xr3.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_fastMABuffer);
       ReturnScratch(ref _rent_slowMABuffer);
       i = 0;
@@ -1035,7 +1025,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      RetCode retCode;
       int tempInteger = 0;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
@@ -1153,12 +1142,10 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, tempInteger, optInSlowPeriod, optInSlowMAType, out outBegIdx1, out outNbElement1, slowMABuffer);
-      retCode = RetCode.Success;
       /* Calculate the fast MA. */
       /* Sub-stream 1: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub1 = MaOpenAndFillInternal(inReal, tempInteger, optInFastPeriod, optInFastMAType, out outBegIdx2, out outNbElement2, fastMABuffer);
-      retCode = RetCode.Success;
       lagNb0 = outNbElement2;
       /* Parano tests. Will be removed eventually. */
       if( outBegIdx1 != tempInteger || outBegIdx2 != tempInteger || outNbElement1 != outNbElement2 || outNbElement1 != endIdx - startIdx + 1 + lookbackSignal ) {
@@ -1194,7 +1181,6 @@ public partial class Core
       double[] subSrc2_0 = new double[subLen2];
       fastMABuffer.Slice(0, subLen2).CopyTo(subSrc2_0);
       MaStream sub2 = MaOpenAndFillInternal(subSrc2_0, 0, optInSignalPeriod, optInSignalMAType, out outBegIdx2, out outNbElement2, sc_outMACDSignal);
-      retCode = RetCode.Success;
       /* Calculate the histogram. */
       if( outNbElement2 < 1 ) {
          return RetCode.InsufficientHistory;

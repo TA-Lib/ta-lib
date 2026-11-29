@@ -41,6 +41,7 @@ pub mod go_enums;
 pub mod go_fmt;
 pub mod go_lockstep;
 pub mod go_prune;
+pub mod csharp_prune;
 pub mod go_select;
 pub mod go_stream;
 pub mod java;

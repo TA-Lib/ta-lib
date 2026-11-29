@@ -332,7 +332,7 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    crate::candle_settings::drop_unread_setting_locals(&generate_unpruned(func, enums, registry, helpers))
+    super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers))
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -362,11 +362,6 @@ fn generate_unpruned(
         out.push_str(&format!("/* {m} */\n\n"));
     }
 
-    // Generated code carries C's exact statement sequence, so the non-primary
-    // variants legitimately hold locals whose last read was in a folded branch
-    // (the Rust crate allows `unused_assignments` for the same reason). Scoped
-    // to the generated files — the hand-written scaffolding stays fully linted.
-    out.push_str("#pragma warning disable CS0219 // variable assigned but never used\n\n");
     out.push_str("namespace TALib;\n\n");
     out.push_str("public partial class Core\n{\n");
     // File-level comments carried from the input .c (e.g. contributors/history).

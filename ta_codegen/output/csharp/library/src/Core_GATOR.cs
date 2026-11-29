@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -233,7 +231,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int nbElement = 0;
       int maxBack = 0;
@@ -245,8 +242,6 @@ public partial class Core
       int backTeethUpper = 0;
       int backTeethLower = 0;
       int backLips = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       Span<double> tempMP;
       Span<double> tempA;
       Span<double> tempB;
@@ -339,9 +334,6 @@ public partial class Core
        * may be aliased onto inHigh or inLow.
        */
       OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       /* Each leg is its own rma call starting at its read-back bar and seeded at
        * its own lookback before that, so from a given first output bar neither
        * histogram depends on the line it does not read; the teeth is therefore
@@ -350,13 +342,7 @@ public partial class Core
        * element i pairs it with.
        */
       OutRange _xr1 = Rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < nbElement ) {
          int _wn = nbElement - i;
@@ -376,13 +362,7 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr3 = Rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx = _xr4.BegIdx;
-      tempNbElement = _xr4.Count;
-      retCode = RetCode.Success;
       /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
        * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.
        */
@@ -428,7 +408,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int nbElement = 0;
       int maxBack = 0;
@@ -440,8 +419,6 @@ public partial class Core
       int backTeethUpper = 0;
       int backTeethLower = 0;
       int backLips = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       Span<double> tempMP;
       Span<double> tempA;
       Span<double> tempB;
@@ -528,17 +505,8 @@ public partial class Core
       _rent_tempB = System.Buffers.ArrayPool<double>.Shared.Rent((int)((nbElement + maxBack) * 1));
       tempB = _rent_tempB.AsSpan(0, (int)((nbElement + maxBack) * 1));
       OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Rma(localStart - backJaw, localEnd, tempMP, optInJawPeriod, tempA);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Rma(localStart - backTeethUpper, localEnd, tempMP, optInTeethPeriod, tempB);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < nbElement ) {
          int _wn = nbElement - i;
@@ -558,13 +526,7 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr3 = Rma(localStart - backTeethLower, localEnd, tempMP, optInTeethPeriod, tempA);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Rma(localStart - backLips, localEnd, tempMP, optInLipsPeriod, tempB);
-      tempBegIdx = _xr4.BegIdx;
-      tempNbElement = _xr4.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < nbElement ) {
          int _wn = nbElement - i;
@@ -1137,7 +1099,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int nbElement = 0;
       int maxBack = 0;
@@ -1265,7 +1226,6 @@ public partial class Core
       /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MedpriceStream sub0 = MedpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, out tempBegIdx, out tempNbElement, tempMP);
-      retCode = RetCode.Success;
       /* Each leg is its own rma call starting at its read-back bar and seeded at
        * its own lookback before that, so from a given first output bar neither
        * histogram depends on the line it does not read; the teeth is therefore
@@ -1279,7 +1239,6 @@ public partial class Core
       double[] subSrc1_0 = new double[subLen1];
       tempMP.Slice(0, subLen1).CopyTo(subSrc1_0);
       RmaStream sub1 = RmaOpenAndFillInternal(subSrc1_0, localStart - backJaw, optInJawPeriod, out tempBegIdx, out tempNbElement, tempA);
-      retCode = RetCode.Success;
       lagNb0 = tempNbElement;
       /* Sub-stream 2: rma over `tempMP`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
@@ -1287,7 +1246,6 @@ public partial class Core
       double[] subSrc2_0 = new double[subLen2];
       tempMP.Slice(0, subLen2).CopyTo(subSrc2_0);
       RmaStream sub2 = RmaOpenAndFillInternal(subSrc2_0, localStart - backTeethUpper, optInTeethPeriod, out tempBegIdx, out tempNbElement, tempB);
-      retCode = RetCode.Success;
       lagNb1 = tempNbElement;
       if( nbElement < 1 ) {
          return RetCode.InsufficientHistory;
@@ -1321,7 +1279,6 @@ public partial class Core
       double[] subSrc3_0 = new double[subLen3];
       tempMP.Slice(0, subLen3).CopyTo(subSrc3_0);
       RmaStream sub3 = RmaOpenAndFillInternal(subSrc3_0, localStart - backTeethLower, optInTeethPeriod, out tempBegIdx, out tempNbElement, tempA);
-      retCode = RetCode.Success;
       lagNb2 = tempNbElement;
       /* Sub-stream 4: rma over `tempMP`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
@@ -1329,7 +1286,6 @@ public partial class Core
       double[] subSrc4_0 = new double[subLen4];
       tempMP.Slice(0, subLen4).CopyTo(subSrc4_0);
       RmaStream sub4 = RmaOpenAndFillInternal(subSrc4_0, localStart - backLips, optInLipsPeriod, out tempBegIdx, out tempNbElement, tempB);
-      retCode = RetCode.Success;
       lagNb3 = tempNbElement;
       /* A zero spread must come out +0.0. Keep the select: gcc folds the literal
        * 0.0 - fabs(x) into -fabs(x), which is -0.0 there.

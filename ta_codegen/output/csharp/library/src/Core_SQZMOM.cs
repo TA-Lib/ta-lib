@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -202,15 +200,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int stageLookback = 0;
       int stageIdx = 0;
       int stageLen = 0;
       int i = 0;
       int n = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       int kcmNb = 0;
       int sdNb = 0;
       int kcmShift = 0;
@@ -329,11 +324,8 @@ public partial class Core
       OutRange _xr0 = Midprice(stageIdx, endIdx, inHigh, inLow, optInKCPeriod, tempDev);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Sma(stageIdx, endIdx, inClose, optInKCPeriod, tempKCM);
-      tempBegIdx = _xr1.BegIdx;
       kcmNb = _xr1.Count;
-      retCode = RetCode.Success;
       /* DEV, over the staged range. The close is read at the index midprice
        * reported for the range, which is what lets this loop stream: keep
        * outBegIdx as midprice's receiver, and reuse it for no call above here.
@@ -361,21 +353,10 @@ public partial class Core
        * compression chain alone puts lookbackTotal at k or more.
        */
       OutRange _xr2 = Trange(stageIdx, endIdx, inHigh, inLow, inClose, tempWork);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Sma(0, stageLen - 1, tempWork, optInKCPeriod, tempWork);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Sma(startIdx, endIdx, inClose, optInBBPeriod, tempMid);
-      tempBegIdx = _xr4.BegIdx;
-      tempNbElement = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Stddev(startIdx, endIdx, inClose, optInBBPeriod, 1.0, tempSD);
-      tempBegIdx = _xr5.BegIdx;
       sdNb = _xr5.Count;
-      retCode = RetCode.Success;
       /* The centre is staged one regression window early; the shift puts it on
        * the bar the bands are on.
        */
@@ -389,9 +370,6 @@ public partial class Core
        * the staged range puts its first fitted value on startIdx.
        */
       OutRange _xr6 = Linearreg(0, stageLen - 1, tempDev, optInKCPeriod, outMomentum);
-      tempBegIdx = _xr6.BegIdx;
-      tempNbElement = _xr6.Count;
-      retCode = RetCode.Success;
       /* The ordinal. Every comparison is strict: a band exactly on a channel
        * edge is not inside that channel and not outside it either.
        *
@@ -445,15 +423,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int stageLookback = 0;
       int stageIdx = 0;
       int stageLen = 0;
       int i = 0;
       int n = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       int kcmNb = 0;
       int sdNb = 0;
       int kcmShift = 0;
@@ -548,11 +523,8 @@ public partial class Core
       OutRange _xr0 = Midprice(stageIdx, endIdx, inHigh, inLow, optInKCPeriod, tempDev);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Sma(stageIdx, endIdx, inClose, optInKCPeriod, tempKCM);
-      tempBegIdx = _xr1.BegIdx;
       kcmNb = _xr1.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < stageLen ) {
          int _wn = stageLen - i;
@@ -572,26 +544,12 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr2 = Trange(stageIdx, endIdx, inHigh, inLow, inClose, tempWork);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Sma(0, stageLen - 1, tempWork, optInKCPeriod, tempWork);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Sma(startIdx, endIdx, inClose, optInBBPeriod, tempMid);
-      tempBegIdx = _xr4.BegIdx;
-      tempNbElement = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Stddev(startIdx, endIdx, inClose, optInBBPeriod, 1.0, tempSD);
-      tempBegIdx = _xr5.BegIdx;
       sdNb = _xr5.Count;
-      retCode = RetCode.Success;
       kcmShift = kcmNb - sdNb;
       OutRange _xr6 = Linearreg(0, stageLen - 1, tempDev, optInKCPeriod, outMomentum);
-      tempBegIdx = _xr6.BegIdx;
-      tempNbElement = _xr6.Count;
-      retCode = RetCode.Success;
       for( i = 0; i < n; i += 1 ) {
          dev = tempSD[i] * optInNbDev;
          up = tempMid[i] + dev;
@@ -1136,7 +1094,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int stageLookback = 0;
       int stageIdx = 0;
@@ -1266,12 +1223,10 @@ public partial class Core
       /* Sub-stream 0: midprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MidpriceStream sub0 = MidpriceOpenAndFillInternal(inHigh, inLow, stageIdx, optInKCPeriod, out outBegIdx, out outNBElement, tempDev);
-      retCode = RetCode.Success;
       lagNb1 = outNBElement;
       /* Sub-stream 1: sma over `inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       SmaStream sub1 = SmaOpenAndFillInternal(inClose, stageIdx, optInKCPeriod, out tempBegIdx, out kcmNb, tempKCM);
-      retCode = RetCode.Success;
       lagNb2 = kcmNb;
       /* DEV, over the staged range. The close is read at the index midprice
        * reported for the range, which is what lets this loop stream: keep
@@ -1299,7 +1254,6 @@ public partial class Core
       /* Sub-stream 2: trange over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       TrangeStream sub2 = TrangeOpenAndFillInternal(inHigh, inLow, inClose, stageIdx, out tempBegIdx, out tempNbElement, tempWork);
-      retCode = RetCode.Success;
       lagNb3 = tempNbElement;
       /* Sub-stream 3: sma over `tempWork`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
@@ -1313,16 +1267,13 @@ public partial class Core
       OutRange _xr0 = Sma(0, stageLen - 1, tempWork, optInKCPeriod, tempWork);
       tempBegIdx = _xr0.BegIdx;
       tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       /* Sub-stream 4: sma over `inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       SmaStream sub4 = SmaOpenAndFillInternal(inClose, startIdx, optInBBPeriod, out tempBegIdx, out tempNbElement, tempMid);
-      retCode = RetCode.Success;
       lagNb4 = tempNbElement;
       /* Sub-stream 5: stddev over `inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       StddevStream sub5 = StddevOpenAndFillInternal(inClose, startIdx, optInBBPeriod, 1.0, out tempBegIdx, out sdNb, tempSD);
-      retCode = RetCode.Success;
       lagNb5 = sdNb;
       /* The centre is staged one regression window early; the shift puts it on
        * the bar the bands are on.
@@ -1342,7 +1293,6 @@ public partial class Core
       double[] subSrc6_0 = new double[subLen6];
       tempDev.Slice(0, subLen6).CopyTo(subSrc6_0);
       LinearregStream sub6 = LinearregOpenAndFillInternal(subSrc6_0, 0, optInKCPeriod, out tempBegIdx, out tempNbElement, sc_outMomentum);
-      retCode = RetCode.Success;
       /* The ordinal. Every comparison is strict: a band exactly on a channel
        * edge is not inside that channel and not outside it either.
        *

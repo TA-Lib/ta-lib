@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -214,7 +212,6 @@ public partial class Core
       RetCode retCode;
       int lookbackTotal = 0;
       int mpStartIdx = 0;
-      int tempBegIdx = 0;
       int tempNbElement = 0;
       Span<double> tempMP;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -279,7 +276,6 @@ public partial class Core
        * may be aliased onto inHigh or inLow.
        */
       OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx = _xr0.BegIdx;
       tempNbElement = _xr0.Count;
       retCode = RetCode.Success;
       /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
@@ -288,7 +284,6 @@ public partial class Core
        * wants the short legs converged sets TA_FUNC_UNST_RMA.
        */
       OutRange _xr1 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx = _xr1.BegIdx;
       tempNbElement = _xr1.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -298,7 +293,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr2 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx = _xr2.BegIdx;
       tempNbElement = _xr2.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -308,7 +302,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr3 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx = _xr3.BegIdx;
       tempNbElement = _xr3.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -343,7 +336,6 @@ public partial class Core
       RetCode retCode;
       int lookbackTotal = 0;
       int mpStartIdx = 0;
-      int tempBegIdx = 0;
       int tempNbElement = 0;
       Span<double> tempMP;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -402,11 +394,9 @@ public partial class Core
       _rent_tempMP = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - mpStartIdx + 1) * 1));
       tempMP = _rent_tempMP.AsSpan(0, (int)((endIdx - mpStartIdx + 1) * 1));
       OutRange _xr0 = Medprice(mpStartIdx, endIdx, inHigh, inLow, tempMP);
-      tempBegIdx = _xr0.BegIdx;
       tempNbElement = _xr0.Count;
       retCode = RetCode.Success;
       OutRange _xr1 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInJawPeriod, outJaw);
-      tempBegIdx = _xr1.BegIdx;
       tempNbElement = _xr1.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -416,7 +406,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr2 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInTeethPeriod, outTeeth);
-      tempBegIdx = _xr2.BegIdx;
       tempNbElement = _xr2.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -426,7 +415,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr3 = Rma(lookbackTotal, endIdx - mpStartIdx, tempMP, optInLipsPeriod, outLips);
-      tempBegIdx = _xr3.BegIdx;
       tempNbElement = _xr3.Count;
       retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
@@ -885,7 +873,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int mpStartIdx = 0;
       int tempBegIdx = 0;
@@ -962,7 +949,6 @@ public partial class Core
       /* Sub-stream 0: medprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MedpriceStream sub0 = MedpriceOpenAndFillInternal(inHigh, inLow, mpStartIdx, out tempBegIdx, out tempNbElement, tempMP);
-      retCode = RetCode.Success;
       /* Each leg is entered at startIdx (local index lookbackTotal) and seeds at
        * its OWN lookback before it, so each is exactly TA_RMA over the bars it
        * reads and no leg moves when another leg's period changes. A caller who
@@ -974,7 +960,6 @@ public partial class Core
       double[] subSrc1_0 = new double[subLen1];
       tempMP.Slice(0, subLen1).CopyTo(subSrc1_0);
       RmaStream sub1 = RmaOpenAndFillInternal(subSrc1_0, lookbackTotal, optInJawPeriod, out tempBegIdx, out tempNbElement, sc_outJaw);
-      retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
@@ -987,7 +972,6 @@ public partial class Core
       double[] subSrc2_0 = new double[subLen2];
       tempMP.Slice(0, subLen2).CopyTo(subSrc2_0);
       RmaStream sub2 = RmaOpenAndFillInternal(subSrc2_0, lookbackTotal, optInTeethPeriod, out tempBegIdx, out tempNbElement, sc_outTeeth);
-      retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
@@ -1000,7 +984,6 @@ public partial class Core
       double[] subSrc3_0 = new double[subLen3];
       tempMP.Slice(0, subLen3).CopyTo(subSrc3_0);
       RmaStream sub3 = RmaOpenAndFillInternal(subSrc3_0, lookbackTotal, optInLipsPeriod, out tempBegIdx, out tempNbElement, sc_outLips);
-      retCode = RetCode.Success;
       if( tempNbElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;

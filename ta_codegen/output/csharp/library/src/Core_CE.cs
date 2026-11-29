@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -131,8 +129,6 @@ public partial class Core
       int hhBuf_Idx = 0;
       int maxIdx_hhBuf = (30)-1;
       double[] llBuf;
-      int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -206,8 +202,6 @@ public partial class Core
       hhBuf_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       llBuf = new double[optInTimePeriod];
-      maxIdx_llBuf = (optInTimePeriod)-1;
-      llBuf_Idx = 0;
       lastP = optInTimePeriod - 1;
       /* The Average True Range is carried inline rather than taken from a call,
        * so that the extreme window and the average advance together one bar at
@@ -368,8 +362,6 @@ public partial class Core
       int hhBuf_Idx = 0;
       int maxIdx_hhBuf = (30)-1;
       double[] llBuf;
-      int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -431,8 +423,6 @@ public partial class Core
       hhBuf_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       llBuf = new double[optInTimePeriod];
-      maxIdx_llBuf = (optInTimePeriod)-1;
-      llBuf_Idx = 0;
       lastP = optInTimePeriod - 1;
       wBeta = (double)(optInTimePeriod - 1) / (double)optInTimePeriod;
       wAlpha = 1.0 - wBeta;

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -176,9 +174,6 @@ public partial class Core
       Span<double> localOutputArray;
       Span<double> localFinalArray;
       int finalIsAllocated = 0;
-      int localBegIdx = 0;
-      int localNbElement = 0;
-      RetCode retCode;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -352,9 +347,6 @@ public partial class Core
           * destination buffer. Nothing to group or copy.
           */
          OutRange _xr0 = Ma(startIdx, endIdx, inReal, minUsed, optInMAType, localFinalArray);
-         localBegIdx = _xr0.BegIdx;
-         localNbElement = _xr0.Count;
-         retCode = RetCode.Success;
       } else {
          _rent_localOutputArray = System.Buffers.ArrayPool<double>.Shared.Rent((int)(outputSize * 1));
          localOutputArray = _rent_localOutputArray.AsSpan(0, (int)(outputSize * 1));
@@ -438,9 +430,6 @@ public partial class Core
                lastOccurrence = sortedIdx[bucketEnd - 1];
                /* Calculation of the MA required. */
                OutRange _xr1 = Ma(startIdx, startIdx + lastOccurrence, inReal, curPeriod, optInMAType, localOutputArray);
-               localBegIdx = _xr1.BegIdx;
-               localNbElement = _xr1.Count;
-               retCode = RetCode.Success;
                if( lastOccurrence - firstOccurrence == bucketEnd - 1 - bucketStart ) {
                   /* The period's outputs form one contiguous run: block copy. */
                   localOutputArray.Slice(firstOccurrence, (bucketEnd - bucketStart) * 1).CopyTo(localFinalArray.Slice(firstOccurrence));
@@ -503,9 +492,6 @@ public partial class Core
       Span<double> localOutputArray;
       Span<double> localFinalArray;
       int finalIsAllocated = 0;
-      int localBegIdx = 0;
-      int localNbElement = 0;
-      RetCode retCode;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -605,9 +591,6 @@ public partial class Core
       }
       if( minUsed == maxUsed ) {
          OutRange _xr0 = Ma(startIdx, endIdx, inReal, minUsed, optInMAType, localFinalArray);
-         localBegIdx = _xr0.BegIdx;
-         localNbElement = _xr0.Count;
-         retCode = RetCode.Success;
       } else {
          _rent_localOutputArray = System.Buffers.ArrayPool<double>.Shared.Rent((int)(outputSize * 1));
          localOutputArray = _rent_localOutputArray.AsSpan(0, (int)(outputSize * 1));
@@ -669,9 +652,6 @@ public partial class Core
                firstOccurrence = sortedIdx[bucketStart];
                lastOccurrence = sortedIdx[bucketEnd - 1];
                OutRange _xr1 = Ma(startIdx, startIdx + lastOccurrence, inReal, curPeriod, optInMAType, localOutputArray);
-               localBegIdx = _xr1.BegIdx;
-               localNbElement = _xr1.Count;
-               retCode = RetCode.Success;
                if( lastOccurrence - firstOccurrence == bucketEnd - 1 - bucketStart ) {
                   localOutputArray.Slice(firstOccurrence, (bucketEnd - bucketStart) * 1).CopyTo(localFinalArray.Slice(firstOccurrence));
                } else {

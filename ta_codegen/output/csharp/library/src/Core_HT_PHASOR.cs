@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -1163,14 +1161,6 @@ public partial class Core
          double prev_detrender_Odd = sp.prev_detrender_Odd;
          double prev_detrender_input_Even = sp.prev_detrender_input_Even;
          double prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-         double prev_jI_Even = sp.prev_jI_Even;
-         double prev_jI_Odd = sp.prev_jI_Odd;
-         double prev_jI_input_Even = sp.prev_jI_input_Even;
-         double prev_jI_input_Odd = sp.prev_jI_input_Odd;
-         double prev_jQ_Even = sp.prev_jQ_Even;
-         double prev_jQ_Odd = sp.prev_jQ_Odd;
-         double prev_jQ_input_Even = sp.prev_jQ_input_Even;
-         double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
          double trailingWMAValue = sp.trailingWMAValue;
          adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, sp.period, 0.54);
          todayValue = inReal;
@@ -1201,11 +1191,7 @@ public partial class Core
             cur_outQuadrature = Q1;
             cur_outInPhase = I1ForEvenPrev3;
             hilbertTempReal = sp.a * I1ForEvenPrev3;
-            prev_jI_Even = sp.b * prev_jI_input_Even;
-            prev_jI_input_Even = I1ForEvenPrev3;
             hilbertTempReal = sp.a * Q1;
-            prev_jQ_Even = sp.b * prev_jQ_input_Even;
-            prev_jQ_input_Even = Q1;
             if( ++hilbertIdx == 3 ) {
                hilbertIdx = 0;
             }
@@ -1238,11 +1224,7 @@ public partial class Core
             cur_outQuadrature = Q1;
             cur_outInPhase = I1ForOddPrev3;
             hilbertTempReal = sp.a * I1ForOddPrev3;
-            prev_jI_Odd = sp.b * prev_jI_input_Odd;
-            prev_jI_input_Odd = I1ForOddPrev3;
             hilbertTempReal = sp.a * Q1;
-            prev_jQ_Odd = sp.b * prev_jQ_input_Odd;
-            prev_jQ_input_Odd = Q1;
             /* The varaiable I1 is the detrender delayed for
              * 3 price bars.
              *

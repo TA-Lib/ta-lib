@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -455,7 +453,6 @@ public partial class Core
       public double Peek( double inHigh, double inLow )
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("MEDPRICE", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
-         MedpriceStream sp = this;
          double cur_outReal = 0.0;
          cur_outReal = (inHigh + inLow) / 2.0;
          return cur_outReal;

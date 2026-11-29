@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -136,7 +134,6 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      RetCode retCode;
       int lookbackTotal = 0;
       int anchorIdx = 0;
       int today = 0;
@@ -144,7 +141,6 @@ public partial class Core
       int i = 0;
       int offsetRSI = 0;
       int offsetStreak = 0;
-      int tempBegIdx = 0;
       int rsiNb = 0;
       int streakNb = 0;
       int rocNb = 0;
@@ -212,22 +208,15 @@ public partial class Core
          today += 1;
       }
       OutRange _xr0 = Rsi(0, outIdx - 1, tempStreak, optInStreakPeriod, tempStreakRSI);
-      tempBegIdx = _xr0.BegIdx;
       streakNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Rsi(anchorIdx + RsiLookback(optInTimePeriod), endIdx, inReal, optInTimePeriod, tempRSI);
-      tempBegIdx = _xr1.BegIdx;
       rsiNb = _xr1.Count;
-      retCode = RetCode.Success;
       /* The streak is consumed: its buffer holds the returns. */
       OutRange _xr2 = Rocp(startIdx - optInRankPeriod, endIdx, inReal, 1, tempStreak);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Percentrank(0, rocNb - 1, tempStreak, optInRankPeriod, outReal);
       outBegIdx = _xr3.BegIdx;
       outNBElement = _xr3.Count;
-      retCode = RetCode.Success;
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
       for( i = 0; i < (int)outNBElement; i += 1 ) {
@@ -252,7 +241,6 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      RetCode retCode;
       int lookbackTotal = 0;
       int anchorIdx = 0;
       int today = 0;
@@ -260,7 +248,6 @@ public partial class Core
       int i = 0;
       int offsetRSI = 0;
       int offsetStreak = 0;
-      int tempBegIdx = 0;
       int rsiNb = 0;
       int streakNb = 0;
       int rocNb = 0;
@@ -324,21 +311,14 @@ public partial class Core
          today += 1;
       }
       OutRange _xr0 = Rsi(0, outIdx - 1, tempStreak, optInStreakPeriod, tempStreakRSI);
-      tempBegIdx = _xr0.BegIdx;
       streakNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Rsi(anchorIdx + RsiLookback(optInTimePeriod), endIdx, inReal, optInTimePeriod, tempRSI);
-      tempBegIdx = _xr1.BegIdx;
       rsiNb = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Rocp(startIdx - optInRankPeriod, endIdx, inReal, 1, tempStreak);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Percentrank(0, rocNb - 1, tempStreak, optInRankPeriod, outReal);
       outBegIdx = _xr3.BegIdx;
       outNBElement = _xr3.Count;
-      retCode = RetCode.Success;
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
       for( i = 0; i < (int)outNBElement; i += 1 ) {
@@ -744,7 +724,6 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      RetCode retCode;
       int lookbackTotal = 0;
       int anchorIdx = 0;
       int today = 0;
@@ -828,23 +807,19 @@ public partial class Core
       double[] subSrc0_0 = new double[subLen0];
       tempStreak.Slice(0, subLen0).CopyTo(subSrc0_0);
       RsiStream sub0 = RsiOpenAndFillInternal(subSrc0_0, 0, optInStreakPeriod, out tempBegIdx, out streakNb, tempStreakRSI);
-      retCode = RetCode.Success;
       /* Sub-stream 1: rsi over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RsiStream sub1 = RsiOpenAndFillInternal(inReal, anchorIdx + RsiLookback(optInTimePeriod), optInTimePeriod, out tempBegIdx, out rsiNb, tempRSI);
-      retCode = RetCode.Success;
       /* The streak is consumed: its buffer holds the returns. */
       /* Sub-stream 2: rocp over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocpStream sub2 = RocpOpenAndFillInternal(inReal, startIdx - optInRankPeriod, 1, out tempBegIdx, out rocNb, tempStreak);
-      retCode = RetCode.Success;
       /* Sub-stream 3: percentrank over `tempStreak`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen3 = (rocNb - 1) + 1;
       double[] subSrc3_0 = new double[subLen3];
       tempStreak.Slice(0, subLen3).CopyTo(subSrc3_0);
       PercentrankStream sub3 = PercentrankOpenAndFillInternal(subSrc3_0, 0, optInRankPeriod, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
       for( i = 0; i < (int)outNBElement; i += 1 ) {

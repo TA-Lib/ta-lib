@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -1591,24 +1589,16 @@ public partial class Core
          double dividerHalf = 0;
          double dividerSqrt = 0;
          int trailingIdxFull = 0;
-         int trailingIdxHalf = 0;
          double periodSubFull = 0;
          double periodSumFull = 0;
          double trailingFull = 0;
-         double periodSubHalf = 0;
          double periodSumHalf = 0;
-         double trailingHalf = 0;
          double subHalf = 0;
          double periodSubSqrt = 0;
          double periodSumSqrt = 0;
          double tempReal = 0;
          double fullOut = 0;
-         double halfOut = 0;
-         double diffReal = 0;
          int jFull = 0;
-         int jHalf = 0;
-         int q = 0;
-         int ringWalk = 0;
          int lookbackFull = 0;
          int lookbackHalf = 0;
          int barsSinceReseedFull = 0;
@@ -1617,7 +1607,6 @@ public partial class Core
          double tempReal2 = 0;
          double w = 0;
          double rw = 0;
-         double[] dRing = [];
          int dRing_Idx = 0;
          int maxIdx_dRing = (50)-1;
          /* Keep the weights double: they stay exact (never above the period), and

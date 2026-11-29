@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -478,7 +476,6 @@ public partial class Core
       public double Peek( double inHigh, double inLow, double inVolume )
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MARKETFI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inVolume));
-         MarketfiStream sp = this;
          double cur_outReal = 0.0;
          /* A zero-volume bar would divide by zero. Neither reference guards
           * it -- they emit +/-Inf, or NaN when the range is zero too -- but

@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -126,7 +124,6 @@ public partial class Core
       int adxrLookback = 0;
       int outIdx = 0;
       int nbElement = 0;
-      RetCode retCode;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -176,7 +173,6 @@ public partial class Core
       OutRange _xr0 = Adx(startIdx - (optInTimePeriod - 1), endIdx, inHigh, inLow, inClose, optInTimePeriod, adx);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       /* ADXR[k] = (ADX[k] + ADX[k-(period-1)]) / 2. Walking a single cursor over
        * the ADXR output, the current ADX is adx[k+(period-1)] and the lagged one
        * is adx[k]; the ADX range holds (period-1) more elements than the output.
@@ -206,7 +202,6 @@ public partial class Core
       int adxrLookback = 0;
       int outIdx = 0;
       int nbElement = 0;
-      RetCode retCode;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -236,7 +231,6 @@ public partial class Core
       OutRange _xr0 = Adx(startIdx - (optInTimePeriod - 1), endIdx, inHigh, inLow, inClose, optInTimePeriod, adx);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       nbElement = outNBElement - (optInTimePeriod - 1);
       for( outIdx = 0; outIdx < nbElement; outIdx += 1 ) {
          outReal[outIdx] = ((adx[outIdx + (optInTimePeriod - 1)] + adx[outIdx]) / 2.0);
@@ -612,7 +606,6 @@ public partial class Core
       int adxrLookback = 0;
       int outIdx = 0;
       int nbElement = 0;
-      RetCode retCode;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -673,7 +666,6 @@ public partial class Core
       /* Sub-stream 0: adx over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       AdxStream sub0 = AdxOpenAndFillInternal(inHigh, inLow, inClose, startIdx - (optInTimePeriod - 1), optInTimePeriod, out outBegIdx, out outNBElement, adx);
-      retCode = RetCode.Success;
       lagNb0 = outNBElement;
       /* ADXR[k] = (ADX[k] + ADX[k-(period-1)]) / 2. Walking a single cursor over
        * the ADXR output, the current ADX is adx[k+(period-1)] and the lagged one

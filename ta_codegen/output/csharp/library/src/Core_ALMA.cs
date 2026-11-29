@@ -38,8 +38,6 @@ using System;
 
 /* Using alma_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -155,8 +153,6 @@ public partial class Core
       int m = 0;
       int b = 0;
       double[] weights;
-      int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -203,8 +199,6 @@ public partial class Core
       }
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
-      weights_Idx = 0;
       /* The expression order is the spec: it is what makes the output bitwise
        * equal to Tulip's beta/alma.c. Keep the floor in binary64 and (j-m) squared
        * in double (an int square overflows at large periods).
@@ -295,8 +289,6 @@ public partial class Core
       int m = 0;
       int b = 0;
       double[] weights;
-      int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -341,8 +333,6 @@ public partial class Core
       }
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       weights = new double[optInTimePeriod];
-      maxIdx_weights = (optInTimePeriod)-1;
-      weights_Idx = 0;
       m = (int)Math.Floor(optInOffset * (double)lookbackTotal);
       s = (double)optInTimePeriod / optInSigma;
       twoSSq = 2.0 * s * s;

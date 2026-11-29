@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -770,7 +768,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
       int historyLen = inHigh.Length;
@@ -833,7 +830,6 @@ public partial class Core
       /* Sub-stream 0: stoch over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       StochStream sub0 = StochOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, sc_outK, sc_outD);
-      retCode = RetCode.Success;
       if( (int)outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;

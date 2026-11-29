@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -127,11 +125,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int isLong = 0;
       int todayIdx = 0;
       int outIdx = 0;
-      int tempInt = 0;
       double newHigh = 0;
       double newLow = 0;
       double prevHigh = 0;
@@ -228,9 +224,6 @@ public partial class Core
        *  of the parameter is not significant).
        */
       OutRange _xr0 = MinusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-      tempInt = _xr0.BegIdx;
-      tempInt = _xr0.Count;
-      retCode = RetCode.Success;
       if( ep_temp[0] > 0 ) {
          isLong = 0;
       } else {
@@ -385,11 +378,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int isLong = 0;
       int todayIdx = 0;
       int outIdx = 0;
-      int tempInt = 0;
       double newHigh = 0;
       double newLow = 0;
       double prevHigh = 0;
@@ -431,9 +422,6 @@ public partial class Core
          af = optInAcceleration;
       }
       OutRange _xr0 = MinusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-      tempInt = _xr0.BegIdx;
-      tempInt = _xr0.Count;
-      retCode = RetCode.Success;
       if( ep_temp[0] > 0 ) {
          isLong = 0;
       } else {
@@ -1113,11 +1101,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int isLong = 0;
       int todayIdx = 0;
       int outIdx = 0;
-      int tempInt = 0;
       double newHigh = 0;
       double newLow = 0;
       double prevHigh = 0;
@@ -1218,9 +1204,6 @@ public partial class Core
        *  of the parameter is not significant).
        */
       OutRange _xr0 = MinusDm(startIdx, startIdx, inHigh, inLow, 1, ep_temp);
-      tempInt = _xr0.BegIdx;
-      tempInt = _xr0.Count;
-      retCode = RetCode.Success;
       if( ep_temp[0] > 0 ) {
          isLong = 0;
       } else {

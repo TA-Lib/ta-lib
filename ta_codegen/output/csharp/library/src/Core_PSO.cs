@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -133,17 +131,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double[] sufLowest;
-      int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
       double[] preLowest;
-      int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
       double emaK = 0;
       double emaBeta = 0;
       double highest = 0;
@@ -225,20 +215,12 @@ public partial class Core
       outIdx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInFastK_Period];
-      maxIdx_sufHighest = (optInFastK_Period)-1;
-      sufHighest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       preHighest = new double[optInFastK_Period];
-      maxIdx_preHighest = (optInFastK_Period)-1;
-      preHighest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       sufLowest = new double[optInFastK_Period];
-      maxIdx_sufLowest = (optInFastK_Period)-1;
-      sufLowest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       preLowest = new double[optInFastK_Period];
-      maxIdx_preLowest = (optInFastK_Period)-1;
-      preLowest_Idx = 0;
       /* The first-bar seed: both passes run up to the bar before startIdx here,
        * as pso_ALT1 runs them, and the scan below enters on its recursion.
        */
@@ -401,17 +383,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double[] sufLowest;
-      int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
       double[] preLowest;
-      int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
       double emaK = 0;
       double emaBeta = 0;
       double highest = 0;
@@ -482,20 +456,12 @@ public partial class Core
       outIdx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInFastK_Period];
-      maxIdx_sufHighest = (optInFastK_Period)-1;
-      sufHighest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       preHighest = new double[optInFastK_Period];
-      maxIdx_preHighest = (optInFastK_Period)-1;
-      preHighest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       sufLowest = new double[optInFastK_Period];
-      maxIdx_sufLowest = (optInFastK_Period)-1;
-      sufLowest_Idx = 0;
       if( optInFastK_Period < 1 ) return RetCode.InternalError;
       preLowest = new double[optInFastK_Period];
-      maxIdx_preLowest = (optInFastK_Period)-1;
-      preLowest_Idx = 0;
       if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = optInFastK_Period - 1;
          while( today < startIdx ) {

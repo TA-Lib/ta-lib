@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -146,11 +144,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int xBegIdx = 0;
       int xNbElement = 0;
       int offsetMA = 0;
       int offsetX = 0;
@@ -369,18 +365,14 @@ public partial class Core
       OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr2.BegIdx;
       maNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xBegIdx = _xr3.BegIdx;
       xNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
        * the variance's shift and reseed schedule are anchored on its start.
        */
       OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr4.BegIdx;
       outNBElement = _xr4.Count;
-      retCode = RetCode.Success;
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
@@ -427,11 +419,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int xBegIdx = 0;
       int xNbElement = 0;
       int offsetMA = 0;
       int offsetX = 0;
@@ -633,15 +623,11 @@ public partial class Core
       OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr2.BegIdx;
       maNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xBegIdx = _xr3.BegIdx;
       xNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr4.BegIdx;
       outNBElement = _xr4.Count;
-      retCode = RetCode.Success;
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
@@ -1094,7 +1080,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
       int firstIdx = 0;
@@ -1171,11 +1156,9 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out maBegIdx, out maNbElement, tempMA);
-      retCode = RetCode.Success;
       /* Sub-stream 1: var over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       VarStream sub1 = VarOpenAndFillInternal(inReal, maBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
          if( (int)outNBElement < 1 ) {

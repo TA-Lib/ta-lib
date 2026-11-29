@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -149,7 +147,6 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
       double tempReal = 0;
       int tempInteger = 0;
       int fastBeg = 0;
@@ -425,12 +422,10 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
       fastBeg = _xr0.BegIdx;
       fastNb = _xr0.Count;
-      retCode = RetCode.Success;
       /* Calculate the slow MA into the output. */
       OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.
@@ -489,10 +484,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
       double tempReal = 0;
       int tempInteger = 0;
-      int fastBeg = 0;
       int fastNb = 0;
       int offset = 0;
       int slowLookback = 0;
@@ -698,13 +691,10 @@ public partial class Core
          optInFastPeriod = tempInteger;
       }
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg = _xr0.BegIdx;
       fastNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       offset = fastNb - outNBElement;
       slowLookback = MaLookback(optInSlowPeriod, optInMAType);
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
@@ -1145,7 +1135,6 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      RetCode retCode;
       double tempReal = 0;
       int tempInteger = 0;
       int fastBeg = 0;
@@ -1216,12 +1205,10 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInFastPeriod, optInMAType, out fastBeg, out fastNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Calculate the slow MA into the output. */
       /* Sub-stream 1: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub1 = MaOpenAndFillInternal(inReal, startIdx, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.

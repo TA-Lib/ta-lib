@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -1133,8 +1131,6 @@ public partial class Core
          double tempReal = 0;
          double diffP = 0;
          double diffM = 0;
-         double minusDM1 = 0;
-         int i = 0;
          /*
           * The DM1 (one period) is base on the largest part of
           * today's range that is outside of yesterdays range.

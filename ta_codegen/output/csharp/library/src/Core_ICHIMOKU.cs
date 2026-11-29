@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -167,12 +165,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int n = 0;
       int i = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       Span<double> tempT;
       Span<double> tempK;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -222,24 +217,12 @@ public partial class Core
        * last midprice call, which is the last read of either input.
        */
       OutRange _xr0 = Midprice(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, tempT);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Midprice(startIdx, endIdx, inHigh, inLow, optInKijunPeriod, tempK);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Midprice(startIdx, endIdx, inHigh, inLow, optInSenkouBPeriod, outSenkouSpanB);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       /* Span A halves the two rounded midpoints. (hh+ll+hh+ll)/4 is a different
        * double in the last bit.
        */
       OutRange _xr3 = Medprice(0, n - 1, tempT, tempK, outSenkouSpanA);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < n ) {
          int _wn = n - i;
@@ -286,12 +269,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int n = 0;
       int i = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       Span<double> tempT;
       Span<double> tempK;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -338,21 +318,9 @@ public partial class Core
       _rent_tempK = System.Buffers.ArrayPool<double>.Shared.Rent((int)(n * 1));
       tempK = _rent_tempK.AsSpan(0, (int)(n * 1));
       OutRange _xr0 = Midprice(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, tempT);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Midprice(startIdx, endIdx, inHigh, inLow, optInKijunPeriod, tempK);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Midprice(startIdx, endIdx, inHigh, inLow, optInSenkouBPeriod, outSenkouSpanB);
-      tempBegIdx = _xr2.BegIdx;
-      tempNbElement = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Medprice(0, n - 1, tempT, tempK, outSenkouSpanA);
-      tempBegIdx = _xr3.BegIdx;
-      tempNbElement = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < n ) {
          int _wn = n - i;
@@ -828,7 +796,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int lookbackTotal = 0;
       int n = 0;
       int i = 0;
@@ -892,17 +859,14 @@ public partial class Core
       /* Sub-stream 0: midprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MidpriceStream sub0 = MidpriceOpenAndFillInternal(inHigh, inLow, startIdx, optInTenkanPeriod, out tempBegIdx, out tempNbElement, tempT);
-      retCode = RetCode.Success;
       lagNb0 = tempNbElement;
       /* Sub-stream 1: midprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MidpriceStream sub1 = MidpriceOpenAndFillInternal(inHigh, inLow, startIdx, optInKijunPeriod, out tempBegIdx, out tempNbElement, tempK);
-      retCode = RetCode.Success;
       lagNb1 = tempNbElement;
       /* Sub-stream 2: midprice over `inHigh, inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MidpriceStream sub2 = MidpriceOpenAndFillInternal(inHigh, inLow, startIdx, optInSenkouBPeriod, out tempBegIdx, out tempNbElement, sc_outSenkouSpanB);
-      retCode = RetCode.Success;
       lagNb2 = tempNbElement;
       /* Span A halves the two rounded midpoints. (hh+ll+hh+ll)/4 is a different
        * double in the last bit.
@@ -915,7 +879,6 @@ public partial class Core
       double[] subSrc3_1 = new double[subLen3];
       tempK.Slice(0, subLen3).CopyTo(subSrc3_1);
       MedpriceStream sub3 = MedpriceOpenAndFillInternal(subSrc3_0, subSrc3_1, 0, out tempBegIdx, out tempNbElement, sc_outSenkouSpanA);
-      retCode = RetCode.Success;
       if( lagNb0 - 1 - (n - 1) != 0 ) {
          return RetCode.InternalError;
       }

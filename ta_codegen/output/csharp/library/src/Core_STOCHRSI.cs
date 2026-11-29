@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -166,8 +164,6 @@ public partial class Core
       int lookbackTotal = 0;
       int lookbackSTOCHF = 0;
       int tempArraySize = 0;
-      int outBegIdx1 = 0;
-      int outBegIdx2 = 0;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -248,7 +244,6 @@ public partial class Core
       _rent_tempRSIBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempArraySize * 1));
       tempRSIBuffer = _rent_tempRSIBuffer.AsSpan(0, (int)(tempArraySize * 1));
       OutRange _xr0 = Rsi(startIdx - lookbackSTOCHF, endIdx, inReal, optInTimePeriod, tempRSIBuffer);
-      outBegIdx1 = _xr0.BegIdx;
       outNbElement1 = _xr0.Count;
       retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
@@ -258,7 +253,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr1 = Stochf(0, tempArraySize - 1, tempRSIBuffer, tempRSIBuffer, tempRSIBuffer, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD);
-      outBegIdx2 = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
@@ -288,8 +282,6 @@ public partial class Core
       int lookbackTotal = 0;
       int lookbackSTOCHF = 0;
       int tempArraySize = 0;
-      int outBegIdx1 = 0;
-      int outBegIdx2 = 0;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -344,7 +336,6 @@ public partial class Core
       _rent_tempRSIBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempArraySize * 1));
       tempRSIBuffer = _rent_tempRSIBuffer.AsSpan(0, (int)(tempArraySize * 1));
       OutRange _xr0 = Rsi(startIdx - lookbackSTOCHF, endIdx, inReal, optInTimePeriod, tempRSIBuffer);
-      outBegIdx1 = _xr0.BegIdx;
       outNbElement1 = _xr0.Count;
       retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
@@ -354,7 +345,6 @@ public partial class Core
          return retCode ;
       }
       OutRange _xr1 = Stochf(0, tempArraySize - 1, tempRSIBuffer, tempRSIBuffer, tempRSIBuffer, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD);
-      outBegIdx2 = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
@@ -759,7 +749,6 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempRSIBuffer;
-      RetCode retCode;
       int lookbackTotal = 0;
       int lookbackSTOCHF = 0;
       int tempArraySize = 0;
@@ -848,7 +837,6 @@ public partial class Core
       /* Sub-stream 0: rsi over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RsiStream sub0 = RsiOpenAndFillInternal(inReal, startIdx - lookbackSTOCHF, optInTimePeriod, out outBegIdx1, out outNbElement1, tempRSIBuffer);
-      retCode = RetCode.Success;
       if( outNbElement1 == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
@@ -860,7 +848,6 @@ public partial class Core
       double[] subSrc1_0 = new double[subLen1];
       tempRSIBuffer.Slice(0, subLen1).CopyTo(subSrc1_0);
       StochfStream sub1 = StochfOpenAndFillInternal(subSrc1_0, subSrc1_0, subSrc1_0, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx2, out outNBElement, sc_outFastK, sc_outFastD);
-      retCode = RetCode.Success;
       if( (int)outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;

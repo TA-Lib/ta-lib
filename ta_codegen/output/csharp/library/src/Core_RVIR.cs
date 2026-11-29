@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -125,11 +123,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -187,13 +182,9 @@ public partial class Core
        * keep against the scratch buffer's extent rather than against this order.
        */
       OutRange _xr0 = Rvi(startIdx, endIdx, inHigh, optInTimePeriod, optInStdDevPeriod, tempHigh);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Rvi(startIdx, endIdx, inLow, optInTimePeriod, optInStdDevPeriod, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       /* Each leg has already resolved its own zero-total case to TA_RVI's neutral
        * 50 before the average is taken, so a tie in one series never drags the
        * other. Scaling by one half is exact, so the spelling of the average is
@@ -219,11 +210,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -259,13 +247,9 @@ public partial class Core
       _rent_tempHigh = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
       tempHigh = _rent_tempHigh.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
       OutRange _xr0 = Rvi(startIdx, endIdx, inHigh, optInTimePeriod, optInStdDevPeriod, tempHigh);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Rvi(startIdx, endIdx, inLow, optInTimePeriod, optInStdDevPeriod, outReal);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
-      retCode = RetCode.Success;
       for( i = 0; i < outNBElement; i += 1 ) {
          outReal[i] = 0.5 * (tempHigh[i] + outReal[i]);
       }
@@ -622,7 +606,6 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
       int tempBegIdx = 0;
@@ -692,11 +675,9 @@ public partial class Core
       /* Sub-stream 0: rvi over `inHigh`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RviStream sub0 = RviOpenAndFillInternal(inHigh, startIdx, optInTimePeriod, optInStdDevPeriod, out tempBegIdx, out tempNbElement, tempHigh);
-      retCode = RetCode.Success;
       /* Sub-stream 1: rvi over `inLow`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RviStream sub1 = RviOpenAndFillInternal(inLow, startIdx, optInTimePeriod, optInStdDevPeriod, out outBegIdx, out outNBElement, sc_outReal);
-      retCode = RetCode.Success;
       /* Each leg has already resolved its own zero-total case to TA_RVI's neutral
        * 50 before the average is taken, so a tie in one series never drags the
        * other. Scaling by one half is exact, so the spelling of the average is

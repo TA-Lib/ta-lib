@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -150,8 +148,6 @@ public partial class Core
       int lookbackTotal = 0;
       int emaLookback = 0;
       int tpStartIdx = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       double tempReal = 0;
       double middle = 0;
       Span<double> tempTP;
@@ -219,15 +215,11 @@ public partial class Core
       _rent_tempATR = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
       tempATR = _rent_tempATR.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
       OutRange _xr0 = Typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
       retCode = RetCode.Success;
       /* The ATR consumes the price inputs before the moving average below writes
        * the middle band, which may be aliased onto one of them.
        */
       OutRange _xr1 = Atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
       retCode = RetCode.Success;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
@@ -274,8 +266,6 @@ public partial class Core
       int lookbackTotal = 0;
       int emaLookback = 0;
       int tpStartIdx = 0;
-      int tempBegIdx = 0;
-      int tempNbElement = 0;
       double tempReal = 0;
       double middle = 0;
       Span<double> tempTP;
@@ -330,12 +320,8 @@ public partial class Core
       _rent_tempATR = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
       tempATR = _rent_tempATR.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
       OutRange _xr0 = Typprice(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP);
-      tempBegIdx = _xr0.BegIdx;
-      tempNbElement = _xr0.Count;
       retCode = RetCode.Success;
       OutRange _xr1 = Atr(startIdx, endIdx, inHigh, inLow, inClose, optInATRPeriod, tempATR);
-      tempBegIdx = _xr1.BegIdx;
-      tempNbElement = _xr1.Count;
       retCode = RetCode.Success;
       OutRange _xr2 = Ema(emaLookback, endIdx - tpStartIdx, tempTP, optInTimePeriod, outRealMiddleBand);
       outBegIdx = _xr2.BegIdx;
@@ -791,7 +777,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       int lookbackTotal = 0;
       int emaLookback = 0;
@@ -872,7 +857,6 @@ public partial class Core
       /* Sub-stream 0: typprice over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       TyppriceStream sub0 = TyppriceOpenAndFillInternal(inHigh, inLow, inClose, tpStartIdx, out tempBegIdx, out tempNbElement, tempTP);
-      retCode = RetCode.Success;
       lagNb0 = tempNbElement;
       /* The ATR consumes the price inputs before the moving average below writes
        * the middle band, which may be aliased onto one of them.
@@ -880,7 +864,6 @@ public partial class Core
       /* Sub-stream 1: atr over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       AtrStream sub1 = AtrOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInATRPeriod, out tempBegIdx, out tempNbElement, tempATR);
-      retCode = RetCode.Success;
       lagNb1 = tempNbElement;
       /* tempTP is bar-tpStartIdx relative, where startIdx is emaLookback under
        * either seed: the moving average's first output lands where the ATR's is.
@@ -891,7 +874,6 @@ public partial class Core
       double[] subSrc2_0 = new double[subLen2];
       tempTP.Slice(0, subLen2).CopyTo(subSrc2_0);
       EmaStream sub2 = EmaOpenAndFillInternal(subSrc2_0, emaLookback, optInTimePeriod, out outBegIdx, out outNBElement, sc_outRealMiddleBand);
-      retCode = RetCode.Success;
       if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.InternalError;
       }

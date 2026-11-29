@@ -464,7 +464,7 @@ pub fn generate(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
-    crate::candle_settings::drop_unread_setting_locals(&generate_unpruned(func, enums, registry, helpers))
+    super::csharp_prune::prune(&generate_unpruned(func, enums, registry, helpers))
 }
 
 #[allow(clippy::implicit_hasher)]

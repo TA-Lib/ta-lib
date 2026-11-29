@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -733,11 +731,9 @@ public partial class Core
       if( optInTimePeriod == 1 ) {
          double emaBeta = 0;
          double optInK_1 = 0;
-         double tempReal = 0;
          double prevMA = 0;
          double prevClose = 0;
          double force = 0;
-         int i = 0;
          int today = 0;
          int outIdx = 0;
          int lookbackTotal = 0;

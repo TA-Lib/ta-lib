@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -131,8 +129,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = (30)-1;
       double[] sorted;
-      int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -163,8 +159,6 @@ public partial class Core
       ring_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
-      maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       /* Never read: set so two handles opened over the same bars hold the same
        * state.
        */
@@ -359,8 +353,6 @@ public partial class Core
       int ring_Idx = 0;
       int maxIdx_ring = (30)-1;
       double[] sorted;
-      int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -390,8 +382,6 @@ public partial class Core
       ring_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sorted = new double[optInTimePeriod];
-      maxIdx_sorted = (optInTimePeriod)-1;
-      sorted_Idx = 0;
       sorted[lookbackTotal] = 0.0;
       lowerIdx = (optInTimePeriod - 1) / 2;
       upperIdx = optInTimePeriod / 2;

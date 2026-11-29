@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -154,20 +152,12 @@ public partial class Core
       int lineRing_Idx = 0;
       int maxIdx_lineRing = (30)-1;
       double[] lineSufHi;
-      int lineSufHi_Idx = 0;
-      int maxIdx_lineSufHi = (30)-1;
       double[] lineSufLo;
-      int lineSufLo_Idx = 0;
-      int maxIdx_lineSufLo = (30)-1;
       double[] pfRing;
       int pfRing_Idx = 0;
       int maxIdx_pfRing = (30)-1;
       double[] pfSufHi;
-      int pfSufHi_Idx = 0;
-      int maxIdx_pfSufHi = (30)-1;
       double[] pfSufLo;
-      int pfSufLo_Idx = 0;
-      int maxIdx_pfSufLo = (30)-1;
       double prevFast = 0;
       double prevSlow = 0;
       double fastK = 0;
@@ -260,24 +250,16 @@ public partial class Core
       lineRing_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufHi = new double[optInCyclePeriod];
-      maxIdx_lineSufHi = (optInCyclePeriod)-1;
-      lineSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufLo = new double[optInCyclePeriod];
-      maxIdx_lineSufLo = (optInCyclePeriod)-1;
-      lineSufLo_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfRing = new double[optInCyclePeriod];
       maxIdx_pfRing = (optInCyclePeriod)-1;
       pfRing_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufHi = new double[optInCyclePeriod];
-      maxIdx_pfSufHi = (optInCyclePeriod)-1;
-      pfSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufLo = new double[optInCyclePeriod];
-      maxIdx_pfSufLo = (optInCyclePeriod)-1;
-      pfSufLo_Idx = 0;
       lastIdx = optInCyclePeriod - 1;
       /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
        * both EMAs advanced to lineStart, so that from lineStart on it is
@@ -545,20 +527,12 @@ public partial class Core
       int lineRing_Idx = 0;
       int maxIdx_lineRing = (30)-1;
       double[] lineSufHi;
-      int lineSufHi_Idx = 0;
-      int maxIdx_lineSufHi = (30)-1;
       double[] lineSufLo;
-      int lineSufLo_Idx = 0;
-      int maxIdx_lineSufLo = (30)-1;
       double[] pfRing;
       int pfRing_Idx = 0;
       int maxIdx_pfRing = (30)-1;
       double[] pfSufHi;
-      int pfSufHi_Idx = 0;
-      int maxIdx_pfSufHi = (30)-1;
       double[] pfSufLo;
-      int pfSufLo_Idx = 0;
-      int maxIdx_pfSufLo = (30)-1;
       double prevFast = 0;
       double prevSlow = 0;
       double fastK = 0;
@@ -646,24 +620,16 @@ public partial class Core
       lineRing_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufHi = new double[optInCyclePeriod];
-      maxIdx_lineSufHi = (optInCyclePeriod)-1;
-      lineSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       lineSufLo = new double[optInCyclePeriod];
-      maxIdx_lineSufLo = (optInCyclePeriod)-1;
-      lineSufLo_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfRing = new double[optInCyclePeriod];
       maxIdx_pfRing = (optInCyclePeriod)-1;
       pfRing_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufHi = new double[optInCyclePeriod];
-      maxIdx_pfSufHi = (optInCyclePeriod)-1;
-      pfSufHi_Idx = 0;
       if( optInCyclePeriod < 1 ) return RetCode.InternalError;
       pfSufLo = new double[optInCyclePeriod];
-      maxIdx_pfSufLo = (optInCyclePeriod)-1;
-      pfSufLo_Idx = 0;
       lastIdx = optInCyclePeriod - 1;
       lookbackSlow = EmaLookback(optInSlowPeriod);
       lineStart = startIdx - (lookbackTotal - lookbackSlow);

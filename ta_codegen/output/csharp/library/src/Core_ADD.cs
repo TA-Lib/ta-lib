@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -441,7 +439,6 @@ public partial class Core
       public double Peek( double inReal0, double inReal1 )
       {
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("ADD", "peek", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
-         AddStream sp = this;
          double cur_outReal = 0.0;
          cur_outReal = inReal0 + inReal1;
          return cur_outReal;

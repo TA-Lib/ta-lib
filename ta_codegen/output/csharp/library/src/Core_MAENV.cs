@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -147,7 +145,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       double upFactor = 0;
       double dnFactor = 0;
@@ -192,7 +189,6 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
       for( i = 0; i < (int)outNBElement; i += 1 ) {
@@ -217,7 +213,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       double upFactor = 0;
       double dnFactor = 0;
@@ -262,7 +257,6 @@ public partial class Core
       OutRange _xr0 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
       for( i = 0; i < (int)outNBElement; i += 1 ) {
@@ -693,7 +687,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       int i = 0;
       double upFactor = 0;
       double dnFactor = 0;
@@ -742,7 +735,6 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, sc_outRealMiddleBand);
-      retCode = RetCode.Success;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
       for( i = 0; i < (int)outNBElement; i += 1 ) {

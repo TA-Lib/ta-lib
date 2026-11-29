@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -1089,7 +1087,6 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      RetCode retCode;
       double lowest = 0;
       double highest = 0;
       double tmp = 0;
@@ -1104,7 +1101,6 @@ public partial class Core
       int today = 0;
       int i = 0;
       int fastDIdx = 0;
-      int bufferIsAllocated = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1232,11 +1228,9 @@ public partial class Core
        * elected: the %D ma() below would then run in place over the raw K
        * that the memmove into outFastK still needs (issue #130).
        */
-      bufferIsAllocated = 0;
       if( sc_outFastK == inHigh || sc_outFastK == inLow || sc_outFastK == inClose ) {
          tempBuffer = sc_outFastK;
       } else {
-         bufferIsAllocated = 1;
          tempBuffer = new double[(int)((endIdx - today + 1) * 1)];
       }
       /* Do the K calculation */
@@ -1302,7 +1296,6 @@ public partial class Core
       double[] subSrc0_0 = new double[subLen0];
       tempBuffer.Slice(0, subLen0).CopyTo(subSrc0_0);
       MaStream sub0 = MaOpenAndFillInternal(subSrc0_0, fastDIdx, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, sc_outFastD);
-      retCode = RetCode.Success;
       if( (int)outNBElement == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx = 0;

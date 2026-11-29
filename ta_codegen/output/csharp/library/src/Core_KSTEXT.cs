@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -266,7 +264,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
       int lookbackTotal = 0;
       int lookbackSignal = 0;
       int lookbackMA = 0;
@@ -280,10 +277,8 @@ public partial class Core
       int lookbackMA3 = 0;
       int lookbackMA4 = 0;
       int tempInteger = 0;
-      int tempBegIdx = 0;
       int rocNb = 0;
       int kstNb = 0;
-      int legNb = 0;
       int sigNb = 0;
       int i = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -437,21 +432,12 @@ public partial class Core
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempInteger * 1));
       tempBuffer = _rent_tempBuffer.AsSpan(0, (int)(tempInteger * 1));
       OutRange _xr0 = Roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
-      tempBegIdx = _xr0.BegIdx;
       rocNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
-      tempBegIdx = _xr1.BegIdx;
       kstNb = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr3.BegIdx;
-      legNb = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -470,13 +456,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr4 = Roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
-      tempBegIdx = _xr4.BegIdx;
       rocNb = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr5.BegIdx;
-      legNb = _xr5.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -495,13 +476,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr6 = Roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
-      tempBegIdx = _xr6.BegIdx;
       rocNb = _xr6.Count;
-      retCode = RetCode.Success;
       OutRange _xr7 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr7.BegIdx;
-      legNb = _xr7.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -522,9 +498,7 @@ public partial class Core
       /* Every read of inReal is done: an output may alias it. */
       kstBuffer.Slice(lookbackSignal, (endIdx - startIdx + 1) * 1).CopyTo(outKST.Slice(0));
       OutRange _xr8 = Ma(0, kstNb - 1, kstBuffer, optInSignalPeriod, optInSignalMAType, outKSTSignal);
-      tempBegIdx = _xr8.BegIdx;
       sigNb = _xr8.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_kstBuffer);
       ReturnScratch(ref _rent_tempBuffer);
       outBegIdx = startIdx;
@@ -554,7 +528,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
       int lookbackTotal = 0;
       int lookbackSignal = 0;
       int lookbackMA = 0;
@@ -568,10 +541,8 @@ public partial class Core
       int lookbackMA3 = 0;
       int lookbackMA4 = 0;
       int tempInteger = 0;
-      int tempBegIdx = 0;
       int rocNb = 0;
       int kstNb = 0;
-      int legNb = 0;
       int sigNb = 0;
       int i = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -714,21 +685,12 @@ public partial class Core
       _rent_tempBuffer = System.Buffers.ArrayPool<double>.Shared.Rent((int)(tempInteger * 1));
       tempBuffer = _rent_tempBuffer.AsSpan(0, (int)(tempInteger * 1));
       OutRange _xr0 = Roc(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer);
-      tempBegIdx = _xr0.BegIdx;
       rocNb = _xr0.Count;
-      retCode = RetCode.Success;
       OutRange _xr1 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
-      tempBegIdx = _xr1.BegIdx;
       kstNb = _xr1.Count;
-      retCode = RetCode.Success;
       OutRange _xr2 = Roc(rocStart2, endIdx, inReal, optInROC2Period, tempBuffer);
-      tempBegIdx = _xr2.BegIdx;
       rocNb = _xr2.Count;
-      retCode = RetCode.Success;
       OutRange _xr3 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr3.BegIdx;
-      legNb = _xr3.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -747,13 +709,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr4 = Roc(rocStart3, endIdx, inReal, optInROC3Period, tempBuffer);
-      tempBegIdx = _xr4.BegIdx;
       rocNb = _xr4.Count;
-      retCode = RetCode.Success;
       OutRange _xr5 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr5.BegIdx;
-      legNb = _xr5.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -772,13 +729,8 @@ public partial class Core
          i += _wn;
       }
       OutRange _xr6 = Roc(rocStart4, endIdx, inReal, optInROC4Period, tempBuffer);
-      tempBegIdx = _xr6.BegIdx;
       rocNb = _xr6.Count;
-      retCode = RetCode.Success;
       OutRange _xr7 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
-      tempBegIdx = _xr7.BegIdx;
-      legNb = _xr7.Count;
-      retCode = RetCode.Success;
       i = 0;
       if( i < kstNb ) {
          int _wn = kstNb - i;
@@ -798,9 +750,7 @@ public partial class Core
       }
       kstBuffer.Slice(lookbackSignal, (endIdx - startIdx + 1) * 1).CopyTo(outKST.Slice(0));
       OutRange _xr8 = Ma(0, kstNb - 1, kstBuffer, optInSignalPeriod, optInSignalMAType, outKSTSignal);
-      tempBegIdx = _xr8.BegIdx;
       sigNb = _xr8.Count;
-      retCode = RetCode.Success;
       ReturnScratch(ref _rent_kstBuffer);
       ReturnScratch(ref _rent_tempBuffer);
       outBegIdx = startIdx;
@@ -1318,7 +1268,6 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      RetCode retCode;
       int lookbackTotal = 0;
       int lookbackSignal = 0;
       int lookbackMA = 0;
@@ -1495,7 +1444,6 @@ public partial class Core
       /* Sub-stream 0: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub0 = RocOpenAndFillInternal(inReal, rocStart1, optInROC1Period, out tempBegIdx, out rocNb, kstBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 1: ma over `kstBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen1 = (rocNb - 1) + 1;
@@ -1505,11 +1453,9 @@ public partial class Core
       OutRange _xr0 = Ma(sigStart - rocStart1, rocNb - 1, kstBuffer, optInMA1Period, optInROCMAType, kstBuffer);
       tempBegIdx = _xr0.BegIdx;
       kstNb = _xr0.Count;
-      retCode = RetCode.Success;
       /* Sub-stream 2: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub2 = RocOpenAndFillInternal(inReal, rocStart2, optInROC2Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 3: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen3 = (rocNb - 1) + 1;
@@ -1519,7 +1465,6 @@ public partial class Core
       OutRange _xr1 = Ma(sigStart - rocStart2, rocNb - 1, tempBuffer, optInMA2Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr1.BegIdx;
       legNb = _xr1.Count;
-      retCode = RetCode.Success;
       lagNb0 = legNb;
       if( kstNb < 1 ) {
          return RetCode.InsufficientHistory;
@@ -1533,7 +1478,6 @@ public partial class Core
       /* Sub-stream 4: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub4 = RocOpenAndFillInternal(inReal, rocStart3, optInROC3Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 5: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen5 = (rocNb - 1) + 1;
@@ -1543,7 +1487,6 @@ public partial class Core
       OutRange _xr2 = Ma(sigStart - rocStart3, rocNb - 1, tempBuffer, optInMA3Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr2.BegIdx;
       legNb = _xr2.Count;
-      retCode = RetCode.Success;
       lagNb1 = legNb;
       if( kstNb < 1 ) {
          return RetCode.InsufficientHistory;
@@ -1557,7 +1500,6 @@ public partial class Core
       /* Sub-stream 6: roc over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       RocStream sub6 = RocOpenAndFillInternal(inReal, rocStart4, optInROC4Period, out tempBegIdx, out rocNb, tempBuffer);
-      retCode = RetCode.Success;
       /* Sub-stream 7: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       int subLen7 = (rocNb - 1) + 1;
@@ -1567,7 +1509,6 @@ public partial class Core
       OutRange _xr3 = Ma(sigStart - rocStart4, rocNb - 1, tempBuffer, optInMA4Period, optInROCMAType, tempBuffer);
       tempBegIdx = _xr3.BegIdx;
       legNb = _xr3.Count;
-      retCode = RetCode.Success;
       lagNb2 = legNb;
       lagNb3 = kstNb;
       if( kstNb < 1 ) {
@@ -1594,7 +1535,6 @@ public partial class Core
       double[] subSrc8_0 = new double[subLen8];
       kstBuffer.Slice(0, subLen8).CopyTo(subSrc8_0);
       MaStream sub8 = MaOpenAndFillInternal(subSrc8_0, 0, optInSignalPeriod, optInSignalMAType, out tempBegIdx, out sigNb, sc_outKSTSignal);
-      retCode = RetCode.Success;
       outBegIdx = startIdx;
       outNBElement = sigNb;
       /* Capture the live producer state + sub handles. */

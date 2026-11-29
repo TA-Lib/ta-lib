@@ -36,8 +36,6 @@
 
 using System;
 
-#pragma warning disable CS0219 // variable assigned but never used
-
 namespace TALib;
 
 public partial class Core
@@ -113,11 +111,7 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double highest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -181,12 +175,8 @@ public partial class Core
       trailingIdx = startIdx - nbInitialElementNeeded;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInTimePeriod];
-      maxIdx_sufHighest = (optInTimePeriod)-1;
-      sufHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preHighest = new double[optInTimePeriod];
-      maxIdx_preHighest = (optInTimePeriod)-1;
-      preHighest_Idx = 0;
       blockStart = trailingIdx;
       while( today <= endIdx ) {
          /* Suffix extrema of the block [blockStart, blockStart+p-1], which
@@ -260,11 +250,7 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] sufHighest;
-      int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
       double[] preHighest;
-      int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
       double highest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -303,12 +289,8 @@ public partial class Core
       trailingIdx = startIdx - nbInitialElementNeeded;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       sufHighest = new double[optInTimePeriod];
-      maxIdx_sufHighest = (optInTimePeriod)-1;
-      sufHighest_Idx = 0;
       if( optInTimePeriod < 1 ) return RetCode.InternalError;
       preHighest = new double[optInTimePeriod];
-      maxIdx_preHighest = (optInTimePeriod)-1;
-      preHighest_Idx = 0;
       blockStart = trailingIdx;
       while( today <= endIdx ) {
          i = blockStart + optInTimePeriod - 1;
