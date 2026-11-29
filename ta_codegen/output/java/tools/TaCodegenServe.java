@@ -1359,7 +1359,7 @@ class Core {
           int guardOutLen = openFillCount("AC openAndFill", inHigh.length, acLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod));
           requireHistoryLength("AC openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("AC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("AC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -2333,7 +2333,7 @@ class Core {
           requireLength("ACCBANDS openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("ACCBANDS openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("ACCBANDS openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == inClose || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == inClose || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow || outRealLowerBand == inClose ) {
              throw streamFailure("ACCBANDS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -2771,7 +2771,7 @@ class Core {
           requireHistory("ACOS openAndFill", inReal.length);
           int guardOutLen = openFillCount("ACOS openAndFill", inReal.length, acosLookback());
           requireLength("ACOS openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ACOS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -3361,7 +3361,7 @@ class Core {
           requireHistoryLength("AD openAndFill", "inClose", inClose.length, inHigh.length);
           requireHistoryLength("AD openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("AD openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
              throw streamFailure("AD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -3806,7 +3806,7 @@ class Core {
           int guardOutLen = openFillCount("ADD openAndFill", inReal0.length, addLookback());
           requireHistoryLength("ADD openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("ADD openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("ADD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -4694,7 +4694,7 @@ class Core {
           requireHistoryLength("ADOSC openAndFill", "inClose", inClose.length, inHigh.length);
           requireHistoryLength("ADOSC openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("ADOSC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
              throw streamFailure("ADOSC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -5424,7 +5424,7 @@ class Core {
           int guardOutLen = openFillCount("ADR openAndFill", inHigh.length, adrLookback(optInTimePeriod));
           requireHistoryLength("ADR openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("ADR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("ADR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -7007,7 +7007,7 @@ class Core {
           requireHistoryLength("ADX openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("ADX openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("ADX openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ADX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -7698,7 +7698,7 @@ class Core {
           requireHistoryLength("ADXR openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("ADXR openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("ADXR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ADXR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -8740,7 +8740,7 @@ class Core {
           requireLength("ALLIGATOR openAndFill", "outJaw", outJaw, guardOutLen);
           requireLength("ALLIGATOR openAndFill", "outTeeth", outTeeth, guardOutLen);
           requireLength("ALLIGATOR openAndFill", "outLips", outLips, guardOutLen);
-          if( (Object)outJaw == (Object)inHigh || (Object)outJaw == (Object)inLow || (Object)outTeeth == (Object)inHigh || (Object)outTeeth == (Object)inLow || (Object)outLips == (Object)inHigh || (Object)outLips == (Object)inLow || (Object)outJaw == (Object)outTeeth || (Object)outJaw == (Object)outLips || (Object)outTeeth == (Object)outLips ) {
+          if( outJaw == inHigh || outJaw == inLow || outJaw == outTeeth || outJaw == outLips || outTeeth == inHigh || outTeeth == inLow || outTeeth == outLips || outLips == inHigh || outLips == inLow ) {
              throw streamFailure("ALLIGATOR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -8896,7 +8896,7 @@ class Core {
              outBegIdx.value = startIdx;
              outNBElement.value = endIdx - startIdx + 1;
              i = startIdx;
-             for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+             for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
                 outReal[outIdx] = inReal[i++];
              }
              return RetCode.SUCCESS ;
@@ -9029,7 +9029,7 @@ class Core {
              outBegIdx.value = startIdx;
              outNBElement.value = endIdx - startIdx + 1;
              i = startIdx;
-             for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+             for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
                 outReal[outIdx] = (double)inReal[i++];
              }
              return RetCode.SUCCESS ;
@@ -9652,7 +9652,7 @@ class Core {
           requireHistory("ALMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("ALMA openAndFill", inReal.length, almaLookback(optInTimePeriod, optInSigma, optInOffset));
           requireLength("ALMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ALMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -10582,7 +10582,7 @@ class Core {
           int guardOutLen = openFillCount("AO openAndFill", inHigh.length, aoLookback(optInFastPeriod, optInSlowPeriod));
           requireHistoryLength("AO openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("AO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("AO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -10938,7 +10938,7 @@ class Core {
            */
           offset = fastNb.value - outNBElement.value;
           /* Calculate (fast MA)-(slow MA) in the output. */
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outReal[i] = tempBuffer[i + offset] - outReal[i];
           }
           return RetCode.SUCCESS ;
@@ -11137,7 +11137,7 @@ class Core {
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outReal[i] = tempBuffer[i + offset] - outReal[i];
           }
           return RetCode.SUCCESS ;
@@ -11535,7 +11535,7 @@ class Core {
            */
           offset = fastNb.value - outNBElement.value;
           /* Calculate (fast MA)-(slow MA) in the output. */
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              sc_outReal[i] = tempBuffer[i + offset] - sc_outReal[i];
           }
           /* Capture the live producer state + sub handles. */
@@ -11619,7 +11619,7 @@ class Core {
           requireArgument("APO openAndFill", "optInMAType", optInMAType);
           int guardOutLen = openFillCount("APO openAndFill", inReal.length, apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
           requireLength("APO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("APO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -12539,7 +12539,7 @@ class Core {
           requireHistoryLength("AROON openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("AROON openAndFill", "outAroonDown", outAroonDown, guardOutLen);
           requireLength("AROON openAndFill", "outAroonUp", outAroonUp, guardOutLen);
-          if( (Object)outAroonDown == (Object)inHigh || (Object)outAroonDown == (Object)inLow || (Object)outAroonUp == (Object)inHigh || (Object)outAroonUp == (Object)inLow || (Object)outAroonDown == (Object)outAroonUp ) {
+          if( outAroonDown == inHigh || outAroonDown == inLow || outAroonDown == outAroonUp || outAroonUp == inHigh || outAroonUp == inLow ) {
              throw streamFailure("AROON openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -13451,7 +13451,7 @@ class Core {
           int guardOutLen = openFillCount("AROONOSC openAndFill", inHigh.length, aroonoscLookback(optInTimePeriod));
           requireHistoryLength("AROONOSC openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("AROONOSC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("AROONOSC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -14205,7 +14205,7 @@ class Core {
           requireHistoryLength("ASI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("ASI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("ASI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ASI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -14645,7 +14645,7 @@ class Core {
           requireHistory("ASIN openAndFill", inReal.length);
           int guardOutLen = openFillCount("ASIN openAndFill", inReal.length, asinLookback());
           requireLength("ASIN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ASIN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -15077,7 +15077,7 @@ class Core {
           requireHistory("ATAN openAndFill", inReal.length);
           int guardOutLen = openFillCount("ATAN openAndFill", inReal.length, atanLookback());
           requireLength("ATAN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ATAN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -16001,7 +16001,7 @@ class Core {
           requireHistoryLength("ATR openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("ATR openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("ATR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ATR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -16613,7 +16613,7 @@ class Core {
           requireHistory("AVGDEV openAndFill", inReal.length);
           int guardOutLen = openFillCount("AVGDEV openAndFill", inReal.length, avgdevLookback(optInTimePeriod));
           requireLength("AVGDEV openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("AVGDEV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -17095,7 +17095,7 @@ class Core {
           requireHistoryLength("AVGPRICE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("AVGPRICE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("AVGPRICE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("AVGPRICE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -17451,14 +17451,14 @@ class Core {
              }
              /* Now do a tight loop to calculate the upper/lower band at the same time. */
              if( optInNbDevUp == optInNbDevDn ) {
-                for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+                for( i = 0; i < outNBElement.value; i += 1 ) {
                    tempReal = tempBuffer2[i] * optInNbDevUp;
                    tempReal2 = outRealMiddleBand[i];
                    outRealUpperBand[i] = tempReal2 + tempReal;
                    outRealLowerBand[i] = tempReal2 - tempReal;
                 }
              } else {
-                for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+                for( i = 0; i < outNBElement.value; i += 1 ) {
                    tempReal = tempBuffer2[i];
                    tempReal2 = outRealMiddleBand[i];
                    outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
@@ -17499,14 +17499,14 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
           /* Remember where the moving average begins, to realign it below. */
-          maBegIdx = (int)outBegIdx.value;
+          maBegIdx = outBegIdx.value;
           /* Calculate the Standard Deviation into tempBuffer2. */
-          OutRange _xr1 = stddev((int)outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
           outBegIdx.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
@@ -17519,22 +17519,22 @@ class Core {
            * the standard deviation produced no output (an empty range leaves *outBegIdx
            * at 0), which the unconditional copy below then handles as a zero-length move.
            */
-          if( (int)outBegIdx.value > maBegIdx ) {
-             shiftIdx = (int)outBegIdx.value - maBegIdx;
+          if( outBegIdx.value > maBegIdx ) {
+             shiftIdx = outBegIdx.value - maBegIdx;
           } else {
              shiftIdx = 0;
           }
           System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
           /* Now do a tight loop to calculate the upper/lower band at the same time. */
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = tempBuffer2[i] * optInNbDevUp;
                 tempReal2 = outRealMiddleBand[i];
                 outRealUpperBand[i] = tempReal2 + tempReal;
                 outRealLowerBand[i] = tempReal2 - tempReal;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal2 = outRealMiddleBand[i];
                 outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
                 outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -17716,14 +17716,14 @@ class Core {
                 System.arraycopy(tempBuffer1, 0, outRealMiddleBand, 0, outNBElement.value * 1);
              }
              if( optInNbDevUp == optInNbDevDn ) {
-                for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+                for( i = 0; i < outNBElement.value; i += 1 ) {
                    tempReal = tempBuffer2[i] * optInNbDevUp;
                    tempReal2 = outRealMiddleBand[i];
                    outRealUpperBand[i] = tempReal2 + tempReal;
                    outRealLowerBand[i] = tempReal2 - tempReal;
                 }
              } else {
-                for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+                for( i = 0; i < outNBElement.value; i += 1 ) {
                    tempReal = tempBuffer2[i];
                    tempReal2 = outRealMiddleBand[i];
                    outRealUpperBand[i] = Math.fma(tempReal, optInNbDevUp, tempReal2);
@@ -17743,30 +17743,30 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
-          maBegIdx = (int)outBegIdx.value;
-          OutRange _xr1 = stddev((int)outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+          maBegIdx = outBegIdx.value;
+          OutRange _xr1 = stddev(outBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
           outBegIdx.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outBegIdx.value > maBegIdx ) {
-             shiftIdx = (int)outBegIdx.value - maBegIdx;
+          if( outBegIdx.value > maBegIdx ) {
+             shiftIdx = outBegIdx.value - maBegIdx;
           } else {
              shiftIdx = 0;
           }
           System.arraycopy(tempBuffer1, shiftIdx, outRealMiddleBand, 0, outNBElement.value * 1);
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = tempBuffer2[i] * optInNbDevUp;
                 tempReal2 = outRealMiddleBand[i];
                 outRealUpperBand[i] = tempReal2 + tempReal;
                 outRealLowerBand[i] = tempReal2 - tempReal;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal2 = outRealMiddleBand[i];
                 outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
                 outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -18243,17 +18243,17 @@ class Core {
            * sub-call's own startIdx (the seeding point). */
           MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1);
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
           lagNb0 = outNBElement.value;
           /* Remember where the moving average begins, to realign it below. */
-          maBegIdx = (int)outBegIdx.value;
+          maBegIdx = outBegIdx.value;
           /* Calculate the Standard Deviation into tempBuffer2. */
           /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
-          StddevStream sub1 = stddevOpenAndFillInternal(inReal, (int)outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, tempBuffer2);
+          StddevStream sub1 = stddevOpenAndFillInternal(inReal, outBegIdx.value, optInTimePeriod, 1.0, outBegIdx, outNBElement, tempBuffer2);
           retCode = RetCode.SUCCESS;
           /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
            * begIdx than the moving average did - as with TA_MAType_MAMA (constant
@@ -18264,8 +18264,8 @@ class Core {
            * the standard deviation produced no output (an empty range leaves *outBegIdx
            * at 0), which the unconditional copy below then handles as a zero-length move.
            */
-          if( (int)outBegIdx.value > maBegIdx ) {
-             shiftIdx = (int)outBegIdx.value - maBegIdx;
+          if( outBegIdx.value > maBegIdx ) {
+             shiftIdx = outBegIdx.value - maBegIdx;
           } else {
              shiftIdx = 0;
           }
@@ -18278,14 +18278,14 @@ class Core {
           System.arraycopy(tempBuffer1, shiftIdx, sc_outRealMiddleBand, 0, outNBElement.value * 1);
           /* Now do a tight loop to calculate the upper/lower band at the same time. */
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = tempBuffer2[i] * optInNbDevUp;
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = tempReal2 + tempReal;
                 sc_outRealLowerBand[i] = tempReal2 - tempReal;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = Math.fma(tempBuffer2[i], optInNbDevUp, tempReal2);
                 sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -18380,7 +18380,7 @@ class Core {
           requireLength("BBANDS openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("BBANDS openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("BBANDS openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inReal || (Object)outRealMiddleBand == (Object)inReal || (Object)outRealLowerBand == (Object)inReal || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
              throw streamFailure("BBANDS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -18696,7 +18696,7 @@ class Core {
              System.arraycopy(tempBuffer, offset, tempBuffer, 0, outNBElement.value * 1);
           }
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i];
                 tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
                 upper = middle + tempReal;
@@ -18704,7 +18704,7 @@ class Core {
                 outReal[i] = (upper - lower) / middle * 100.0;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i];
                 deviation = Math.sqrt(outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -18712,7 +18712,7 @@ class Core {
                 outReal[i] = (upper - lower) / middle * 100.0;
              }
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              if( tempBuffer[i] == 0.0 ) {
                 outReal[i] = 0.0;
              }
@@ -18936,7 +18936,7 @@ class Core {
              System.arraycopy(tempBuffer, offset, tempBuffer, 0, outNBElement.value * 1);
           }
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i];
                 tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
                 upper = middle + tempReal;
@@ -18944,7 +18944,7 @@ class Core {
                 outReal[i] = (upper - lower) / middle * 100.0;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i];
                 deviation = Math.sqrt(outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -18952,7 +18952,7 @@ class Core {
                 outReal[i] = (upper - lower) / middle * 100.0;
              }
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              if( tempBuffer[i] == 0.0 ) {
                 outReal[i] = 0.0;
              }
@@ -19397,7 +19397,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           offset = maNbElement.value - outNBElement.value;
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i + offset];
                 tempReal = Math.sqrt(sc_outReal[i]) * optInNbDevUp;
                 upper = middle + tempReal;
@@ -19408,7 +19408,7 @@ class Core {
                 }
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempBuffer[i + offset];
                 deviation = Math.sqrt(sc_outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -19502,7 +19502,7 @@ class Core {
           requireArgument("BBW openAndFill", "optInMAType", optInMAType);
           int guardOutLen = openFillCount("BBW openAndFill", inReal.length, bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType));
           requireLength("BBW openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("BBW openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -21312,7 +21312,7 @@ class Core {
           int guardOutLen = openFillCount("BETA openAndFill", inReal0.length, betaLookback(optInTimePeriod));
           requireHistoryLength("BETA openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("BETA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("BETA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -21842,7 +21842,7 @@ class Core {
           requireHistoryLength("BOP openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("BOP openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("BOP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("BOP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -22967,7 +22967,7 @@ class Core {
           requireHistoryLength("CCI openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("CCI openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("CCI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("CCI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -23844,9 +23844,6 @@ class Core {
           requireHistoryLength("CDL2CROWS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL2CROWS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL2CROWS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL2CROWS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -24887,9 +24884,6 @@ class Core {
           requireHistoryLength("CDL3BLACKCROWS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3BLACKCROWS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3BLACKCROWS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3BLACKCROWS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3blackcrowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -25891,9 +25885,6 @@ class Core {
           requireHistoryLength("CDL3INSIDE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3INSIDE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3INSIDE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3INSIDE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3insideOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -26908,9 +26899,6 @@ class Core {
           requireHistoryLength("CDL3LINESTRIKE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3LINESTRIKE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3LINESTRIKE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3LINESTRIKE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3linestrikeOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -27625,9 +27613,6 @@ class Core {
           requireHistoryLength("CDL3OUTSIDE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3OUTSIDE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3OUTSIDE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3OUTSIDE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3outsideOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -28989,9 +28974,6 @@ class Core {
           requireHistoryLength("CDL3STARSINSOUTH openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3STARSINSOUTH openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3STARSINSOUTH openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3STARSINSOUTH openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3starsinsouthOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -30550,9 +30532,6 @@ class Core {
           requireHistoryLength("CDL3WHITESOLDIERS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDL3WHITESOLDIERS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDL3WHITESOLDIERS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDL3WHITESOLDIERS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdl3whitesoldiersOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -31835,9 +31814,6 @@ class Core {
           requireHistoryLength("CDLABANDONEDBABY openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLABANDONEDBABY openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLABANDONEDBABY openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLABANDONEDBABY openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlabandonedbabyOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -33616,9 +33592,6 @@ class Core {
           requireHistoryLength("CDLADVANCEBLOCK openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLADVANCEBLOCK openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLADVANCEBLOCK openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLADVANCEBLOCK openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdladvanceblockOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -34545,9 +34518,6 @@ class Core {
           requireHistoryLength("CDLBELTHOLD openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLBELTHOLD openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLBELTHOLD openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLBELTHOLD openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlbeltholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -35525,9 +35495,6 @@ class Core {
           requireHistoryLength("CDLBREAKAWAY openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLBREAKAWAY openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLBREAKAWAY openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLBREAKAWAY openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlbreakawayOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -36450,9 +36417,6 @@ class Core {
           requireHistoryLength("CDLCLOSINGMARUBOZU openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLCLOSINGMARUBOZU openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLCLOSINGMARUBOZU openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLCLOSINGMARUBOZU openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlclosingmarubozuOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -37489,9 +37453,6 @@ class Core {
           requireHistoryLength("CDLCONCEALBABYSWALL openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLCONCEALBABYSWALL openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLCONCEALBABYSWALL openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLCONCEALBABYSWALL openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlconcealbabyswallOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -38518,9 +38479,6 @@ class Core {
           requireHistoryLength("CDLCOUNTERATTACK openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLCOUNTERATTACK openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLCOUNTERATTACK openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLCOUNTERATTACK openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlcounterattackOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -39413,9 +39371,6 @@ class Core {
           requireHistoryLength("CDLDARKCLOUDCOVER openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLDARKCLOUDCOVER openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLDARKCLOUDCOVER openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLDARKCLOUDCOVER openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdldarkcloudcoverOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -40180,9 +40135,6 @@ class Core {
           requireHistoryLength("CDLDOJI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLDOJI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLDOJI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLDOJI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdldojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -41142,9 +41094,6 @@ class Core {
           requireHistoryLength("CDLDOJISTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLDOJISTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLDOJISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLDOJISTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdldojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -42059,9 +42008,6 @@ class Core {
           requireHistoryLength("CDLDRAGONFLYDOJI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLDRAGONFLYDOJI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLDRAGONFLYDOJI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLDRAGONFLYDOJI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdldragonflydojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -42802,9 +42748,6 @@ class Core {
           requireHistoryLength("CDLENGULFING openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLENGULFING openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLENGULFING openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLENGULFING openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlengulfingOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -43971,9 +43914,6 @@ class Core {
           requireHistoryLength("CDLEVENINGDOJISTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLEVENINGDOJISTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLEVENINGDOJISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLEVENINGDOJISTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdleveningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -45046,9 +44986,6 @@ class Core {
           requireHistoryLength("CDLEVENINGSTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLEVENINGSTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLEVENINGSTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLEVENINGSTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdleveningstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -46052,9 +45989,6 @@ class Core {
           requireHistoryLength("CDLGAPSIDESIDEWHITE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLGAPSIDESIDEWHITE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLGAPSIDESIDEWHITE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLGAPSIDESIDEWHITE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlgapsidesidewhiteOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -46969,9 +46903,6 @@ class Core {
           requireHistoryLength("CDLGRAVESTONEDOJI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLGRAVESTONEDOJI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLGRAVESTONEDOJI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLGRAVESTONEDOJI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlgravestonedojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -48165,9 +48096,6 @@ class Core {
           requireHistoryLength("CDLHAMMER openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHAMMER openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHAMMER openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHAMMER openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhammerOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -49365,9 +49293,6 @@ class Core {
           requireHistoryLength("CDLHANGINGMAN openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHANGINGMAN openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHANGINGMAN openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHANGINGMAN openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhangingmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -50392,9 +50317,6 @@ class Core {
           requireHistoryLength("CDLHARAMI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHARAMI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHARAMI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHARAMI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlharamiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -51416,9 +51338,6 @@ class Core {
           requireHistoryLength("CDLHARAMICROSS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHARAMICROSS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHARAMICROSS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHARAMICROSS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlharamicrossOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -52322,9 +52241,6 @@ class Core {
           requireHistoryLength("CDLHIGHWAVE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHIGHWAVE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHIGHWAVE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHIGHWAVE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhighwaveOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -53132,9 +53048,6 @@ class Core {
           requireHistoryLength("CDLHIKKAKE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHIKKAKE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHIKKAKE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHIKKAKE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhikkakeOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -54092,9 +54005,6 @@ class Core {
           requireHistoryLength("CDLHIKKAKEMOD openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHIKKAKEMOD openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHIKKAKEMOD openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHIKKAKEMOD openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhikkakemodOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -55048,9 +54958,6 @@ class Core {
           requireHistoryLength("CDLHOMINGPIGEON openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLHOMINGPIGEON openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLHOMINGPIGEON openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLHOMINGPIGEON openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlhomingpigeonOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -56263,9 +56170,6 @@ class Core {
           requireHistoryLength("CDLIDENTICAL3CROWS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLIDENTICAL3CROWS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLIDENTICAL3CROWS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLIDENTICAL3CROWS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlidentical3crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -57230,9 +57134,6 @@ class Core {
           requireHistoryLength("CDLINNECK openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLINNECK openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLINNECK openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLINNECK openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlinneckOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -58290,9 +58191,6 @@ class Core {
           requireHistoryLength("CDLINVERTEDHAMMER openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLINVERTEDHAMMER openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLINVERTEDHAMMER openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLINVERTEDHAMMER openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlinvertedhammerOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -59418,9 +59316,6 @@ class Core {
           requireHistoryLength("CDLKICKING openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLKICKING openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLKICKING openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLKICKING openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlkickingOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -60548,9 +60443,6 @@ class Core {
           requireHistoryLength("CDLKICKINGBYLENGTH openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLKICKINGBYLENGTH openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLKICKINGBYLENGTH openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLKICKINGBYLENGTH openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlkickingbylengthOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -61452,9 +61344,6 @@ class Core {
           requireHistoryLength("CDLLADDERBOTTOM openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLLADDERBOTTOM openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLLADDERBOTTOM openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLLADDERBOTTOM openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlladderbottomOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -62360,9 +62249,6 @@ class Core {
           requireHistoryLength("CDLLONGLEGGEDDOJI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLLONGLEGGEDDOJI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLLONGLEGGEDDOJI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLLONGLEGGEDDOJI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdllongleggeddojiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -63254,9 +63140,6 @@ class Core {
           requireHistoryLength("CDLLONGLINE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLLONGLINE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLLONGLINE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLLONGLINE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdllonglineOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -64152,9 +64035,6 @@ class Core {
           requireHistoryLength("CDLMARUBOZU openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLMARUBOZU openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLMARUBOZU openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLMARUBOZU openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlmarubozuOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -64974,9 +64854,6 @@ class Core {
           requireHistoryLength("CDLMATCHINGLOW openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLMATCHINGLOW openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLMATCHINGLOW openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLMATCHINGLOW openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlmatchinglowOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -66244,9 +66121,6 @@ class Core {
           requireHistoryLength("CDLMATHOLD openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLMATHOLD openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLMATHOLD openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLMATHOLD openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlmatholdOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -67421,9 +67295,6 @@ class Core {
           requireHistoryLength("CDLMORNINGDOJISTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLMORNINGDOJISTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLMORNINGDOJISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLMORNINGDOJISTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlmorningdojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -68496,9 +68367,6 @@ class Core {
           requireHistoryLength("CDLMORNINGSTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLMORNINGSTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLMORNINGSTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLMORNINGSTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlmorningstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, optInPenetration, outBegIdx, outNBElement, outInteger);
@@ -69459,9 +69327,6 @@ class Core {
           requireHistoryLength("CDLONNECK openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLONNECK openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLONNECK openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLONNECK openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlonneckOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -70327,9 +70192,6 @@ class Core {
           requireHistoryLength("CDLPIERCING openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLPIERCING openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLPIERCING openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLPIERCING openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlpiercingOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -71384,9 +71246,6 @@ class Core {
           requireHistoryLength("CDLRICKSHAWMAN openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLRICKSHAWMAN openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLRICKSHAWMAN openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLRICKSHAWMAN openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlrickshawmanOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -72622,9 +72481,6 @@ class Core {
           requireHistoryLength("CDLRISEFALL3METHODS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLRISEFALL3METHODS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLRISEFALL3METHODS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLRISEFALL3METHODS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlrisefall3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -73713,9 +73569,6 @@ class Core {
           requireHistoryLength("CDLSEPARATINGLINES openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSEPARATINGLINES openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSEPARATINGLINES openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSEPARATINGLINES openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlseparatinglinesOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -74777,9 +74630,6 @@ class Core {
           requireHistoryLength("CDLSHOOTINGSTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSHOOTINGSTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSHOOTINGSTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSHOOTINGSTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlshootingstarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -75669,9 +75519,6 @@ class Core {
           requireHistoryLength("CDLSHORTLINE openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSHORTLINE openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSHORTLINE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSHORTLINE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlshortlineOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -76438,9 +76285,6 @@ class Core {
           requireHistoryLength("CDLSPINNINGTOP openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSPINNINGTOP openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSPINNINGTOP openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSPINNINGTOP openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlspinningtopOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -77865,9 +77709,6 @@ class Core {
           requireHistoryLength("CDLSTALLEDPATTERN openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSTALLEDPATTERN openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSTALLEDPATTERN openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSTALLEDPATTERN openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlstalledpatternOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -78721,9 +78562,6 @@ class Core {
           requireHistoryLength("CDLSTICKSANDWICH openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLSTICKSANDWICH openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLSTICKSANDWICH openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLSTICKSANDWICH openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlsticksandwichOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -79755,9 +79593,6 @@ class Core {
           requireHistoryLength("CDLTAKURI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLTAKURI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLTAKURI openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLTAKURI openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdltakuriOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -80724,9 +80559,6 @@ class Core {
           requireHistoryLength("CDLTASUKIGAP openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLTASUKIGAP openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLTASUKIGAP openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLTASUKIGAP openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdltasukigapOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -81696,9 +81528,6 @@ class Core {
           requireHistoryLength("CDLTHRUSTING openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLTHRUSTING openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLTHRUSTING openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLTHRUSTING openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlthrustingOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -82596,9 +82425,6 @@ class Core {
           requireHistoryLength("CDLTRISTAR openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLTRISTAR openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLTRISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLTRISTAR openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdltristarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -83597,9 +83423,6 @@ class Core {
           requireHistoryLength("CDLUNIQUE3RIVER openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLUNIQUE3RIVER openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLUNIQUE3RIVER openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLUNIQUE3RIVER openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlunique3riverOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -84601,9 +84424,6 @@ class Core {
           requireHistoryLength("CDLUPSIDEGAP2CROWS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLUPSIDEGAP2CROWS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLUPSIDEGAP2CROWS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLUPSIDEGAP2CROWS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlupsidegap2crowsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -85340,9 +85160,6 @@ class Core {
           requireHistoryLength("CDLXSIDEGAP3METHODS openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("CDLXSIDEGAP3METHODS openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("CDLXSIDEGAP3METHODS openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-             throw streamFailure("CDLXSIDEGAP3METHODS openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return cdlxsidegap3methodsOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);
@@ -86788,7 +86605,7 @@ class Core {
           requireHistoryLength("CE openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("CE openAndFill", "outRealLong", outRealLong, guardOutLen);
           requireLength("CE openAndFill", "outRealShort", outRealShort, guardOutLen);
-          if( (Object)outRealLong == (Object)inHigh || (Object)outRealLong == (Object)inLow || (Object)outRealLong == (Object)inClose || (Object)outRealShort == (Object)inHigh || (Object)outRealShort == (Object)inLow || (Object)outRealShort == (Object)inClose || (Object)outRealLong == (Object)outRealShort ) {
+          if( outRealLong == inHigh || outRealLong == inLow || outRealLong == inClose || outRealLong == outRealShort || outRealShort == inHigh || outRealShort == inLow || outRealShort == inClose ) {
              throw streamFailure("CE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -87216,7 +87033,7 @@ class Core {
           requireHistory("CEIL openAndFill", inReal.length);
           int guardOutLen = openFillCount("CEIL openAndFill", inReal.length, ceilLookback());
           requireLength("CEIL openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CEIL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -89620,7 +89437,7 @@ class Core {
           requireHistory("CG openAndFill", inReal.length);
           int guardOutLen = openFillCount("CG openAndFill", inReal.length, cgLookback(optInTimePeriod));
           requireLength("CG openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CG openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -90476,7 +90293,7 @@ class Core {
           requireHistoryLength("CHOP openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("CHOP openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("CHOP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("CHOP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -91344,7 +91161,7 @@ class Core {
           requireHistoryLength("CHOPTR openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("CHOPTR openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("CHOPTR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("CHOPTR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -93463,7 +93280,7 @@ class Core {
           requireHistoryLength("CKSP openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("CKSP openAndFill", "outHighStop", outHighStop, guardOutLen);
           requireLength("CKSP openAndFill", "outLowStop", outLowStop, guardOutLen);
-          if( (Object)outHighStop == (Object)inHigh || (Object)outHighStop == (Object)inLow || (Object)outHighStop == (Object)inClose || (Object)outLowStop == (Object)inHigh || (Object)outLowStop == (Object)inLow || (Object)outLowStop == (Object)inClose || (Object)outHighStop == (Object)outLowStop ) {
+          if( outHighStop == inHigh || outHighStop == inLow || outHighStop == inClose || outHighStop == outLowStop || outLowStop == inHigh || outLowStop == inLow || outLowStop == inClose ) {
              throw streamFailure("CKSP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -94452,7 +94269,7 @@ class Core {
           requireHistoryLength("CMF openAndFill", "inClose", inClose.length, inHigh.length);
           requireHistoryLength("CMF openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("CMF openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
              throw streamFailure("CMF openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -95258,7 +95075,7 @@ class Core {
           requireHistory("CMO openAndFill", inReal.length);
           int guardOutLen = openFillCount("CMO openAndFill", inReal.length, cmoLookback(optInTimePeriod));
           requireLength("CMO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CMO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -96212,7 +96029,7 @@ class Core {
           requireHistory("CMOU openAndFill", inReal.length);
           int guardOutLen = openFillCount("CMOU openAndFill", inReal.length, cmouLookback(optInTimePeriod));
           requireLength("CMOU openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CMOU openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -97430,7 +97247,7 @@ class Core {
           requireHistory("COPPOCK openAndFill", inReal.length);
           int guardOutLen = openFillCount("COPPOCK openAndFill", inReal.length, coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period));
           requireLength("COPPOCK openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("COPPOCK openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -99018,7 +98835,7 @@ class Core {
           int guardOutLen = openFillCount("CORREL openAndFill", inReal0.length, correlLookback(optInTimePeriod));
           requireHistoryLength("CORREL openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("CORREL openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("CORREL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -99450,7 +99267,7 @@ class Core {
           requireHistory("COS openAndFill", inReal.length);
           int guardOutLen = openFillCount("COS openAndFill", inReal.length, cosLookback());
           requireLength("COS openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("COS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -99888,7 +99705,7 @@ class Core {
           requireHistory("COSH openAndFill", inReal.length);
           int guardOutLen = openFillCount("COSH openAndFill", inReal.length, coshLookback());
           requireLength("COSH openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("COSH openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -100565,7 +100382,7 @@ class Core {
           requireLength("CPR openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("CPR openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("CPR openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == inClose || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == inClose || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow || outRealLowerBand == inClose ) {
              throw streamFailure("CPR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -100755,7 +100572,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           offsetRSI = rsiNb.value - outNBElement.value;
           offsetStreak = streakNb.value - outNBElement.value;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
           }
           outBegIdx.value = startIdx;
@@ -100858,7 +100675,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           offsetRSI = rsiNb.value - outNBElement.value;
           offsetStreak = streakNb.value - outNBElement.value;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
           }
           outBegIdx.value = startIdx;
@@ -101321,7 +101138,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           offsetRSI = rsiNb.value - outNBElement.value;
           offsetStreak = streakNb.value - outNBElement.value;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
           }
           outBegIdx.value = startIdx;
@@ -101409,7 +101226,7 @@ class Core {
           requireHistory("CRSI openAndFill", inReal.length);
           int guardOutLen = openFillCount("CRSI openAndFill", inReal.length, crsiLookback(optInTimePeriod, optInStreakPeriod, optInRankPeriod));
           requireLength("CRSI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CRSI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -102656,7 +102473,7 @@ class Core {
           requireHistory("CTI openAndFill", inReal.length);
           int guardOutLen = openFillCount("CTI openAndFill", inReal.length, ctiLookback(optInTimePeriod));
           requireLength("CTI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CTI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -103151,7 +102968,7 @@ class Core {
           requireHistory("CUMSUM openAndFill", inReal.length);
           int guardOutLen = openFillCount("CUMSUM openAndFill", inReal.length, cumsumLookback());
           requireLength("CUMSUM openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("CUMSUM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -104004,7 +103821,7 @@ class Core {
           int guardOutLen = openFillCount("CVI openAndFill", inHigh.length, cviLookback(optInTimePeriod, optInROCPeriod));
           requireHistoryLength("CVI openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("CVI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("CVI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -104867,7 +104684,7 @@ class Core {
           requireHistory("DEMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("DEMA openAndFill", inReal.length, demaLookback(optInTimePeriod));
           requireLength("DEMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("DEMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -105334,7 +105151,7 @@ class Core {
           int guardOutLen = openFillCount("DIV openAndFill", inReal0.length, divLookback());
           requireHistoryLength("DIV openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("DIV openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("DIV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -106299,7 +106116,7 @@ class Core {
           requireLength("DONCHIAN openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("DONCHIAN openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("DONCHIAN openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow ) {
              throw streamFailure("DONCHIAN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -107771,7 +107588,7 @@ class Core {
           requireHistory("DOSC openAndFill", inReal.length);
           int guardOutLen = openFillCount("DOSC openAndFill", inReal.length, doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod));
           requireLength("DOSC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("DOSC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -108484,7 +108301,7 @@ class Core {
           requireHistory("DPO openAndFill", inReal.length);
           int guardOutLen = openFillCount("DPO openAndFill", inReal.length, dpoLookback(optInTimePeriod));
           requireLength("DPO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("DPO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -109897,7 +109714,7 @@ class Core {
           requireHistoryLength("DX openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("DX openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("DX openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("DX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -110814,7 +110631,7 @@ class Core {
           int guardOutLen = openFillCount("EFI openAndFill", inClose.length, efiLookback(optInTimePeriod));
           requireHistoryLength("EFI openAndFill", "inVolume", inVolume.length, inClose.length);
           requireLength("EFI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inClose || outReal == inVolume ) {
              throw streamFailure("EFI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -111540,7 +111357,7 @@ class Core {
           requireHistory("EMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("EMA openAndFill", inReal.length, emaLookback(optInTimePeriod));
           requireLength("EMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("EMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -112419,7 +112236,7 @@ class Core {
           requireHistoryLength("EMV openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("EMV openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("EMV openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inVolume ) {
              throw streamFailure("EMV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -113340,7 +113157,7 @@ class Core {
           requireHistory("ER openAndFill", inReal.length);
           int guardOutLen = openFillCount("ER openAndFill", inReal.length, erLookback(optInTimePeriod));
           requireLength("ER openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ER openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -114252,7 +114069,7 @@ class Core {
           requireHistoryLength("ERI openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("ERI openAndFill", "outBullPower", outBullPower, guardOutLen);
           requireLength("ERI openAndFill", "outBearPower", outBearPower, guardOutLen);
-          if( (Object)outBullPower == (Object)inHigh || (Object)outBullPower == (Object)inLow || (Object)outBullPower == (Object)inClose || (Object)outBearPower == (Object)inHigh || (Object)outBearPower == (Object)inLow || (Object)outBearPower == (Object)inClose || (Object)outBullPower == (Object)outBearPower ) {
+          if( outBullPower == inHigh || outBullPower == inLow || outBullPower == inClose || outBullPower == outBearPower || outBearPower == inHigh || outBearPower == inLow || outBearPower == inClose ) {
              throw streamFailure("ERI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -114688,7 +114505,7 @@ class Core {
           requireHistory("EXP openAndFill", inReal.length);
           int guardOutLen = openFillCount("EXP openAndFill", inReal.length, expLookback());
           requireLength("EXP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("EXP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -115879,7 +115696,7 @@ class Core {
           requireHistoryLength("FISHER openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("FISHER openAndFill", "outFisher", outFisher, guardOutLen);
           requireLength("FISHER openAndFill", "outTrigger", outTrigger, guardOutLen);
-          if( (Object)outFisher == (Object)inHigh || (Object)outFisher == (Object)inLow || (Object)outTrigger == (Object)inHigh || (Object)outTrigger == (Object)inLow || (Object)outFisher == (Object)outTrigger ) {
+          if( outFisher == inHigh || outFisher == inLow || outFisher == outTrigger || outTrigger == inHigh || outTrigger == inLow ) {
              throw streamFailure("FISHER openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -116307,7 +116124,7 @@ class Core {
           requireHistory("FLOOR openAndFill", inReal.length);
           int guardOutLen = openFillCount("FLOOR openAndFill", inReal.length, floorLookback());
           requireLength("FLOOR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("FLOOR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -117229,7 +117046,7 @@ class Core {
           requireHistory("FOSC openAndFill", inReal.length);
           int guardOutLen = openFillCount("FOSC openAndFill", inReal.length, foscLookback(optInTimePeriod));
           requireLength("FOSC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("FOSC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -118148,7 +117965,7 @@ class Core {
           requireHistoryLength("FRACTAL openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("FRACTAL openAndFill", "outSwingHigh", outSwingHigh, guardOutLen);
           requireLength("FRACTAL openAndFill", "outSwingLow", outSwingLow, guardOutLen);
-          if( (Object)outSwingHigh == (Object)inHigh || (Object)outSwingHigh == (Object)inLow || (Object)outSwingLow == (Object)inHigh || (Object)outSwingLow == (Object)inLow || (Object)outSwingHigh == (Object)outSwingLow ) {
+          if( outSwingHigh == outSwingLow ) {
              throw streamFailure("FRACTAL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -119383,7 +119200,7 @@ class Core {
           int guardOutLen = openFillCount("FRAMA openAndFill", inHigh.length, framaLookback(optInTimePeriod));
           requireHistoryLength("FRAMA openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("FRAMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("FRAMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -120690,7 +120507,7 @@ class Core {
           requireHistoryLength("GATOR openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("GATOR openAndFill", "outUpper", outUpper, guardOutLen);
           requireLength("GATOR openAndFill", "outLower", outLower, guardOutLen);
-          if( (Object)outUpper == (Object)inHigh || (Object)outUpper == (Object)inLow || (Object)outLower == (Object)inHigh || (Object)outLower == (Object)inLow || (Object)outUpper == (Object)outLower ) {
+          if( outUpper == inHigh || outUpper == inLow || outUpper == outLower || outLower == inHigh || outLower == inLow ) {
              throw streamFailure("GATOR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -121649,7 +121466,7 @@ class Core {
           requireLength("HA openAndFill", "outHAHigh", outHAHigh, guardOutLen);
           requireLength("HA openAndFill", "outHALow", outHALow, guardOutLen);
           requireLength("HA openAndFill", "outHAClose", outHAClose, guardOutLen);
-          if( (Object)outHAOpen == (Object)inOpen || (Object)outHAOpen == (Object)inHigh || (Object)outHAOpen == (Object)inLow || (Object)outHAOpen == (Object)inClose || (Object)outHAHigh == (Object)inOpen || (Object)outHAHigh == (Object)inHigh || (Object)outHAHigh == (Object)inLow || (Object)outHAHigh == (Object)inClose || (Object)outHALow == (Object)inOpen || (Object)outHALow == (Object)inHigh || (Object)outHALow == (Object)inLow || (Object)outHALow == (Object)inClose || (Object)outHAClose == (Object)inOpen || (Object)outHAClose == (Object)inHigh || (Object)outHAClose == (Object)inLow || (Object)outHAClose == (Object)inClose || (Object)outHAOpen == (Object)outHAHigh || (Object)outHAOpen == (Object)outHALow || (Object)outHAOpen == (Object)outHAClose || (Object)outHAHigh == (Object)outHALow || (Object)outHAHigh == (Object)outHAClose || (Object)outHALow == (Object)outHAClose ) {
+          if( outHAOpen == inOpen || outHAOpen == inHigh || outHAOpen == inLow || outHAOpen == inClose || outHAOpen == outHAHigh || outHAOpen == outHALow || outHAOpen == outHAClose || outHAHigh == inOpen || outHAHigh == inHigh || outHAHigh == inLow || outHAHigh == inClose || outHAHigh == outHALow || outHAHigh == outHAClose || outHALow == inOpen || outHALow == inHigh || outHALow == inLow || outHALow == inClose || outHALow == outHAClose || outHAClose == inOpen || outHAClose == inHigh || outHAClose == inLow || outHAClose == inClose ) {
              throw streamFailure("HA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -123716,7 +123533,7 @@ class Core {
           requireHistory("HMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("HMA openAndFill", inReal.length, hmaLookback(optInTimePeriod));
           requireLength("HMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("HMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -125807,7 +125624,7 @@ class Core {
           requireHistory("HT_DCPERIOD openAndFill", inReal.length);
           int guardOutLen = openFillCount("HT_DCPERIOD openAndFill", inReal.length, htDcperiodLookback());
           requireLength("HT_DCPERIOD openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("HT_DCPERIOD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -127967,7 +127784,7 @@ class Core {
           requireHistory("HT_DCPHASE openAndFill", inReal.length);
           int guardOutLen = openFillCount("HT_DCPHASE openAndFill", inReal.length, htDcphaseLookback());
           requireLength("HT_DCPHASE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("HT_DCPHASE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -129785,7 +129602,7 @@ class Core {
           int guardOutLen = openFillCount("HT_PHASOR openAndFill", inReal.length, htPhasorLookback());
           requireLength("HT_PHASOR openAndFill", "outInPhase", outInPhase, guardOutLen);
           requireLength("HT_PHASOR openAndFill", "outQuadrature", outQuadrature, guardOutLen);
-          if( (Object)outInPhase == (Object)inReal || (Object)outQuadrature == (Object)inReal || (Object)outInPhase == (Object)outQuadrature ) {
+          if( outInPhase == inReal || outInPhase == outQuadrature || outQuadrature == inReal ) {
              throw streamFailure("HT_PHASOR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -132007,7 +131824,7 @@ class Core {
           int guardOutLen = openFillCount("HT_SINE openAndFill", inReal.length, htSineLookback());
           requireLength("HT_SINE openAndFill", "outSine", outSine, guardOutLen);
           requireLength("HT_SINE openAndFill", "outLeadSine", outLeadSine, guardOutLen);
-          if( (Object)outSine == (Object)inReal || (Object)outLeadSine == (Object)inReal || (Object)outSine == (Object)outLeadSine ) {
+          if( outSine == inReal || outSine == outLeadSine || outLeadSine == inReal ) {
              throw streamFailure("HT_SINE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -134063,7 +133880,7 @@ class Core {
           requireHistory("HT_TRENDLINE openAndFill", inReal.length);
           int guardOutLen = openFillCount("HT_TRENDLINE openAndFill", inReal.length, htTrendlineLookback());
           requireLength("HT_TRENDLINE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("HT_TRENDLINE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -136644,9 +136461,6 @@ class Core {
           requireHistory("HT_TRENDMODE openAndFill", inReal.length);
           int guardOutLen = openFillCount("HT_TRENDMODE openAndFill", inReal.length, htTrendmodeLookback());
           requireLength("HT_TRENDMODE openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inReal ) {
-             throw streamFailure("HT_TRENDMODE openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return htTrendmodeOpenAndFillInternal(inReal, 0, outBegIdx, outNBElement, outInteger);
@@ -137179,7 +136993,7 @@ class Core {
           requireHistoryLength("IBS openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("IBS openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("IBS openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("IBS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -138095,7 +137909,7 @@ class Core {
           requireLength("ICHIMOKU openAndFill", "outKijunSen", outKijunSen, guardOutLen);
           requireLength("ICHIMOKU openAndFill", "outSenkouSpanA", outSenkouSpanA, guardOutLen);
           requireLength("ICHIMOKU openAndFill", "outSenkouSpanB", outSenkouSpanB, guardOutLen);
-          if( (Object)outTenkanSen == (Object)inHigh || (Object)outTenkanSen == (Object)inLow || (Object)outKijunSen == (Object)inHigh || (Object)outKijunSen == (Object)inLow || (Object)outSenkouSpanA == (Object)inHigh || (Object)outSenkouSpanA == (Object)inLow || (Object)outSenkouSpanB == (Object)inHigh || (Object)outSenkouSpanB == (Object)inLow || (Object)outTenkanSen == (Object)outKijunSen || (Object)outTenkanSen == (Object)outSenkouSpanA || (Object)outTenkanSen == (Object)outSenkouSpanB || (Object)outKijunSen == (Object)outSenkouSpanA || (Object)outKijunSen == (Object)outSenkouSpanB || (Object)outSenkouSpanA == (Object)outSenkouSpanB ) {
+          if( outTenkanSen == inHigh || outTenkanSen == inLow || outTenkanSen == outKijunSen || outTenkanSen == outSenkouSpanA || outTenkanSen == outSenkouSpanB || outKijunSen == inHigh || outKijunSen == inLow || outKijunSen == outSenkouSpanA || outKijunSen == outSenkouSpanB || outSenkouSpanA == inHigh || outSenkouSpanA == inLow || outSenkouSpanA == outSenkouSpanB || outSenkouSpanB == inHigh || outSenkouSpanB == inLow ) {
              throw streamFailure("ICHIMOKU openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -138752,7 +138566,7 @@ class Core {
           int guardOutLen = openFillCount("IMI openAndFill", inOpen.length, imiLookback(optInTimePeriod));
           requireHistoryLength("IMI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("IMI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inClose ) {
              throw streamFailure("IMI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -139959,7 +139773,7 @@ class Core {
           requireHistory("KAMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("KAMA openAndFill", inReal.length, kamaLookback(optInTimePeriod));
           requireLength("KAMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("KAMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -140267,12 +140081,12 @@ class Core {
           outBegIdx.value = _xr2.begIdx();
           outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
           outBegIdx.value = startIdx;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = outRealMiddleBand[i];
              tempReal = tempATR[i] * optInNbDev;
              outRealUpperBand[i] = middle + tempReal;
@@ -140359,12 +140173,12 @@ class Core {
           outBegIdx.value = _xr2.begIdx();
           outNBElement.value = _xr2.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return retCode ;
           }
           outBegIdx.value = startIdx;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = outRealMiddleBand[i];
              tempReal = tempATR[i] * optInNbDev;
              outRealUpperBand[i] = middle + tempReal;
@@ -140881,18 +140695,18 @@ class Core {
           if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
              return RetCode.INTERNAL_ERROR;
           }
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
           }
           outBegIdx.value = startIdx;
-          if( (int)outNBElement.value < 1 ) {
+          if( outNBElement.value < 1 ) {
              return RetCode.INSUFFICIENT_HISTORY;
           }
-          if( lagNb1 - (int)outNBElement.value != 0 ) {
+          if( lagNb1 - outNBElement.value != 0 ) {
              return RetCode.INTERNAL_ERROR;
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = sc_outRealMiddleBand[i];
              tempReal = tempATR[i] * optInNbDev;
              sc_outRealUpperBand[i] = middle + tempReal;
@@ -140992,7 +140806,7 @@ class Core {
           requireLength("KC openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("KC openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("KC openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inHigh || outRealUpperBand == inLow || outRealUpperBand == inClose || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inHigh || outRealMiddleBand == inLow || outRealMiddleBand == inClose || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inHigh || outRealLowerBand == inLow || outRealLowerBand == inClose ) {
              throw streamFailure("KC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -141173,7 +140987,7 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
@@ -141181,7 +140995,7 @@ class Core {
           /* Keep this one Sub expression: spelling it as an Add of a negated term
            * would arm the multiply-add fusion and move the last bits of J.
            */
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
           }
           return RetCode.SUCCESS ;
@@ -141248,12 +141062,12 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
           }
           return RetCode.SUCCESS ;
@@ -141750,7 +141564,7 @@ class Core {
            * sub-call's own startIdx (the seeding point). */
           StochStream sub0 = stochOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outK, sc_outD);
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
@@ -141758,7 +141572,7 @@ class Core {
           /* Keep this one Sub expression: spelling it as an Add of a negated term
            * would arm the multiply-add fusion and move the last bits of J.
            */
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
           }
           /* Capture the live producer state + sub handles. */
@@ -141859,7 +141673,7 @@ class Core {
           requireLength("KDJ openAndFill", "outK", outK, guardOutLen);
           requireLength("KDJ openAndFill", "outD", outD, guardOutLen);
           requireLength("KDJ openAndFill", "outJ", outJ, guardOutLen);
-          if( (Object)outK == (Object)inHigh || (Object)outK == (Object)inLow || (Object)outK == (Object)inClose || (Object)outD == (Object)inHigh || (Object)outD == (Object)inLow || (Object)outD == (Object)inClose || (Object)outJ == (Object)inHigh || (Object)outJ == (Object)inLow || (Object)outJ == (Object)inClose || (Object)outK == (Object)outD || (Object)outK == (Object)outJ || (Object)outD == (Object)outJ ) {
+          if( outK == inHigh || outK == inLow || outK == inClose || outK == outD || outK == outJ || outD == inHigh || outD == inLow || outD == inClose || outD == outJ || outJ == inHigh || outJ == inLow || outJ == inClose ) {
              throw streamFailure("KDJ openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -143721,7 +143535,7 @@ class Core {
           int guardOutLen = openFillCount("KST openAndFill", inReal.length, kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod));
           requireLength("KST openAndFill", "outKST", outKST, guardOutLen);
           requireLength("KST openAndFill", "outKSTSignal", outKSTSignal, guardOutLen);
-          if( (Object)outKST == (Object)inReal || (Object)outKSTSignal == (Object)inReal || (Object)outKST == (Object)outKSTSignal ) {
+          if( outKST == inReal || outKST == outKSTSignal || outKSTSignal == inReal ) {
              throw streamFailure("KST openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -145227,7 +145041,7 @@ class Core {
           int guardOutLen = openFillCount("KSTEXT openAndFill", inReal.length, kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType));
           requireLength("KSTEXT openAndFill", "outKST", outKST, guardOutLen);
           requireLength("KSTEXT openAndFill", "outKSTSignal", outKSTSignal, guardOutLen);
-          if( (Object)outKST == (Object)inReal || (Object)outKSTSignal == (Object)inReal || (Object)outKST == (Object)outKSTSignal ) {
+          if( outKST == inReal || outKST == outKSTSignal || outKSTSignal == inReal ) {
              throw streamFailure("KSTEXT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -146499,7 +146313,7 @@ class Core {
           requireHistory("KURTOSIS openAndFill", inReal.length);
           int guardOutLen = openFillCount("KURTOSIS openAndFill", inReal.length, kurtosisLookback(optInTimePeriod));
           requireLength("KURTOSIS openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("KURTOSIS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -147746,7 +147560,7 @@ class Core {
           requireHistoryLength("KVO openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("KVO openAndFill", "outKVO", outKVO, guardOutLen);
           requireLength("KVO openAndFill", "outKVOSignal", outKVOSignal, guardOutLen);
-          if( (Object)outKVO == (Object)inHigh || (Object)outKVO == (Object)inLow || (Object)outKVO == (Object)inClose || (Object)outKVO == (Object)inVolume || (Object)outKVOSignal == (Object)inHigh || (Object)outKVOSignal == (Object)inLow || (Object)outKVOSignal == (Object)inClose || (Object)outKVOSignal == (Object)inVolume || (Object)outKVO == (Object)outKVOSignal ) {
+          if( outKVO == inHigh || outKVO == inLow || outKVO == inClose || outKVO == inVolume || outKVO == outKVOSignal || outKVOSignal == inHigh || outKVOSignal == inLow || outKVOSignal == inClose || outKVOSignal == inVolume ) {
              throw streamFailure("KVO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -148873,7 +148687,7 @@ class Core {
           requireHistory("LINEARREG openAndFill", inReal.length);
           int guardOutLen = openFillCount("LINEARREG openAndFill", inReal.length, linearregLookback(optInTimePeriod));
           requireLength("LINEARREG openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LINEARREG openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -149994,7 +149808,7 @@ class Core {
           requireHistory("LINEARREG_ANGLE openAndFill", inReal.length);
           int guardOutLen = openFillCount("LINEARREG_ANGLE openAndFill", inReal.length, linearregAngleLookback(optInTimePeriod));
           requireLength("LINEARREG_ANGLE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LINEARREG_ANGLE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -151108,7 +150922,7 @@ class Core {
           requireHistory("LINEARREG_INTERCEPT openAndFill", inReal.length);
           int guardOutLen = openFillCount("LINEARREG_INTERCEPT openAndFill", inReal.length, linearregInterceptLookback(optInTimePeriod));
           requireLength("LINEARREG_INTERCEPT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LINEARREG_INTERCEPT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -152211,7 +152025,7 @@ class Core {
           requireHistory("LINEARREG_SLOPE openAndFill", inReal.length);
           int guardOutLen = openFillCount("LINEARREG_SLOPE openAndFill", inReal.length, linearregSlopeLookback(optInTimePeriod));
           requireLength("LINEARREG_SLOPE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LINEARREG_SLOPE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -152649,7 +152463,7 @@ class Core {
           requireHistory("LN openAndFill", inReal.length);
           int guardOutLen = openFillCount("LN openAndFill", inReal.length, lnLookback());
           requireLength("LN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -153085,7 +152899,7 @@ class Core {
           requireHistory("LOG10 openAndFill", inReal.length);
           int guardOutLen = openFillCount("LOG10 openAndFill", inReal.length, log10Lookback());
           requireLength("LOG10 openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("LOG10 openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -154241,7 +154055,7 @@ class Core {
           if( optInMAType == MAType.DEFAULT ) {
              optInMAType = MAType.SMA;
           }
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              return RetCode.BAD_PARAM;
           }
           if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {
@@ -156020,7 +155834,7 @@ class Core {
           requireLength("MACD openAndFill", "outMACD", outMACD, guardOutLen);
           requireLength("MACD openAndFill", "outMACDSignal", outMACDSignal, guardOutLen);
           requireLength("MACD openAndFill", "outMACDHist", outMACDHist, guardOutLen);
-          if( (Object)outMACD == (Object)inReal || (Object)outMACDSignal == (Object)inReal || (Object)outMACDHist == (Object)inReal || (Object)outMACD == (Object)outMACDSignal || (Object)outMACD == (Object)outMACDHist || (Object)outMACDSignal == (Object)outMACDHist ) {
+          if( outMACD == inReal || outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == inReal || outMACDSignal == outMACDHist || outMACDHist == inReal ) {
              throw streamFailure("MACD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -157160,7 +156974,7 @@ class Core {
           requireLength("MACDEXT openAndFill", "outMACD", outMACD, guardOutLen);
           requireLength("MACDEXT openAndFill", "outMACDSignal", outMACDSignal, guardOutLen);
           requireLength("MACDEXT openAndFill", "outMACDHist", outMACDHist, guardOutLen);
-          if( (Object)outMACD == (Object)inReal || (Object)outMACDSignal == (Object)inReal || (Object)outMACDHist == (Object)inReal || (Object)outMACD == (Object)outMACDSignal || (Object)outMACD == (Object)outMACDHist || (Object)outMACDSignal == (Object)outMACDHist ) {
+          if( outMACD == inReal || outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == inReal || outMACDSignal == outMACDHist || outMACDHist == inReal ) {
              throw streamFailure("MACDEXT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -158235,7 +158049,7 @@ class Core {
           requireLength("MACDFIX openAndFill", "outMACD", outMACD, guardOutLen);
           requireLength("MACDFIX openAndFill", "outMACDSignal", outMACDSignal, guardOutLen);
           requireLength("MACDFIX openAndFill", "outMACDHist", outMACDHist, guardOutLen);
-          if( (Object)outMACD == (Object)inReal || (Object)outMACDSignal == (Object)inReal || (Object)outMACDHist == (Object)inReal || (Object)outMACD == (Object)outMACDSignal || (Object)outMACD == (Object)outMACDHist || (Object)outMACDSignal == (Object)outMACDHist ) {
+          if( outMACD == inReal || outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == inReal || outMACDSignal == outMACDHist || outMACDHist == inReal ) {
              throw streamFailure("MACDFIX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -160008,7 +159822,7 @@ class Core {
           requireLength("MACDV openAndFill", "outMACDV", outMACDV, guardOutLen);
           requireLength("MACDV openAndFill", "outMACDVSignal", outMACDVSignal, guardOutLen);
           requireLength("MACDV openAndFill", "outMACDVHist", outMACDVHist, guardOutLen);
-          if( (Object)outMACDV == (Object)inHigh || (Object)outMACDV == (Object)inLow || (Object)outMACDV == (Object)inClose || (Object)outMACDVSignal == (Object)inHigh || (Object)outMACDVSignal == (Object)inLow || (Object)outMACDVSignal == (Object)inClose || (Object)outMACDVHist == (Object)inHigh || (Object)outMACDVHist == (Object)inLow || (Object)outMACDVHist == (Object)inClose || (Object)outMACDV == (Object)outMACDVSignal || (Object)outMACDV == (Object)outMACDVHist || (Object)outMACDVSignal == (Object)outMACDVHist ) {
+          if( outMACDV == inHigh || outMACDV == inLow || outMACDV == inClose || outMACDV == outMACDVSignal || outMACDV == outMACDVHist || outMACDVSignal == inHigh || outMACDVSignal == inLow || outMACDVSignal == inClose || outMACDVSignal == outMACDVHist || outMACDVHist == inHigh || outMACDVHist == inLow || outMACDVHist == inClose ) {
              throw streamFailure("MACDV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -160160,7 +159974,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           upFactor = 1.0 + optInPercentUp / 100.0;
           dnFactor = 1.0 - optInPercentDn / 100.0;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = outRealMiddleBand[i];
              outRealUpperBand[i] = middle * upFactor;
              outRealLowerBand[i] = middle * dnFactor;
@@ -160223,7 +160037,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           upFactor = 1.0 + optInPercentUp / 100.0;
           dnFactor = 1.0 - optInPercentDn / 100.0;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = outRealMiddleBand[i];
              outRealUpperBand[i] = middle * upFactor;
              outRealLowerBand[i] = middle * dnFactor;
@@ -160682,7 +160496,7 @@ class Core {
           retCode = RetCode.SUCCESS;
           upFactor = 1.0 + optInPercentUp / 100.0;
           dnFactor = 1.0 - optInPercentDn / 100.0;
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              middle = sc_outRealMiddleBand[i];
              sc_outRealUpperBand[i] = middle * upFactor;
              sc_outRealLowerBand[i] = middle * dnFactor;
@@ -160777,7 +160591,7 @@ class Core {
           requireLength("MAENV openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
           requireLength("MAENV openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
           requireLength("MAENV openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-          if( (Object)outRealUpperBand == (Object)inReal || (Object)outRealMiddleBand == (Object)inReal || (Object)outRealLowerBand == (Object)inReal || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+          if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
              throw streamFailure("MAENV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -162861,7 +162675,7 @@ class Core {
           int guardOutLen = openFillCount("MAMA openAndFill", inReal.length, mamaLookback(optInFastLimit, optInSlowLimit));
           requireLength("MAMA openAndFill", "outMAMA", outMAMA, guardOutLen);
           requireLength("MAMA openAndFill", "outFAMA", outFAMA, guardOutLen);
-          if( (Object)outMAMA == (Object)inReal || (Object)outFAMA == (Object)inReal || (Object)outMAMA == (Object)outFAMA ) {
+          if( outMAMA == inReal || outMAMA == outFAMA || outFAMA == inReal ) {
              throw streamFailure("MAMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -163778,7 +163592,7 @@ class Core {
           requireHistoryLength("MARKETFI openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("MARKETFI openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("MARKETFI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inVolume ) {
              throw streamFailure("MARKETFI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -164907,7 +164721,7 @@ class Core {
           int guardOutLen = openFillCount("MASSI openAndFill", inHigh.length, massiLookback(optInFastPeriod, optInSlowPeriod));
           requireHistoryLength("MASSI openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("MASSI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("MASSI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -165954,7 +165768,7 @@ class Core {
           if( optInMAType == MAType.DEFAULT ) {
              optInMAType = MAType.SMA;
           }
-          if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inPeriods ) {
+          if( outReal == inReal || outReal == inPeriods ) {
              return RetCode.BAD_PARAM;
           }
           /* An inverted [min, max] period window is invalid (batch rejects). */
@@ -167111,7 +166925,7 @@ class Core {
           requireHistory("MAX openAndFill", inReal.length);
           int guardOutLen = openFillCount("MAX openAndFill", inReal.length, maxLookback(optInTimePeriod));
           requireLength("MAX openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MAX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -167825,9 +167639,6 @@ class Core {
           requireHistory("MAXINDEX openAndFill", inReal.length);
           int guardOutLen = openFillCount("MAXINDEX openAndFill", inReal.length, maxindexLookback(optInTimePeriod));
           requireLength("MAXINDEX openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inReal ) {
-             throw streamFailure("MAXINDEX openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return maxindexOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outInteger);
@@ -168494,7 +168305,7 @@ class Core {
           requireHistory("MCGD openAndFill", inReal.length);
           int guardOutLen = openFillCount("MCGD openAndFill", inReal.length, mcgdLookback(optInTimePeriod));
           requireLength("MCGD openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MCGD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -169694,7 +169505,7 @@ class Core {
           requireHistory("MEDIAN openAndFill", inReal.length);
           int guardOutLen = openFillCount("MEDIAN openAndFill", inReal.length, medianLookback(optInTimePeriod));
           requireLength("MEDIAN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MEDIAN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -170162,7 +169973,7 @@ class Core {
           int guardOutLen = openFillCount("MEDPRICE openAndFill", inHigh.length, medpriceLookback());
           requireHistoryLength("MEDPRICE openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("MEDPRICE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("MEDPRICE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -171196,7 +171007,7 @@ class Core {
           requireHistoryLength("MFI openAndFill", "inClose", inClose.length, inHigh.length);
           requireHistoryLength("MFI openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("MFI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
              throw streamFailure("MFI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -172408,7 +172219,7 @@ class Core {
           requireHistory("MIDPOINT openAndFill", inReal.length);
           int guardOutLen = openFillCount("MIDPOINT openAndFill", inReal.length, midpointLookback(optInTimePeriod));
           requireLength("MIDPOINT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MIDPOINT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -173660,7 +173471,7 @@ class Core {
           int guardOutLen = openFillCount("MIDPRICE openAndFill", inHigh.length, midpriceLookback(optInTimePeriod));
           requireHistoryLength("MIDPRICE openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("MIDPRICE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("MIDPRICE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -174663,7 +174474,7 @@ class Core {
           requireHistory("MIN openAndFill", inReal.length);
           int guardOutLen = openFillCount("MIN openAndFill", inReal.length, minLookback(optInTimePeriod));
           requireLength("MIN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MIN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -175377,9 +175188,6 @@ class Core {
           requireHistory("MININDEX openAndFill", inReal.length);
           int guardOutLen = openFillCount("MININDEX openAndFill", inReal.length, minindexLookback(optInTimePeriod));
           requireLength("MININDEX openAndFill", "outInteger", outInteger, guardOutLen);
-          if( (Object)outInteger == (Object)inReal ) {
-             throw streamFailure("MININDEX openAndFill", RetCode.BAD_PARAM);
-          }
           MInteger outBegIdx = new MInteger();
           MInteger outNBElement = new MInteger();
           return minindexOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outInteger);
@@ -176648,7 +176456,7 @@ class Core {
           int guardOutLen = openFillCount("MINMAX openAndFill", inReal.length, minmaxLookback(optInTimePeriod));
           requireLength("MINMAX openAndFill", "outMin", outMin, guardOutLen);
           requireLength("MINMAX openAndFill", "outMax", outMax, guardOutLen);
-          if( (Object)outMin == (Object)inReal || (Object)outMax == (Object)inReal || (Object)outMin == (Object)outMax ) {
+          if( outMin == inReal || outMin == outMax || outMax == inReal ) {
              throw streamFailure("MINMAX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -177521,7 +177329,7 @@ class Core {
           int guardOutLen = openFillCount("MINMAXINDEX openAndFill", inReal.length, minmaxindexLookback(optInTimePeriod));
           requireLength("MINMAXINDEX openAndFill", "outMinIdx", outMinIdx, guardOutLen);
           requireLength("MINMAXINDEX openAndFill", "outMaxIdx", outMaxIdx, guardOutLen);
-          if( (Object)outMinIdx == (Object)inReal || (Object)outMaxIdx == (Object)inReal || (Object)outMinIdx == (Object)outMaxIdx ) {
+          if( outMinIdx == outMaxIdx ) {
              throw streamFailure("MINMAXINDEX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -179131,7 +178939,7 @@ class Core {
           requireHistoryLength("MINUS_DI openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("MINUS_DI openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("MINUS_DI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("MINUS_DI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -180267,7 +180075,7 @@ class Core {
           int guardOutLen = openFillCount("MINUS_DM openAndFill", inHigh.length, minusDmLookback(optInTimePeriod));
           requireHistoryLength("MINUS_DM openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("MINUS_DM openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("MINUS_DM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -180885,7 +180693,7 @@ class Core {
           requireHistory("MOM openAndFill", inReal.length);
           int guardOutLen = openFillCount("MOM openAndFill", inReal.length, momLookback(optInTimePeriod));
           requireLength("MOM openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("MOM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -181342,7 +181150,7 @@ class Core {
           int guardOutLen = openFillCount("MULT openAndFill", inReal0.length, multLookback());
           requireHistoryLength("MULT openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("MULT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("MULT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -182410,7 +182218,7 @@ class Core {
           requireHistoryLength("NATR openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("NATR openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("NATR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("NATR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -183033,7 +182841,7 @@ class Core {
           int guardOutLen = openFillCount("NVI openAndFill", inClose.length, nviLookback());
           requireHistoryLength("NVI openAndFill", "inVolume", inVolume.length, inClose.length);
           requireLength("NVI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inClose || outReal == inVolume ) {
              throw streamFailure("NVI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -183524,7 +183332,7 @@ class Core {
           int guardOutLen = openFillCount("OBV openAndFill", inReal.length, obvLookback());
           requireHistoryLength("OBV openAndFill", "inVolume", inVolume.length, inReal.length);
           requireLength("OBV openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inReal || outReal == inVolume ) {
              throw streamFailure("OBV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -183854,7 +183662,7 @@ class Core {
              System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
           }
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i];
                 tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
                 upper = tempReal + middle;
@@ -183864,7 +183672,7 @@ class Core {
                 tempMA[i] = den;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i];
                 deviation = Math.sqrt(outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -183874,7 +183682,7 @@ class Core {
                 tempMA[i] = den;
              }
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              if( tempMA[i] == 0.0 ) {
                 outReal[i] = 0.5;
              }
@@ -184111,7 +183919,7 @@ class Core {
              System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
           }
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i];
                 tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
                 upper = tempReal + middle;
@@ -184121,7 +183929,7 @@ class Core {
                 tempMA[i] = den;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i];
                 deviation = Math.sqrt(outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -184131,7 +183939,7 @@ class Core {
                 tempMA[i] = den;
              }
           }
-          for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+          for( i = 0; i < outNBElement.value; i += 1 ) {
              if( tempMA[i] == 0.0 ) {
                 outReal[i] = 0.5;
              }
@@ -184603,22 +184411,22 @@ class Core {
           retCode = RetCode.SUCCESS;
           offset = maNbElement.value - outNBElement.value;
           if( optInNbDevUp == optInNbDevDn ) {
-             if( (int)outNBElement.value < 1 ) {
+             if( outNBElement.value < 1 ) {
                 return RetCode.INSUFFICIENT_HISTORY;
              }
-             if( lagNb0 - (int)outNBElement.value != 0 ) {
+             if( lagNb0 - outNBElement.value != 0 ) {
                 return RetCode.INTERNAL_ERROR;
              }
           } else {
-             if( (int)outNBElement.value < 1 ) {
+             if( outNBElement.value < 1 ) {
                 return RetCode.INSUFFICIENT_HISTORY;
              }
-             if( lagNb0 - (int)outNBElement.value != 0 ) {
+             if( lagNb0 - outNBElement.value != 0 ) {
                 return RetCode.INTERNAL_ERROR;
              }
           }
           if( optInNbDevUp == optInNbDevDn ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i + offset];
                 tempReal = Math.sqrt(sc_outReal[i]) * optInNbDevUp;
                 upper = middle + tempReal;
@@ -184630,7 +184438,7 @@ class Core {
                 }
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 middle = tempMA[i + offset];
                 deviation = Math.sqrt(sc_outReal[i]);
                 upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -184726,7 +184534,7 @@ class Core {
           requireArgument("PERCENTB openAndFill", "optInMAType", optInMAType);
           int guardOutLen = openFillCount("PERCENTB openAndFill", inReal.length, percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType));
           requireLength("PERCENTB openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("PERCENTB openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -185873,7 +185681,7 @@ class Core {
           requireHistory("PERCENTILE openAndFill", inReal.length);
           int guardOutLen = openFillCount("PERCENTILE openAndFill", inReal.length, percentileLookback(optInTimePeriod, optInPercentile));
           requireLength("PERCENTILE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("PERCENTILE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -186514,7 +186322,7 @@ class Core {
           requireHistory("PERCENTRANK openAndFill", inReal.length);
           int guardOutLen = openFillCount("PERCENTRANK openAndFill", inReal.length, percentrankLookback(optInTimePeriod));
           requireLength("PERCENTRANK openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("PERCENTRANK openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -188124,7 +187932,7 @@ class Core {
           requireHistoryLength("PLUS_DI openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("PLUS_DI openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("PLUS_DI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("PLUS_DI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -189262,7 +189070,7 @@ class Core {
           int guardOutLen = openFillCount("PLUS_DM openAndFill", inHigh.length, plusDmLookback(optInTimePeriod));
           requireHistoryLength("PLUS_DM openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("PLUS_DM openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("PLUS_DM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -189667,7 +189475,7 @@ class Core {
              zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -189681,7 +189489,7 @@ class Core {
              }
           } else {
              /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -189920,7 +189728,7 @@ class Core {
              zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs((double)inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -189933,7 +189741,7 @@ class Core {
                 }
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -190407,7 +190215,7 @@ class Core {
              zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = sc_outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -190421,7 +190229,7 @@ class Core {
              }
           } else {
              /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = sc_outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -190514,7 +190322,7 @@ class Core {
           requireArgument("PPO openAndFill", "optInMAType", optInMAType);
           int guardOutLen = openFillCount("PPO openAndFill", inReal.length, ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
           requireLength("PPO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("PPO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -192455,7 +192263,7 @@ class Core {
           requireHistoryLength("PSO openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("PSO openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("PSO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("PSO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -193078,7 +192886,7 @@ class Core {
           int guardOutLen = openFillCount("PVI openAndFill", inClose.length, pviLookback());
           requireHistoryLength("PVI openAndFill", "inVolume", inVolume.length, inClose.length);
           requireLength("PVI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inClose || outReal == inVolume ) {
              throw streamFailure("PVI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -193477,7 +193285,7 @@ class Core {
              zeroRun = (Math.abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs(inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -193491,7 +193299,7 @@ class Core {
              }
           } else {
              /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -193730,7 +193538,7 @@ class Core {
              zeroRun = (Math.abs((double)inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs((double)inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -193743,7 +193551,7 @@ class Core {
                 }
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -194219,7 +194027,7 @@ class Core {
              zeroRun = (Math.abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
           }
           if( windowed != 0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 zeroRun = (Math.abs(inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
                 tempReal = sc_outReal[i];
                 if( zeroRun > slowLookback ) {
@@ -194233,7 +194041,7 @@ class Core {
              }
           } else {
              /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 tempReal = sc_outReal[i];
                 if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                    sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -194326,7 +194134,7 @@ class Core {
           requireArgument("PVO openAndFill", "optInMAType", optInMAType);
           int guardOutLen = openFillCount("PVO openAndFill", inVolume.length, pvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
           requireLength("PVO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inVolume ) {
+          if( outReal == inVolume ) {
              throw streamFailure("PVO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -194874,7 +194682,7 @@ class Core {
           int guardOutLen = openFillCount("PVT openAndFill", inClose.length, pvtLookback());
           requireHistoryLength("PVT openAndFill", "inVolume", inVolume.length, inClose.length);
           requireLength("PVT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inClose || outReal == inVolume ) {
              throw streamFailure("PVT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -195573,7 +195381,7 @@ class Core {
           int guardOutLen = openFillCount("QSTICK openAndFill", inOpen.length, qstickLookback(optInTimePeriod));
           requireHistoryLength("QSTICK openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("QSTICK openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inClose ) {
              throw streamFailure("QSTICK openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -196276,7 +196084,7 @@ class Core {
           requireHistory("RMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("RMA openAndFill", inReal.length, rmaLookback(optInTimePeriod));
           requireLength("RMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("RMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -196945,7 +196753,7 @@ class Core {
           requireHistory("ROC openAndFill", inReal.length);
           int guardOutLen = openFillCount("ROC openAndFill", inReal.length, rocLookback(optInTimePeriod));
           requireLength("ROC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ROC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -197600,7 +197408,7 @@ class Core {
           requireHistory("ROCP openAndFill", inReal.length);
           int guardOutLen = openFillCount("ROCP openAndFill", inReal.length, rocpLookback(optInTimePeriod));
           requireLength("ROCP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ROCP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -198257,7 +198065,7 @@ class Core {
           requireHistory("ROCR openAndFill", inReal.length);
           int guardOutLen = openFillCount("ROCR openAndFill", inReal.length, rocrLookback(optInTimePeriod));
           requireLength("ROCR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ROCR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -198916,7 +198724,7 @@ class Core {
           requireHistory("ROCR100 openAndFill", inReal.length);
           int guardOutLen = openFillCount("ROCR100 openAndFill", inReal.length, rocr100Lookback(optInTimePeriod));
           requireLength("ROCR100 openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ROCR100 openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -200043,7 +199851,7 @@ class Core {
           requireHistoryLength("ROGERSSATCHELL openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("ROGERSSATCHELL openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("ROGERSSATCHELL openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ROGERSSATCHELL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -200917,7 +200725,7 @@ class Core {
           requireHistory("RSI openAndFill", inReal.length);
           int guardOutLen = openFillCount("RSI openAndFill", inReal.length, rsiLookback(optInTimePeriod));
           requireLength("RSI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("RSI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -202513,7 +202321,7 @@ class Core {
           requireHistory("RVI openAndFill", inReal.length);
           int guardOutLen = openFillCount("RVI openAndFill", inReal.length, rviLookback(optInTimePeriod, optInStdDevPeriod));
           requireLength("RVI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("RVI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -203218,7 +203026,7 @@ class Core {
           int guardOutLen = openFillCount("RVIR openAndFill", inHigh.length, rvirLookback(optInTimePeriod, optInStdDevPeriod));
           requireHistoryLength("RVIR openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("RVIR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("RVIR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -203951,7 +203759,7 @@ class Core {
           requireHistory("RVOL openAndFill", inVolume.length);
           int guardOutLen = openFillCount("RVOL openAndFill", inVolume.length, rvolLookback(optInTimePeriod));
           requireLength("RVOL openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inVolume ) {
+          if( outReal == inVolume ) {
              throw streamFailure("RVOL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -205314,7 +205122,7 @@ class Core {
           int guardOutLen = openFillCount("SAR openAndFill", inHigh.length, sarLookback(optInAcceleration, optInMaximum));
           requireHistoryLength("SAR openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("SAR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("SAR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -207044,7 +206852,7 @@ class Core {
           int guardOutLen = openFillCount("SAREXT openAndFill", inHigh.length, sarextLookback(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort));
           requireHistoryLength("SAREXT openAndFill", "inLow", inLow.length, inHigh.length);
           requireLength("SAREXT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+          if( outReal == inHigh || outReal == inLow ) {
              throw streamFailure("SAREXT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -208434,7 +208242,7 @@ class Core {
           requireHistory("SHARPE openAndFill", inReal.length);
           int guardOutLen = openFillCount("SHARPE openAndFill", inReal.length, sharpeLookback(optInTimePeriod, optInRiskFreeRate, optInAnnualization));
           requireLength("SHARPE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SHARPE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -209216,7 +209024,7 @@ class Core {
           requireHistoryLength("SI openAndFill", "inLow", inLow.length, inOpen.length);
           requireHistoryLength("SI openAndFill", "inClose", inClose.length, inOpen.length);
           requireLength("SI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("SI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -209646,7 +209454,7 @@ class Core {
           requireHistory("SIN openAndFill", inReal.length);
           int guardOutLen = openFillCount("SIN openAndFill", inReal.length, sinLookback());
           requireLength("SIN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SIN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -210082,7 +209890,7 @@ class Core {
           requireHistory("SINH openAndFill", inReal.length);
           int guardOutLen = openFillCount("SINH openAndFill", inReal.length, sinhLookback());
           requireLength("SINH openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SINH openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -211252,7 +211060,7 @@ class Core {
           requireHistory("SKEW openAndFill", inReal.length);
           int guardOutLen = openFillCount("SKEW openAndFill", inReal.length, skewLookback(optInTimePeriod));
           requireLength("SKEW openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SKEW openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -211896,7 +211704,7 @@ class Core {
           requireHistory("SMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("SMA openAndFill", inReal.length, smaLookback(optInTimePeriod));
           requireLength("SMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -213840,7 +213648,7 @@ class Core {
           requireHistoryLength("SMI openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("SMI openAndFill", "outSMI", outSMI, guardOutLen);
           requireLength("SMI openAndFill", "outSMISignal", outSMISignal, guardOutLen);
-          if( (Object)outSMI == (Object)inHigh || (Object)outSMI == (Object)inLow || (Object)outSMI == (Object)inClose || (Object)outSMISignal == (Object)inHigh || (Object)outSMISignal == (Object)inLow || (Object)outSMISignal == (Object)inClose || (Object)outSMI == (Object)outSMISignal ) {
+          if( outSMI == inHigh || outSMI == inLow || outSMI == inClose || outSMI == outSMISignal || outSMISignal == inHigh || outSMISignal == inLow || outSMISignal == inClose ) {
              throw streamFailure("SMI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -215223,7 +215031,7 @@ class Core {
           requireHistory("SORTINO openAndFill", inReal.length);
           int guardOutLen = openFillCount("SORTINO openAndFill", inReal.length, sortinoLookback(optInTimePeriod, optInMAR, optInAnnualization));
           requireLength("SORTINO openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SORTINO openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -215653,7 +215461,7 @@ class Core {
           requireHistory("SQRT openAndFill", inReal.length);
           int guardOutLen = openFillCount("SQRT openAndFill", inReal.length, sqrtLookback());
           requireLength("SQRT openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SQRT openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -217000,7 +216808,7 @@ class Core {
           requireHistoryLength("SQZMOM openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("SQZMOM openAndFill", "outMomentum", outMomentum, guardOutLen);
           requireLength("SQZMOM openAndFill", "outSqueeze", outSqueeze, guardOutLen);
-          if( (Object)outMomentum == (Object)inHigh || (Object)outMomentum == (Object)inLow || (Object)outMomentum == (Object)inClose || (Object)outSqueeze == (Object)inHigh || (Object)outSqueeze == (Object)inLow || (Object)outSqueeze == (Object)inClose || (Object)outMomentum == (Object)outSqueeze ) {
+          if( outMomentum == inHigh || outMomentum == inLow || outMomentum == inClose ) {
              throw streamFailure("SQZMOM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -217808,7 +217616,7 @@ class Core {
           requireHistory("SSF openAndFill", inReal.length);
           int guardOutLen = openFillCount("SSF openAndFill", inReal.length, ssfLookback(optInTimePeriod));
           requireLength("SSF openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SSF openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -219926,7 +219734,7 @@ class Core {
           requireHistory("STC openAndFill", inReal.length);
           int guardOutLen = openFillCount("STC openAndFill", inReal.length, stcLookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod));
           requireLength("STC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("STC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -220065,11 +219873,11 @@ class Core {
            * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
            */
           if( optInNbDev != 1.0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = Math.sqrt(outReal[i]) * optInNbDev;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = Math.sqrt(outReal[i]);
              }
           }
@@ -220112,11 +219920,11 @@ class Core {
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
           if( optInNbDev != 1.0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = Math.sqrt(outReal[i]) * optInNbDev;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = Math.sqrt(outReal[i]);
              }
           }
@@ -220475,11 +220283,11 @@ class Core {
            * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
            */
           if( optInNbDev != 1.0 ) {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 sc_outReal[i] = Math.sqrt(sc_outReal[i]) * optInNbDev;
              }
           } else {
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 sc_outReal[i] = Math.sqrt(sc_outReal[i]);
              }
           }
@@ -220560,7 +220368,7 @@ class Core {
           requireHistory("STDDEV openAndFill", inReal.length);
           int guardOutLen = openFillCount("STDDEV openAndFill", inReal.length, stddevLookback(optInTimePeriod, optInNbDev));
           requireLength("STDDEV openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("STDDEV openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -220939,7 +220747,7 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              /* Something wrong happen? No further data? */
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -220948,7 +220756,7 @@ class Core {
           /* Calculate the %D which is simply a moving average of
            * the already smoothed %K.
            */
-          OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+          OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
           outBegIdx.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
@@ -220960,7 +220768,7 @@ class Core {
           /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
            * reused as scratch, so source and destination overlap (issue #94).
            */
-          System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
           /* Note: Keep the outBegIdx relative to the
            *       caller input before returning.
            */
@@ -221113,16 +220921,16 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
           }
-          OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+          OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
           outBegIdx.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
-          System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
           outBegIdx.value = startIdx;
           return RetCode.SUCCESS ;
        }
@@ -221885,7 +221693,7 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              /* Something wrong happen? No further data? */
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -221896,7 +221704,7 @@ class Core {
            */
           /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
            * sub-call's own startIdx (the seeding point). */
-          MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, ((int)outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
+          MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
           retCode = RetCode.SUCCESS;
           /* Copy tempBuffer into the caller buffer.
            * (Calculation could not be done directly in the
@@ -221906,7 +221714,7 @@ class Core {
           /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
            * reused as scratch, so source and destination overlap (issue #94).
            */
-          System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, outNBElement.value * 1);
           /* Note: Keep the outBegIdx relative to the
            *       caller input before returning.
            */
@@ -222035,7 +221843,7 @@ class Core {
           requireHistoryLength("STOCH openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("STOCH openAndFill", "outSlowK", outSlowK, guardOutLen);
           requireLength("STOCH openAndFill", "outSlowD", outSlowD, guardOutLen);
-          if( (Object)outSlowK == (Object)inHigh || (Object)outSlowK == (Object)inLow || (Object)outSlowK == (Object)inClose || (Object)outSlowD == (Object)inHigh || (Object)outSlowD == (Object)inLow || (Object)outSlowD == (Object)inClose || (Object)outSlowK == (Object)outSlowD ) {
+          if( outSlowK == inHigh || outSlowK == inLow || outSlowK == inClose || outSlowK == outSlowD || outSlowD == inHigh || outSlowD == inLow || outSlowD == inClose ) {
              throw streamFailure("STOCH openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -222367,7 +222175,7 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              /* Something wrong happen? No further data? */
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -222381,7 +222189,7 @@ class Core {
           /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
            * reused as scratch, so source and destination overlap (issue #94).
            */
-          System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
           /* Note: Keep the outBegIdx relative to the
            *       caller input before returning.
            */
@@ -222519,12 +222327,12 @@ class Core {
           outBegIdx.value = _xr0.begIdx();
           outNBElement.value = _xr0.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
           }
-          System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
           outBegIdx.value = startIdx;
           return RetCode.SUCCESS ;
        }
@@ -223239,7 +223047,7 @@ class Core {
            * sub-call's own startIdx (the seeding point). */
           MaStream sub0 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), fastDIdx, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sc_outFastD);
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              /* Something wrong happen? No further data? */
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -223253,7 +223061,7 @@ class Core {
           /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
            * reused as scratch, so source and destination overlap (issue #94).
            */
-          System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, (int)outNBElement.value * 1);
+          System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, outNBElement.value * 1);
           /* Note: Keep the outBegIdx relative to the
            *       caller input before returning.
            */
@@ -223377,7 +223185,7 @@ class Core {
           requireHistoryLength("STOCHF openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("STOCHF openAndFill", "outFastK", outFastK, guardOutLen);
           requireLength("STOCHF openAndFill", "outFastD", outFastD, guardOutLen);
-          if( (Object)outFastK == (Object)inHigh || (Object)outFastK == (Object)inLow || (Object)outFastK == (Object)inClose || (Object)outFastD == (Object)inHigh || (Object)outFastD == (Object)inLow || (Object)outFastD == (Object)inClose || (Object)outFastK == (Object)outFastD ) {
+          if( outFastK == inHigh || outFastK == inLow || outFastK == inClose || outFastK == outFastD || outFastD == inHigh || outFastD == inLow || outFastD == inClose ) {
              throw streamFailure("STOCHF openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -223594,7 +223402,7 @@ class Core {
           outBegIdx2.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
@@ -223679,7 +223487,7 @@ class Core {
           outBegIdx2.value = _xr1.begIdx();
           outNBElement.value = _xr1.count();
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return retCode ;
@@ -224156,7 +223964,7 @@ class Core {
            * sub-call's own startIdx (the seeding point). */
           StochfStream sub1 = stochfOpenAndFillInternal(java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), java.util.Arrays.copyOfRange(tempRSIBuffer, 0, (tempArraySize - 1) + 1), 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx2, outNBElement, sc_outFastK, sc_outFastD);
           retCode = RetCode.SUCCESS;
-          if( (int)outNBElement.value == 0 ) {
+          if( outNBElement.value == 0 ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
@@ -224246,7 +224054,7 @@ class Core {
           int guardOutLen = openFillCount("STOCHRSI openAndFill", inReal.length, stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType));
           requireLength("STOCHRSI openAndFill", "outFastK", outFastK, guardOutLen);
           requireLength("STOCHRSI openAndFill", "outFastD", outFastD, guardOutLen);
-          if( (Object)outFastK == (Object)inReal || (Object)outFastD == (Object)inReal || (Object)outFastK == (Object)outFastD ) {
+          if( outFastK == inReal || outFastK == outFastD || outFastD == inReal ) {
              throw streamFailure("STOCHRSI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -224693,7 +224501,7 @@ class Core {
           int guardOutLen = openFillCount("SUB openAndFill", inReal0.length, subLookback());
           requireHistoryLength("SUB openAndFill", "inReal1", inReal1.length, inReal0.length);
           requireLength("SUB openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+          if( outReal == inReal0 || outReal == inReal1 ) {
              throw streamFailure("SUB openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -225301,7 +225109,7 @@ class Core {
           requireHistory("SUM openAndFill", inReal.length);
           int guardOutLen = openFillCount("SUM openAndFill", inReal.length, sumLookback(optInTimePeriod));
           requireLength("SUM openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SUM openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -226519,7 +226327,7 @@ class Core {
           requireHistoryLength("SUPERTREND openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("SUPERTREND openAndFill", "outSupertrend", outSupertrend, guardOutLen);
           requireLength("SUPERTREND openAndFill", "outTrend", outTrend, guardOutLen);
-          if( (Object)outSupertrend == (Object)inHigh || (Object)outSupertrend == (Object)inLow || (Object)outSupertrend == (Object)inClose || (Object)outTrend == (Object)inHigh || (Object)outTrend == (Object)inLow || (Object)outTrend == (Object)inClose || (Object)outSupertrend == (Object)outTrend ) {
+          if( outSupertrend == inHigh || outSupertrend == inLow || outSupertrend == inClose ) {
              throw streamFailure("SUPERTREND openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -227291,7 +227099,7 @@ class Core {
           requireHistory("SWAK_2PHP openAndFill", inReal.length);
           int guardOutLen = openFillCount("SWAK_2PHP openAndFill", inReal.length, swak2phpLookback(optInTimePeriod));
           requireLength("SWAK_2PHP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SWAK_2PHP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -228116,7 +227924,7 @@ class Core {
           requireHistory("SWAK_BP openAndFill", inReal.length);
           int guardOutLen = openFillCount("SWAK_BP openAndFill", inReal.length, swakBpLookback(optInTimePeriod, optInDelta));
           requireLength("SWAK_BP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SWAK_BP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -228894,7 +228702,7 @@ class Core {
           requireHistory("SWAK_BUTTER openAndFill", inReal.length);
           int guardOutLen = openFillCount("SWAK_BUTTER openAndFill", inReal.length, swakButterLookback(optInTimePeriod));
           requireLength("SWAK_BUTTER openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SWAK_BUTTER openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -229620,7 +229428,7 @@ class Core {
           requireHistory("SWAK_GAUSS openAndFill", inReal.length);
           int guardOutLen = openFillCount("SWAK_GAUSS openAndFill", inReal.length, swakGaussLookback(optInTimePeriod));
           requireLength("SWAK_GAUSS openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SWAK_GAUSS openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -230357,7 +230165,7 @@ class Core {
           requireHistory("SWAK_HP openAndFill", inReal.length);
           int guardOutLen = openFillCount("SWAK_HP openAndFill", inReal.length, swakHpLookback(optInTimePeriod));
           requireLength("SWAK_HP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("SWAK_HP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -231363,7 +231171,7 @@ class Core {
           requireHistory("T3 openAndFill", inReal.length);
           int guardOutLen = openFillCount("T3 openAndFill", inReal.length, t3Lookback(optInTimePeriod, optInVFactor));
           requireLength("T3 openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("T3 openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -231809,7 +231617,7 @@ class Core {
           requireHistory("TAN openAndFill", inReal.length);
           int guardOutLen = openFillCount("TAN openAndFill", inReal.length, tanLookback());
           requireLength("TAN openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TAN openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -232239,7 +232047,7 @@ class Core {
           requireHistory("TANH openAndFill", inReal.length);
           int guardOutLen = openFillCount("TANH openAndFill", inReal.length, tanhLookback());
           requireLength("TANH openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TANH openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -233185,7 +232993,7 @@ class Core {
           requireHistory("TEMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("TEMA openAndFill", inReal.length, temaLookback(optInTimePeriod));
           requireLength("TEMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TEMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -233839,7 +233647,7 @@ class Core {
           requireHistoryLength("TRANGE openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("TRANGE openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("TRANGE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("TRANGE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -235237,7 +235045,7 @@ class Core {
           requireHistory("TRIMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("TRIMA openAndFill", inReal.length, trimaLookback(optInTimePeriod));
           requireLength("TRIMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TRIMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -236200,7 +236008,7 @@ class Core {
           requireHistory("TRIX openAndFill", inReal.length);
           int guardOutLen = openFillCount("TRIX openAndFill", inReal.length, trixLookback(optInTimePeriod));
           requireLength("TRIX openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TRIX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -237329,7 +237137,7 @@ class Core {
           requireHistory("TSF openAndFill", inReal.length);
           int guardOutLen = openFillCount("TSF openAndFill", inReal.length, tsfLookback(optInTimePeriod));
           requireLength("TSF openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TSF openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -238444,7 +238252,7 @@ class Core {
           requireHistory("TSI openAndFill", inReal.length);
           int guardOutLen = openFillCount("TSI openAndFill", inReal.length, tsiLookback(optInFirstPeriod, optInSecondPeriod));
           requireLength("TSI openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("TSI openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -238912,7 +238720,7 @@ class Core {
           requireHistoryLength("TYPPRICE openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("TYPPRICE openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("TYPPRICE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("TYPPRICE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -239765,7 +239573,7 @@ class Core {
           requireHistory("ULCER_ROLL openAndFill", inReal.length);
           int guardOutLen = openFillCount("ULCER_ROLL openAndFill", inReal.length, ulcerRollLookback(optInTimePeriod));
           requireLength("ULCER_ROLL openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ULCER_ROLL openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -241520,7 +241328,7 @@ class Core {
           requireHistoryLength("ULTOSC openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("ULTOSC openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("ULTOSC openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("ULTOSC openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -242630,7 +242438,7 @@ class Core {
           requireHistory("VAR openAndFill", inReal.length);
           int guardOutLen = openFillCount("VAR openAndFill", inReal.length, varLookback(optInTimePeriod, optInNbDev));
           requireLength("VAR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("VAR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -243372,7 +243180,7 @@ class Core {
           requireHistory("VHF openAndFill", inReal.length);
           int guardOutLen = openFillCount("VHF openAndFill", inReal.length, vhfLookback(optInTimePeriod));
           requireLength("VHF openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("VHF openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -244492,7 +244300,7 @@ class Core {
           requireHistory("VIDYA openAndFill", inReal.length);
           int guardOutLen = openFillCount("VIDYA openAndFill", inReal.length, vidyaLookback(optInTimePeriod, optInCMOPeriod));
           requireLength("VIDYA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("VIDYA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -246031,7 +245839,7 @@ class Core {
           requireHistoryLength("VORTEX openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("VORTEX openAndFill", "outPlusVI", outPlusVI, guardOutLen);
           requireLength("VORTEX openAndFill", "outMinusVI", outMinusVI, guardOutLen);
-          if( (Object)outPlusVI == (Object)inHigh || (Object)outPlusVI == (Object)inLow || (Object)outPlusVI == (Object)inClose || (Object)outMinusVI == (Object)inHigh || (Object)outMinusVI == (Object)inLow || (Object)outMinusVI == (Object)inClose || (Object)outPlusVI == (Object)outMinusVI ) {
+          if( outPlusVI == inHigh || outPlusVI == inLow || outPlusVI == inClose || outPlusVI == outMinusVI || outMinusVI == inHigh || outMinusVI == inLow || outMinusVI == inClose ) {
              throw streamFailure("VORTEX openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -246961,7 +246769,7 @@ class Core {
           requireHistoryLength("VWAP openAndFill", "inClose", inClose.length, inHigh.length);
           requireHistoryLength("VWAP openAndFill", "inVolume", inVolume.length, inHigh.length);
           requireLength("VWAP openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
              throw streamFailure("VWAP openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -247897,7 +247705,7 @@ class Core {
           int guardOutLen = openFillCount("VWMA openAndFill", inReal.length, vwmaLookback(optInTimePeriod));
           requireHistoryLength("VWMA openAndFill", "inVolume", inVolume.length, inReal.length);
           requireLength("VWMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inVolume ) {
+          if( outReal == inReal || outReal == inVolume ) {
              throw streamFailure("VWMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -248577,7 +248385,7 @@ class Core {
           requireHistoryLength("WAD openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("WAD openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("WAD openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("WAD openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -250078,7 +249886,7 @@ class Core {
           requireHistoryLength("WAVETREND openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("WAVETREND openAndFill", "outWT1", outWT1, guardOutLen);
           requireLength("WAVETREND openAndFill", "outWT2", outWT2, guardOutLen);
-          if( (Object)outWT1 == (Object)inHigh || (Object)outWT1 == (Object)inLow || (Object)outWT1 == (Object)inClose || (Object)outWT2 == (Object)inHigh || (Object)outWT2 == (Object)inLow || (Object)outWT2 == (Object)inClose || (Object)outWT1 == (Object)outWT2 ) {
+          if( outWT1 == inHigh || outWT1 == inLow || outWT1 == inClose || outWT1 == outWT2 || outWT2 == inHigh || outWT2 == inLow || outWT2 == inClose ) {
              throw streamFailure("WAVETREND openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -250546,7 +250354,7 @@ class Core {
           requireHistoryLength("WCLPRICE openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("WCLPRICE openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("WCLPRICE openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("WCLPRICE openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -251955,7 +251763,7 @@ class Core {
           requireHistoryLength("WILLR openAndFill", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("WILLR openAndFill", "inClose", inClose.length, inHigh.length);
           requireLength("WILLR openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+          if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
              throw streamFailure("WILLR openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -252081,7 +251889,7 @@ class Core {
               * over-read it (#137). Forward order keeps the in-place case correct (#94).
               */
              inIdx = startIdx;
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = inReal[inIdx++];
              }
              return RetCode.SUCCESS ;
@@ -252263,7 +252071,7 @@ class Core {
              outBegIdx.value = startIdx;
              outNBElement.value = endIdx - startIdx + 1;
              inIdx = startIdx;
-             for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+             for( i = 0; i < outNBElement.value; i += 1 ) {
                 outReal[i] = (double)inReal[inIdx++];
              }
              return RetCode.SUCCESS ;
@@ -253086,7 +252894,7 @@ class Core {
           requireHistory("WMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("WMA openAndFill", inReal.length, wmaLookback(optInTimePeriod));
           requireLength("WMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("WMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -254258,7 +254066,7 @@ class Core {
           requireLength("ZIGZAG openAndFill", "outZigZag", outZigZag, guardOutLen);
           requireLength("ZIGZAG openAndFill", "outTrend", outTrend, guardOutLen);
           requireLength("ZIGZAG openAndFill", "outPivotIdx", outPivotIdx, guardOutLen);
-          if( (Object)outZigZag == (Object)inHigh || (Object)outZigZag == (Object)inLow || (Object)outTrend == (Object)inHigh || (Object)outTrend == (Object)inLow || (Object)outPivotIdx == (Object)inHigh || (Object)outPivotIdx == (Object)inLow || (Object)outZigZag == (Object)outTrend || (Object)outZigZag == (Object)outPivotIdx || (Object)outTrend == (Object)outPivotIdx ) {
+          if( outZigZag == inHigh || outZigZag == inLow || outTrend == outPivotIdx ) {
              throw streamFailure("ZIGZAG openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -255074,7 +254882,7 @@ class Core {
           requireHistory("ZLEMA openAndFill", inReal.length);
           int guardOutLen = openFillCount("ZLEMA openAndFill", inReal.length, zlemaLookback(optInTimePeriod));
           requireLength("ZLEMA openAndFill", "outReal", outReal, guardOutLen);
-          if( (Object)outReal == (Object)inReal ) {
+          if( outReal == inReal ) {
              throw streamFailure("ZLEMA openAndFill", RetCode.BAD_PARAM);
           }
           MInteger outBegIdx = new MInteger();
@@ -255113,7 +254921,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "3ee675f6ec9433d3";
+    static final String SPLICED_GENCODE_DIGEST = "038e7a991d48e98d";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

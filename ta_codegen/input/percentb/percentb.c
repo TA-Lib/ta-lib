@@ -266,7 +266,7 @@ TA_RetCode percentb(int startIdx, int endIdx,
 
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle   = tempMA[i+offsetMA];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -280,7 +280,7 @@ TA_RetCode percentb(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempMA[i+offsetMA];
          deviation = sqrt(outReal[i]);
@@ -553,7 +553,7 @@ TA_RetCode percentb_ALT1(int startIdx, int endIdx,
 
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempMA[i];
          tempReal  = sqrt(outReal[i]) * optInNbDevUp;
@@ -566,7 +566,7 @@ TA_RetCode percentb_ALT1(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempMA[i];
          deviation = sqrt(outReal[i]);
@@ -578,7 +578,7 @@ TA_RetCode percentb_ALT1(int startIdx, int endIdx,
       }
    }
 
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       if( tempMA[i] == 0.0 )
          outReal[i] = 0.5;
@@ -672,7 +672,7 @@ TA_RetCode percentb_ALT2(int startIdx, int endIdx,
 
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle   = tempMA[i+offset];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -686,7 +686,7 @@ TA_RetCode percentb_ALT2(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempMA[i+offset];
          deviation = sqrt(outReal[i]);

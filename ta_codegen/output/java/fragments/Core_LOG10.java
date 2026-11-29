@@ -427,7 +427,7 @@
       requireHistory("LOG10 openAndFill", inReal.length);
       int guardOutLen = openFillCount("LOG10 openAndFill", inReal.length, log10Lookback());
       requireLength("LOG10 openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("LOG10 openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

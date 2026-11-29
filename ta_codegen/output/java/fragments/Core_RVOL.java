@@ -724,7 +724,7 @@
       requireHistory("RVOL openAndFill", inVolume.length);
       int guardOutLen = openFillCount("RVOL openAndFill", inVolume.length, rvolLookback(optInTimePeriod));
       requireLength("RVOL openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inVolume ) {
+      if( outReal == inVolume ) {
          throw streamFailure("RVOL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

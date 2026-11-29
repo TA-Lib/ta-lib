@@ -913,7 +913,7 @@
       requireHistory("FOSC openAndFill", inReal.length);
       int guardOutLen = openFillCount("FOSC openAndFill", inReal.length, foscLookback(optInTimePeriod));
       requireLength("FOSC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("FOSC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

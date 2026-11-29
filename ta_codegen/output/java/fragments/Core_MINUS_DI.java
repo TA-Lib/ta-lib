@@ -1601,7 +1601,7 @@
       requireHistoryLength("MINUS_DI openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("MINUS_DI openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("MINUS_DI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("MINUS_DI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -903,7 +903,7 @@
       int guardOutLen = openFillCount("AROONOSC openAndFill", inHigh.length, aroonoscLookback(optInTimePeriod));
       requireHistoryLength("AROONOSC openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("AROONOSC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("AROONOSC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

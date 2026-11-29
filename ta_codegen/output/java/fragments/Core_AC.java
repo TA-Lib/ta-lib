@@ -1117,7 +1117,7 @@
       int guardOutLen = openFillCount("AC openAndFill", inHigh.length, acLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod));
       requireHistoryLength("AC openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("AC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("AC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -376,7 +376,7 @@ public partial class Core
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld5 = outReal[i];
             tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
@@ -389,7 +389,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld6 = outReal[i];
             deviation = Math.Sqrt(_ld6);
@@ -631,7 +631,7 @@ public partial class Core
       offsetMA = maNbElement - outNBElement;
       offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld5 = outReal[i];
             tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
@@ -644,7 +644,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
             double _ld6 = outReal[i];
             deviation = Math.Sqrt(_ld6);
@@ -1161,22 +1161,22 @@ public partial class Core
       VarStream sub1 = VarOpenAndFillInternal(inReal, maBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, sc_outReal);
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         if( (int)outNBElement < 1 ) {
+         if( outNBElement < 1 ) {
             return RetCode.InsufficientHistory;
          }
-         if( lagNb0 - (int)outNBElement != 0 ) {
+         if( lagNb0 - outNBElement != 0 ) {
             return RetCode.InternalError;
          }
       } else {
-         if( (int)outNBElement < 1 ) {
+         if( outNBElement < 1 ) {
             return RetCode.InsufficientHistory;
          }
-         if( lagNb0 - (int)outNBElement != 0 ) {
+         if( lagNb0 - outNBElement != 0 ) {
             return RetCode.InternalError;
          }
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offset];
             double _ld0 = sc_outReal[i];
             tempReal = Math.Sqrt(_ld0) * optInNbDevUp;
@@ -1189,7 +1189,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offset];
             double _ld1 = sc_outReal[i];
             deviation = Math.Sqrt(_ld1);

@@ -319,11 +319,8 @@ fn stream_rows_flag_only_a_tap_that_may_be_zero_deep() {
 ///   one, through the reinterpreting spelling and never the plain one.
 /// - **Rust** — safe code cannot lay a `&mut [f64]` over a `&mut [i32]`, so the
 ///   term is dropped whole rather than left as an empty `if`.
-/// - **Java** — a `double[]` and an `int[]` are never the same object, so there
-///   is likewise nothing to catch, but the two tiers spell that differently:
-///   batch omits the term, while the stream tier's `(Object)a == (Object)b`
-///   compiles and stays, always false. Pinned rather than ignored, because a
-///   reader meeting it would otherwise take it for a live guard.
+/// - **Java** — a `double[]` and an `int[]` are never the same object, so the
+///   term is likewise dropped, in both tiers.
 ///
 /// Counted per SITE against the same-typed rendering of the same function, and
 /// that is the whole strength of it: a backend can emit the pair at more than
@@ -358,11 +355,6 @@ fn cross_typed_output_pairs_are_compared_where_the_language_can_express_it() {
         None,
         Some(format!("OutputsAlias({}, {})", as_bytes(&a), as_bytes(&b))),
     ];
-    // Java's stream tier spells the pair through `(Object)` casts in BOTH
-    // passes. It is inert either way, so it is counted separately rather than
-    // folded into `plain` — otherwise the same-typed control would credit a
-    // site the cross-typed pass keeps, and the arm could not fail.
-    let java_inert = format!("(Object){a} == (Object){b}");
     let render = |f: &ir::FuncDef| {
         [
             backends::c::generate(f, &enums, registry, helpers),
@@ -415,20 +407,6 @@ fn cross_typed_output_pairs_are_compared_where_the_language_can_express_it() {
             }
         }
     }
-
-    // Java's stream tier keeps the compare in both passes. Asserted in both
-    // directions so the arm above cannot be satisfied by the term simply not
-    // being emitted any more.
-    let (j_same, j_cross) = (
-        same[1].matches(&java_inert).count(),
-        cross[1].matches(&java_inert).count(),
-    );
-    assert!(j_same > 0, "Java: the stream tier stopped comparing a same-typed output pair");
-    assert_eq!(
-        j_cross, j_same,
-        "Java: the stream tier's `(Object)` compare survives a re-type — it is inert, not \
-         type-dependent"
-    );
 
     // TS is the C/C# arm with no cast to spell: an Int32Array and a Float64Array
     // can view one buffer, so the batch body's same-start test and the fill's

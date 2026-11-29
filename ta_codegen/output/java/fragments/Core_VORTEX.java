@@ -1442,7 +1442,7 @@
       requireHistoryLength("VORTEX openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("VORTEX openAndFill", "outPlusVI", outPlusVI, guardOutLen);
       requireLength("VORTEX openAndFill", "outMinusVI", outMinusVI, guardOutLen);
-      if( (Object)outPlusVI == (Object)inHigh || (Object)outPlusVI == (Object)inLow || (Object)outPlusVI == (Object)inClose || (Object)outMinusVI == (Object)inHigh || (Object)outMinusVI == (Object)inLow || (Object)outMinusVI == (Object)inClose || (Object)outPlusVI == (Object)outMinusVI ) {
+      if( outPlusVI == inHigh || outPlusVI == inLow || outPlusVI == inClose || outPlusVI == outMinusVI || outMinusVI == inHigh || outMinusVI == inLow || outMinusVI == inClose ) {
          throw streamFailure("VORTEX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

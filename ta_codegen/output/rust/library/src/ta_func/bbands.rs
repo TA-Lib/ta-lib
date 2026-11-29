@@ -436,32 +436,24 @@ impl Core {
             *outBegIdx = startIdx;
             // Now do a tight loop to calculate the upper/lower band at the same time.
             if optInNbDevUp == optInNbDevDn {
+                // for( i = 0; i < (*outNBElement); i += 1 )
                 i = 0;
-                if i < ((*outNBElement as usize) as usize) {
-                    let _wn: usize = ((*outNBElement as usize) as usize) - i;
-                    let _w0 = &mut outRealLowerBand[i..][.._wn];
-                    let _w1 = &outRealMiddleBand[i..][.._wn];
-                    let _w2 = &mut outRealUpperBand[i..][.._wn];
-                    for _wk in 0.._wn {
-                        tempReal = _w2[_wk] * optInNbDevUp;
-                        tempReal2 = _w1[_wk];
-                        _w2[_wk] = tempReal2 + tempReal;
-                        _w0[_wk] = tempReal2 - tempReal;
-                    }
+                while i < *outNBElement {
+                    tempReal = outRealUpperBand[i] * optInNbDevUp;
+                    tempReal2 = outRealMiddleBand[i];
+                    outRealUpperBand[i] = tempReal2 + tempReal;
+                    outRealLowerBand[i] = tempReal2 - tempReal;
+                    i += 1;
                 }
             } else {
+                // for( i = 0; i < (*outNBElement); i += 1 )
                 i = 0;
-                if i < ((*outNBElement as usize) as usize) {
-                    let _wn: usize = ((*outNBElement as usize) as usize) - i;
-                    let _w0 = &mut outRealLowerBand[i..][.._wn];
-                    let _w1 = &outRealMiddleBand[i..][.._wn];
-                    let _w2 = &mut outRealUpperBand[i..][.._wn];
-                    for _wk in 0.._wn {
-                        tempReal = _w2[_wk];
-                        tempReal2 = _w1[_wk];
-                        _w2[_wk] = fmadd!(tempReal, optInNbDevUp, tempReal2);
-                        _w0[_wk] = tempReal2 - tempReal * optInNbDevDn;
-                    }
+                while i < *outNBElement {
+                    tempReal = outRealUpperBand[i];
+                    tempReal2 = outRealMiddleBand[i];
+                    outRealUpperBand[i] = fmadd!(tempReal, optInNbDevUp, tempReal2);
+                    outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
+                    i += 1;
                 }
             }
             return RetCode::Success;
@@ -496,14 +488,14 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return retCode;
         }
         // Remember where the moving average begins, to realign it below.
-        maBegIdx = (*outBegIdx as usize) as usize;
+        maBegIdx = *outBegIdx;
         // Calculate the Standard Deviation into tempBuffer2.
-        let _xr1 = match self.stddev((*outBegIdx as usize) as usize, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        let _xr1 = match self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, &mut tempBuffer2[..]) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr1.beg_idx;
         *outNBElement = _xr1.count;
         // When the standard deviation (lookback optInTimePeriod-1) clamps to a later
@@ -514,8 +506,8 @@ impl Core {
         // the same bar. The guarded subtraction keeps shiftIdx non-negative even when
         // the standard deviation produced no output (an empty range leaves *outBegIdx
         // at 0), which the unconditional copy below then handles as a zero-length move.
-        if ((*outBegIdx as usize) as usize) > maBegIdx {
-            shiftIdx = ((*outBegIdx as usize) as usize) - maBegIdx;
+        if *outBegIdx > maBegIdx {
+            shiftIdx = *outBegIdx - maBegIdx;
         } else {
             shiftIdx = 0;
         }
@@ -527,33 +519,23 @@ impl Core {
         };
         // Now do a tight loop to calculate the upper/lower band at the same time.
         if optInNbDevUp == optInNbDevDn {
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
-                let _w0 = &mut outRealLowerBand[i..][.._wn];
-                let _w1 = &outRealMiddleBand[i..][.._wn];
-                let _w2 = &mut outRealUpperBand[i..][.._wn];
-                let _w3 = &tempBuffer2[i..][.._wn];
-                for _wk in 0.._wn {
-                    tempReal = _w3[_wk] * optInNbDevUp;
-                    tempReal2 = _w1[_wk];
-                    _w2[_wk] = tempReal2 + tempReal;
-                    _w0[_wk] = tempReal2 - tempReal;
-                }
+            while i < *outNBElement {
+                tempReal = tempBuffer2[i] * optInNbDevUp;
+                tempReal2 = outRealMiddleBand[i];
+                outRealUpperBand[i] = tempReal2 + tempReal;
+                outRealLowerBand[i] = tempReal2 - tempReal;
+                i += 1;
             }
         } else {
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            if i < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - i;
-                let _w0 = &mut outRealLowerBand[i..][.._wn];
-                let _w1 = &outRealMiddleBand[i..][.._wn];
-                let _w2 = &mut outRealUpperBand[i..][.._wn];
-                let _w3 = &tempBuffer2[i..][.._wn];
-                for _wk in 0.._wn {
-                    tempReal2 = _w1[_wk];
-                    _w2[_wk] = fmadd!(_w3[_wk], optInNbDevUp, tempReal2) as f64;
-                    _w0[_wk] = (tempReal2 - _w3[_wk] * optInNbDevDn) as f64;
-                }
+            while i < *outNBElement {
+                tempReal2 = outRealMiddleBand[i];
+                outRealUpperBand[i] = fmadd!(tempBuffer2[i], optInNbDevUp, tempReal2) as f64;
+                outRealLowerBand[i] = (tempReal2 - tempBuffer2[i] * optInNbDevDn) as f64;
+                i += 1;
             }
         }
         return RetCode::Success;
@@ -849,17 +831,17 @@ impl Core {
         // Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut tempBuffer1[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         lagNb0 = *outNBElement as i64;
         // Remember where the moving average begins, to realign it below.
-        maBegIdx = (*outBegIdx as usize) as usize;
+        maBegIdx = *outBegIdx;
         // Calculate the Standard Deviation into tempBuffer2.
         // Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], (*outBegIdx as usize) as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut tempBuffer2[..])?;
+        let sub1 = self.stddev_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], *outBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut tempBuffer2[..])?;
         // When the standard deviation (lookback optInTimePeriod-1) clamps to a later
         // begIdx than the moving average did - as with TA_MAType_MAMA (constant
         // lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
@@ -868,8 +850,8 @@ impl Core {
         // the same bar. The guarded subtraction keeps shiftIdx non-negative even when
         // the standard deviation produced no output (an empty range leaves *outBegIdx
         // at 0), which the unconditional copy below then handles as a zero-length move.
-        if ((*outBegIdx as usize) as usize) > maBegIdx {
-            shiftIdx = ((*outBegIdx as usize) as usize) - maBegIdx;
+        if *outBegIdx > maBegIdx {
+            shiftIdx = *outBegIdx - maBegIdx;
         } else {
             shiftIdx = 0;
         }
@@ -887,9 +869,9 @@ impl Core {
         };
         // Now do a tight loop to calculate the upper/lower band at the same time.
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = tempBuffer2[i] * optInNbDevUp;
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = tempReal2 + tempReal;
@@ -897,9 +879,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal2 = sc_outRealMiddleBand[i];
                 sc_outRealUpperBand[i] = fmadd!(tempBuffer2[i], optInNbDevUp, tempReal2);
                 sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;

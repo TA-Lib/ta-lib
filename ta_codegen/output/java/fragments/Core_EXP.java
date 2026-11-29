@@ -427,7 +427,7 @@
       requireHistory("EXP openAndFill", inReal.length);
       int guardOutLen = openFillCount("EXP openAndFill", inReal.length, expLookback());
       requireLength("EXP openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("EXP openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

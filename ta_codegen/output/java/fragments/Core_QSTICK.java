@@ -690,7 +690,7 @@
       int guardOutLen = openFillCount("QSTICK openAndFill", inOpen.length, qstickLookback(optInTimePeriod));
       requireHistoryLength("QSTICK openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("QSTICK openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inClose ) {
+      if( outReal == inOpen || outReal == inClose ) {
          throw streamFailure("QSTICK openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

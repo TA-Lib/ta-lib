@@ -1492,7 +1492,7 @@
       requireHistoryLength("WAVETREND openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("WAVETREND openAndFill", "outWT1", outWT1, guardOutLen);
       requireLength("WAVETREND openAndFill", "outWT2", outWT2, guardOutLen);
-      if( (Object)outWT1 == (Object)inHigh || (Object)outWT1 == (Object)inLow || (Object)outWT1 == (Object)inClose || (Object)outWT2 == (Object)inHigh || (Object)outWT2 == (Object)inLow || (Object)outWT2 == (Object)inClose || (Object)outWT1 == (Object)outWT2 ) {
+      if( outWT1 == inHigh || outWT1 == inLow || outWT1 == inClose || outWT1 == outWT2 || outWT2 == inHigh || outWT2 == inLow || outWT2 == inClose ) {
          throw streamFailure("WAVETREND openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

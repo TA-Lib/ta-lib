@@ -2213,7 +2213,7 @@
       int guardOutLen = openFillCount("HT_SINE openAndFill", inReal.length, htSineLookback());
       requireLength("HT_SINE openAndFill", "outSine", outSine, guardOutLen);
       requireLength("HT_SINE openAndFill", "outLeadSine", outLeadSine, guardOutLen);
-      if( (Object)outSine == (Object)inReal || (Object)outLeadSine == (Object)inReal || (Object)outSine == (Object)outLeadSine ) {
+      if( outSine == inReal || outSine == outLeadSine || outLeadSine == inReal ) {
          throw streamFailure("HT_SINE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

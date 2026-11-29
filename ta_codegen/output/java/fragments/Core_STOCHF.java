@@ -323,7 +323,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -337,7 +337,7 @@
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -475,12 +475,12 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, outFastK, 0, outNBElement.value * 1);
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
@@ -1195,7 +1195,7 @@
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outIdx - 1) + 1), fastDIdx, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, sc_outFastD);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -1209,7 +1209,7 @@
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, fastDIdx, sc_outFastK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -1333,7 +1333,7 @@
       requireHistoryLength("STOCHF openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("STOCHF openAndFill", "outFastK", outFastK, guardOutLen);
       requireLength("STOCHF openAndFill", "outFastD", outFastD, guardOutLen);
-      if( (Object)outFastK == (Object)inHigh || (Object)outFastK == (Object)inLow || (Object)outFastK == (Object)inClose || (Object)outFastD == (Object)inHigh || (Object)outFastD == (Object)inLow || (Object)outFastD == (Object)inClose || (Object)outFastK == (Object)outFastD ) {
+      if( outFastK == inHigh || outFastK == inLow || outFastK == inClose || outFastK == outFastD || outFastD == inHigh || outFastD == inLow || outFastD == inClose ) {
          throw streamFailure("STOCHF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -954,9 +954,6 @@
       requireHistoryLength("CDLONNECK openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLONNECK openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLONNECK openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLONNECK openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdlonneckOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

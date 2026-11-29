@@ -2075,7 +2075,7 @@
       int guardOutLen = openFillCount("MAMA openAndFill", inReal.length, mamaLookback(optInFastLimit, optInSlowLimit));
       requireLength("MAMA openAndFill", "outMAMA", outMAMA, guardOutLen);
       requireLength("MAMA openAndFill", "outFAMA", outFAMA, guardOutLen);
-      if( (Object)outMAMA == (Object)inReal || (Object)outFAMA == (Object)inReal || (Object)outMAMA == (Object)outFAMA ) {
+      if( outMAMA == inReal || outMAMA == outFAMA || outFAMA == inReal ) {
          throw streamFailure("MAMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

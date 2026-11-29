@@ -769,7 +769,7 @@
       requireHistory("SWAK_BUTTER openAndFill", inReal.length);
       int guardOutLen = openFillCount("SWAK_BUTTER openAndFill", inReal.length, swakButterLookback(optInTimePeriod));
       requireLength("SWAK_BUTTER openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SWAK_BUTTER openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

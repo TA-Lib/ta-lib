@@ -1587,7 +1587,7 @@
       requireHistory("RVI openAndFill", inReal.length);
       int guardOutLen = openFillCount("RVI openAndFill", inReal.length, rviLookback(optInTimePeriod, optInStdDevPeriod));
       requireLength("RVI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("RVI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

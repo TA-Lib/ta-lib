@@ -705,9 +705,6 @@
       requireHistory("MININDEX openAndFill", inReal.length);
       int guardOutLen = openFillCount("MININDEX openAndFill", inReal.length, minindexLookback(optInTimePeriod));
       requireLength("MININDEX openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inReal ) {
-         throw streamFailure("MININDEX openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return minindexOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outInteger);

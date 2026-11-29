@@ -172,7 +172,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
@@ -180,7 +180,7 @@
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.SUCCESS ;
@@ -247,12 +247,12 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.SUCCESS ;
@@ -749,7 +749,7 @@
        * sub-call's own startIdx (the seeding point). */
       StochStream sub0 = stochOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outK, sc_outD);
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -757,7 +757,7 @@
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
       }
       /* Capture the live producer state + sub handles. */
@@ -858,7 +858,7 @@
       requireLength("KDJ openAndFill", "outK", outK, guardOutLen);
       requireLength("KDJ openAndFill", "outD", outD, guardOutLen);
       requireLength("KDJ openAndFill", "outJ", outJ, guardOutLen);
-      if( (Object)outK == (Object)inHigh || (Object)outK == (Object)inLow || (Object)outK == (Object)inClose || (Object)outD == (Object)inHigh || (Object)outD == (Object)inLow || (Object)outD == (Object)inClose || (Object)outJ == (Object)inHigh || (Object)outJ == (Object)inLow || (Object)outJ == (Object)inClose || (Object)outK == (Object)outD || (Object)outK == (Object)outJ || (Object)outD == (Object)outJ ) {
+      if( outK == inHigh || outK == inLow || outK == inClose || outK == outD || outK == outJ || outD == inHigh || outD == inLow || outD == inClose || outD == outJ || outJ == inHigh || outJ == inLow || outJ == inClose ) {
          throw streamFailure("KDJ openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

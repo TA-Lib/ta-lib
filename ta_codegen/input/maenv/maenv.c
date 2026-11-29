@@ -55,7 +55,7 @@ TA_RetCode maenv(int startIdx, int endIdx,
    upFactor = 1.0 + optInPercentUp / 100.0;
    dnFactor = 1.0 - optInPercentDn / 100.0;
 
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       middle = outRealMiddleBand[i];
       outRealUpperBand[i] = middle * upFactor;

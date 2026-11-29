@@ -994,7 +994,7 @@
       requireHistory("MIN openAndFill", inReal.length);
       int guardOutLen = openFillCount("MIN openAndFill", inReal.length, minLookback(optInTimePeriod));
       requireLength("MIN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MIN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

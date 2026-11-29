@@ -191,7 +191,7 @@ public partial class Core
       outNBElement = _xr0.Count;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -259,7 +259,7 @@ public partial class Core
       outNBElement = _xr0.Count;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -737,7 +737,7 @@ public partial class Core
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, sc_outRealMiddleBand);
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          sc_outRealUpperBand[i] = middle * upFactor;
          sc_outRealLowerBand[i] = middle * dnFactor;

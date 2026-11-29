@@ -426,9 +426,9 @@ impl Core {
         *outNBElement = _xr1.count;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 tempReal = outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -440,9 +440,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 deviation = outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);
@@ -723,9 +723,9 @@ impl Core {
         let sub1 = self.var_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], maBegIdx as usize, optInTimePeriod, 1.0, outBegIdx, outNBElement, &mut sc_outReal[..])?;
         offset = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 tempReal = sc_outReal[i].sqrt() * optInNbDevUp;
                 upper = middle + tempReal;
@@ -737,9 +737,9 @@ impl Core {
                 i += 1;
             }
         } else {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 middle = tempBuffer[i + offset];
                 deviation = sc_outReal[i].sqrt();
                 upper = fmadd!(deviation, optInNbDevUp, middle);

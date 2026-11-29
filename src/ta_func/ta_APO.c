@@ -392,7 +392,7 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
     */
    offset = fastNb - *outNBElement;
    /* Calculate (fast MA)-(slow MA) in the output. */
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = tempBuffer[i + offset] - outReal[i];
    }
@@ -635,7 +635,7 @@ TA_RetCode TA_S_APO( int    startIdx,
       return retCode;
    }
    offset = fastNb - *outNBElement;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = tempBuffer[i + offset] - outReal[i];
    }
@@ -793,7 +793,7 @@ static TA_OPEN_INLINE TA_RetCode TA_APO_OpenBody( struct TA_APO_Stream **stream,
        */
       offset = fastNb - dummyNBElement;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          sc_outReal[i] = tempBuffer[i + offset] - sc_outReal[i];
       }

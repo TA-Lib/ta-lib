@@ -421,7 +421,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -433,7 +433,7 @@ public partial class Core
       /* Calculate the %D which is simply a moving average of
        * the already smoothed %K.
        */
-      OutRange _xr3 = Ma(0, (int)outNBElement - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr3 = Ma(0, outNBElement - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx = _xr3.BegIdx;
       outNBElement = _xr3.Count;
       retCode = RetCode.Success;
@@ -445,7 +445,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(lookbackDSlow, (int)outNBElement * 1).CopyTo(outSlowK.Slice(0));
+      tempBuffer.Slice(lookbackDSlow, outNBElement * 1).CopyTo(outSlowK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -610,7 +610,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -618,11 +618,11 @@ public partial class Core
          outNBElement = 0;
          return retCode ;
       }
-      OutRange _xr3 = Ma(0, (int)outNBElement - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr3 = Ma(0, outNBElement - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx = _xr3.BegIdx;
       outNBElement = _xr3.Count;
       retCode = RetCode.Success;
-      tempBuffer.Slice(lookbackDSlow, (int)outNBElement * 1).CopyTo(outSlowK.Slice(0));
+      tempBuffer.Slice(lookbackDSlow, outNBElement * 1).CopyTo(outSlowK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -1416,7 +1416,7 @@ public partial class Core
       OutRange _xr0 = Ma(slowKIdx, outIdx - 1, tempBuffer, optInSlowK_Period, optInSlowK_MAType, tempBuffer);
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx = 0;
          outNBElement = 0;
@@ -1427,7 +1427,7 @@ public partial class Core
        */
       /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      int subLen1 = ((int)outNBElement - 1) + 1;
+      int subLen1 = (outNBElement - 1) + 1;
       double[] subSrc1_0 = new double[subLen1];
       tempBuffer.Slice(0, subLen1).CopyTo(subSrc1_0);
       MaStream sub1 = MaOpenAndFillInternal(subSrc1_0, 0, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, sc_outSlowD);
@@ -1439,7 +1439,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(lookbackDSlow, (int)outNBElement * 1).CopyTo(sc_outSlowK.Slice(0));
+      tempBuffer.Slice(lookbackDSlow, outNBElement * 1).CopyTo(sc_outSlowK.Slice(0));
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */

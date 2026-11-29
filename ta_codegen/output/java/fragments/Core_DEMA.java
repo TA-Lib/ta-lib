@@ -854,7 +854,7 @@
       requireHistory("DEMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("DEMA openAndFill", inReal.length, demaLookback(optInTimePeriod));
       requireLength("DEMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("DEMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

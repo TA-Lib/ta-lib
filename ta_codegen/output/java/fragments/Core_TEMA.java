@@ -937,7 +937,7 @@
       requireHistory("TEMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("TEMA openAndFill", inReal.length, temaLookback(optInTimePeriod));
       requireLength("TEMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TEMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -370,7 +370,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -379,7 +379,7 @@
       /* Calculate the %D which is simply a moving average of
        * the already smoothed %K.
        */
-      OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
@@ -391,7 +391,7 @@
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -544,16 +544,16 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return retCode ;
       }
-      OutRange _xr1 = ma(0, (int)outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
+      OutRange _xr1 = ma(0, outNBElement.value - 1, tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD);
       outBegIdx.value = _xr1.begIdx();
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
-      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, outSlowK, 0, outNBElement.value * 1);
       outBegIdx.value = startIdx;
       return RetCode.SUCCESS ;
    }
@@ -1316,7 +1316,7 @@
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      if( (int)outNBElement.value == 0 ) {
+      if( outNBElement.value == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx.value = 0;
          outNBElement.value = 0;
@@ -1327,7 +1327,7 @@
        */
       /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, ((int)outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
+      MaStream sub1 = maOpenAndFillInternal(java.util.Arrays.copyOfRange(tempBuffer, 0, (outNBElement.value - 1) + 1), 0, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, sc_outSlowD);
       retCode = RetCode.SUCCESS;
       /* Copy tempBuffer into the caller buffer.
        * (Calculation could not be done directly in the
@@ -1337,7 +1337,7 @@
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, (int)outNBElement.value * 1);
+      System.arraycopy(tempBuffer, lookbackDSlow, sc_outSlowK, 0, outNBElement.value * 1);
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */
@@ -1466,7 +1466,7 @@
       requireHistoryLength("STOCH openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("STOCH openAndFill", "outSlowK", outSlowK, guardOutLen);
       requireLength("STOCH openAndFill", "outSlowD", outSlowD, guardOutLen);
-      if( (Object)outSlowK == (Object)inHigh || (Object)outSlowK == (Object)inLow || (Object)outSlowK == (Object)inClose || (Object)outSlowD == (Object)inHigh || (Object)outSlowD == (Object)inLow || (Object)outSlowD == (Object)inClose || (Object)outSlowK == (Object)outSlowD ) {
+      if( outSlowK == inHigh || outSlowK == inLow || outSlowK == inClose || outSlowK == outSlowD || outSlowD == inHigh || outSlowD == inLow || outSlowD == inClose ) {
          throw streamFailure("STOCH openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

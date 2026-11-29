@@ -717,7 +717,7 @@
       requireHistory("SWAK_GAUSS openAndFill", inReal.length);
       int guardOutLen = openFillCount("SWAK_GAUSS openAndFill", inReal.length, swakGaussLookback(optInTimePeriod));
       requireLength("SWAK_GAUSS openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SWAK_GAUSS openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

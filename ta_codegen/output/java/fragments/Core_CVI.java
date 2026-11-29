@@ -844,7 +844,7 @@
       int guardOutLen = openFillCount("CVI openAndFill", inHigh.length, cviLookback(optInTimePeriod, optInROCPeriod));
       requireHistoryLength("CVI openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("CVI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("CVI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

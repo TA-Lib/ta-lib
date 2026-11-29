@@ -1801,7 +1801,7 @@
       requireHistory("HT_DCPERIOD openAndFill", inReal.length);
       int guardOutLen = openFillCount("HT_DCPERIOD openAndFill", inReal.length, htDcperiodLookback());
       requireLength("HT_DCPERIOD openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("HT_DCPERIOD openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -911,7 +911,7 @@
       requireHistoryLength("AROON openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("AROON openAndFill", "outAroonDown", outAroonDown, guardOutLen);
       requireLength("AROON openAndFill", "outAroonUp", outAroonUp, guardOutLen);
-      if( (Object)outAroonDown == (Object)inHigh || (Object)outAroonDown == (Object)inLow || (Object)outAroonUp == (Object)inHigh || (Object)outAroonUp == (Object)inLow || (Object)outAroonDown == (Object)outAroonUp ) {
+      if( outAroonDown == inHigh || outAroonDown == inLow || outAroonDown == outAroonUp || outAroonUp == inHigh || outAroonUp == inLow ) {
          throw streamFailure("AROON openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

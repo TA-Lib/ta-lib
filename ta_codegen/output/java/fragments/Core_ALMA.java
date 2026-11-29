@@ -147,7 +147,7 @@
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
             outReal[outIdx] = inReal[i++];
          }
          return RetCode.SUCCESS ;
@@ -280,7 +280,7 @@
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement.value; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement.value; outIdx += 1 ) {
             outReal[outIdx] = (double)inReal[i++];
          }
          return RetCode.SUCCESS ;
@@ -903,7 +903,7 @@
       requireHistory("ALMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("ALMA openAndFill", inReal.length, almaLookback(optInTimePeriod, optInSigma, optInOffset));
       requireLength("ALMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ALMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

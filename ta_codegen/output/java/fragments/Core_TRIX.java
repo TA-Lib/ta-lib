@@ -853,7 +853,7 @@
       requireHistory("TRIX openAndFill", inReal.length);
       int guardOutLen = openFillCount("TRIX openAndFill", inReal.length, trixLookback(optInTimePeriod));
       requireLength("TRIX openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TRIX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

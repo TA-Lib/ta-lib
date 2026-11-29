@@ -227,15 +227,11 @@ impl Core {
         *outNBElement = _xr3.count;
         offsetRSI = rsiNb - *outNBElement;
         offsetStreak = streakNb - *outNBElement;
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
-            let _w0 = &mut outReal[i..][.._wn];
-            let _w1 = &tempRSI[i + offsetRSI..][.._wn];
-            let _w2 = &tempStreakRSI[i + offsetStreak..][.._wn];
-            for _wk in 0.._wn {
-                _w0[_wk] = ((_w1[_wk] + _w2[_wk] + _w0[_wk]) / 3.0) as f64;
-            }
+        while i < *outNBElement {
+            outReal[i] = ((tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0) as f64;
+            i += 1;
         }
         *outBegIdx = startIdx;
         return RetCode::Success;
@@ -518,9 +514,9 @@ impl Core {
         let sub3 = self.percentrank_open_and_fill_internal(&tempStreak[..((rocNb - 1) as usize) + 1], 0 as usize, optInRankPeriod, outBegIdx, outNBElement, &mut sc_outReal[..])?;
         offsetRSI = rsiNb - *outNBElement;
         offsetStreak = streakNb - *outNBElement;
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
             i += 1;
         }

@@ -1238,7 +1238,7 @@
       requireHistory("CTI openAndFill", inReal.length);
       int guardOutLen = openFillCount("CTI openAndFill", inReal.length, ctiLookback(optInTimePeriod));
       requireLength("CTI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("CTI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

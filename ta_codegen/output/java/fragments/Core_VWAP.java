@@ -921,7 +921,7 @@
       requireHistoryLength("VWAP openAndFill", "inClose", inClose.length, inHigh.length);
       requireHistoryLength("VWAP openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("VWAP openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
          throw streamFailure("VWAP openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

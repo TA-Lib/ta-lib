@@ -1381,7 +1381,7 @@
       requireHistory("SHARPE openAndFill", inReal.length);
       int guardOutLen = openFillCount("SHARPE openAndFill", inReal.length, sharpeLookback(optInTimePeriod, optInRiskFreeRate, optInAnnualization));
       requireLength("SHARPE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SHARPE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

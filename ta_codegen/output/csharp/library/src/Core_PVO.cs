@@ -439,7 +439,7 @@ public partial class Core
          zeroRun = (Math.Abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs(inVolume[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -453,7 +453,7 @@ public partial class Core
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -697,7 +697,7 @@ public partial class Core
          zeroRun = (Math.Abs((double)inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs((double)inVolume[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -710,7 +710,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -1226,7 +1226,7 @@ public partial class Core
          zeroRun = (Math.Abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             zeroRun = (Math.Abs(inVolume[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
             if( zeroRun > slowLookback ) {
@@ -1240,7 +1240,7 @@ public partial class Core
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = sc_outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;

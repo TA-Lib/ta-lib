@@ -375,7 +375,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -392,7 +392,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(outFastK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -540,7 +540,7 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          if( (bufferIsAllocated) != 0 ) {
             ReturnScratch(ref _rent_tempBuffer);
          }
@@ -548,7 +548,7 @@ public partial class Core
          outNBElement = 0;
          return retCode ;
       }
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(outFastK.Slice(0));
       if( (bufferIsAllocated) != 0 ) {
          ReturnScratch(ref _rent_tempBuffer);
       }
@@ -1296,7 +1296,7 @@ public partial class Core
       double[] subSrc0_0 = new double[subLen0];
       tempBuffer.Slice(0, subLen0).CopyTo(subSrc0_0);
       MaStream sub0 = MaOpenAndFillInternal(subSrc0_0, fastDIdx, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, sc_outFastD);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          /* Something wrong happen? No further data? */
          outBegIdx = 0;
          outNBElement = 0;
@@ -1310,7 +1310,7 @@ public partial class Core
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      tempBuffer.Slice(fastDIdx, (int)outNBElement * 1).CopyTo(sc_outFastK.Slice(0));
+      tempBuffer.Slice(fastDIdx, outNBElement * 1).CopyTo(sc_outFastK.Slice(0));
       /* Note: Keep the outBegIdx relative to the
        *       caller input before returning.
        */

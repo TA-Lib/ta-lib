@@ -374,7 +374,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i = 0; i < (int)*outNBElement; i += 1 )
+         for( i = 0; i < *outNBElement; i += 1 )
          {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
@@ -383,7 +383,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
          }
       } else 
       {
-         for( i = 0; i < (int)*outNBElement; i += 1 )
+         for( i = 0; i < *outNBElement; i += 1 )
          {
             tempReal = tempBuffer2[i];
             tempReal2 = outRealMiddleBand[i];
@@ -436,7 +436,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
    }
    /* Calculate the middle band moving average. */
    retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,outBegIdx,outNBElement,tempBuffer1);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outNBElement= 0;
       free(tempBuffer1);
@@ -444,9 +444,9 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
       return retCode;
    }
    /* Remember where the moving average begins, to realign it below. */
-   maBegIdx = (int)*outBegIdx;
+   maBegIdx = *outBegIdx;
    /* Calculate the Standard Deviation into tempBuffer2. */
-   retCode = TA_STDDEV((int)*outBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,tempBuffer2);
+   retCode = TA_STDDEV(*outBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,tempBuffer2);
    if( retCode != TA_SUCCESS )
    {
       *outNBElement= 0;
@@ -463,9 +463,9 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
     * the standard deviation produced no output (an empty range leaves *outBegIdx
     * at 0), which the unconditional copy below then handles as a zero-length move.
     */
-   if( (int)*outBegIdx > maBegIdx )
+   if( *outBegIdx > maBegIdx )
    {
-      shiftIdx = (int)*outBegIdx - maBegIdx;
+      shiftIdx = *outBegIdx - maBegIdx;
    } else 
    {
       shiftIdx = 0;
@@ -474,7 +474,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
    /* Now do a tight loop to calculate the upper/lower band at the same time. */
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = tempBuffer2[i] * optInNbDevUp;
          tempReal2 = outRealMiddleBand[i];
@@ -483,7 +483,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal2 = outRealMiddleBand[i];
          outRealUpperBand[i] = fma(tempBuffer2[i], optInNbDevUp, tempReal2);
@@ -696,7 +696,7 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
       }
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i = 0; i < (int)*outNBElement; i += 1 )
+         for( i = 0; i < *outNBElement; i += 1 )
          {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
@@ -705,7 +705,7 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
          }
       } else 
       {
-         for( i = 0; i < (int)*outNBElement; i += 1 )
+         for( i = 0; i < *outNBElement; i += 1 )
          {
             tempReal = tempBuffer2[i];
             tempReal2 = outRealMiddleBand[i];
@@ -737,15 +737,15 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
       return TA_ALLOC_ERR;
    }
    retCode = TA_S_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,outBegIdx,outNBElement,tempBuffer1);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outNBElement= 0;
       free(tempBuffer1);
       free(tempBuffer2);
       return retCode;
    }
-   maBegIdx = (int)*outBegIdx;
-   retCode = TA_S_STDDEV((int)*outBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,tempBuffer2);
+   maBegIdx = *outBegIdx;
+   retCode = TA_S_STDDEV(*outBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,tempBuffer2);
    if( retCode != TA_SUCCESS )
    {
       *outNBElement= 0;
@@ -753,9 +753,9 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
       free(tempBuffer2);
       return retCode;
    }
-   if( (int)*outBegIdx > maBegIdx )
+   if( *outBegIdx > maBegIdx )
    {
-      shiftIdx = (int)*outBegIdx - maBegIdx;
+      shiftIdx = *outBegIdx - maBegIdx;
    } else 
    {
       shiftIdx = 0;
@@ -763,7 +763,7 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
    memmove(outRealMiddleBand,&tempBuffer1[shiftIdx],*outNBElement * sizeof(double));
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = tempBuffer2[i] * optInNbDevUp;
          tempReal2 = outRealMiddleBand[i];
@@ -772,7 +772,7 @@ TA_RetCode TA_S_BBANDS( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal2 = outRealMiddleBand[i];
          outRealUpperBand[i] = fma(tempBuffer2[i], optInNbDevUp, tempReal2);
@@ -971,7 +971,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBANDS_OpenImpl( struct TA_BBANDS_Stream
          }
       }
       retCode = subRc;
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          dummyNBElement = 0;
          free(tempBuffer1);
@@ -981,12 +981,12 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBANDS_OpenImpl( struct TA_BBANDS_Stream
       }
       lagNb0 = dummyNBElement;
       /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = (int)dummyBegIdx;
+      maBegIdx = dummyBegIdx;
       /* Calculate the Standard Deviation into tempBuffer2. */
       /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
-         subRc = TA_STDDEV_OpenAndFillInternal( &sub1, inReal, ((int)dummyBegIdx), (endIdx) + 1, optInTimePeriod, 1.0, &dummyBegIdx, &dummyNBElement, tempBuffer2 );
+         subRc = TA_STDDEV_OpenAndFillInternal( &sub1, inReal, (dummyBegIdx), (endIdx) + 1, optInTimePeriod, 1.0, &dummyBegIdx, &dummyNBElement, tempBuffer2 );
          if( TA_UNLIKELY(subRc != TA_SUCCESS) )
          {
             free(tempBuffer1);
@@ -1013,9 +1013,9 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBANDS_OpenImpl( struct TA_BBANDS_Stream
        * the standard deviation produced no output (an empty range leaves *outBegIdx
        * at 0), which the unconditional copy below then handles as a zero-length move.
        */
-      if( (int)dummyBegIdx > maBegIdx )
+      if( dummyBegIdx > maBegIdx )
       {
-         shiftIdx = (int)dummyBegIdx - maBegIdx;
+         shiftIdx = dummyBegIdx - maBegIdx;
       } else 
       {
          shiftIdx = 0;
@@ -1038,7 +1038,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBANDS_OpenImpl( struct TA_BBANDS_Stream
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = sc_outRealMiddleBand[i];
@@ -1047,7 +1047,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBANDS_OpenImpl( struct TA_BBANDS_Stream
          }
       } else 
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             tempReal2 = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = fma(tempBuffer2[i], optInNbDevUp, tempReal2);

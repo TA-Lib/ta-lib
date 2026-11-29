@@ -307,7 +307,7 @@
          System.arraycopy(tempBuffer, offset, tempBuffer, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i];
             tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
             upper = middle + tempReal;
@@ -315,7 +315,7 @@
             outReal[i] = (upper - lower) / middle * 100.0;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i];
             deviation = Math.sqrt(outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -323,7 +323,7 @@
             outReal[i] = (upper - lower) / middle * 100.0;
          }
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          if( tempBuffer[i] == 0.0 ) {
             outReal[i] = 0.0;
          }
@@ -547,7 +547,7 @@
          System.arraycopy(tempBuffer, offset, tempBuffer, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i];
             tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
             upper = middle + tempReal;
@@ -555,7 +555,7 @@
             outReal[i] = (upper - lower) / middle * 100.0;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i];
             deviation = Math.sqrt(outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -563,7 +563,7 @@
             outReal[i] = (upper - lower) / middle * 100.0;
          }
       }
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          if( tempBuffer[i] == 0.0 ) {
             outReal[i] = 0.0;
          }
@@ -1008,7 +1008,7 @@
       retCode = RetCode.SUCCESS;
       offset = maNbElement.value - outNBElement.value;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i + offset];
             tempReal = Math.sqrt(sc_outReal[i]) * optInNbDevUp;
             upper = middle + tempReal;
@@ -1019,7 +1019,7 @@
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             middle = tempBuffer[i + offset];
             deviation = Math.sqrt(sc_outReal[i]);
             upper = Math.fma(deviation, optInNbDevUp, middle);
@@ -1113,7 +1113,7 @@
       requireArgument("BBW openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("BBW openAndFill", inReal.length, bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType));
       requireLength("BBW openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("BBW openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

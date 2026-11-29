@@ -903,7 +903,7 @@
       requireHistoryLength("ERI openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("ERI openAndFill", "outBullPower", outBullPower, guardOutLen);
       requireLength("ERI openAndFill", "outBearPower", outBearPower, guardOutLen);
-      if( (Object)outBullPower == (Object)inHigh || (Object)outBullPower == (Object)inLow || (Object)outBullPower == (Object)inClose || (Object)outBearPower == (Object)inHigh || (Object)outBearPower == (Object)inLow || (Object)outBearPower == (Object)inClose || (Object)outBullPower == (Object)outBearPower ) {
+      if( outBullPower == inHigh || outBullPower == inLow || outBullPower == inClose || outBullPower == outBearPower || outBearPower == inHigh || outBearPower == inLow || outBearPower == inClose ) {
          throw streamFailure("ERI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -1338,7 +1338,7 @@
       requireHistoryLength("SQZMOM openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("SQZMOM openAndFill", "outMomentum", outMomentum, guardOutLen);
       requireLength("SQZMOM openAndFill", "outSqueeze", outSqueeze, guardOutLen);
-      if( (Object)outMomentum == (Object)inHigh || (Object)outMomentum == (Object)inLow || (Object)outMomentum == (Object)inClose || (Object)outSqueeze == (Object)inHigh || (Object)outSqueeze == (Object)inLow || (Object)outSqueeze == (Object)inClose || (Object)outMomentum == (Object)outSqueeze ) {
+      if( outMomentum == inHigh || outMomentum == inLow || outMomentum == inClose ) {
          throw streamFailure("SQZMOM openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

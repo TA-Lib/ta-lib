@@ -609,7 +609,7 @@
       requireHistory("MOM openAndFill", inReal.length);
       int guardOutLen = openFillCount("MOM openAndFill", inReal.length, momLookback(optInTimePeriod));
       requireLength("MOM openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MOM openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

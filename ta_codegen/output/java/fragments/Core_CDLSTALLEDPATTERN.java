@@ -1418,9 +1418,6 @@
       requireHistoryLength("CDLSTALLEDPATTERN openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLSTALLEDPATTERN openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLSTALLEDPATTERN openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLSTALLEDPATTERN openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdlstalledpatternOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

@@ -632,7 +632,7 @@
       requireHistory("PERCENTRANK openAndFill", inReal.length);
       int guardOutLen = openFillCount("PERCENTRANK openAndFill", inReal.length, percentrankLookback(optInTimePeriod));
       requireLength("PERCENTRANK openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PERCENTRANK openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -1018,9 +1018,6 @@
       requireHistoryLength("CDLHARAMI openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLHARAMI openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLHARAMI openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLHARAMI openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdlharamiOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

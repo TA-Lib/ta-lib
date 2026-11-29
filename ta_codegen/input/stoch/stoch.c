@@ -273,7 +273,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
       optInSlowK_MAType,
       outBegIdx, outNBElement, tempBuffer );
 
-   if( (retCode != TA_SUCCESS ) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
    {
       if (bufferIsAllocated) { free(tempBuffer); }
       /* Something wrong happen? No further data? */
@@ -285,7 +285,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
    /* Calculate the %D which is simply a moving average of
     * the already smoothed %K.
     */
-   retCode = ma( 0, (int)*outNBElement-1,
+   retCode = ma( 0, *outNBElement-1,
       tempBuffer, optInSlowD_Period,
       optInSlowD_MAType,
       outBegIdx, outNBElement, outSlowD );
@@ -306,7 +306,7 @@ TA_RetCode stoch(int startIdx, int endIdx,
     */
    /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94). */
-   memmove(outSlowK, &tempBuffer[lookbackDSlow], ((int)*outNBElement) * sizeof(double));
+   memmove(outSlowK, &tempBuffer[lookbackDSlow], (*outNBElement) * sizeof(double));
 
    if (bufferIsAllocated) { free(tempBuffer); }
 

@@ -1120,7 +1120,7 @@
       requireHistory("TSF openAndFill", inReal.length);
       int guardOutLen = openFillCount("TSF openAndFill", inReal.length, tsfLookback(optInTimePeriod));
       requireLength("TSF openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TSF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

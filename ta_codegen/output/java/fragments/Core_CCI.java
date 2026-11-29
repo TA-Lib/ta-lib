@@ -1116,7 +1116,7 @@
       requireHistoryLength("CCI openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("CCI openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CCI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("CCI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

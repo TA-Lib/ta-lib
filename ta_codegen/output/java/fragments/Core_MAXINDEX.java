@@ -705,9 +705,6 @@
       requireHistory("MAXINDEX openAndFill", inReal.length);
       int guardOutLen = openFillCount("MAXINDEX openAndFill", inReal.length, maxindexLookback(optInTimePeriod));
       requireLength("MAXINDEX openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inReal ) {
-         throw streamFailure("MAXINDEX openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return maxindexOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outInteger);

@@ -55,7 +55,7 @@ TA_RetCode alma(int startIdx, int endIdx,
       *outBegIdx    = startIdx;
       *outNBElement = endIdx-startIdx+1;
       i = startIdx;
-      for( outIdx = 0; outIdx < (int)*outNBElement; outIdx++ )
+      for( outIdx = 0; outIdx < *outNBElement; outIdx++ )
          outReal[outIdx] = inReal[i++];
       return TA_SUCCESS;
    }
@@ -139,7 +139,7 @@ TA_RetCode alma_ALT1(int startIdx, int endIdx,
       *outBegIdx    = startIdx;
       *outNBElement = endIdx-startIdx+1;
       i = startIdx;
-      for( outIdx = 0; outIdx < (int)*outNBElement; outIdx++ )
+      for( outIdx = 0; outIdx < *outNBElement; outIdx++ )
          outReal[outIdx] = inReal[i++];
       return TA_SUCCESS;
    }

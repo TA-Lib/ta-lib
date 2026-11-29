@@ -421,7 +421,7 @@
       requireHistory("TANH openAndFill", inReal.length);
       int guardOutLen = openFillCount("TANH openAndFill", inReal.length, tanhLookback());
       requireLength("TANH openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TANH openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

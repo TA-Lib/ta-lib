@@ -228,14 +228,14 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          ReturnScratch(ref _rent_tempTP);
          ReturnScratch(ref _rent_tempATR);
          outNBElement = 0;
          return retCode ;
       }
       outBegIdx = startIdx;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          outRealUpperBand[i] = middle + tempReal;
@@ -327,14 +327,14 @@ public partial class Core
       outBegIdx = _xr2.BegIdx;
       outNBElement = _xr2.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          ReturnScratch(ref _rent_tempTP);
          ReturnScratch(ref _rent_tempATR);
          outNBElement = 0;
          return retCode ;
       }
       outBegIdx = startIdx;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          outRealUpperBand[i] = middle + tempReal;
@@ -877,18 +877,18 @@ public partial class Core
       if( lagNb0 - 1 - (endIdx - tpStartIdx) != 0 ) {
          return RetCode.InternalError;
       }
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
       outBegIdx = startIdx;
-      if( (int)outNBElement < 1 ) {
+      if( outNBElement < 1 ) {
          return RetCode.InsufficientHistory;
       }
-      if( lagNb1 - (int)outNBElement != 0 ) {
+      if( lagNb1 - outNBElement != 0 ) {
          return RetCode.InternalError;
       }
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;
          sc_outRealUpperBand[i] = middle + tempReal;

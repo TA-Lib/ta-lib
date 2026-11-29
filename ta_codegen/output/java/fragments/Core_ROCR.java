@@ -648,7 +648,7 @@
       requireHistory("ROCR openAndFill", inReal.length);
       int guardOutLen = openFillCount("ROCR openAndFill", inReal.length, rocrLookback(optInTimePeriod));
       requireLength("ROCR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ROCR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -2110,7 +2110,7 @@
       requireHistoryLength("CKSP openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CKSP openAndFill", "outHighStop", outHighStop, guardOutLen);
       requireLength("CKSP openAndFill", "outLowStop", outLowStop, guardOutLen);
-      if( (Object)outHighStop == (Object)inHigh || (Object)outHighStop == (Object)inLow || (Object)outHighStop == (Object)inClose || (Object)outLowStop == (Object)inHigh || (Object)outLowStop == (Object)inLow || (Object)outLowStop == (Object)inClose || (Object)outHighStop == (Object)outLowStop ) {
+      if( outHighStop == inHigh || outHighStop == inLow || outHighStop == inClose || outHighStop == outLowStop || outLowStop == inHigh || outLowStop == inLow || outLowStop == inClose ) {
          throw streamFailure("CKSP openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

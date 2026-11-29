@@ -2095,7 +2095,7 @@
       requireHistory("STC openAndFill", inReal.length);
       int guardOutLen = openFillCount("STC openAndFill", inReal.length, stcLookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod));
       requireLength("STC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("STC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

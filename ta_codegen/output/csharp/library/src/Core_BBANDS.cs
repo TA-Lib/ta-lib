@@ -397,14 +397,14 @@ public partial class Core
          }
          /* Now do a tight loop to calculate the upper/lower band at the same time. */
          if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < (int)outNBElement; i += 1 ) {
+            for( i = 0; i < outNBElement; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
-            for( i = 0; i < (int)outNBElement; i += 1 ) {
+            for( i = 0; i < outNBElement; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = Math.FusedMultiplyAdd(tempReal, optInNbDevUp, tempReal2);
@@ -447,16 +447,16 @@ public partial class Core
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outNBElement = 0;
          ReturnScratch(ref _rent_tempBuffer1);
          ReturnScratch(ref _rent_tempBuffer2);
          return retCode ;
       }
       /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = (int)outBegIdx;
+      maBegIdx = outBegIdx;
       /* Calculate the Standard Deviation into tempBuffer2. */
-      OutRange _xr1 = Stddev((int)outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      OutRange _xr1 = Stddev(outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
@@ -469,22 +469,22 @@ public partial class Core
        * the standard deviation produced no output (an empty range leaves *outBegIdx
        * at 0), which the unconditional copy below then handles as a zero-length move.
        */
-      if( (int)outBegIdx > maBegIdx ) {
-         shiftIdx = (int)outBegIdx - maBegIdx;
+      if( outBegIdx > maBegIdx ) {
+         shiftIdx = outBegIdx - maBegIdx;
       } else {
          shiftIdx = 0;
       }
       tempBuffer1.Slice(shiftIdx, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = tempReal2 + tempReal;
             outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = Math.FusedMultiplyAdd(tempBuffer2[i], optInNbDevUp, tempReal2);
             outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -661,14 +661,14 @@ public partial class Core
             tempBuffer1.Slice(0, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
          }
          if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < (int)outNBElement; i += 1 ) {
+            for( i = 0; i < outNBElement; i += 1 ) {
                tempReal = tempBuffer2[i] * optInNbDevUp;
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
-            for( i = 0; i < (int)outNBElement; i += 1 ) {
+            for( i = 0; i < outNBElement; i += 1 ) {
                tempReal = tempBuffer2[i];
                tempReal2 = outRealMiddleBand[i];
                outRealUpperBand[i] = Math.FusedMultiplyAdd(tempReal, optInNbDevUp, tempReal2);
@@ -690,32 +690,32 @@ public partial class Core
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outNBElement = 0;
          ReturnScratch(ref _rent_tempBuffer1);
          ReturnScratch(ref _rent_tempBuffer2);
          return retCode ;
       }
-      maBegIdx = (int)outBegIdx;
-      OutRange _xr1 = Stddev((int)outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
+      maBegIdx = outBegIdx;
+      OutRange _xr1 = Stddev(outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, tempBuffer2);
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
-      if( (int)outBegIdx > maBegIdx ) {
-         shiftIdx = (int)outBegIdx - maBegIdx;
+      if( outBegIdx > maBegIdx ) {
+         shiftIdx = outBegIdx - maBegIdx;
       } else {
          shiftIdx = 0;
       }
       tempBuffer1.Slice(shiftIdx, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = tempReal2 + tempReal;
             outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal2 = outRealMiddleBand[i];
             outRealUpperBand[i] = Math.FusedMultiplyAdd(tempBuffer2[i], optInNbDevUp, tempReal2);
             outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;
@@ -1219,17 +1219,17 @@ public partial class Core
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = MaOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, tempBuffer1);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
       lagNb0 = outNBElement;
       /* Remember where the moving average begins, to realign it below. */
-      maBegIdx = (int)outBegIdx;
+      maBegIdx = outBegIdx;
       /* Calculate the Standard Deviation into tempBuffer2. */
       /* Sub-stream 1: stddev over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
-      StddevStream sub1 = StddevOpenAndFillInternal(inReal, (int)outBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, tempBuffer2);
+      StddevStream sub1 = StddevOpenAndFillInternal(inReal, outBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, tempBuffer2);
       /* When the standard deviation (lookback optInTimePeriod-1) clamps to a later
        * begIdx than the moving average did - as with TA_MAType_MAMA (constant
        * lookback 32) and optInTimePeriod >= 34 - the MA in tempBuffer1 still starts
@@ -1239,8 +1239,8 @@ public partial class Core
        * the standard deviation produced no output (an empty range leaves *outBegIdx
        * at 0), which the unconditional copy below then handles as a zero-length move.
        */
-      if( (int)outBegIdx > maBegIdx ) {
-         shiftIdx = (int)outBegIdx - maBegIdx;
+      if( outBegIdx > maBegIdx ) {
+         shiftIdx = outBegIdx - maBegIdx;
       } else {
          shiftIdx = 0;
       }
@@ -1253,14 +1253,14 @@ public partial class Core
       tempBuffer1.Slice(shiftIdx, outNBElement * 1).CopyTo(sc_outRealMiddleBand.Slice(0));
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = tempReal2 + tempReal;
             sc_outRealLowerBand[i] = tempReal2 - tempReal;
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             tempReal2 = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = Math.FusedMultiplyAdd(tempBuffer2[i], optInNbDevUp, tempReal2);
             sc_outRealLowerBand[i] = tempReal2 - tempBuffer2[i] * optInNbDevDn;

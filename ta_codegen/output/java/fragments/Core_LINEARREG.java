@@ -1118,7 +1118,7 @@
       requireHistory("LINEARREG openAndFill", inReal.length);
       int guardOutLen = openFillCount("LINEARREG openAndFill", inReal.length, linearregLookback(optInTimePeriod));
       requireLength("LINEARREG openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("LINEARREG openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

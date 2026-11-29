@@ -140,7 +140,7 @@ TA_RetCode crsi(int startIdx, int endIdx,
    offsetRSI    = rsiNb - *outNBElement;
    offsetStreak = streakNb - *outNBElement;
 
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
       outReal[i] = ( tempRSI[i+offsetRSI] + tempStreakRSI[i+offsetStreak] + outReal[i] ) / 3.0;
 
    free( tempStreak );

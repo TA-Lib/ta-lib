@@ -1579,7 +1579,7 @@
       int guardOutLen = openFillCount("CORREL openAndFill", inReal0.length, correlLookback(optInTimePeriod));
       requireHistoryLength("CORREL openAndFill", "inReal1", inReal1.length, inReal0.length);
       requireLength("CORREL openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+      if( outReal == inReal0 || outReal == inReal1 ) {
          throw streamFailure("CORREL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

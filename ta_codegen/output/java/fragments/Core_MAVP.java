@@ -1038,7 +1038,7 @@
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.SMA;
       }
-      if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inPeriods ) {
+      if( outReal == inReal || outReal == inPeriods ) {
          return RetCode.BAD_PARAM;
       }
       /* An inverted [min, max] period window is invalid (batch rejects). */

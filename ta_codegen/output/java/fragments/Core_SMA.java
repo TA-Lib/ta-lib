@@ -635,7 +635,7 @@
       requireHistory("SMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("SMA openAndFill", inReal.length, smaLookback(optInTimePeriod));
       requireLength("SMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

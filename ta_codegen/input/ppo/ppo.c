@@ -341,7 +341,7 @@ TA_RetCode ppo(int startIdx, int endIdx,
 
    if( windowed != 0 )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          zeroRun = fabs(inReal[*outBegIdx + i]) <= 0.0 ? zeroRun + 1 : 0;
          tempReal = outReal[i];
@@ -359,7 +359,7 @@ TA_RetCode ppo(int startIdx, int endIdx,
    else
    {
       /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          tempReal = outReal[i];
          if( !TA_IS_ZERO(tempReal) )

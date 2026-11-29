@@ -1147,7 +1147,7 @@
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.SMA;
       }
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          return RetCode.BAD_PARAM;
       }
       if( historyLen < maLookback(optInTimePeriod, optInMAType) + 1 ) {

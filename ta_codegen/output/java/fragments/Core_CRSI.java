@@ -181,7 +181,7 @@
       retCode = RetCode.SUCCESS;
       offsetRSI = rsiNb.value - outNBElement.value;
       offsetStreak = streakNb.value - outNBElement.value;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
       }
       outBegIdx.value = startIdx;
@@ -284,7 +284,7 @@
       retCode = RetCode.SUCCESS;
       offsetRSI = rsiNb.value - outNBElement.value;
       offsetStreak = streakNb.value - outNBElement.value;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
       }
       outBegIdx.value = startIdx;
@@ -747,7 +747,7 @@
       retCode = RetCode.SUCCESS;
       offsetRSI = rsiNb.value - outNBElement.value;
       offsetStreak = streakNb.value - outNBElement.value;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
       }
       outBegIdx.value = startIdx;
@@ -835,7 +835,7 @@
       requireHistory("CRSI openAndFill", inReal.length);
       int guardOutLen = openFillCount("CRSI openAndFill", inReal.length, crsiLookback(optInTimePeriod, optInStreakPeriod, optInRankPeriod));
       requireLength("CRSI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("CRSI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

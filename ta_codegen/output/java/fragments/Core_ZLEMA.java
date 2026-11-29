@@ -807,7 +807,7 @@
       requireHistory("ZLEMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("ZLEMA openAndFill", inReal.length, zlemaLookback(optInTimePeriod));
       requireLength("ZLEMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ZLEMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

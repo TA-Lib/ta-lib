@@ -218,7 +218,7 @@ TA_LIB_API TA_RetCode TA_STOCHRSI( int    startIdx,
    }
    retCode = TA_STOCHF(0,tempArraySize - 1,tempRSIBuffer,tempRSIBuffer,tempRSIBuffer,optInFastK_Period,optInFastD_Period,optInFastD_MAType,&outBegIdx2,outNBElement,outFastK,outFastD);
    free(tempRSIBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -317,7 +317,7 @@ TA_RetCode TA_S_STOCHRSI( int    startIdx,
    }
    retCode = TA_STOCHF(0,tempArraySize - 1,tempRSIBuffer,tempRSIBuffer,tempRSIBuffer,optInFastK_Period,optInFastD_Period,optInFastD_MAType,&outBegIdx2,outNBElement,outFastK,outFastD);
    free(tempRSIBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -493,7 +493,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCHRSI_OpenBody( struct TA_STOCHRSI_Stream
       }
       retCode = subRc;
       free(tempRSIBuffer);
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          dummyBegIdx = 0;
          dummyNBElement = 0;

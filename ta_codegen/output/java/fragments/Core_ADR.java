@@ -721,7 +721,7 @@
       int guardOutLen = openFillCount("ADR openAndFill", inHigh.length, adrLookback(optInTimePeriod));
       requireHistoryLength("ADR openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("ADR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("ADR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

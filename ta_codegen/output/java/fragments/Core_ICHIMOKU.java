@@ -907,7 +907,7 @@
       requireLength("ICHIMOKU openAndFill", "outKijunSen", outKijunSen, guardOutLen);
       requireLength("ICHIMOKU openAndFill", "outSenkouSpanA", outSenkouSpanA, guardOutLen);
       requireLength("ICHIMOKU openAndFill", "outSenkouSpanB", outSenkouSpanB, guardOutLen);
-      if( (Object)outTenkanSen == (Object)inHigh || (Object)outTenkanSen == (Object)inLow || (Object)outKijunSen == (Object)inHigh || (Object)outKijunSen == (Object)inLow || (Object)outSenkouSpanA == (Object)inHigh || (Object)outSenkouSpanA == (Object)inLow || (Object)outSenkouSpanB == (Object)inHigh || (Object)outSenkouSpanB == (Object)inLow || (Object)outTenkanSen == (Object)outKijunSen || (Object)outTenkanSen == (Object)outSenkouSpanA || (Object)outTenkanSen == (Object)outSenkouSpanB || (Object)outKijunSen == (Object)outSenkouSpanA || (Object)outKijunSen == (Object)outSenkouSpanB || (Object)outSenkouSpanA == (Object)outSenkouSpanB ) {
+      if( outTenkanSen == inHigh || outTenkanSen == inLow || outTenkanSen == outKijunSen || outTenkanSen == outSenkouSpanA || outTenkanSen == outSenkouSpanB || outKijunSen == inHigh || outKijunSen == inLow || outKijunSen == outSenkouSpanA || outKijunSen == outSenkouSpanB || outSenkouSpanA == inHigh || outSenkouSpanA == inLow || outSenkouSpanA == outSenkouSpanB || outSenkouSpanB == inHigh || outSenkouSpanB == inLow ) {
          throw streamFailure("ICHIMOKU openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

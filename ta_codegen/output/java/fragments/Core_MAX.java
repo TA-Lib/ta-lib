@@ -999,7 +999,7 @@
       requireHistory("MAX openAndFill", inReal.length);
       int guardOutLen = openFillCount("MAX openAndFill", inReal.length, maxLookback(optInTimePeriod));
       requireLength("MAX openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MAX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

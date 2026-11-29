@@ -1106,7 +1106,7 @@
       requireHistory("TSI openAndFill", inReal.length);
       int guardOutLen = openFillCount("TSI openAndFill", inReal.length, tsiLookback(optInFirstPeriod, optInSecondPeriod));
       requireLength("TSI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TSI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

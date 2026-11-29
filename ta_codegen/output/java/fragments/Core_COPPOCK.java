@@ -1209,7 +1209,7 @@
       requireHistory("COPPOCK openAndFill", inReal.length);
       int guardOutLen = openFillCount("COPPOCK openAndFill", inReal.length, coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period));
       requireLength("COPPOCK openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("COPPOCK openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

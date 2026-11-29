@@ -1932,7 +1932,7 @@
       requireHistoryLength("PSO openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("PSO openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("PSO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("PSO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

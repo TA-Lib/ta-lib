@@ -1112,7 +1112,7 @@
       requireHistory("LINEARREG_ANGLE openAndFill", inReal.length);
       int guardOutLen = openFillCount("LINEARREG_ANGLE openAndFill", inReal.length, linearregAngleLookback(optInTimePeriod));
       requireLength("LINEARREG_ANGLE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("LINEARREG_ANGLE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

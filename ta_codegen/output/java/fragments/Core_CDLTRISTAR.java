@@ -891,9 +891,6 @@
       requireHistoryLength("CDLTRISTAR openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLTRISTAR openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLTRISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLTRISTAR openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdltristarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

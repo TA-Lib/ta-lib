@@ -982,7 +982,7 @@
       requireLength("ZIGZAG openAndFill", "outZigZag", outZigZag, guardOutLen);
       requireLength("ZIGZAG openAndFill", "outTrend", outTrend, guardOutLen);
       requireLength("ZIGZAG openAndFill", "outPivotIdx", outPivotIdx, guardOutLen);
-      if( (Object)outZigZag == (Object)inHigh || (Object)outZigZag == (Object)inLow || (Object)outTrend == (Object)inHigh || (Object)outTrend == (Object)inLow || (Object)outPivotIdx == (Object)inHigh || (Object)outPivotIdx == (Object)inLow || (Object)outZigZag == (Object)outTrend || (Object)outZigZag == (Object)outPivotIdx || (Object)outTrend == (Object)outPivotIdx ) {
+      if( outZigZag == inHigh || outZigZag == inLow || outTrend == outPivotIdx ) {
          throw streamFailure("ZIGZAG openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

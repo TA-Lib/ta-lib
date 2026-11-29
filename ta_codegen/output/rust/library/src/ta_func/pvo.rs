@@ -490,9 +490,9 @@ impl Core {
             i += 1;
         }
         if windowed != 0 {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 zeroRun = if inVolume[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = outReal[i];
                 if zeroRun > slowLookback {
@@ -507,9 +507,9 @@ impl Core {
             }
         } else {
             // Calculate ((fast MA)-(slow MA))/(slow MA) in the output.
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = outReal[i];
                 if !(tempReal.abs() < 1e-14) {
                     outReal[i] = ((tempBuffer[i + offset] - tempReal) / tempReal * 100.0) as f64;
@@ -802,9 +802,9 @@ impl Core {
             i += 1;
         }
         if windowed != 0 {
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 zeroRun = if inVolume[(*outBegIdx + i) as usize].abs() <= 0.0 { zeroRun + 1 } else { 0 };
                 tempReal = sc_outReal[i];
                 if zeroRun > slowLookback {
@@ -819,9 +819,9 @@ impl Core {
             }
         } else {
             // Calculate ((fast MA)-(slow MA))/(slow MA) in the output.
-            // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+            // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
-            while i < ((*outNBElement as usize) as usize) {
+            while i < *outNBElement {
                 tempReal = sc_outReal[i];
                 if !(tempReal.abs() < 1e-14) {
                     sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;

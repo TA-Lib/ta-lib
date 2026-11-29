@@ -883,9 +883,6 @@
       requireHistoryLength("CDLSHORTLINE openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLSHORTLINE openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLSHORTLINE openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLSHORTLINE openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdlshortlineOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

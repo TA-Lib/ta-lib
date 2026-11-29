@@ -908,7 +908,7 @@
       int guardOutLen = openFillCount("EFI openAndFill", inClose.length, efiLookback(optInTimePeriod));
       requireHistoryLength("EFI openAndFill", "inVolume", inVolume.length, inClose.length);
       requireLength("EFI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inClose || outReal == inVolume ) {
          throw streamFailure("EFI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

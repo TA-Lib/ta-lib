@@ -137,7 +137,7 @@ TA_RetCode stochrsi(int startIdx, int endIdx,
 
    free(tempRSIBuffer);
 
-   if( retCode != TA_SUCCESS || ((int)*outNBElement) == 0 )
+   if( retCode != TA_SUCCESS || (*outNBElement) == 0 )
    {
       *outBegIdx = 0;
       *outNBElement = 0;

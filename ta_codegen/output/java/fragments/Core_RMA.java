@@ -694,7 +694,7 @@
       requireHistory("RMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("RMA openAndFill", inReal.length, rmaLookback(optInTimePeriod));
       requireLength("RMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("RMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

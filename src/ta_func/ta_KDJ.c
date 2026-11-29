@@ -169,7 +169,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
       return TA_SUCCESS;
    }
    retCode = TA_STOCH(startIdx,endIdx,inHigh,inLow,inClose,optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outK,outD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -178,7 +178,7 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
    /* Keep this one Sub expression: spelling it as an Add of a negated term
     * would arm the multiply-add fusion and move the last bits of J.
     */
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }
@@ -259,13 +259,13 @@ TA_RetCode TA_S_KDJ( int    startIdx,
       return TA_SUCCESS;
    }
    retCode = TA_S_STOCH(startIdx,endIdx,inHigh,inLow,inClose,optInFastK_Period,optInSlowK_Period,optInSlowK_MAType,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outK,outD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }
@@ -380,7 +380,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KDJ_OpenBody( struct TA_KDJ_Stream **stream,
          }
       }
       retCode = subRc;
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          dummyBegIdx = 0;
          dummyNBElement = 0;
@@ -390,7 +390,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KDJ_OpenBody( struct TA_KDJ_Stream **stream,
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
       }

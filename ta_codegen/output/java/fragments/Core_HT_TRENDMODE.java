@@ -2572,9 +2572,6 @@
       requireHistory("HT_TRENDMODE openAndFill", inReal.length);
       int guardOutLen = openFillCount("HT_TRENDMODE openAndFill", inReal.length, htTrendmodeLookback());
       requireLength("HT_TRENDMODE openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inReal ) {
-         throw streamFailure("HT_TRENDMODE openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return htTrendmodeOpenAndFillInternal(inReal, 0, outBegIdx, outNBElement, outInteger);

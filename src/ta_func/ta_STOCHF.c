@@ -358,7 +358,7 @@ TA_LIB_API TA_RetCode TA_STOCHF( int    startIdx,
     * to the caller. It is smoothed to become Fast-D.
     */
    retCode = TA_MA(fastDIdx,outIdx - 1,tempBuffer,optInFastD_Period,optInFastD_MAType,outBegIdx,outNBElement,outFastD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -377,7 +377,7 @@ TA_LIB_API TA_RetCode TA_STOCHF( int    startIdx,
    /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94).
     */
-   memmove(outFastK,&tempBuffer[fastDIdx],(int)*outNBElement * sizeof(double));
+   memmove(outFastK,&tempBuffer[fastDIdx],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -552,7 +552,7 @@ TA_RetCode TA_S_STOCHF( int    startIdx,
       today += 1;
    }
    retCode = TA_MA(fastDIdx,outIdx - 1,tempBuffer,optInFastD_Period,optInFastD_MAType,outBegIdx,outNBElement,outFastD);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -562,7 +562,7 @@ TA_RetCode TA_S_STOCHF( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   memmove(outFastK,&tempBuffer[fastDIdx],(int)*outNBElement * sizeof(double));
+   memmove(outFastK,&tempBuffer[fastDIdx],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -935,7 +935,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCHF_OpenBody( struct TA_STOCHF_Stream **s
          }
       }
       retCode = subRc;
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          if( bufferIsAllocated )
          {
@@ -955,7 +955,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCHF_OpenBody( struct TA_STOCHF_Stream **s
       /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      memmove(sc_outFastK,&tempBuffer[fastDIdx],(int)dummyNBElement * sizeof(double));
+      memmove(sc_outFastK,&tempBuffer[fastDIdx],dummyNBElement * sizeof(double));
       if( bufferIsAllocated )
       {
          free(tempBuffer);

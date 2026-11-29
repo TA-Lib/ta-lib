@@ -717,7 +717,7 @@
       requireHistory("EMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("EMA openAndFill", inReal.length, emaLookback(optInTimePeriod));
       requireLength("EMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("EMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

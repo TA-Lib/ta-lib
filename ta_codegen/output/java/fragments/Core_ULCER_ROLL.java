@@ -844,7 +844,7 @@
       requireHistory("ULCER_ROLL openAndFill", inReal.length);
       int guardOutLen = openFillCount("ULCER_ROLL openAndFill", inReal.length, ulcerRollLookback(optInTimePeriod));
       requireLength("ULCER_ROLL openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ULCER_ROLL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

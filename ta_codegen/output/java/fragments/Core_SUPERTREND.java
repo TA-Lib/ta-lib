@@ -1209,7 +1209,7 @@
       requireHistoryLength("SUPERTREND openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("SUPERTREND openAndFill", "outSupertrend", outSupertrend, guardOutLen);
       requireLength("SUPERTREND openAndFill", "outTrend", outTrend, guardOutLen);
-      if( (Object)outSupertrend == (Object)inHigh || (Object)outSupertrend == (Object)inLow || (Object)outSupertrend == (Object)inClose || (Object)outTrend == (Object)inHigh || (Object)outTrend == (Object)inLow || (Object)outTrend == (Object)inClose || (Object)outSupertrend == (Object)outTrend ) {
+      if( outSupertrend == inHigh || outSupertrend == inLow || outSupertrend == inClose ) {
          throw streamFailure("SUPERTREND openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

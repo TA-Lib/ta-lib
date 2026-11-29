@@ -450,7 +450,7 @@ TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
    }
    if( windowed != 0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          zeroRun = (fabs(inReal[*outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
          tempReal = outReal[i];
@@ -469,7 +469,7 @@ TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
    } else 
    {
       /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = outReal[i];
          if( !TA_IS_ZERO(tempReal) )
@@ -763,7 +763,7 @@ TA_RetCode TA_S_PPO( int    startIdx,
    }
    if( windowed != 0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          zeroRun = (fabs((double)inReal[*outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
          tempReal = outReal[i];
@@ -781,7 +781,7 @@ TA_RetCode TA_S_PPO( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          tempReal = outReal[i];
          if( !TA_IS_ZERO(tempReal) )
@@ -1003,7 +1003,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PPO_OpenBody( struct TA_PPO_Stream **stream,
       }
       if( windowed != 0 )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             zeroRun = (fabs(inReal[dummyBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
@@ -1022,7 +1022,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PPO_OpenBody( struct TA_PPO_Stream **stream,
       } else 
       {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             tempReal = sc_outReal[i];
             if( !TA_IS_ZERO(tempReal) )

@@ -515,20 +515,19 @@ pub fn generate(
 /// because the fill would compute the wrong answer — measured, it does not — but
 /// because the margin between its writes and the capture's seed reads is an
 /// accident nothing asserts (rule rS6). Reference equality is complete: two
-/// arrays are identical or disjoint.
+/// arrays are identical or disjoint, and an `int[]` is never a `double[]`.
 fn alias_condition(func: &FuncDef) -> Option<String> {
-    let inputs = streaming::input_array_names(func);
-    let outs: Vec<&str> = func.outputs.iter().map(|out| out.name.as_str()).collect();
-    let term = |a: &str, b: &str| format!("(Object){a} == (Object){b}");
+    let int_input = |name: &str| func.inputs.iter().any(|i| i.name == name && i.param_type == ParamType::Integer);
+    let inputs: Vec<(String, bool)> =
+        streaming::input_array_names(func).into_iter().map(|n| { let int = int_input(&n); (n, int) }).collect();
+    let outs: Vec<(String, bool)> =
+        func.outputs.iter().map(|o| (o.name.clone(), o.param_type == ParamType::Integer)).collect();
     let mut pairs: Vec<String> = Vec::new();
-    for out in &outs {
-        for input in &inputs {
-            pairs.push(term(out, input));
-        }
-    }
-    for i in 0..outs.len() {
-        for b in &outs[i + 1..] {
-            pairs.push(term(outs[i], b));
+    for (i, (out, out_int)) in outs.iter().enumerate() {
+        for (other, other_int) in inputs.iter().chain(&outs[i + 1..]) {
+            if out_int == other_int {
+                pairs.push(format!("{out} == {other}"));
+            }
         }
     }
     if pairs.is_empty() { None } else { Some(pairs.join(" || ")) }

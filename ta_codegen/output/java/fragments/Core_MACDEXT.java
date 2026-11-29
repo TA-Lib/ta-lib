@@ -1131,7 +1131,7 @@
       requireLength("MACDEXT openAndFill", "outMACD", outMACD, guardOutLen);
       requireLength("MACDEXT openAndFill", "outMACDSignal", outMACDSignal, guardOutLen);
       requireLength("MACDEXT openAndFill", "outMACDHist", outMACDHist, guardOutLen);
-      if( (Object)outMACD == (Object)inReal || (Object)outMACDSignal == (Object)inReal || (Object)outMACDHist == (Object)inReal || (Object)outMACD == (Object)outMACDSignal || (Object)outMACD == (Object)outMACDHist || (Object)outMACDSignal == (Object)outMACDHist ) {
+      if( outMACD == inReal || outMACD == outMACDSignal || outMACD == outMACDHist || outMACDSignal == inReal || outMACDSignal == outMACDHist || outMACDHist == inReal ) {
          throw streamFailure("MACDEXT openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

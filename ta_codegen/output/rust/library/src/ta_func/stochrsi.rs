@@ -245,7 +245,7 @@ impl Core {
         let _xr1 = match self.stochf(0, tempArraySize - 1, &tempRSIBuffer, &tempRSIBuffer, &tempRSIBuffer, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD) { Ok(_r) => _r, Err(_e) => return _e };
         *outNBElement = _xr1.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return retCode;
@@ -522,7 +522,7 @@ impl Core {
         // Sub-stream 1: stochf over `tempRSIBuffer, tempRSIBuffer, tempRSIBuffer`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub1 = self.stochf_open_and_fill_internal(&tempRSIBuffer[..((tempArraySize - 1) as usize) + 1], &tempRSIBuffer[..((tempArraySize - 1) as usize) + 1], &tempRSIBuffer[..((tempArraySize - 1) as usize) + 1], 0 as usize, optInFastK_Period, optInFastD_Period, optInFastD_MAType, &mut outBegIdx2, outNBElement, &mut sc_outFastK[..], &mut sc_outFastD[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);

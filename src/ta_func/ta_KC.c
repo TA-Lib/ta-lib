@@ -227,7 +227,7 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
     * either seed: the moving average's first output lands where the ATR's is.
     */
    retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,outRealMiddleBand);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       free(tempTP);
       free(tempATR);
@@ -235,7 +235,7 @@ TA_LIB_API TA_RetCode TA_KC( int    startIdx,
       return retCode;
    }
    *outBegIdx= startIdx;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
       tempReal = tempATR[i] * optInNbDev;
@@ -361,7 +361,7 @@ TA_RetCode TA_S_KC( int    startIdx,
       return retCode;
    }
    retCode = TA_EMA(emaLookback,endIdx - tpStartIdx,tempTP,optInTimePeriod,outBegIdx,outNBElement,outRealMiddleBand);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       free(tempTP);
       free(tempATR);
@@ -369,7 +369,7 @@ TA_RetCode TA_S_KC( int    startIdx,
       return retCode;
    }
    *outBegIdx= startIdx;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       middle = outRealMiddleBand[i];
       tempReal = tempATR[i] * optInNbDev;
@@ -610,7 +610,7 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          return TA_INTERNAL_ERROR(531);
       }
       retCode = subRc;
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          free(tempTP);
          free(tempATR);
@@ -619,21 +619,21 @@ static TA_OPEN_INLINE TA_RetCode TA_KC_OpenBody( struct TA_KC_Stream **stream, c
          return retCode;
       }
       dummyBegIdx = startIdx;
-      if( TA_UNLIKELY((int)dummyNBElement < 1) )
+      if( TA_UNLIKELY(dummyNBElement < 1) )
       {
          free(tempTP);
          free(tempATR);
          *outBegIdx = 0; *outNBElement = 0; TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return TA_INSUFFICIENT_HISTORY;
       }
-      if( TA_UNLIKELY(lagNb1 - (int)dummyNBElement != 0) )
+      if( TA_UNLIKELY(lagNb1 - dummyNBElement != 0) )
       {
          free(tempTP);
          free(tempATR);
          TA_TYPPRICE_Close( sub0 ); TA_ATR_Close( sub1 ); TA_EMA_Close( sub2 ); if( !outStride ) TA_Free( sc_outRealUpperBand ); if( !outStride ) TA_Free( sc_outRealMiddleBand ); if( !outStride ) TA_Free( sc_outRealLowerBand );
          return TA_INTERNAL_ERROR(532);
       }
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          middle = sc_outRealMiddleBand[i];
          tempReal = tempATR[i] * optInNbDev;

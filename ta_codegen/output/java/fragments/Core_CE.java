@@ -1439,7 +1439,7 @@
       requireHistoryLength("CE openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CE openAndFill", "outRealLong", outRealLong, guardOutLen);
       requireLength("CE openAndFill", "outRealShort", outRealShort, guardOutLen);
-      if( (Object)outRealLong == (Object)inHigh || (Object)outRealLong == (Object)inLow || (Object)outRealLong == (Object)inClose || (Object)outRealShort == (Object)inHigh || (Object)outRealShort == (Object)inLow || (Object)outRealShort == (Object)inClose || (Object)outRealLong == (Object)outRealShort ) {
+      if( outRealLong == inHigh || outRealLong == inLow || outRealLong == inClose || outRealLong == outRealShort || outRealShort == inHigh || outRealShort == inLow || outRealShort == inClose ) {
          throw streamFailure("CE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

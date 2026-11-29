@@ -1198,7 +1198,7 @@
       requireHistory("KAMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("KAMA openAndFill", inReal.length, kamaLookback(optInTimePeriod));
       requireLength("KAMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("KAMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

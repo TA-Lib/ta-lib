@@ -1404,7 +1404,7 @@
       requireHistoryLength("DX openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("DX openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("DX openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("DX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

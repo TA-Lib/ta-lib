@@ -201,14 +201,11 @@ impl Core {
             *outBegIdx = startIdx;
             *outNBElement = endIdx - startIdx + 1;
             i = startIdx;
+            // for( outIdx = 0; outIdx < (*outNBElement); outIdx += 1 )
             outIdx = 0;
-            if outIdx < ((*outNBElement as usize) as usize) {
-                let _wn: usize = ((*outNBElement as usize) as usize) - outIdx;
-                let _w0 = &inReal[i..][.._wn];
-                let _w1 = &mut outReal[outIdx..][.._wn];
-                for _wk in 0.._wn {
-                    _w1[_wk] = _w0[_wk] as f64;
-                }
+            while outIdx < *outNBElement {
+                outReal[outIdx] = inReal[{ let _v = i; i += 1; _v }] as f64;
+                outIdx += 1;
             }
             return RetCode::Success;
         }

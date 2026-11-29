@@ -864,7 +864,7 @@
       int guardOutLen = openFillCount("MINMAXINDEX openAndFill", inReal.length, minmaxindexLookback(optInTimePeriod));
       requireLength("MINMAXINDEX openAndFill", "outMinIdx", outMinIdx, guardOutLen);
       requireLength("MINMAXINDEX openAndFill", "outMaxIdx", outMaxIdx, guardOutLen);
-      if( (Object)outMinIdx == (Object)inReal || (Object)outMaxIdx == (Object)inReal || (Object)outMinIdx == (Object)outMaxIdx ) {
+      if( outMinIdx == outMaxIdx ) {
          throw streamFailure("MINMAXINDEX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

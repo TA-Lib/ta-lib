@@ -130,11 +130,11 @@
        * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
        */
       if( optInNbDev != 1.0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = Math.sqrt(outReal[i]) * optInNbDev;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = Math.sqrt(outReal[i]);
          }
       }
@@ -177,11 +177,11 @@
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       if( optInNbDev != 1.0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = Math.sqrt(outReal[i]) * optInNbDev;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = Math.sqrt(outReal[i]);
          }
       }
@@ -540,11 +540,11 @@
        * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
        */
       if( optInNbDev != 1.0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             sc_outReal[i] = Math.sqrt(sc_outReal[i]) * optInNbDev;
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             sc_outReal[i] = Math.sqrt(sc_outReal[i]);
          }
       }
@@ -625,7 +625,7 @@
       requireHistory("STDDEV openAndFill", inReal.length);
       int guardOutLen = openFillCount("STDDEV openAndFill", inReal.length, stddevLookback(optInTimePeriod, optInNbDev));
       requireLength("STDDEV openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("STDDEV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

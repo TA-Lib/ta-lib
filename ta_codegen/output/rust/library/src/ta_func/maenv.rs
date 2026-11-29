@@ -194,17 +194,13 @@ impl Core {
         *outNBElement = _xr0.count;
         upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
         dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
-            let _w0 = &mut outRealLowerBand[i..][.._wn];
-            let _w1 = &outRealMiddleBand[i..][.._wn];
-            let _w2 = &mut outRealUpperBand[i..][.._wn];
-            for _wk in 0.._wn {
-                middle = _w1[_wk];
-                _w2[_wk] = middle * upFactor;
-                _w0[_wk] = middle * dnFactor;
-            }
+        while i < *outNBElement {
+            middle = outRealMiddleBand[i];
+            outRealUpperBand[i] = middle * upFactor;
+            outRealLowerBand[i] = middle * dnFactor;
+            i += 1;
         }
         return RetCode::Success;
     }
@@ -459,9 +455,9 @@ impl Core {
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut sc_outRealMiddleBand[..])?;
         upFactor = 1.0 + (optInPercentUp as f64) / 100.0;
         dnFactor = 1.0 - (optInPercentDn as f64) / 100.0;
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             middle = sc_outRealMiddleBand[i];
             sc_outRealUpperBand[i] = middle * upFactor;
             sc_outRealLowerBand[i] = middle * dnFactor;

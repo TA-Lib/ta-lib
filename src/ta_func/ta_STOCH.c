@@ -388,7 +388,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
     * "K-Slow", but often this end up to be shorten to "K".
     */
    retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,outBegIdx,outNBElement,tempBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -402,7 +402,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    /* Calculate the %D which is simply a moving average of
     * the already smoothed %K.
     */
-   retCode = TA_MA(0,(int)*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
+   retCode = TA_MA(0,*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
    if( retCode != TA_SUCCESS )
    {
       /* Something wrong happen while processing %D? */
@@ -422,7 +422,7 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94).
     */
-   memmove(outSlowK,&tempBuffer[lookbackDSlow],(int)*outNBElement * sizeof(double));
+   memmove(outSlowK,&tempBuffer[lookbackDSlow],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -613,7 +613,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       today += 1;
    }
    retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,outBegIdx,outNBElement,tempBuffer);
-   if( retCode != TA_SUCCESS || (int)*outNBElement == 0 )
+   if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
       if( bufferIsAllocated )
       {
@@ -623,7 +623,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   retCode = TA_MA(0,(int)*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
+   retCode = TA_MA(0,*outNBElement - 1,tempBuffer,optInSlowD_Period,optInSlowD_MAType,outBegIdx,outNBElement,outSlowD);
    if( retCode != TA_SUCCESS )
    {
       if( bufferIsAllocated )
@@ -634,7 +634,7 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
-   memmove(outSlowK,&tempBuffer[lookbackDSlow],(int)*outNBElement * sizeof(double));
+   memmove(outSlowK,&tempBuffer[lookbackDSlow],*outNBElement * sizeof(double));
    if( bufferIsAllocated )
    {
       free(tempBuffer);
@@ -1027,7 +1027,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
          }
       }
       retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,&dummyBegIdx,&dummyNBElement,tempBuffer);
-      if( retCode != TA_SUCCESS || (int)dummyNBElement == 0 )
+      if( retCode != TA_SUCCESS || dummyNBElement == 0 )
       {
          if( bufferIsAllocated )
          {
@@ -1045,7 +1045,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       /* Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
-         subRc = TA_MA_OpenAndFillInternal( &sub1, tempBuffer, (0), ((int)dummyNBElement - 1) + 1, optInSlowD_Period, optInSlowD_MAType, &dummyBegIdx, &dummyNBElement, sc_outSlowD );
+         subRc = TA_MA_OpenAndFillInternal( &sub1, tempBuffer, (0), (dummyNBElement - 1) + 1, optInSlowD_Period, optInSlowD_MAType, &dummyBegIdx, &dummyNBElement, sc_outSlowD );
          if( TA_UNLIKELY(subRc != TA_SUCCESS) )
          {
             if( bufferIsAllocated )
@@ -1077,7 +1077,7 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       /* memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
        * reused as scratch, so source and destination overlap (issue #94).
        */
-      memmove(sc_outSlowK,&tempBuffer[lookbackDSlow],(int)dummyNBElement * sizeof(double));
+      memmove(sc_outSlowK,&tempBuffer[lookbackDSlow],dummyNBElement * sizeof(double));
       if( bufferIsAllocated )
       {
          free(tempBuffer);

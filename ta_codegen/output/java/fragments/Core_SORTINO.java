@@ -1374,7 +1374,7 @@
       requireHistory("SORTINO openAndFill", inReal.length);
       int guardOutLen = openFillCount("SORTINO openAndFill", inReal.length, sortinoLookback(optInTimePeriod, optInMAR, optInAnnualization));
       requireLength("SORTINO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SORTINO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

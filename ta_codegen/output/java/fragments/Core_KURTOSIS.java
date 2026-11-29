@@ -1263,7 +1263,7 @@
       requireHistory("KURTOSIS openAndFill", inReal.length);
       int guardOutLen = openFillCount("KURTOSIS openAndFill", inReal.length, kurtosisLookback(optInTimePeriod));
       requireLength("KURTOSIS openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("KURTOSIS openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

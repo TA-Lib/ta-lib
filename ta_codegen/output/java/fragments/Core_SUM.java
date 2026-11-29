@@ -599,7 +599,7 @@
       requireHistory("SUM openAndFill", inReal.length);
       int guardOutLen = openFillCount("SUM openAndFill", inReal.length, sumLookback(optInTimePeriod));
       requireLength("SUM openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SUM openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

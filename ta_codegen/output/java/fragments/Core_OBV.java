@@ -482,7 +482,7 @@
       int guardOutLen = openFillCount("OBV openAndFill", inReal.length, obvLookback());
       requireHistoryLength("OBV openAndFill", "inVolume", inVolume.length, inReal.length);
       requireLength("OBV openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inReal || outReal == inVolume ) {
          throw streamFailure("OBV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

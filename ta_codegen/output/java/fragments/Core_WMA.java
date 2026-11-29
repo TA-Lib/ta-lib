@@ -117,7 +117,7 @@
           * over-read it (#137). Forward order keeps the in-place case correct (#94).
           */
          inIdx = startIdx;
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = inReal[inIdx++];
          }
          return RetCode.SUCCESS ;
@@ -299,7 +299,7 @@
          outBegIdx.value = startIdx;
          outNBElement.value = endIdx - startIdx + 1;
          inIdx = startIdx;
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             outReal[i] = (double)inReal[inIdx++];
          }
          return RetCode.SUCCESS ;
@@ -1122,7 +1122,7 @@
       requireHistory("WMA openAndFill", inReal.length);
       int guardOutLen = openFillCount("WMA openAndFill", inReal.length, wmaLookback(optInTimePeriod));
       requireLength("WMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("WMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

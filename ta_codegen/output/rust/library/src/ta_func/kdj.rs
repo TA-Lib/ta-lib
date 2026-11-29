@@ -220,22 +220,18 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return retCode;
         }
         // Keep this one Sub expression: spelling it as an Add of a negated term
         // would arm the multiply-add fusion and move the last bits of J.
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
-            let _w0 = &outD[i..][.._wn];
-            let _w1 = &mut outJ[i..][.._wn];
-            let _w2 = &outK[i..][.._wn];
-            for _wk in 0.._wn {
-                _w1[_wk] = (3.0 * _w2[_wk] - 2.0 * _w0[_wk]) as f64;
-            }
+        while i < *outNBElement {
+            outJ[i] = (3.0 * outK[i] - 2.0 * outD[i]) as f64;
+            i += 1;
         }
         return RetCode::Success;
     }
@@ -521,16 +517,16 @@ impl Core {
         // Sub-stream 0: stoch over `inHigh, inLow, inClose`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.stoch_open_and_fill_internal(&inHigh[..(endIdx as usize) + 1], &inLow[..(endIdx as usize) + 1], &inClose[..(endIdx as usize) + 1], startIdx as usize, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, &mut sc_outK[..], &mut sc_outD[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         // Keep this one Sub expression: spelling it as an Add of a negated term
         // would arm the multiply-add fusion and move the last bits of J.
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
             i += 1;
         }

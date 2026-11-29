@@ -1182,7 +1182,7 @@
       requireHistoryLength("FISHER openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("FISHER openAndFill", "outFisher", outFisher, guardOutLen);
       requireLength("FISHER openAndFill", "outTrigger", outTrigger, guardOutLen);
-      if( (Object)outFisher == (Object)inHigh || (Object)outFisher == (Object)inLow || (Object)outTrigger == (Object)inHigh || (Object)outTrigger == (Object)inLow || (Object)outFisher == (Object)outTrigger ) {
+      if( outFisher == inHigh || outFisher == inLow || outFisher == outTrigger || outTrigger == inHigh || outTrigger == inLow ) {
          throw streamFailure("FISHER openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

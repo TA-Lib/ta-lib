@@ -1801,7 +1801,7 @@
       int guardOutLen = openFillCount("BETA openAndFill", inReal0.length, betaLookback(optInTimePeriod));
       requireHistoryLength("BETA openAndFill", "inReal1", inReal1.length, inReal0.length);
       requireLength("BETA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+      if( outReal == inReal0 || outReal == inReal1 ) {
          throw streamFailure("BETA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

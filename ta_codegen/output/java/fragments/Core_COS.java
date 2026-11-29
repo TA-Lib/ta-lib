@@ -423,7 +423,7 @@
       requireHistory("COS openAndFill", inReal.length);
       int guardOutLen = openFillCount("COS openAndFill", inReal.length, cosLookback());
       requireLength("COS openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("COS openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

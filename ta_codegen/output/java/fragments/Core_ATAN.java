@@ -423,7 +423,7 @@
       requireHistory("ATAN openAndFill", inReal.length);
       int guardOutLen = openFillCount("ATAN openAndFill", inReal.length, atanLookback());
       requireLength("ATAN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ATAN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

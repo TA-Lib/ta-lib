@@ -423,7 +423,7 @@
       requireHistory("TAN openAndFill", inReal.length);
       int guardOutLen = openFillCount("TAN openAndFill", inReal.length, tanLookback());
       requireLength("TAN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("TAN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

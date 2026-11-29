@@ -1853,7 +1853,7 @@
       int guardOutLen = openFillCount("KST openAndFill", inReal.length, kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod));
       requireLength("KST openAndFill", "outKST", outKST, guardOutLen);
       requireLength("KST openAndFill", "outKSTSignal", outKSTSignal, guardOutLen);
-      if( (Object)outKST == (Object)inReal || (Object)outKSTSignal == (Object)inReal || (Object)outKST == (Object)outKSTSignal ) {
+      if( outKST == inReal || outKST == outKSTSignal || outKSTSignal == inReal ) {
          throw streamFailure("KST openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

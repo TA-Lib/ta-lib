@@ -566,7 +566,7 @@
       requireHistoryLength("MARKETFI openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("MARKETFI openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("MARKETFI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inVolume ) {
          throw streamFailure("MARKETFI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -927,7 +927,7 @@
       int guardOutLen = openFillCount("VWMA openAndFill", inReal.length, vwmaLookback(optInTimePeriod));
       requireHistoryLength("VWMA openAndFill", "inVolume", inVolume.length, inReal.length);
       requireLength("VWMA openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inReal || outReal == inVolume ) {
          throw streamFailure("VWMA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

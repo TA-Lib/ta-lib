@@ -950,7 +950,7 @@
       requireLength("HA openAndFill", "outHAHigh", outHAHigh, guardOutLen);
       requireLength("HA openAndFill", "outHALow", outHALow, guardOutLen);
       requireLength("HA openAndFill", "outHAClose", outHAClose, guardOutLen);
-      if( (Object)outHAOpen == (Object)inOpen || (Object)outHAOpen == (Object)inHigh || (Object)outHAOpen == (Object)inLow || (Object)outHAOpen == (Object)inClose || (Object)outHAHigh == (Object)inOpen || (Object)outHAHigh == (Object)inHigh || (Object)outHAHigh == (Object)inLow || (Object)outHAHigh == (Object)inClose || (Object)outHALow == (Object)inOpen || (Object)outHALow == (Object)inHigh || (Object)outHALow == (Object)inLow || (Object)outHALow == (Object)inClose || (Object)outHAClose == (Object)inOpen || (Object)outHAClose == (Object)inHigh || (Object)outHAClose == (Object)inLow || (Object)outHAClose == (Object)inClose || (Object)outHAOpen == (Object)outHAHigh || (Object)outHAOpen == (Object)outHALow || (Object)outHAOpen == (Object)outHAClose || (Object)outHAHigh == (Object)outHALow || (Object)outHAHigh == (Object)outHAClose || (Object)outHALow == (Object)outHAClose ) {
+      if( outHAOpen == inOpen || outHAOpen == inHigh || outHAOpen == inLow || outHAOpen == inClose || outHAOpen == outHAHigh || outHAOpen == outHALow || outHAOpen == outHAClose || outHAHigh == inOpen || outHAHigh == inHigh || outHAHigh == inLow || outHAHigh == inClose || outHAHigh == outHALow || outHAHigh == outHAClose || outHALow == inOpen || outHALow == inHigh || outHALow == inLow || outHALow == inClose || outHALow == outHAClose || outHAClose == inOpen || outHAClose == inHigh || outHAClose == inLow || outHAClose == inClose ) {
          throw streamFailure("HA openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

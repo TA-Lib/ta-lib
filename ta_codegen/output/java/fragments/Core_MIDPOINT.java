@@ -1203,7 +1203,7 @@
       requireHistory("MIDPOINT openAndFill", inReal.length);
       int guardOutLen = openFillCount("MIDPOINT openAndFill", inReal.length, midpointLookback(optInTimePeriod));
       requireLength("MIDPOINT openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MIDPOINT openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

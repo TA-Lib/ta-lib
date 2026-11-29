@@ -2047,7 +2047,7 @@
       requireHistory("HT_TRENDLINE openAndFill", inReal.length);
       int guardOutLen = openFillCount("HT_TRENDLINE openAndFill", inReal.length, htTrendlineLookback());
       requireLength("HT_TRENDLINE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("HT_TRENDLINE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

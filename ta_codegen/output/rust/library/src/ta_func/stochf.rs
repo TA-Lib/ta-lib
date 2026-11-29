@@ -364,7 +364,7 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -377,7 +377,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = fastDIdx as usize;
             outFastK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);
@@ -831,7 +831,7 @@ impl Core {
         // Sub-stream 0: ma over `tempBuffer`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&tempBuffer[..((outIdx - 1) as usize) + 1], fastDIdx as usize, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, &mut sc_outFastD[..])?;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -844,7 +844,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = fastDIdx as usize;
             sc_outFastK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);

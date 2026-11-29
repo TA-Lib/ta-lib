@@ -1191,7 +1191,7 @@
       requireHistory("MEDIAN openAndFill", inReal.length);
       int guardOutLen = openFillCount("MEDIAN openAndFill", inReal.length, medianLookback(optInTimePeriod));
       requireLength("MEDIAN openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MEDIAN openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

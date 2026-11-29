@@ -396,7 +396,7 @@ public partial class Core
        */
       offset = fastNb - outNBElement;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outReal[i] = tempBuffer[i + offset] - outReal[i];
       }
       ReturnScratch(ref _rent_tempBuffer);
@@ -600,7 +600,7 @@ public partial class Core
       outBegIdx = _xr1.BegIdx;
       outNBElement = _xr1.Count;
       offset = fastNb - outNBElement;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outReal[i] = tempBuffer[i + offset] - outReal[i];
       }
       ReturnScratch(ref _rent_tempBuffer);
@@ -1036,7 +1036,7 @@ public partial class Core
        */
       offset = fastNb - outNBElement;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          sc_outReal[i] = tempBuffer[i + offset] - sc_outReal[i];
       }
       /* Capture the live producer state + sub handles. */

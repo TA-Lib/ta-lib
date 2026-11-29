@@ -63,7 +63,7 @@ TA_RetCode wma(int startIdx, int endIdx,
        * over-read it (#137). Forward order keeps the in-place case correct (#94).
        */
       inIdx = startIdx;
-      for( i = 0; i < (int)*outNBElement; i++ )
+      for( i = 0; i < *outNBElement; i++ )
          outReal[i] = inReal[inIdx++];
 
       return TA_SUCCESS;

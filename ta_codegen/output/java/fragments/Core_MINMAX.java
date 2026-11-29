@@ -1262,7 +1262,7 @@
       int guardOutLen = openFillCount("MINMAX openAndFill", inReal.length, minmaxLookback(optInTimePeriod));
       requireLength("MINMAX openAndFill", "outMin", outMin, guardOutLen);
       requireLength("MINMAX openAndFill", "outMax", outMax, guardOutLen);
-      if( (Object)outMin == (Object)inReal || (Object)outMax == (Object)inReal || (Object)outMin == (Object)outMax ) {
+      if( outMin == inReal || outMin == outMax || outMax == inReal ) {
          throw streamFailure("MINMAX openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

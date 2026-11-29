@@ -1809,7 +1809,7 @@
       int guardOutLen = openFillCount("HT_PHASOR openAndFill", inReal.length, htPhasorLookback());
       requireLength("HT_PHASOR openAndFill", "outInPhase", outInPhase, guardOutLen);
       requireLength("HT_PHASOR openAndFill", "outQuadrature", outQuadrature, guardOutLen);
-      if( (Object)outInPhase == (Object)inReal || (Object)outQuadrature == (Object)inReal || (Object)outInPhase == (Object)outQuadrature ) {
+      if( outInPhase == inReal || outInPhase == outQuadrature || outQuadrature == inReal ) {
          throw streamFailure("HT_PHASOR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

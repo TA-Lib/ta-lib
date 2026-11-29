@@ -631,7 +631,7 @@
       requireHistoryLength("TRANGE openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("TRANGE openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("TRANGE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("TRANGE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -773,7 +773,7 @@
       requireHistoryLength("SI openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("SI openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("SI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inOpen || outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("SI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

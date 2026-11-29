@@ -763,7 +763,7 @@
       requireHistory("SWAK_2PHP openAndFill", inReal.length);
       int guardOutLen = openFillCount("SWAK_2PHP openAndFill", inReal.length, swak2phpLookback(optInTimePeriod));
       requireLength("SWAK_2PHP openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SWAK_2PHP openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

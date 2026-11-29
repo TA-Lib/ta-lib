@@ -1138,7 +1138,7 @@
       requireHistory("PERCENTILE openAndFill", inReal.length);
       int guardOutLen = openFillCount("PERCENTILE openAndFill", inReal.length, percentileLookback(optInTimePeriod, optInPercentile));
       requireLength("PERCENTILE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PERCENTILE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

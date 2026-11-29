@@ -176,11 +176,11 @@ public partial class Core
        */
       if( optInNbDev != 1.0 ) {
          i = 0;
-         int _sq1 = SqrtRun(outReal, i, (int)outNBElement, outReal, i, optInNbDev);
+         int _sq1 = SqrtRun(outReal, i, outNBElement, outReal, i, optInNbDev);
          i += _sq1;
       } else {
          i = 0;
-         int _sq2 = SqrtRun(outReal, i, (int)outNBElement, outReal, i);
+         int _sq2 = SqrtRun(outReal, i, outNBElement, outReal, i);
          i += _sq2;
       }
       return RetCode.Success ;
@@ -226,11 +226,11 @@ public partial class Core
       outNBElement = _xr0.Count;
       if( optInNbDev != 1.0 ) {
          i = 0;
-         int _sq1 = SqrtRun(outReal, i, (int)outNBElement, outReal, i, optInNbDev);
+         int _sq1 = SqrtRun(outReal, i, outNBElement, outReal, i, optInNbDev);
          i += _sq1;
       } else {
          i = 0;
-         int _sq2 = SqrtRun(outReal, i, (int)outNBElement, outReal, i);
+         int _sq2 = SqrtRun(outReal, i, outNBElement, outReal, i);
          i += _sq2;
       }
       return RetCode.Success ;
@@ -624,12 +624,12 @@ public partial class Core
        * Dropping it also leaves a pure map, which the branch had kept sqrt out of.
        */
       if( optInNbDev != 1.0 ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             double _ld0 = sc_outReal[i];
             sc_outReal[i] = Math.Sqrt(_ld0) * optInNbDev;
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             double _ld1 = sc_outReal[i];
             sc_outReal[i] = Math.Sqrt(_ld1);
          }

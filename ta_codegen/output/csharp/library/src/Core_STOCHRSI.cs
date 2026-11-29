@@ -256,7 +256,7 @@ public partial class Core
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
@@ -348,7 +348,7 @@ public partial class Core
       outNBElement = _xr1.Count;
       retCode = RetCode.Success;
       ReturnScratch(ref _rent_tempRSIBuffer);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
@@ -848,7 +848,7 @@ public partial class Core
       double[] subSrc1_0 = new double[subLen1];
       tempRSIBuffer.Slice(0, subLen1).CopyTo(subSrc1_0);
       StochfStream sub1 = StochfOpenAndFillInternal(subSrc1_0, subSrc1_0, subSrc1_0, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx2, out outNBElement, sc_outFastK, sc_outFastD);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;

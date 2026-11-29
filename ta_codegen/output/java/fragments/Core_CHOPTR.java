@@ -859,7 +859,7 @@
       requireHistoryLength("CHOPTR openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("CHOPTR openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("CHOPTR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose ) {
          throw streamFailure("CHOPTR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

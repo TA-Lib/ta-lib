@@ -237,7 +237,7 @@ TA_RetCode bbw(int startIdx, int endIdx,
 
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle   = tempBuffer[i+offset];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -250,7 +250,7 @@ TA_RetCode bbw(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempBuffer[i+offset];
          deviation = sqrt(outReal[i]);
@@ -492,7 +492,7 @@ TA_RetCode bbw_ALT1(int startIdx, int endIdx,
 
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle   = tempBuffer[i];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -503,7 +503,7 @@ TA_RetCode bbw_ALT1(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          middle    = tempBuffer[i];
          deviation = sqrt(outReal[i]);
@@ -513,7 +513,7 @@ TA_RetCode bbw_ALT1(int startIdx, int endIdx,
       }
    }
 
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       if( tempBuffer[i] == 0.0 )
          outReal[i] = 0.0;

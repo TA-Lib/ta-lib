@@ -353,7 +353,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
    offset = maNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempBuffer[i + offset];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -367,7 +367,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempBuffer[i + offset];
          deviation = sqrt(outReal[i]);
@@ -631,7 +631,7 @@ TA_RetCode TA_S_BBW( int    startIdx,
    offset = maNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempBuffer[i + offset];
          tempReal = sqrt(outReal[i]) * optInNbDevUp;
@@ -645,7 +645,7 @@ TA_RetCode TA_S_BBW( int    startIdx,
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          middle = tempBuffer[i + offset];
          deviation = sqrt(outReal[i]);
@@ -851,7 +851,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
       offset = maNbElement - dummyNBElement;
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             middle = tempBuffer[i + offset];
             tempReal = sqrt(sc_outReal[i]) * optInNbDevUp;
@@ -865,7 +865,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
          }
       } else 
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             middle = tempBuffer[i + offset];
             deviation = sqrt(sc_outReal[i]);

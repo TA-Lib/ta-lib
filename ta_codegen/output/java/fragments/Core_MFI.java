@@ -1025,7 +1025,7 @@
       requireHistoryLength("MFI openAndFill", "inClose", inClose.length, inHigh.length);
       requireHistoryLength("MFI openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("MFI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
          throw streamFailure("MFI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

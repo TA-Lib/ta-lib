@@ -427,7 +427,7 @@
       requireHistory("SINH openAndFill", inReal.length);
       int guardOutLen = openFillCount("SINH openAndFill", inReal.length, sinhLookback());
       requireLength("SINH openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SINH openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

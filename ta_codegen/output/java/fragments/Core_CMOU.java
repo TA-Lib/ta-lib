@@ -945,7 +945,7 @@
       requireHistory("CMOU openAndFill", inReal.length);
       int guardOutLen = openFillCount("CMOU openAndFill", inReal.length, cmouLookback(optInTimePeriod));
       requireLength("CMOU openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("CMOU openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

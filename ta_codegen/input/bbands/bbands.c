@@ -263,7 +263,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
       /* Now do a tight loop to calculate the upper/lower band at the same time. */
       if( optInNbDevUp == optInNbDevDn )
       {
-         for( i=0; i < (int)*outNBElement; i++ )
+         for( i=0; i < *outNBElement; i++ )
          {
             tempReal  = tempBuffer2[i] * optInNbDevUp;
             tempReal2 = outRealMiddleBand[i];
@@ -273,7 +273,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
       }
       else
       {
-         for( i=0; i < (int)*outNBElement; i++ )
+         for( i=0; i < *outNBElement; i++ )
          {
             tempReal  = tempBuffer2[i];
             tempReal2 = outRealMiddleBand[i];
@@ -334,7 +334,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
       optInTimePeriod, optInMAType,
       outBegIdx, outNBElement, tempBuffer1 );
 
-   if( (retCode != TA_SUCCESS ) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
    {
       *outNBElement = 0;
       free( tempBuffer1 );
@@ -343,10 +343,10 @@ TA_RetCode bbands(int startIdx, int endIdx,
    }
 
    /* Remember where the moving average begins, to realign it below. */
-   maBegIdx = (int)*outBegIdx;
+   maBegIdx = *outBegIdx;
 
    /* Calculate the Standard Deviation into tempBuffer2. */
-   retCode = stddev( (int)*outBegIdx, endIdx, inReal,
+   retCode = stddev( *outBegIdx, endIdx, inReal,
       optInTimePeriod, 1.0,
       outBegIdx, outNBElement, tempBuffer2 );
 
@@ -367,8 +367,8 @@ TA_RetCode bbands(int startIdx, int endIdx,
     * the standard deviation produced no output (an empty range leaves *outBegIdx
     * at 0), which the unconditional copy below then handles as a zero-length move.
     */
-   if( (int)*outBegIdx > maBegIdx )
-      shiftIdx = (int)*outBegIdx - maBegIdx;
+   if( *outBegIdx > maBegIdx )
+      shiftIdx = *outBegIdx - maBegIdx;
    else
       shiftIdx = 0;
    memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
@@ -376,7 +376,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
    /* Now do a tight loop to calculate the upper/lower band at the same time. */
    if( optInNbDevUp == optInNbDevDn )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          tempReal  = tempBuffer2[i] * optInNbDevUp;
          tempReal2 = outRealMiddleBand[i];
@@ -386,7 +386,7 @@ TA_RetCode bbands(int startIdx, int endIdx,
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
       {
          tempReal2 = outRealMiddleBand[i];
          outRealUpperBand[i] = tempReal2 + (tempBuffer2[i] * optInNbDevUp);

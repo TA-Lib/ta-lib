@@ -878,7 +878,7 @@
       int guardOutLen = openFillCount("AO openAndFill", inHigh.length, aoLookback(optInFastPeriod, optInSlowPeriod));
       requireHistoryLength("AO openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("AO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("AO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

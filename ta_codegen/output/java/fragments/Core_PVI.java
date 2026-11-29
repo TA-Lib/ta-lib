@@ -614,7 +614,7 @@
       int guardOutLen = openFillCount("PVI openAndFill", inClose.length, pviLookback());
       requireHistoryLength("PVI openAndFill", "inVolume", inVolume.length, inClose.length);
       requireLength("PVI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inClose || outReal == inVolume ) {
          throw streamFailure("PVI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

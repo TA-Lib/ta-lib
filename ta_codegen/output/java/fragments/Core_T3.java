@@ -997,7 +997,7 @@
       requireHistory("T3 openAndFill", inReal.length);
       int guardOutLen = openFillCount("T3 openAndFill", inReal.length, t3Lookback(optInTimePeriod, optInVFactor));
       requireLength("T3 openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("T3 openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

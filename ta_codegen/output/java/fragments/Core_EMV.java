@@ -856,7 +856,7 @@
       requireHistoryLength("EMV openAndFill", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("EMV openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("EMV openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inVolume ) {
          throw streamFailure("EMV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

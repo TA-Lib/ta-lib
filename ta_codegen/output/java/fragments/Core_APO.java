@@ -347,7 +347,7 @@
        */
       offset = fastNb.value - outNBElement.value;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outReal[i] = tempBuffer[i + offset] - outReal[i];
       }
       return RetCode.SUCCESS ;
@@ -546,7 +546,7 @@
       outNBElement.value = _xr1.count();
       retCode = RetCode.SUCCESS;
       offset = fastNb.value - outNBElement.value;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          outReal[i] = tempBuffer[i + offset] - outReal[i];
       }
       return RetCode.SUCCESS ;
@@ -944,7 +944,7 @@
        */
       offset = fastNb.value - outNBElement.value;
       /* Calculate (fast MA)-(slow MA) in the output. */
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          sc_outReal[i] = tempBuffer[i + offset] - sc_outReal[i];
       }
       /* Capture the live producer state + sub handles. */
@@ -1028,7 +1028,7 @@
       requireArgument("APO openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("APO openAndFill", inReal.length, apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
       requireLength("APO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("APO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

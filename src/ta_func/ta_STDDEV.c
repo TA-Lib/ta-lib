@@ -152,13 +152,13 @@ TA_LIB_API TA_RetCode TA_STDDEV( int    startIdx,
     */
    if( optInNbDev != 1.0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = sqrt(outReal[i]) * optInNbDev;
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = sqrt(outReal[i]);
       }
@@ -211,13 +211,13 @@ TA_RetCode TA_S_STDDEV( int    startIdx,
    }
    if( optInNbDev != 1.0 )
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = sqrt(outReal[i]) * optInNbDev;
       }
    } else 
    {
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = sqrt(outReal[i]);
       }
@@ -336,13 +336,13 @@ static TA_OPEN_INLINE TA_RetCode TA_STDDEV_OpenBody( struct TA_STDDEV_Stream **s
        */
       if( optInNbDev != 1.0 )
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             sc_outReal[i] = sqrt(sc_outReal[i]) * optInNbDev;
          }
       } else 
       {
-         for( i = 0; i < (int)dummyNBElement; i += 1 )
+         for( i = 0; i < dummyNBElement; i += 1 )
          {
             sc_outReal[i] = sqrt(sc_outReal[i]);
          }

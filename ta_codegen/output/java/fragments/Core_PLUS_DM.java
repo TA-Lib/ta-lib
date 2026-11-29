@@ -1129,7 +1129,7 @@
       int guardOutLen = openFillCount("PLUS_DM openAndFill", inHigh.length, plusDmLookback(optInTimePeriod));
       requireHistoryLength("PLUS_DM openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("PLUS_DM openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow ) {
+      if( outReal == inHigh || outReal == inLow ) {
          throw streamFailure("PLUS_DM openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

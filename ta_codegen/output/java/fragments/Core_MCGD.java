@@ -660,7 +660,7 @@
       requireHistory("MCGD openAndFill", inReal.length);
       int guardOutLen = openFillCount("MCGD openAndFill", inReal.length, mcgdLookback(optInTimePeriod));
       requireLength("MCGD openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("MCGD openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

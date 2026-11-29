@@ -1161,7 +1161,7 @@
       requireHistory("SKEW openAndFill", inReal.length);
       int guardOutLen = openFillCount("SKEW openAndFill", inReal.length, skewLookback(optInTimePeriod));
       requireLength("SKEW openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SKEW openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

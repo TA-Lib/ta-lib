@@ -1238,7 +1238,7 @@
       requireHistoryLength("KVO openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("KVO openAndFill", "outKVO", outKVO, guardOutLen);
       requireLength("KVO openAndFill", "outKVOSignal", outKVOSignal, guardOutLen);
-      if( (Object)outKVO == (Object)inHigh || (Object)outKVO == (Object)inLow || (Object)outKVO == (Object)inClose || (Object)outKVO == (Object)inVolume || (Object)outKVOSignal == (Object)inHigh || (Object)outKVOSignal == (Object)inLow || (Object)outKVOSignal == (Object)inClose || (Object)outKVOSignal == (Object)inVolume || (Object)outKVO == (Object)outKVOSignal ) {
+      if( outKVO == inHigh || outKVO == inLow || outKVO == inClose || outKVO == inVolume || outKVO == outKVOSignal || outKVOSignal == inHigh || outKVOSignal == inLow || outKVOSignal == inClose || outKVOSignal == inVolume ) {
          throw streamFailure("KVO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

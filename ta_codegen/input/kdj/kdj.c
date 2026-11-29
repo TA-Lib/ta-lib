@@ -61,7 +61,7 @@ TA_RetCode kdj(int startIdx, int endIdx,
       optInSlowD_MAType,
       outBegIdx, outNBElement, outK, outD );
 
-   if( (retCode != TA_SUCCESS) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS) || (*outNBElement == 0) )
    {
       *outBegIdx = 0;
       *outNBElement = 0;
@@ -71,7 +71,7 @@ TA_RetCode kdj(int startIdx, int endIdx,
    /* Keep this one Sub expression: spelling it as an Add of a negated term
     * would arm the multiply-add fusion and move the last bits of J.
     */
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
    }

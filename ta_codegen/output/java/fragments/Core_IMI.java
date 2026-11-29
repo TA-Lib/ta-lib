@@ -648,7 +648,7 @@
       int guardOutLen = openFillCount("IMI openAndFill", inOpen.length, imiLookback(optInTimePeriod));
       requireHistoryLength("IMI openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("IMI openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inOpen || (Object)outReal == (Object)inClose ) {
+      if( outReal == inOpen || outReal == inClose ) {
          throw streamFailure("IMI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

@@ -539,7 +539,7 @@
       int guardOutLen = openFillCount("PVT openAndFill", inClose.length, pvtLookback());
       requireHistoryLength("PVT openAndFill", "inVolume", inVolume.length, inClose.length);
       requireLength("PVT openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inClose || outReal == inVolume ) {
          throw streamFailure("PVT openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

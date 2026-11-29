@@ -231,7 +231,7 @@ TA_LIB_API TA_RetCode TA_CRSI( int    startIdx,
    }
    offsetRSI = rsiNb - *outNBElement;
    offsetStreak = streakNb - *outNBElement;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
    }
@@ -382,7 +382,7 @@ TA_RetCode TA_S_CRSI( int    startIdx,
    }
    offsetRSI = rsiNb - *outNBElement;
    offsetStreak = streakNb - *outNBElement;
-   for( i = 0; i < (int)*outNBElement; i += 1 )
+   for( i = 0; i < *outNBElement; i += 1 )
    {
       outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
    }
@@ -655,7 +655,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CRSI_OpenBody( struct TA_CRSI_Stream **strea
       }
       offsetRSI = rsiNb - dummyNBElement;
       offsetStreak = streakNb - dummyNBElement;
-      for( i = 0; i < (int)dummyNBElement; i += 1 )
+      for( i = 0; i < dummyNBElement; i += 1 )
       {
          sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
       }

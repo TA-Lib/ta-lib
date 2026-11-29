@@ -160,7 +160,7 @@ TA_LIB_API TA_RetCode TA_ALMA( int    startIdx,
       *outBegIdx= startIdx;
       *outNBElement= endIdx - startIdx + 1;
       i = startIdx;
-      for( outIdx = 0; outIdx < (int)*outNBElement; outIdx += 1 )
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
       {
          outReal[outIdx] = inReal[i++];
       }
@@ -317,7 +317,7 @@ TA_RetCode TA_S_ALMA( int    startIdx,
       *outBegIdx= startIdx;
       *outNBElement= endIdx - startIdx + 1;
       i = startIdx;
-      for( outIdx = 0; outIdx < (int)*outNBElement; outIdx += 1 )
+      for( outIdx = 0; outIdx < *outNBElement; outIdx += 1 )
       {
          outReal[outIdx] = (double)inReal[i++];
       }

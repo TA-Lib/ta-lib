@@ -72,12 +72,12 @@ TA_RetCode stddev(int startIdx, int endIdx,
     */
    if( optInNbDev != 1.0 )
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
          outReal[i] = sqrt(outReal[i]) * optInNbDev;
    }
    else
    {
-      for( i=0; i < (int)*outNBElement; i++ )
+      for( i=0; i < *outNBElement; i++ )
          outReal[i] = sqrt(outReal[i]);
    }
 

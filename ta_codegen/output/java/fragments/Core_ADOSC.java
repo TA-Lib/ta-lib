@@ -879,7 +879,7 @@
       requireHistoryLength("ADOSC openAndFill", "inClose", inClose.length, inHigh.length);
       requireHistoryLength("ADOSC openAndFill", "inVolume", inVolume.length, inHigh.length);
       requireLength("ADOSC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inHigh || (Object)outReal == (Object)inLow || (Object)outReal == (Object)inClose || (Object)outReal == (Object)inVolume ) {
+      if( outReal == inHigh || outReal == inLow || outReal == inClose || outReal == inVolume ) {
          throw streamFailure("ADOSC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

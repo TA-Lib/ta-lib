@@ -1764,7 +1764,7 @@
       requireLength("MACDV openAndFill", "outMACDV", outMACDV, guardOutLen);
       requireLength("MACDV openAndFill", "outMACDVSignal", outMACDVSignal, guardOutLen);
       requireLength("MACDV openAndFill", "outMACDVHist", outMACDVHist, guardOutLen);
-      if( (Object)outMACDV == (Object)inHigh || (Object)outMACDV == (Object)inLow || (Object)outMACDV == (Object)inClose || (Object)outMACDVSignal == (Object)inHigh || (Object)outMACDVSignal == (Object)inLow || (Object)outMACDVSignal == (Object)inClose || (Object)outMACDVHist == (Object)inHigh || (Object)outMACDVHist == (Object)inLow || (Object)outMACDVHist == (Object)inClose || (Object)outMACDV == (Object)outMACDVSignal || (Object)outMACDV == (Object)outMACDVHist || (Object)outMACDVSignal == (Object)outMACDVHist ) {
+      if( outMACDV == inHigh || outMACDV == inLow || outMACDV == inClose || outMACDV == outMACDVSignal || outMACDV == outMACDVHist || outMACDVSignal == inHigh || outMACDVSignal == inLow || outMACDVSignal == inClose || outMACDVSignal == outMACDVHist || outMACDVHist == inHigh || outMACDVHist == inLow || outMACDVHist == inClose ) {
          throw streamFailure("MACDV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

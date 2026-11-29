@@ -1901,7 +1901,7 @@
       requireHistoryLength("SMI openAndFill", "inClose", inClose.length, inHigh.length);
       requireLength("SMI openAndFill", "outSMI", outSMI, guardOutLen);
       requireLength("SMI openAndFill", "outSMISignal", outSMISignal, guardOutLen);
-      if( (Object)outSMI == (Object)inHigh || (Object)outSMI == (Object)inLow || (Object)outSMI == (Object)inClose || (Object)outSMISignal == (Object)inHigh || (Object)outSMISignal == (Object)inLow || (Object)outSMISignal == (Object)inClose || (Object)outSMI == (Object)outSMISignal ) {
+      if( outSMI == inHigh || outSMI == inLow || outSMI == inClose || outSMI == outSMISignal || outSMISignal == inHigh || outSMISignal == inLow || outSMISignal == inClose ) {
          throw streamFailure("SMI openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

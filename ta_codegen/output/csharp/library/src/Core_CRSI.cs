@@ -219,7 +219,7 @@ public partial class Core
       outNBElement = _xr3.Count;
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
       }
       ReturnScratch(ref _rent_tempStreak);
@@ -321,7 +321,7 @@ public partial class Core
       outNBElement = _xr3.Count;
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
       }
       ReturnScratch(ref _rent_tempStreak);
@@ -822,7 +822,7 @@ public partial class Core
       PercentrankStream sub3 = PercentrankOpenAndFillInternal(subSrc3_0, 0, optInRankPeriod, out outBegIdx, out outNBElement, sc_outReal);
       offsetRSI = rsiNb - outNBElement;
       offsetStreak = streakNb - outNBElement;
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          sc_outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + sc_outReal[i]) / 3.0;
       }
       outBegIdx = startIdx;

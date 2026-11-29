@@ -290,7 +290,7 @@ TA_RetCode apo(int startIdx, int endIdx,
    offset = fastNb - *outNBElement;
 
    /* Calculate (fast MA)-(slow MA) in the output. */
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
       outReal[i] = tempBuffer[i+offset] - outReal[i];
 
    free( tempBuffer );

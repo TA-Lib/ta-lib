@@ -361,7 +361,7 @@ public partial class Core
       outNBElement = _xr3.Count;
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld4 = outReal[i];
             tempReal = Math.Sqrt(_ld4) * optInNbDevUp;
@@ -373,7 +373,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld5 = outReal[i];
             deviation = Math.Sqrt(_ld5);
@@ -599,7 +599,7 @@ public partial class Core
       outNBElement = _xr3.Count;
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld4 = outReal[i];
             tempReal = Math.Sqrt(_ld4) * optInNbDevUp;
@@ -611,7 +611,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld5 = outReal[i];
             deviation = Math.Sqrt(_ld5);
@@ -1101,7 +1101,7 @@ public partial class Core
       VarStream sub1 = VarOpenAndFillInternal(inReal, maBegIdx, optInTimePeriod, 1.0, out outBegIdx, out outNBElement, sc_outReal);
       offset = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld0 = sc_outReal[i];
             tempReal = Math.Sqrt(_ld0) * optInNbDevUp;
@@ -1113,7 +1113,7 @@ public partial class Core
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement; i += 1 ) {
+         for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempBuffer[i + offset];
             double _ld1 = sc_outReal[i];
             deviation = Math.Sqrt(_ld1);

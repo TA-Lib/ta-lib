@@ -816,7 +816,7 @@
       requireHistory("SWAK_BP openAndFill", inReal.length);
       int guardOutLen = openFillCount("SWAK_BP openAndFill", inReal.length, swakBpLookback(optInTimePeriod, optInDelta));
       requireLength("SWAK_BP openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SWAK_BP openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

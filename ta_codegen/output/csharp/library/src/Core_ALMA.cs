@@ -192,7 +192,7 @@ public partial class Core
          outBegIdx = startIdx;
          outNBElement = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
             outReal[outIdx] = inReal[i++];
          }
          return RetCode.Success ;
@@ -326,7 +326,7 @@ public partial class Core
          outBegIdx = startIdx;
          outNBElement = endIdx - startIdx + 1;
          i = startIdx;
-         for( outIdx = 0; outIdx < (int)outNBElement; outIdx += 1 ) {
+         for( outIdx = 0; outIdx < outNBElement; outIdx += 1 ) {
             outReal[outIdx] = (double)inReal[i++];
          }
          return RetCode.Success ;

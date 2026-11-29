@@ -953,9 +953,6 @@
       requireHistoryLength("CDLDOJISTAR openAndFill", "inLow", inLow.length, inOpen.length);
       requireHistoryLength("CDLDOJISTAR openAndFill", "inClose", inClose.length, inOpen.length);
       requireLength("CDLDOJISTAR openAndFill", "outInteger", outInteger, guardOutLen);
-      if( (Object)outInteger == (Object)inOpen || (Object)outInteger == (Object)inHigh || (Object)outInteger == (Object)inLow || (Object)outInteger == (Object)inClose ) {
-         throw streamFailure("CDLDOJISTAR openAndFill", RetCode.BAD_PARAM);
-      }
       MInteger outBegIdx = new MInteger();
       MInteger outNBElement = new MInteger();
       return cdldojistarOpenAndFillInternal(inOpen, inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outInteger);

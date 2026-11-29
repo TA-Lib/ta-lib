@@ -1033,7 +1033,7 @@
       requireLength("ALLIGATOR openAndFill", "outJaw", outJaw, guardOutLen);
       requireLength("ALLIGATOR openAndFill", "outTeeth", outTeeth, guardOutLen);
       requireLength("ALLIGATOR openAndFill", "outLips", outLips, guardOutLen);
-      if( (Object)outJaw == (Object)inHigh || (Object)outJaw == (Object)inLow || (Object)outTeeth == (Object)inHigh || (Object)outTeeth == (Object)inLow || (Object)outLips == (Object)inHigh || (Object)outLips == (Object)inLow || (Object)outJaw == (Object)outTeeth || (Object)outJaw == (Object)outLips || (Object)outTeeth == (Object)outLips ) {
+      if( outJaw == inHigh || outJaw == inLow || outJaw == outTeeth || outJaw == outLips || outTeeth == inHigh || outTeeth == inLow || outTeeth == outLips || outLips == inHigh || outLips == inLow ) {
          throw streamFailure("ALLIGATOR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

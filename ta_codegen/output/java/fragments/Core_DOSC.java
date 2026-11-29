@@ -1463,7 +1463,7 @@
       requireHistory("DOSC openAndFill", inReal.length);
       int guardOutLen = openFillCount("DOSC openAndFill", inReal.length, doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod));
       requireLength("DOSC openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("DOSC openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

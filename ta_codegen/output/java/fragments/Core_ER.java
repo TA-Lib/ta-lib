@@ -912,7 +912,7 @@
       requireHistory("ER openAndFill", inReal.length);
       int guardOutLen = openFillCount("ER openAndFill", inReal.length, erLookback(optInTimePeriod));
       requireLength("ER openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ER openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

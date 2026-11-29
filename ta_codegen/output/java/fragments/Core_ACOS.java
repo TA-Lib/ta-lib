@@ -429,7 +429,7 @@
       requireHistory("ACOS openAndFill", inReal.length);
       int guardOutLen = openFillCount("ACOS openAndFill", inReal.length, acosLookback());
       requireLength("ACOS openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("ACOS openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

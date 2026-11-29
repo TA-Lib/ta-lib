@@ -2395,7 +2395,7 @@
       requireHistory("CG openAndFill", inReal.length);
       int guardOutLen = openFillCount("CG openAndFill", inReal.length, cgLookback(optInTimePeriod));
       requireLength("CG openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("CG openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

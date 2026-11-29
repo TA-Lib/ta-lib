@@ -143,7 +143,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -206,7 +206,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = outRealMiddleBand[i];
          outRealUpperBand[i] = middle * upFactor;
          outRealLowerBand[i] = middle * dnFactor;
@@ -665,7 +665,7 @@
       retCode = RetCode.SUCCESS;
       upFactor = 1.0 + optInPercentUp / 100.0;
       dnFactor = 1.0 - optInPercentDn / 100.0;
-      for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+      for( i = 0; i < outNBElement.value; i += 1 ) {
          middle = sc_outRealMiddleBand[i];
          sc_outRealUpperBand[i] = middle * upFactor;
          sc_outRealLowerBand[i] = middle * dnFactor;
@@ -760,7 +760,7 @@
       requireLength("MAENV openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
       requireLength("MAENV openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
       requireLength("MAENV openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
-      if( (Object)outRealUpperBand == (Object)inReal || (Object)outRealMiddleBand == (Object)inReal || (Object)outRealLowerBand == (Object)inReal || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+      if( outRealUpperBand == inReal || outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == inReal || outRealMiddleBand == outRealLowerBand || outRealLowerBand == inReal ) {
          throw streamFailure("MAENV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

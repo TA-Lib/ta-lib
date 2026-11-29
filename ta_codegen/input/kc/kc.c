@@ -141,7 +141,7 @@ TA_RetCode kc(int startIdx, int endIdx,
       optInTimePeriod,
       outBegIdx, outNBElement, outRealMiddleBand );
 
-   if( (retCode != TA_SUCCESS) || ((int)*outNBElement == 0) )
+   if( (retCode != TA_SUCCESS) || (*outNBElement == 0) )
    {
       free( tempTP );
       free( tempATR );
@@ -151,7 +151,7 @@ TA_RetCode kc(int startIdx, int endIdx,
 
    *outBegIdx = startIdx;
 
-   for( i=0; i < (int)*outNBElement; i++ )
+   for( i=0; i < *outNBElement; i++ )
    {
       middle = outRealMiddleBand[i];
       tempReal = tempATR[i] * optInNbDev;

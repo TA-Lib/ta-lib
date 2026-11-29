@@ -221,7 +221,7 @@ public partial class Core
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
@@ -229,7 +229,7 @@ public partial class Core
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.Success ;
@@ -305,12 +305,12 @@ public partial class Core
       outBegIdx = _xr0.BegIdx;
       outNBElement = _xr0.Count;
       retCode = RetCode.Success;
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return retCode ;
       }
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          outJ[i] = 3.0 * outK[i] - 2.0 * outD[i];
       }
       return RetCode.Success ;
@@ -830,7 +830,7 @@ public partial class Core
       /* Sub-stream 0: stoch over `inHigh, inLow, inClose`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       StochStream sub0 = StochOpenAndFillInternal(inHigh, inLow, inClose, startIdx, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, sc_outK, sc_outD);
-      if( (int)outNBElement == 0 ) {
+      if( outNBElement == 0 ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
@@ -838,7 +838,7 @@ public partial class Core
       /* Keep this one Sub expression: spelling it as an Add of a negated term
        * would arm the multiply-add fusion and move the last bits of J.
        */
-      for( i = 0; i < (int)outNBElement; i += 1 ) {
+      for( i = 0; i < outNBElement; i += 1 ) {
          sc_outJ[i] = 3.0 * sc_outK[i] - 2.0 * sc_outD[i];
       }
       /* Capture the live producer state + sub handles. */

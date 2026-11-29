@@ -419,7 +419,7 @@
       requireHistory("FLOOR openAndFill", inReal.length);
       int guardOutLen = openFillCount("FLOOR openAndFill", inReal.length, floorLookback());
       requireLength("FLOOR openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("FLOOR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

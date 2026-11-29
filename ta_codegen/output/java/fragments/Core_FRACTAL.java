@@ -910,7 +910,7 @@
       requireHistoryLength("FRACTAL openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("FRACTAL openAndFill", "outSwingHigh", outSwingHigh, guardOutLen);
       requireLength("FRACTAL openAndFill", "outSwingLow", outSwingLow, guardOutLen);
-      if( (Object)outSwingHigh == (Object)inHigh || (Object)outSwingHigh == (Object)inLow || (Object)outSwingLow == (Object)inHigh || (Object)outSwingLow == (Object)inLow || (Object)outSwingHigh == (Object)outSwingLow ) {
+      if( outSwingHigh == outSwingLow ) {
          throw streamFailure("FRACTAL openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

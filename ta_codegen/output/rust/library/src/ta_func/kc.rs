@@ -230,24 +230,19 @@ impl Core {
         *outBegIdx = _xr2.beg_idx;
         *outNBElement = _xr2.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return retCode;
         }
         *outBegIdx = startIdx;
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        if i < ((*outNBElement as usize) as usize) {
-            let _wn: usize = ((*outNBElement as usize) as usize) - i;
-            let _w0 = &mut outRealLowerBand[i..][.._wn];
-            let _w1 = &outRealMiddleBand[i..][.._wn];
-            let _w2 = &mut outRealUpperBand[i..][.._wn];
-            let _w3 = &tempATR[i..][.._wn];
-            for _wk in 0.._wn {
-                middle = _w1[_wk];
-                tempReal = _w3[_wk] * optInNbDev;
-                _w2[_wk] = middle + tempReal;
-                _w0[_wk] = middle - tempReal;
-            }
+        while i < *outNBElement {
+            middle = outRealMiddleBand[i];
+            tempReal = tempATR[i] * optInNbDev;
+            outRealUpperBand[i] = middle + tempReal;
+            outRealLowerBand[i] = middle - tempReal;
+            i += 1;
         }
         return RetCode::Success;
     }
@@ -562,20 +557,20 @@ impl Core {
         if lagNb0 - 1 - ((endIdx - tpStartIdx) as i64) != 0 {
             return Err(RetCode::InternalError);
         }
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
         *outBegIdx = startIdx;
-        if ((*outNBElement as usize) as i64) < 1 {
+        if (*outNBElement as i64) < 1 {
             return Err(RetCode::InsufficientHistory);
         }
-        if lagNb1 - ((*outNBElement as usize) as i64) != 0 {
+        if lagNb1 - (*outNBElement as i64) != 0 {
             return Err(RetCode::InternalError);
         }
-        // for( i = 0; i < ((((*outNBElement) as usize)) as usize); i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < ((*outNBElement as usize) as usize) {
+        while i < *outNBElement {
             middle = sc_outRealMiddleBand[i];
             tempReal = tempATR[i] * optInNbDev;
             sc_outRealUpperBand[i] = middle + tempReal;

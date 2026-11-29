@@ -145,7 +145,7 @@ TA_LIB_API TA_RetCode TA_WMA( int    startIdx,
        * over-read it (#137). Forward order keeps the in-place case correct (#94).
        */
       inIdx = startIdx;
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = inReal[inIdx++];
       }
@@ -342,7 +342,7 @@ TA_RetCode TA_S_WMA( int    startIdx,
       *outBegIdx= startIdx;
       *outNBElement= endIdx - startIdx + 1;
       inIdx = startIdx;
-      for( i = 0; i < (int)*outNBElement; i += 1 )
+      for( i = 0; i < *outNBElement; i += 1 )
       {
          outReal[i] = (double)inReal[inIdx++];
       }

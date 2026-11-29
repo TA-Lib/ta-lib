@@ -264,7 +264,7 @@ TA_RetCode stochf(int startIdx, int endIdx,
       optInFastD_MAType,
       outBegIdx, outNBElement, outFastD );
 
-   if( (retCode != TA_SUCCESS ) || ((int)*outNBElement) == 0 )
+   if( (retCode != TA_SUCCESS ) || (*outNBElement) == 0 )
    {
       if (bufferIsAllocated) { free(tempBuffer); }
       /* Something wrong happen? No further data? */
@@ -280,7 +280,7 @@ TA_RetCode stochf(int startIdx, int endIdx,
     */
    /* memmove, not memcpy: tempBuffer aliases outFastK when the caller buffer is
     * reused as scratch, so source and destination overlap (issue #94). */
-   memmove(outFastK, &tempBuffer[fastDIdx], ((int)*outNBElement) * sizeof(double));
+   memmove(outFastK, &tempBuffer[fastDIdx], (*outNBElement) * sizeof(double));
 
    if (bufferIsAllocated) { free(tempBuffer); }
 

@@ -603,7 +603,7 @@
       requireHistory("AVGDEV openAndFill", inReal.length);
       int guardOutLen = openFillCount("AVGDEV openAndFill", inReal.length, avgdevLookback(optInTimePeriod));
       requireLength("AVGDEV openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("AVGDEV openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

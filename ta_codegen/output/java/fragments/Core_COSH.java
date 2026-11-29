@@ -429,7 +429,7 @@
       requireHistory("COSH openAndFill", inReal.length);
       int guardOutLen = openFillCount("COSH openAndFill", inReal.length, coshLookback());
       requireLength("COSH openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("COSH openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

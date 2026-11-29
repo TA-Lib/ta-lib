@@ -400,7 +400,7 @@ impl Core {
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         retCode = RetCode::Success;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -408,7 +408,7 @@ impl Core {
         }
         // Calculate the %D which is simply a moving average of
         // the already smoothed %K.
-        let _xr1 = match self.ma(0, ((*outNBElement as usize) - 1) as usize, &tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD) { Ok(_r) => _r, Err(_e) => return _e };
+        let _xr1 = match self.ma(0, *outNBElement - 1, &tempBuffer, optInSlowD_Period, optInSlowD_MAType, outSlowD) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr1.beg_idx;
         *outNBElement = _xr1.count;
         // Copy tempBuffer into the caller buffer.
@@ -418,7 +418,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = lookbackDSlow as usize;
             outSlowK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);
@@ -901,7 +901,7 @@ impl Core {
         let _xr0 = match ({ let mut _tempBuffer_alias: Vec<f64> = vec![0.0_f64; tempBuffer.len()]; let _rc = self.ma(slowKIdx, outIdx - 1, &tempBuffer, optInSlowK_Period, optInSlowK_MAType, &mut _tempBuffer_alias[..]); std::mem::swap(&mut tempBuffer, &mut _tempBuffer_alias); _rc }) { Ok(_r) => _r, Err(_e) => return Err(_e) };
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
-        if (*outNBElement as usize) == 0 {
+        if *outNBElement == 0 {
             // Something wrong happen? No further data?
             *outBegIdx = 0;
             *outNBElement = 0;
@@ -911,7 +911,7 @@ impl Core {
         // the already smoothed %K.
         // Sub-stream 1: ma over `tempBuffer`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
-        let sub1 = self.ma_open_and_fill_internal(&tempBuffer[..(((*outNBElement as usize) - 1) as usize) + 1], 0 as usize, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, &mut sc_outSlowD[..])?;
+        let sub1 = self.ma_open_and_fill_internal(&tempBuffer[..((*outNBElement - 1) as usize) + 1], 0 as usize, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, &mut sc_outSlowD[..])?;
         // Copy tempBuffer into the caller buffer.
         // (Calculation could not be done directly in the
         //  caller buffer because more input data then the
@@ -919,7 +919,7 @@ impl Core {
         // memmove, not memcpy: tempBuffer aliases outSlowK when the caller buffer is
         // reused as scratch, so source and destination overlap (issue #94).
         {
-            let _n = (((*outNBElement as usize) as usize) * 1) as usize;
+            let _n = (*outNBElement * 1) as usize;
             let _di = 0 as usize;
             let _si = lookbackDSlow as usize;
             sc_outSlowK[_di.._di + _n].copy_from_slice(&tempBuffer[_si.._si + _n]);

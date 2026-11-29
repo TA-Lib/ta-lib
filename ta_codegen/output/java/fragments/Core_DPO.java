@@ -704,7 +704,7 @@
       requireHistory("DPO openAndFill", inReal.length);
       int guardOutLen = openFillCount("DPO openAndFill", inReal.length, dpoLookback(optInTimePeriod));
       requireLength("DPO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("DPO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

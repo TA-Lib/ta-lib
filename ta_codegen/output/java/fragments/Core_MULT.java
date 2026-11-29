@@ -448,7 +448,7 @@
       int guardOutLen = openFillCount("MULT openAndFill", inReal0.length, multLookback());
       requireHistoryLength("MULT openAndFill", "inReal1", inReal1.length, inReal0.length);
       requireLength("MULT openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal0 || (Object)outReal == (Object)inReal1 ) {
+      if( outReal == inReal0 || outReal == inReal1 ) {
          throw streamFailure("MULT openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

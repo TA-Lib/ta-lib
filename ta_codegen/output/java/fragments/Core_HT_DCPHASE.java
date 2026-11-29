@@ -2151,7 +2151,7 @@
       requireHistory("HT_DCPHASE openAndFill", inReal.length);
       int guardOutLen = openFillCount("HT_DCPHASE openAndFill", inReal.length, htDcphaseLookback());
       requireLength("HT_DCPHASE openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("HT_DCPHASE openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

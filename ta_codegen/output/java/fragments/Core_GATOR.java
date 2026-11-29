@@ -1298,7 +1298,7 @@
       requireHistoryLength("GATOR openAndFill", "inLow", inLow.length, inHigh.length);
       requireLength("GATOR openAndFill", "outUpper", outUpper, guardOutLen);
       requireLength("GATOR openAndFill", "outLower", outLower, guardOutLen);
-      if( (Object)outUpper == (Object)inHigh || (Object)outUpper == (Object)inLow || (Object)outLower == (Object)inHigh || (Object)outLower == (Object)inLow || (Object)outUpper == (Object)outLower ) {
+      if( outUpper == inHigh || outUpper == inLow || outUpper == outLower || outLower == inHigh || outLower == inLow ) {
          throw streamFailure("GATOR openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

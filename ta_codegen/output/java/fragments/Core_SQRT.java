@@ -421,7 +421,7 @@
       requireHistory("SQRT openAndFill", inReal.length);
       int guardOutLen = openFillCount("SQRT openAndFill", inReal.length, sqrtLookback());
       requireLength("SQRT openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SQRT openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

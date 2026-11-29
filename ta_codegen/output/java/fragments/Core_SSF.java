@@ -799,7 +799,7 @@
       requireHistory("SSF openAndFill", inReal.length);
       int guardOutLen = openFillCount("SSF openAndFill", inReal.length, ssfLookback(optInTimePeriod));
       requireLength("SSF openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("SSF openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();

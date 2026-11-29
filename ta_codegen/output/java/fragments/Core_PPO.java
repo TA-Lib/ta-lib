@@ -396,7 +396,7 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -410,7 +410,7 @@
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -649,7 +649,7 @@
          zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs((double)inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = outReal[i];
             if( zeroRun > slowLookback ) {
@@ -662,7 +662,7 @@
             }
          }
       } else {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -1136,7 +1136,7 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       if( windowed != 0 ) {
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
             tempReal = sc_outReal[i];
             if( zeroRun > slowLookback ) {
@@ -1150,7 +1150,7 @@
          }
       } else {
          /* Calculate ((fast MA)-(slow MA))/(slow MA) in the output. */
-         for( i = 0; i < (int)outNBElement.value; i += 1 ) {
+         for( i = 0; i < outNBElement.value; i += 1 ) {
             tempReal = sc_outReal[i];
             if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
                sc_outReal[i] = (tempBuffer[i + offset] - tempReal) / tempReal * 100.0;
@@ -1243,7 +1243,7 @@
       requireArgument("PPO openAndFill", "optInMAType", optInMAType);
       int guardOutLen = openFillCount("PPO openAndFill", inReal.length, ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType));
       requireLength("PPO openAndFill", "outReal", outReal, guardOutLen);
-      if( (Object)outReal == (Object)inReal ) {
+      if( outReal == inReal ) {
          throw streamFailure("PPO openAndFill", RetCode.BAD_PARAM);
       }
       MInteger outBegIdx = new MInteger();
