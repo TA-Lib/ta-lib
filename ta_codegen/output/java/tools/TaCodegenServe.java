@@ -100016,13 +100016,8 @@ class Core {
              bc = (h + l) / 2.0;
              tc = p - bc + p;
              outRealMiddleBand[outIdx] = p;
-             if( tc < bc ) {
-                outRealUpperBand[outIdx] = bc;
-                outRealLowerBand[outIdx] = tc;
-             } else {
-                outRealUpperBand[outIdx] = tc;
-                outRealLowerBand[outIdx] = bc;
-             }
+             outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+             outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
              outIdx += 1;
           }
           outNBElement.value = outIdx;
@@ -100074,13 +100069,8 @@ class Core {
              bc = (h + l) / 2.0;
              tc = p - bc + p;
              outRealMiddleBand[outIdx] = p;
-             if( tc < bc ) {
-                outRealUpperBand[outIdx] = bc;
-                outRealLowerBand[outIdx] = tc;
-             } else {
-                outRealUpperBand[outIdx] = tc;
-                outRealLowerBand[outIdx] = bc;
-             }
+             outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+             outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
              outIdx += 1;
           }
           outNBElement.value = outIdx;
@@ -100384,13 +100374,8 @@ class Core {
              bc = (h + l) / 2.0;
              tc = p - bc + p;
              cur_outRealMiddleBand = p;
-             if( tc < bc ) {
-                cur_outRealUpperBand = bc;
-                cur_outRealLowerBand = tc;
-             } else {
-                cur_outRealUpperBand = tc;
-                cur_outRealLowerBand = bc;
-             }
+             cur_outRealUpperBand = (tc < bc) ? bc : tc;
+             cur_outRealLowerBand = (tc < bc) ? tc : bc;
              out.realUpperBand = cur_outRealUpperBand;
              out.realMiddleBand = cur_outRealMiddleBand;
              out.realLowerBand = cur_outRealLowerBand;
@@ -100467,13 +100452,8 @@ class Core {
           bc = (h + l) / 2.0;
           tc = p - bc + p;
           sp.cur_outRealMiddleBand = p;
-          if( tc < bc ) {
-             sp.cur_outRealUpperBand = bc;
-             sp.cur_outRealLowerBand = tc;
-          } else {
-             sp.cur_outRealUpperBand = tc;
-             sp.cur_outRealLowerBand = bc;
-          }
+          sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
+          sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
           sp.lag1_inHigh = inHigh;
           sp.lag1_inLow = inLow;
           sp.lag1_inClose = inClose;
@@ -100521,13 +100501,8 @@ class Core {
              bc = (h + l) / 2.0;
              tc = p - bc + p;
              outRealMiddleBand[outIdx * outStride] = p;
-             if( tc < bc ) {
-                outRealUpperBand[outIdx * outStride] = bc;
-                outRealLowerBand[outIdx * outStride] = tc;
-             } else {
-                outRealUpperBand[outIdx * outStride] = tc;
-                outRealLowerBand[outIdx * outStride] = bc;
-             }
+             outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;
+             outRealLowerBand[outIdx * outStride] = (tc < bc) ? tc : bc;
              outIdx += 1;
           }
           outNBElement.value = outIdx;
@@ -254398,7 +254373,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "b84f9e9b9eb46f5c";
+    static final String SPLICED_GENCODE_DIGEST = "9d45d5b798419d4e";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

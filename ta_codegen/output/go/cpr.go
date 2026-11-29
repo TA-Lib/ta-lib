@@ -90,13 +90,8 @@ func (c *Core) cprImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			bc = _e1 / 2.0
 			tc = p - bc + p
 			_g11[0] = p
-			if tc < bc {
-				_g12[0] = bc
-				_g13[0] = tc
-			} else {
-				_g12[0] = tc
-				_g13[0] = bc
-			}
+			_g12[0] = selF(tc < bc, bc, tc)
+			_g13[0] = selF(tc < bc, tc, bc)
 			h = _g8[1]
 			l = _g9[1]
 			c_ = _g10[1]
@@ -105,13 +100,8 @@ func (c *Core) cprImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			bc = _e2 / 2.0
 			tc = p - bc + p
 			_g11[1] = p
-			if tc < bc {
-				_g12[1] = bc
-				_g13[1] = tc
-			} else {
-				_g12[1] = tc
-				_g13[1] = bc
-			}
+			_g12[1] = selF(tc < bc, bc, tc)
+			_g13[1] = selF(tc < bc, tc, bc)
 			h = _g8[2]
 			l = _g9[2]
 			c_ = _g10[2]
@@ -120,13 +110,8 @@ func (c *Core) cprImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			bc = _e3 / 2.0
 			tc = p - bc + p
 			_g11[2] = p
-			if tc < bc {
-				_g12[2] = bc
-				_g13[2] = tc
-			} else {
-				_g12[2] = tc
-				_g13[2] = bc
-			}
+			_g12[2] = selF(tc < bc, bc, tc)
+			_g13[2] = selF(tc < bc, tc, bc)
 			h = _g8[3]
 			l = _g9[3]
 			c_ = _g10[3]
@@ -135,13 +120,8 @@ func (c *Core) cprImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			bc = _e4 / 2.0
 			tc = p - bc + p
 			_g11[3] = p
-			if tc < bc {
-				_g12[3] = bc
-				_g13[3] = tc
-			} else {
-				_g12[3] = tc
-				_g13[3] = bc
-			}
+			_g12[3] = selF(tc < bc, bc, tc)
+			_g13[3] = selF(tc < bc, tc, bc)
 		}
 		_t14 := _r2[_k1:]
 		_t15 := _r3[_k1:][:len(_t14)]
@@ -158,13 +138,8 @@ func (c *Core) cprImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			bc = _e5 / 2.0
 			tc = p - bc + p
 			_t17[_j20] = p
-			if tc < bc {
-				_t18[_j20] = bc
-				_t19[_j20] = tc
-			} else {
-				_t18[_j20] = tc
-				_t19[_j20] = bc
-			}
+			_t18[_j20] = selF(tc < bc, bc, tc)
+			_t19[_j20] = selF(tc < bc, tc, bc)
 		}
 		outIdx += int32(_n0)
 	}
@@ -330,13 +305,8 @@ func (sp *CPRStream) Update(inHigh, inLow, inClose float64) (float64, float64, f
 	bc = _e7 / 2.0
 	tc = p - bc + p
 	sp.cur_outRealMiddleBand = p
-	if tc < bc {
-		sp.cur_outRealUpperBand = bc
-		sp.cur_outRealLowerBand = tc
-	} else {
-		sp.cur_outRealUpperBand = tc
-		sp.cur_outRealLowerBand = bc
-	}
+	sp.cur_outRealUpperBand = selF(tc < bc, bc, tc)
+	sp.cur_outRealLowerBand = selF(tc < bc, tc, bc)
 	sp.lag1_inHigh = inHigh
 	sp.lag1_inLow = inLow
 	sp.lag1_inClose = inClose
@@ -367,13 +337,8 @@ func (sp *CPRStream) Peek(inHigh, inLow, inClose float64) (float64, float64, flo
 	bc = _e6 / 2.0
 	tc = p - bc + p
 	cur_outRealMiddleBand = p
-	if tc < bc {
-		cur_outRealUpperBand = bc
-		cur_outRealLowerBand = tc
-	} else {
-		cur_outRealUpperBand = tc
-		cur_outRealLowerBand = bc
-	}
+	cur_outRealUpperBand = selF(tc < bc, bc, tc)
+	cur_outRealLowerBand = selF(tc < bc, tc, bc)
 	return cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand, nil
 }
 
@@ -430,13 +395,8 @@ func (c *Core) cprOpenImpl(sp *CPRStream, inHigh, inLow, inClose []float64, star
 		bc = _e8 / 2.0
 		tc = p - bc + p
 		outRealMiddleBand[outIdx*outStride] = p
-		if tc < bc {
-			outRealUpperBand[outIdx*outStride] = bc
-			outRealLowerBand[outIdx*outStride] = tc
-		} else {
-			outRealUpperBand[outIdx*outStride] = tc
-			outRealLowerBand[outIdx*outStride] = bc
-		}
+		outRealUpperBand[outIdx*outStride] = selF(tc < bc, bc, tc)
+		outRealLowerBand[outIdx*outStride] = selF(tc < bc, tc, bc)
 		outIdx += 1
 	}
 	*outNBElement = outIdx

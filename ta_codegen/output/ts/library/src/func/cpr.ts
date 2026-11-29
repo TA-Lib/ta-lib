@@ -105,25 +105,72 @@ export function cprImpl(
     return RetCode.SUCCESS;
   }
   outIdx = 0;
-  for (i = startIdx; i <= endIdx; i += 1) {
-    /* Read all three inputs before any store: an output may alias an input,
-     * and at startIdx 1 the slot written is the slot read.
-     */
-    h = inHigh[i - 1];
-    l = inLow[i - 1];
-    c = inClose[i - 1];
-    p = (h + l + c) / 3.0;
-    bc = (h + l) / 2.0;
-    tc = p - bc + p;
-    outRealMiddleBand[outIdx] = p;
-    if (tc < bc) {
-      outRealUpperBand[outIdx] = bc;
-      outRealLowerBand[outIdx] = tc;
-    } else {
-      outRealUpperBand[outIdx] = tc;
-      outRealLowerBand[outIdx] = bc;
+  i = startIdx;
+  if (i <= endIdx) {
+    const _wn = endIdx - i + 1;
+    const _w1_0 = i - 1;
+    const _w2_0 = i - 1;
+    const _w0_0 = i - 1;
+    const _w4_0 = outIdx;
+    const _w5_0 = outIdx;
+    const _w3_0 = outIdx;
+    for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = inHigh[(_w1_0 + _wk) | 0];
+      l = inLow[(_w2_0 + _wk) | 0];
+      c = inClose[(_w0_0 + _wk) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 1) | 0];
+      l = inLow[(_w2_0 + _wk + 1) | 0];
+      c = inClose[(_w0_0 + _wk + 1) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 1) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 1) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 1) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 2) | 0];
+      l = inLow[(_w2_0 + _wk + 2) | 0];
+      c = inClose[(_w0_0 + _wk + 2) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 2) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 2) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 2) | 0] = (tc < bc) ? tc : bc;
+      h = inHigh[(_w1_0 + _wk + 3) | 0];
+      l = inLow[(_w2_0 + _wk + 3) | 0];
+      c = inClose[(_w0_0 + _wk + 3) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk + 3) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk + 3) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk + 3) | 0] = (tc < bc) ? tc : bc;
     }
-    outIdx += 1;
+    for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+      /* Read all three inputs before any store: an output may alias an input,
+       * and at startIdx 1 the slot written is the slot read.
+       */
+      h = inHigh[(_w1_0 + _wk) | 0];
+      l = inLow[(_w2_0 + _wk) | 0];
+      c = inClose[(_w0_0 + _wk) | 0];
+      p = (h + l + c) / 3.0;
+      bc = (h + l) / 2.0;
+      tc = p - bc + p;
+      outRealMiddleBand[(_w4_0 + _wk) | 0] = p;
+      outRealUpperBand[(_w5_0 + _wk) | 0] = (tc < bc) ? bc : tc;
+      outRealLowerBand[(_w3_0 + _wk) | 0] = (tc < bc) ? tc : bc;
+    }
+    i += _wn;
+    outIdx += _wn;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
@@ -539,13 +586,8 @@ export class CprStream {
     bc = (h + l) / 2.0;
     tc = p - bc + p;
     cur_outRealMiddleBand = p;
-    if (tc < bc) {
-      cur_outRealUpperBand = bc;
-      cur_outRealLowerBand = tc;
-    } else {
-      cur_outRealUpperBand = tc;
-      cur_outRealLowerBand = bc;
-    }
+    cur_outRealUpperBand = (tc < bc) ? bc : tc;
+    cur_outRealLowerBand = (tc < bc) ? tc : bc;
     if (out === undefined) {
       out = new CprOut();
     }
@@ -629,13 +671,8 @@ function cprStepImpl(sp: CprStream, inHigh: number, inLow: number, inClose: numb
   bc = (h + l) / 2.0;
   tc = p - bc + p;
   sp.cur_outRealMiddleBand = p;
-  if (tc < bc) {
-    sp.cur_outRealUpperBand = bc;
-    sp.cur_outRealLowerBand = tc;
-  } else {
-    sp.cur_outRealUpperBand = tc;
-    sp.cur_outRealLowerBand = bc;
-  }
+  sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
+  sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
   sp.lag1_inHigh = inHigh;
   sp.lag1_inLow = inLow;
   sp.lag1_inClose = inClose;
@@ -695,13 +732,8 @@ function cprOpenImpl(
     bc = (h + l) / 2.0;
     tc = p - bc + p;
     outRealMiddleBand[((outIdx * outStride) | 0)] = p;
-    if (tc < bc) {
-      outRealUpperBand[((outIdx * outStride) | 0)] = bc;
-      outRealLowerBand[((outIdx * outStride) | 0)] = tc;
-    } else {
-      outRealUpperBand[((outIdx * outStride) | 0)] = tc;
-      outRealLowerBand[((outIdx * outStride) | 0)] = bc;
-    }
+    outRealUpperBand[((outIdx * outStride) | 0)] = (tc < bc) ? bc : tc;
+    outRealLowerBand[((outIdx * outStride) | 0)] = (tc < bc) ? tc : bc;
     outIdx += 1;
   }
   outNBElement.value = outIdx;

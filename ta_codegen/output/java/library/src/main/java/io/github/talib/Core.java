@@ -100406,13 +100406,8 @@ public final class Core {
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx] = bc;
-            outRealLowerBand[outIdx] = tc;
-         } else {
-            outRealUpperBand[outIdx] = tc;
-            outRealLowerBand[outIdx] = bc;
-         }
+         outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
          outIdx += 1;
       }
       outNBElement.value = outIdx;
@@ -100464,13 +100459,8 @@ public final class Core {
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx] = bc;
-            outRealLowerBand[outIdx] = tc;
-         } else {
-            outRealUpperBand[outIdx] = tc;
-            outRealLowerBand[outIdx] = bc;
-         }
+         outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
          outIdx += 1;
       }
       outNBElement.value = outIdx;
@@ -100774,13 +100764,8 @@ public final class Core {
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          cur_outRealMiddleBand = p;
-         if( tc < bc ) {
-            cur_outRealUpperBand = bc;
-            cur_outRealLowerBand = tc;
-         } else {
-            cur_outRealUpperBand = tc;
-            cur_outRealLowerBand = bc;
-         }
+         cur_outRealUpperBand = (tc < bc) ? bc : tc;
+         cur_outRealLowerBand = (tc < bc) ? tc : bc;
          out.realUpperBand = cur_outRealUpperBand;
          out.realMiddleBand = cur_outRealMiddleBand;
          out.realLowerBand = cur_outRealLowerBand;
@@ -100857,13 +100842,8 @@ public final class Core {
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       sp.cur_outRealMiddleBand = p;
-      if( tc < bc ) {
-         sp.cur_outRealUpperBand = bc;
-         sp.cur_outRealLowerBand = tc;
-      } else {
-         sp.cur_outRealUpperBand = tc;
-         sp.cur_outRealLowerBand = bc;
-      }
+      sp.cur_outRealUpperBand = (tc < bc) ? bc : tc;
+      sp.cur_outRealLowerBand = (tc < bc) ? tc : bc;
       sp.lag1_inHigh = inHigh;
       sp.lag1_inLow = inLow;
       sp.lag1_inClose = inClose;
@@ -100911,13 +100891,8 @@ public final class Core {
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx * outStride] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx * outStride] = bc;
-            outRealLowerBand[outIdx * outStride] = tc;
-         } else {
-            outRealUpperBand[outIdx * outStride] = tc;
-            outRealLowerBand[outIdx * outStride] = bc;
-         }
+         outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx * outStride] = (tc < bc) ? tc : bc;
          outIdx += 1;
       }
       outNBElement.value = outIdx;

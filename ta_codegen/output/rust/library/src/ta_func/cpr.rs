@@ -124,6 +124,7 @@ impl Core {
             return RetCode::BadParam;
         }
         let mut startIdx = startIdx;
+        let mut i: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
         let mut h: f64 = 0.0_f64;
         let mut l: f64 = 0.0_f64;
@@ -143,24 +144,29 @@ impl Core {
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
         outIdx = 0;
-        for i in startIdx..endIdx + 1 {
-            // Read all three inputs before any store: an output may alias an input,
-            // and at startIdx 1 the slot written is the slot read.
-            h = inHigh[i - 1];
-            l = inLow[i - 1];
-            c = inClose[i - 1];
-            p = (h + l + c) / 3.0;
-            bc = (h + l) / 2.0;
-            tc = p - bc + p;
-            outRealMiddleBand[outIdx] = p;
-            if tc < bc {
-                outRealUpperBand[outIdx] = bc;
-                outRealLowerBand[outIdx] = tc;
-            } else {
-                outRealUpperBand[outIdx] = tc;
-                outRealLowerBand[outIdx] = bc;
+        i = startIdx;
+        if i <= endIdx {
+            let _wn: usize = endIdx - i + 1;
+            let _w0 = &inClose[i - 1..][.._wn];
+            let _w1 = &inHigh[i - 1..][.._wn];
+            let _w2 = &inLow[i - 1..][.._wn];
+            let _w3 = &mut outRealLowerBand[outIdx..][.._wn];
+            let _w4 = &mut outRealMiddleBand[outIdx..][.._wn];
+            let _w5 = &mut outRealUpperBand[outIdx..][.._wn];
+            for _wk in 0.._wn {
+                // Read all three inputs before any store: an output may alias an input,
+                // and at startIdx 1 the slot written is the slot read.
+                h = _w1[_wk];
+                l = _w2[_wk];
+                c = _w0[_wk];
+                p = (h + l + c) / 3.0;
+                bc = (h + l) / 2.0;
+                tc = p - bc + p;
+                _w4[_wk] = p;
+                _w5[_wk] = if tc < bc { bc } else { tc };
+                _w3[_wk] = if tc < bc { tc } else { bc };
+                outIdx += 1;
             }
-            outIdx += 1;
         }
         *outNBElement = outIdx;
         *outBegIdx = startIdx;
@@ -358,13 +364,8 @@ impl Core {
         bc = (h + l) / 2.0;
         tc = p - bc + p;
         *outRealMiddleBand = p;
-        if tc < bc {
-            *outRealUpperBand = bc;
-            *outRealLowerBand = tc;
-        } else {
-            *outRealUpperBand = tc;
-            *outRealLowerBand = bc;
-        }
+        *outRealUpperBand = if tc < bc { bc } else { tc };
+        *outRealLowerBand = if tc < bc { tc } else { bc };
         sp.cur_outRealUpperBand = *outRealUpperBand;
         sp.cur_outRealMiddleBand = *outRealMiddleBand;
         sp.cur_outRealLowerBand = *outRealLowerBand;
@@ -418,13 +419,8 @@ impl Core {
             bc = (h + l) / 2.0;
             tc = p - bc + p;
             outRealMiddleBand[outIdx * outStride] = p;
-            if tc < bc {
-                outRealUpperBand[outIdx * outStride] = bc;
-                outRealLowerBand[outIdx * outStride] = tc;
-            } else {
-                outRealUpperBand[outIdx * outStride] = tc;
-                outRealLowerBand[outIdx * outStride] = bc;
-            }
+            outRealUpperBand[outIdx * outStride] = if tc < bc { bc } else { tc };
+            outRealLowerBand[outIdx * outStride] = if tc < bc { tc } else { bc };
             outIdx += 1;
         }
         *outNBElement = outIdx;
@@ -657,13 +653,8 @@ impl CprStream {
             bc = (h + l) / 2.0;
             tc = p - bc + p;
             *outRealMiddleBand = p;
-            if tc < bc {
-                *outRealUpperBand = bc;
-                *outRealLowerBand = tc;
-            } else {
-                *outRealUpperBand = tc;
-                *outRealLowerBand = bc;
-            }
+            *outRealUpperBand = if tc < bc { bc } else { tc };
+            *outRealLowerBand = if tc < bc { tc } else { bc };
         }
         Ok((outRealUpperBand, outRealMiddleBand, outRealLowerBand))
     }

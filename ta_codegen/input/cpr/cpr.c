@@ -54,16 +54,8 @@ TA_RetCode cpr(int startIdx, int endIdx,
       tc = ( p - bc ) + p;
 
       outRealMiddleBand[outIdx] = p;
-      if( tc < bc )
-      {
-         outRealUpperBand[outIdx] = bc;
-         outRealLowerBand[outIdx] = tc;
-      }
-      else
-      {
-         outRealUpperBand[outIdx] = tc;
-         outRealLowerBand[outIdx] = bc;
-      }
+      outRealUpperBand[outIdx] = tc < bc ? bc : tc;
+      outRealLowerBand[outIdx] = tc < bc ? tc : bc;
       outIdx++;
    }
 

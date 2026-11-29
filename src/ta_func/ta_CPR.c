@@ -133,15 +133,8 @@ TA_LIB_API TA_RetCode TA_CPR( int    startIdx,
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       outRealMiddleBand[outIdx] = p;
-      if( tc < bc )
-      {
-         outRealUpperBand[outIdx] = bc;
-         outRealLowerBand[outIdx] = tc;
-      } else 
-      {
-         outRealUpperBand[outIdx] = tc;
-         outRealLowerBand[outIdx] = bc;
-      }
+      outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+      outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
       outIdx += 1;
    }
    *outNBElement= outIdx;
@@ -211,15 +204,8 @@ TA_RetCode TA_S_CPR( int    startIdx,
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       outRealMiddleBand[outIdx] = p;
-      if( tc < bc )
-      {
-         outRealUpperBand[outIdx] = bc;
-         outRealLowerBand[outIdx] = tc;
-      } else 
-      {
-         outRealUpperBand[outIdx] = tc;
-         outRealLowerBand[outIdx] = bc;
-      }
+      outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
+      outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
       outIdx += 1;
    }
    *outNBElement= outIdx;
@@ -262,15 +248,8 @@ static void TA_CPR_StepImpl( struct TA_CPR_Stream *sp, double inHigh, double inL
    bc = (h + l) / 2.0;
    tc = p - bc + p;
    *outRealMiddleBand= p;
-   if( tc < bc )
-   {
-      *outRealUpperBand= bc;
-      *outRealLowerBand= tc;
-   } else 
-   {
-      *outRealUpperBand= tc;
-      *outRealLowerBand= bc;
-   }
+   *outRealUpperBand= (tc < bc) ? bc : tc;
+   *outRealLowerBand= (tc < bc) ? tc : bc;
    sp->cur_outRealUpperBand = *outRealUpperBand;
    sp->cur_outRealMiddleBand = *outRealMiddleBand;
    sp->cur_outRealLowerBand = *outRealLowerBand;
@@ -318,15 +297,8 @@ static TA_OPEN_INLINE TA_RetCode TA_CPR_OpenBody( struct TA_CPR_Stream **stream,
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx * outStride] = p;
-         if( tc < bc )
-         {
-            outRealUpperBand[outIdx * outStride] = bc;
-            outRealLowerBand[outIdx * outStride] = tc;
-         } else 
-         {
-            outRealUpperBand[outIdx * outStride] = tc;
-            outRealLowerBand[outIdx * outStride] = bc;
-         }
+         outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;
+         outRealLowerBand[outIdx * outStride] = (tc < bc) ? tc : bc;
          outIdx += 1;
       }
       *outNBElement= outIdx;
@@ -463,15 +435,8 @@ TA_LIB_API TA_RetCode TA_CPR_Peek( const TA_CPR_Stream *stream, double inHigh, d
    bc = (h + l) / 2.0;
    tc = p - bc + p;
    *outRealMiddleBand= p;
-   if( tc < bc )
-   {
-      *outRealUpperBand= bc;
-      *outRealLowerBand= tc;
-   } else 
-   {
-      *outRealUpperBand= tc;
-      *outRealLowerBand= bc;
-   }
+   *outRealUpperBand= (tc < bc) ? bc : tc;
+   *outRealLowerBand= (tc < bc) ? tc : bc;
    return TA_SUCCESS;
 }
 

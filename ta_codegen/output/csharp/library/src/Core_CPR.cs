@@ -129,25 +129,73 @@ public partial class Core
          return RetCode.Success ;
       }
       outIdx = 0;
-      for( i = startIdx; i <= endIdx; i += 1 ) {
-         /* Read all three inputs before any store: an output may alias an input,
-          * and at startIdx 1 the slot written is the slot read.
-          */
-         h = inHigh[i - 1];
-         l = inLow[i - 1];
-         c = inClose[i - 1];
-         p = (h + l + c) / 3.0;
-         bc = (h + l) / 2.0;
-         tc = p - bc + p;
-         outRealMiddleBand[outIdx] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx] = bc;
-            outRealLowerBand[outIdx] = tc;
-         } else {
-            outRealUpperBand[outIdx] = tc;
-            outRealLowerBand[outIdx] = bc;
+      i = startIdx;
+      if( i <= endIdx ) {
+         int _wn = endIdx - i + 1;
+         var _w1 = inHigh.Slice(i - 1, _wn);
+         var _w2 = inLow.Slice(i - 1, _w1.Length);
+         var _w0 = inClose.Slice(i - 1, _w1.Length);
+         var _w4 = outRealMiddleBand.Slice(outIdx, _w1.Length);
+         var _w5 = outRealUpperBand.Slice(outIdx, _w1.Length);
+         var _w3 = outRealLowerBand.Slice(outIdx, _w1.Length);
+         int _wk = 0;
+         for( ; _wk <= _w1.Length - 4; _wk += 4 ) {
+            /* Read all three inputs before any store: an output may alias an input,
+             * and at startIdx 1 the slot written is the slot read.
+             */
+            h = _w1[_wk];
+            l = _w2[_wk];
+            c = _w0[_wk];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk] = p;
+            _w5[_wk] = MaxGt(bc, tc);
+            _w3[_wk] = MinLt(tc, bc);
+            h = _w1[_wk + 1];
+            l = _w2[_wk + 1];
+            c = _w0[_wk + 1];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 1] = p;
+            _w5[_wk + 1] = MaxGt(bc, tc);
+            _w3[_wk + 1] = MinLt(tc, bc);
+            h = _w1[_wk + 2];
+            l = _w2[_wk + 2];
+            c = _w0[_wk + 2];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 2] = p;
+            _w5[_wk + 2] = MaxGt(bc, tc);
+            _w3[_wk + 2] = MinLt(tc, bc);
+            h = _w1[_wk + 3];
+            l = _w2[_wk + 3];
+            c = _w0[_wk + 3];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 3] = p;
+            _w5[_wk + 3] = MaxGt(bc, tc);
+            _w3[_wk + 3] = MinLt(tc, bc);
          }
-         outIdx += 1;
+         for( ; _wk < _w1.Length; _wk++ ) {
+            /* Read all three inputs before any store: an output may alias an input,
+             * and at startIdx 1 the slot written is the slot read.
+             */
+            h = _w1[_wk];
+            l = _w2[_wk];
+            c = _w0[_wk];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk] = p;
+            _w5[_wk] = MaxGt(bc, tc);
+            _w3[_wk] = MinLt(tc, bc);
+         }
+         i += _wn;
+         outIdx += _wn;
       }
       outNBElement = outIdx;
       outBegIdx = startIdx;
@@ -195,22 +243,67 @@ public partial class Core
          return RetCode.Success ;
       }
       outIdx = 0;
-      for( i = startIdx; i <= endIdx; i += 1 ) {
-         h = (double)inHigh[i - 1];
-         l = (double)inLow[i - 1];
-         c = (double)inClose[i - 1];
-         p = (h + l + c) / 3.0;
-         bc = (h + l) / 2.0;
-         tc = p - bc + p;
-         outRealMiddleBand[outIdx] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx] = bc;
-            outRealLowerBand[outIdx] = tc;
-         } else {
-            outRealUpperBand[outIdx] = tc;
-            outRealLowerBand[outIdx] = bc;
+      i = startIdx;
+      if( i <= endIdx ) {
+         int _wn = endIdx - i + 1;
+         var _w1 = inHigh.Slice(i - 1, _wn);
+         var _w2 = inLow.Slice(i - 1, _w1.Length);
+         var _w0 = inClose.Slice(i - 1, _w1.Length);
+         var _w4 = outRealMiddleBand.Slice(outIdx, _w1.Length);
+         var _w5 = outRealUpperBand.Slice(outIdx, _w1.Length);
+         var _w3 = outRealLowerBand.Slice(outIdx, _w1.Length);
+         int _wk = 0;
+         for( ; _wk <= _w1.Length - 4; _wk += 4 ) {
+            h = (double)_w1[_wk];
+            l = (double)_w2[_wk];
+            c = (double)_w0[_wk];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk] = p;
+            _w5[_wk] = MaxGt(bc, tc);
+            _w3[_wk] = MinLt(tc, bc);
+            h = (double)_w1[_wk + 1];
+            l = (double)_w2[_wk + 1];
+            c = (double)_w0[_wk + 1];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 1] = p;
+            _w5[_wk + 1] = MaxGt(bc, tc);
+            _w3[_wk + 1] = MinLt(tc, bc);
+            h = (double)_w1[_wk + 2];
+            l = (double)_w2[_wk + 2];
+            c = (double)_w0[_wk + 2];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 2] = p;
+            _w5[_wk + 2] = MaxGt(bc, tc);
+            _w3[_wk + 2] = MinLt(tc, bc);
+            h = (double)_w1[_wk + 3];
+            l = (double)_w2[_wk + 3];
+            c = (double)_w0[_wk + 3];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk + 3] = p;
+            _w5[_wk + 3] = MaxGt(bc, tc);
+            _w3[_wk + 3] = MinLt(tc, bc);
          }
-         outIdx += 1;
+         for( ; _wk < _w1.Length; _wk++ ) {
+            h = (double)_w1[_wk];
+            l = (double)_w2[_wk];
+            c = (double)_w0[_wk];
+            p = (h + l + c) / 3.0;
+            bc = (h + l) / 2.0;
+            tc = p - bc + p;
+            _w4[_wk] = p;
+            _w5[_wk] = MaxGt(bc, tc);
+            _w3[_wk] = MinLt(tc, bc);
+         }
+         i += _wn;
+         outIdx += _wn;
       }
       outNBElement = outIdx;
       outBegIdx = startIdx;
@@ -575,13 +668,8 @@ public partial class Core
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          cur_outRealMiddleBand = p;
-         if( tc < bc ) {
-            cur_outRealUpperBand = bc;
-            cur_outRealLowerBand = tc;
-         } else {
-            cur_outRealUpperBand = tc;
-            cur_outRealLowerBand = bc;
-         }
+         cur_outRealUpperBand = MaxGt(bc, tc);
+         cur_outRealLowerBand = MinLt(tc, bc);
          return new CprValue(cur_outRealUpperBand, cur_outRealMiddleBand, cur_outRealLowerBand);
       }
 
@@ -620,13 +708,8 @@ public partial class Core
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       sp.cur_outRealMiddleBand = p;
-      if( tc < bc ) {
-         sp.cur_outRealUpperBand = bc;
-         sp.cur_outRealLowerBand = tc;
-      } else {
-         sp.cur_outRealUpperBand = tc;
-         sp.cur_outRealLowerBand = bc;
-      }
+      sp.cur_outRealUpperBand = MaxGt(bc, tc);
+      sp.cur_outRealLowerBand = MinLt(tc, bc);
       sp.lag1_inHigh = inHigh;
       sp.lag1_inLow = inLow;
       sp.lag1_inClose = inClose;
@@ -677,13 +760,8 @@ public partial class Core
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx * outStride] = p;
-         if( tc < bc ) {
-            outRealUpperBand[outIdx * outStride] = bc;
-            outRealLowerBand[outIdx * outStride] = tc;
-         } else {
-            outRealUpperBand[outIdx * outStride] = tc;
-            outRealLowerBand[outIdx * outStride] = bc;
-         }
+         outRealUpperBand[outIdx * outStride] = MaxGt(bc, tc);
+         outRealLowerBand[outIdx * outStride] = MinLt(tc, bc);
          outIdx += 1;
       }
       outNBElement = outIdx;
