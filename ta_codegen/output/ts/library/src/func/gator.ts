@@ -556,9 +556,11 @@ export function gatorDisplayShift(outputIdx: number, options?: GatorOptions): nu
  *
  * **Notes**
  * - Each line is drawn ahead by its own shift, so the line drawn further ahead is
- *   read back by the difference of the two shifts. `gatorDisplayShift` reports
- *   where a chart draws each histogram, the smaller of its two lines' shifts; it
- *   changes nothing about the values or the returned range.
+ *   read back by the difference of the two shifts. Unlike in `ALLIGATOR`, the
+ *   shifts are part of the calculation here: changing the gap between two lines'
+ *   shifts changes the values and the lookback.
+ * - `gatorDisplayShift` reports where a chart draws each histogram, the smaller of
+ *   its two lines' shifts.
  * - Each histogram computes its own lines, each seeded over the bars its own
  *   lookback reaches back, so the Teeth an output reads can differ from the
  *   `alligator` Teeth by the seed until it has decayed; setting the `RMA` unstable
