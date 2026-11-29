@@ -101,7 +101,7 @@
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -278,7 +278,7 @@
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -778,7 +778,7 @@
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

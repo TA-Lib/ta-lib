@@ -1349,7 +1349,11 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
                 let _ = writeln!(out, "  let {arr}!: {ty};");
             }
             let _ = writeln!(out, "  let {id}_Idx = 0;");
-            let _ = writeln!(out, "  let maxIdx_{id} = ({static_size}) - 1;");
+            if super::common::circbuf_bound_is_static(body, id) {
+                let _ = writeln!(out, "  let maxIdx_{id} = ({static_size}) - 1;");
+            } else {
+                let _ = writeln!(out, "  let maxIdx_{id} = 0;");
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {

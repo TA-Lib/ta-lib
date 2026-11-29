@@ -72,7 +72,6 @@ func (c *Core) mfiImpl(startIdx, endIdx int32, inHigh, inLow, inClose, inVolume 
 	var local_mflow_negative [50]float64
 	var mflow_Idx int32
 	var maxIdx_mflow int32
-	maxIdx_mflow = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -562,7 +561,6 @@ func (c *Core) mfiOpenImpl(sp *MFIStream, inHigh, inLow, inClose, inVolume []flo
 	var mflow_negative []float64
 	var mflow_Idx int32
 	var maxIdx_mflow int32
-	maxIdx_mflow = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

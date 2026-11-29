@@ -192,19 +192,19 @@
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -489,19 +489,19 @@
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1444,19 +1444,19 @@
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1 = 0;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2 = 0;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3 = 0;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4 = 0;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

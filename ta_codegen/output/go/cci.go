@@ -70,7 +70,6 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	var local_circBuffer [30]float64
 	var circBuffer_Idx int32
 	var maxIdx_circBuffer int32
-	maxIdx_circBuffer = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -532,7 +531,6 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 	var circBuffer []float64
 	var circBuffer_Idx int32
 	var maxIdx_circBuffer int32
-	maxIdx_circBuffer = 29
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

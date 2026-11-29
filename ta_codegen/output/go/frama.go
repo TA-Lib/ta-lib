@@ -79,7 +79,6 @@ func (c *Core) framaImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInT
 	var local_slot_oldLow [32]float64
 	var slot_Idx int32
 	var maxIdx_slot int32
-	maxIdx_slot = 31
 	var tmpHigh float64
 	var tmpLow float64
 	var preHigh float64
@@ -596,7 +595,6 @@ func (c *Core) framaOpenImpl(sp *FRAMAStream, inHigh, inLow []float64, startIdx,
 	var slot_oldLow []float64
 	var slot_Idx int32
 	var maxIdx_slot int32
-	maxIdx_slot = 31
 	var tmpHigh float64
 	var tmpLow float64
 	var preHigh float64

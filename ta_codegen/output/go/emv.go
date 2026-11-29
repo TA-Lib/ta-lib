@@ -64,7 +64,6 @@ func (c *Core) emvImpl(startIdx, endIdx int32, inHigh, inLow, inVolume []float64
 	var local_rawBuffer [50]float64
 	var rawBuffer_Idx int32
 	var maxIdx_rawBuffer int32
-	maxIdx_rawBuffer = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -419,7 +418,6 @@ func (c *Core) emvOpenImpl(sp *EMVStream, inHigh, inLow, inVolume []float64, sta
 	var rawBuffer []float64
 	var rawBuffer_Idx int32
 	var maxIdx_rawBuffer int32
-	maxIdx_rawBuffer = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

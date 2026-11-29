@@ -109,7 +109,7 @@ export function cmfImpl(
   let mfv_flow!: Float64Array;
   let mfv_volume!: Float64Array;
   let mfv_Idx = 0;
-  let maxIdx_mfv = (50) - 1;
+  let maxIdx_mfv = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -747,7 +747,7 @@ function cmfOpenImpl(
   let mfv_flow!: Float64Array;
   let mfv_volume!: Float64Array;
   let mfv_Idx = 0;
-  let maxIdx_mfv = (50) - 1;
+  let maxIdx_mfv = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

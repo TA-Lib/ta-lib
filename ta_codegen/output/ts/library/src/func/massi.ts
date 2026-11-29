@@ -124,7 +124,7 @@ export function massiImpl(
   let n2 = 0;
   let ratioRing!: Float64Array;
   let ratioRing_Idx = 0;
-  let maxIdx_ratioRing = (32) - 1;
+  let maxIdx_ratioRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -870,7 +870,7 @@ function massiOpenImpl(
   let n2 = 0;
   let ratioRing!: Float64Array;
   let ratioRing_Idx = 0;
-  let maxIdx_ratioRing = (32) - 1;
+  let maxIdx_ratioRing = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

@@ -184,7 +184,7 @@ public partial class Core
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -528,7 +528,7 @@ public partial class Core
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1412,7 +1412,7 @@ public partial class Core
       double[] term_closeMinusTrueLow = [];
       double[] term_trueRange = [];
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

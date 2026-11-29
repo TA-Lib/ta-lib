@@ -129,7 +129,7 @@ export function cciImpl(
   let flatRun = 0;
   let circBuffer!: Float64Array;
   let circBuffer_Idx = 0;
-  let maxIdx_circBuffer = (30) - 1;
+  let maxIdx_circBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -841,7 +841,7 @@ function cciOpenImpl(
   let flatRun = 0;
   let circBuffer!: Float64Array;
   let circBuffer_Idx = 0;
-  let maxIdx_circBuffer = (30) - 1;
+  let maxIdx_circBuffer = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

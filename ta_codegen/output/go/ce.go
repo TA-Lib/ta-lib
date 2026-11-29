@@ -60,7 +60,6 @@ func (c *Core) ceImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 	var local_hhBuf [30]float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var local_llBuf [30]float64
 	var i int32
@@ -612,11 +611,9 @@ func (c *Core) ceOpenImpl(sp *CEStream, inHigh, inLow, inClose []float64, startI
 	var hhBuf []float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var llBuf_Idx int32
 	var maxIdx_llBuf int32
-	maxIdx_llBuf = 29
 	var i int32
 	var ip int32
 	var today int32

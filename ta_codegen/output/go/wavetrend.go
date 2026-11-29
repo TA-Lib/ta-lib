@@ -91,7 +91,6 @@ func (c *Core) wavetrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []fl
 	var local_wtBuffer [32]float64
 	var wtBuffer_Idx int32
 	var maxIdx_wtBuffer int32
-	maxIdx_wtBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -629,7 +628,6 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	var wtBuffer []float64
 	var wtBuffer_Idx int32
 	var maxIdx_wtBuffer int32
-	maxIdx_wtBuffer = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

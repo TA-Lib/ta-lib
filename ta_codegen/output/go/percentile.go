@@ -145,7 +145,6 @@ func (c *Core) percentileImpl(startIdx, endIdx int32, inReal []float64, optInTim
 	var local_ring [100]float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 99
 	var sorted []float64
 	var local_sorted [100]float64
 	if startIdx < 0 || startIdx > IndexMax {
@@ -2189,11 +2188,9 @@ func (c *Core) percentileOpenImpl(sp *PERCENTILEStream, inReal []float64, startI
 	var ring []float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 99
 	var sorted []float64
 	var sorted_Idx int32
 	var maxIdx_sorted int32
-	maxIdx_sorted = 99
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

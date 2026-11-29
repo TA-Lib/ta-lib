@@ -67,7 +67,6 @@ func (c *Core) ulcerRollImpl(startIdx, endIdx int32, inReal []float64, optInTime
 	var local_sqDrawdown [30]float64
 	var sqDrawdown_Idx int32
 	var maxIdx_sqDrawdown int32
-	maxIdx_sqDrawdown = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -500,7 +499,6 @@ func (c *Core) ulcerRollOpenImpl(sp *ULCER_ROLLStream, inReal []float64, startId
 	var sqDrawdown []float64
 	var sqDrawdown_Idx int32
 	var maxIdx_sqDrawdown int32
-	maxIdx_sqDrawdown = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

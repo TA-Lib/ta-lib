@@ -107,7 +107,7 @@
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -289,7 +289,7 @@
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -866,7 +866,7 @@
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

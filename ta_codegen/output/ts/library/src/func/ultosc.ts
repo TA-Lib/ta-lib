@@ -163,7 +163,7 @@ export function ultoscImpl(
   let term_closeMinusTrueLow!: Float64Array;
   let term_trueRange!: Float64Array;
   let term_Idx = 0;
-  let maxIdx_term = (32) - 1;
+  let maxIdx_term = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -1197,7 +1197,7 @@ function ultoscOpenImpl(
   let term_closeMinusTrueLow!: Float64Array;
   let term_trueRange!: Float64Array;
   let term_Idx = 0;
-  let maxIdx_term = (32) - 1;
+  let maxIdx_term = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

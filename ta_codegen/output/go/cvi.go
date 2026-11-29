@@ -69,7 +69,6 @@ func (c *Core) cviImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInTim
 	var local_emaRing [32]float64
 	var emaRing_Idx int32
 	var maxIdx_emaRing int32
-	maxIdx_emaRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -405,7 +404,6 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	var emaRing []float64
 	var emaRing_Idx int32
 	var maxIdx_emaRing int32
-	maxIdx_emaRing = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

@@ -85,7 +85,7 @@
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -237,7 +237,7 @@
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -757,7 +757,7 @@
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

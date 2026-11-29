@@ -125,11 +125,11 @@ export function ckspImpl(
 ): RetCode {
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let hsBuf!: Float64Array;
   let hsBuf_Idx = 0;
-  let maxIdx_hsBuf = (30) - 1;
+  let maxIdx_hsBuf = 0;
   let lsBuf!: Float64Array;
   let i = 0;
   let ip = 0;
@@ -1397,16 +1397,16 @@ function ckspOpenImpl(
   const core = sp.core;
   let hhBuf!: Float64Array;
   let hhBuf_Idx = 0;
-  let maxIdx_hhBuf = (30) - 1;
+  let maxIdx_hhBuf = 0;
   let llBuf!: Float64Array;
   let llBuf_Idx = 0;
-  let maxIdx_llBuf = (30) - 1;
+  let maxIdx_llBuf = 0;
   let hsBuf!: Float64Array;
   let hsBuf_Idx = 0;
-  let maxIdx_hsBuf = (30) - 1;
+  let maxIdx_hsBuf = 0;
   let lsBuf!: Float64Array;
   let lsBuf_Idx = 0;
-  let maxIdx_lsBuf = (30) - 1;
+  let maxIdx_lsBuf = 0;
   let i = 0;
   let ip = 0;
   let iq = 0;

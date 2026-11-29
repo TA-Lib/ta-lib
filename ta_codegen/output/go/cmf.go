@@ -70,7 +70,6 @@ func (c *Core) cmfImpl(startIdx, endIdx int32, inHigh, inLow, inClose, inVolume 
 	var local_mfv_volume [50]float64
 	var mfv_Idx int32
 	var maxIdx_mfv int32
-	maxIdx_mfv = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -469,7 +468,6 @@ func (c *Core) cmfOpenImpl(sp *CMFStream, inHigh, inLow, inClose, inVolume []flo
 	var mfv_volume []float64
 	var mfv_Idx int32
 	var maxIdx_mfv int32
-	maxIdx_mfv = 49
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

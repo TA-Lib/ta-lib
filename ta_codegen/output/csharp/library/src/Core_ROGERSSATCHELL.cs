@@ -144,7 +144,7 @@ public partial class Core
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -326,7 +326,7 @@ public partial class Core
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -972,7 +972,7 @@ public partial class Core
       int barsSinceRebuild = 0;
       double[] termRing = [];
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing = 0;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

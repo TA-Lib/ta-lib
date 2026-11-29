@@ -146,7 +146,7 @@ public partial class Core
       int lookbackTotal = 0;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -339,7 +339,7 @@ public partial class Core
       int lookbackTotal = 0;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -930,7 +930,7 @@ public partial class Core
       int lookbackTotal = 0;
       double[] oscBuffer = [];
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

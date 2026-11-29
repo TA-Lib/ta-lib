@@ -87,7 +87,6 @@ func (c *Core) coppockImpl(startIdx, endIdx int32, inReal []float64, optInWMAPer
 	var local_sRing [50]float64
 	var sRing_Idx int32
 	var maxIdx_sRing int32
-	maxIdx_sRing = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -619,7 +618,6 @@ func (c *Core) coppockOpenImpl(sp *COPPOCKStream, inReal []float64, startIdx, op
 	var sRing []float64
 	var sRing_Idx int32
 	var maxIdx_sRing int32
-	maxIdx_sRing = 49
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

@@ -136,7 +136,7 @@ export function coppockImpl(
   let roc2 = 0;
   let sRing!: Float64Array;
   let sRing_Idx = 0;
-  let maxIdx_sRing = (50) - 1;
+  let maxIdx_sRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -889,7 +889,7 @@ function coppockOpenImpl(
   let roc2 = 0;
   let sRing!: Float64Array;
   let sRing_Idx = 0;
-  let maxIdx_sRing = (50) - 1;
+  let maxIdx_sRing = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

@@ -965,8 +965,7 @@ fn gen_func_inner(
     // Declare local variables
     for stmt in body {
         // A CIRCBUF prolog declares heap arrays (+ index/bound) at the function
-        // top. maxIdx is seeded here (static_size-1) so INIT_LOCAL_ONLY (HT)
-        // has a valid bound and definite assignment is satisfied.
+        // top.
         if let Statement::CircBuf(CircBuf::Prolog {
             id,
             layout,
@@ -977,7 +976,11 @@ fn gen_func_inner(
                 out.push_str(&format!("      {}[] {arr};\n", cs_circbuf_elem(&t)));
             }
             out.push_str(&format!("      int {id}_Idx = 0;\n"));
-            out.push_str(&format!("      int maxIdx_{id} = ({static_size})-1;\n"));
+            if super::common::circbuf_bound_is_static(body, id) {
+                out.push_str(&format!("      int maxIdx_{id} = ({static_size})-1;\n"));
+            } else {
+                out.push_str(&format!("      int maxIdx_{id};\n"));
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {

@@ -2071,7 +2071,11 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
                 let _ = writeln!(o, "      {elem}[] {arr};");
             }
             let _ = writeln!(o, "      int {id}_Idx = 0;");
-            let _ = writeln!(o, "      int maxIdx_{id} = ({static_size})-1;");
+            if super::common::circbuf_bound_is_static(open_body, id) {
+                let _ = writeln!(o, "      int maxIdx_{id} = ({static_size})-1;");
+            } else {
+                let _ = writeln!(o, "      int maxIdx_{id} = 0;");
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {

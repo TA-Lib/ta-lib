@@ -3181,7 +3181,9 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
             }
             lines.push(format!("var {id}_Idx int32"));
             lines.push(format!("var maxIdx_{id} int32"));
-            lines.push(format!("maxIdx_{id} = {}", static_size - 1));
+            if super::common::circbuf_bound_is_static(body, id) {
+                lines.push(format!("maxIdx_{id} = {}", static_size - 1));
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {

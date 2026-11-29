@@ -396,6 +396,18 @@ pub fn snake_words(name: &str) -> String {
     name.to_lowercase()
 }
 
+/// Whether `body` binds CIRCBUF `id` to its static capacity
+/// (`CIRCBUF_INIT_LOCAL_ONLY`): the one reader of the bound a prolog seeds
+/// from C's stack-buffer size. Every other CIRCBUF has its bound set by
+/// `CIRCBUF_INIT` before any read.
+pub fn circbuf_bound_is_static(body: &[Statement], id: &str) -> bool {
+    body.iter().any(|s| match s {
+        Statement::CircBuf(crate::ir::CircBuf::InitLocalOnly { id: i, .. }) => i == id,
+        Statement::Block { body } => circbuf_bound_is_static(body, id),
+        _ => false,
+    })
+}
+
 /// True if any statement is `return ALLOC_ERR;`.
 pub fn contains_alloc_err_return(stmts: &[Statement]) -> bool {
     // "Err(RetCode::AllocErr)" is the Rust stream tier's pre-mapped form of the

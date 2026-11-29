@@ -83,10 +83,10 @@
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -291,10 +291,10 @@
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -922,10 +922,10 @@
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring = 0;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

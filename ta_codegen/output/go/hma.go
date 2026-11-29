@@ -96,7 +96,6 @@ func (c *Core) hmaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	var local_dRing [50]float64
 	var dRing_Idx int32
 	var maxIdx_dRing int32
-	maxIdx_dRing = 49
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -1131,7 +1130,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var rw float64
 		var dRing_Idx int32
 		var maxIdx_dRing int32
-		maxIdx_dRing = 49
 		halfPeriod = optInTimePeriod / 2
 		sqrtPeriod = f2i(math.Sqrt(float64(optInTimePeriod)))
 		lookbackSqrt = c.wmaLookback(sqrtPeriod)
@@ -1276,7 +1274,6 @@ func (c *Core) hmaOpenImpl(sp *HMAStream, inReal []float64, startIdx, optInTimeP
 		var dRing []float64
 		var dRing_Idx int32
 		var maxIdx_dRing int32
-		maxIdx_dRing = 49
 		halfPeriod = optInTimePeriod / 2
 		sqrtPeriod = f2i(math.Sqrt(float64(optInTimePeriod)))
 		lookbackSqrt = c.wmaLookback(sqrtPeriod)

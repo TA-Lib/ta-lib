@@ -107,7 +107,7 @@ export function framaImpl(
   let slot_oldHigh!: Float64Array;
   let slot_oldLow!: Float64Array;
   let slot_Idx = 0;
-  let maxIdx_slot = (32) - 1;
+  let maxIdx_slot = 0;
   let tmpHigh = 0;
   let tmpLow = 0;
   let preHigh = 0;
@@ -836,7 +836,7 @@ function framaOpenImpl(
   let slot_oldHigh!: Float64Array;
   let slot_oldLow!: Float64Array;
   let slot_Idx = 0;
-  let maxIdx_slot = (32) - 1;
+  let maxIdx_slot = 0;
   let tmpHigh = 0;
   let tmpLow = 0;
   let preHigh = 0;

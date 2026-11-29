@@ -121,7 +121,7 @@ public partial class Core
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -229,7 +229,7 @@ public partial class Core
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -759,7 +759,7 @@ public partial class Core
       int j = 0;
       double[] sqDrawdown = [];
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

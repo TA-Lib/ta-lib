@@ -160,7 +160,7 @@ public partial class Core
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -541,7 +541,7 @@ public partial class Core
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1608,7 +1608,7 @@ public partial class Core
          double w = 0;
          double rw = 0;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -1797,7 +1797,7 @@ public partial class Core
          double rw = 0;
          double[] dRing = [];
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */

@@ -85,10 +85,10 @@
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -345,10 +345,10 @@
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -1090,10 +1090,10 @@
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf = 0;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf = 0;
       int i = 0;
       int ip = 0;
       int today = 0;

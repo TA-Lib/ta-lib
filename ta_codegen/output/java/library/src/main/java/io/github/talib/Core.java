@@ -741,7 +741,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -929,7 +929,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1472,7 +1472,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] oscBuffer;
       int oscBuffer_Idx = 0;
-      int maxIdx_oscBuffer = (32)-1;
+      int maxIdx_oscBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -9253,7 +9253,7 @@ public final class Core {
       int b = 0;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -9388,7 +9388,7 @@ public final class Core {
       int b = 0;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -9855,7 +9855,7 @@ public final class Core {
       int m = 0;
       double[] weights;
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -22356,7 +22356,7 @@ public final class Core {
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -22538,7 +22538,7 @@ public final class Core {
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -23115,7 +23115,7 @@ public final class Core {
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -85835,10 +85835,10 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -86095,10 +86095,10 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -86840,10 +86840,10 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf = 0;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf = 0;
       int i = 0;
       int ip = 0;
       int today = 0;
@@ -91866,16 +91866,16 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       double[] hsBuf;
       int hsBuf_Idx = 0;
-      int maxIdx_hsBuf = (30)-1;
+      int maxIdx_hsBuf;
       double[] lsBuf;
       int lsBuf_Idx = 0;
-      int maxIdx_lsBuf = (30)-1;
+      int maxIdx_lsBuf;
       int i = 0;
       int ip = 0;
       int iq = 0;
@@ -92305,16 +92305,16 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf;
       double[] hsBuf;
       int hsBuf_Idx = 0;
-      int maxIdx_hsBuf = (30)-1;
+      int maxIdx_hsBuf;
       double[] lsBuf;
       int lsBuf_Idx = 0;
-      int maxIdx_lsBuf = (30)-1;
+      int maxIdx_lsBuf;
       int i = 0;
       int ip = 0;
       int iq = 0;
@@ -93329,16 +93329,16 @@ public final class Core {
    {
       double[] hhBuf;
       int hhBuf_Idx = 0;
-      int maxIdx_hhBuf = (30)-1;
+      int maxIdx_hhBuf = 0;
       double[] llBuf;
       int llBuf_Idx = 0;
-      int maxIdx_llBuf = (30)-1;
+      int maxIdx_llBuf = 0;
       double[] hsBuf;
       int hsBuf_Idx = 0;
-      int maxIdx_hsBuf = (30)-1;
+      int maxIdx_hsBuf = 0;
       double[] lsBuf;
       int lsBuf_Idx = 0;
-      int maxIdx_lsBuf = (30)-1;
+      int maxIdx_lsBuf = 0;
       int i = 0;
       int ip = 0;
       int iq = 0;
@@ -93976,7 +93976,7 @@ public final class Core {
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -94128,7 +94128,7 @@ public final class Core {
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -94648,7 +94648,7 @@ public final class Core {
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -96757,7 +96757,7 @@ public final class Core {
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -96967,7 +96967,7 @@ public final class Core {
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -97568,7 +97568,7 @@ public final class Core {
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -103675,7 +103675,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -103795,7 +103795,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -104240,7 +104240,7 @@ public final class Core {
       int lookbackTotal = 0;
       double[] emaRing;
       int emaRing_Idx = 0;
-      int maxIdx_emaRing = (32)-1;
+      int maxIdx_emaRing = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -106874,7 +106874,7 @@ public final class Core {
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -107183,7 +107183,7 @@ public final class Core {
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -107839,7 +107839,7 @@ public final class Core {
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -112086,7 +112086,7 @@ public final class Core {
       int i = 0;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -112198,7 +112198,7 @@ public final class Core {
       int i = 0;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -112668,7 +112668,7 @@ public final class Core {
       int i = 0;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -118677,7 +118677,7 @@ public final class Core {
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;
@@ -118894,7 +118894,7 @@ public final class Core {
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;
@@ -119521,7 +119521,7 @@ public final class Core {
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot = 0;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;
@@ -122211,7 +122211,7 @@ public final class Core {
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -122573,7 +122573,7 @@ public final class Core {
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -123581,7 +123581,7 @@ public final class Core {
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -123770,7 +123770,7 @@ public final class Core {
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -142510,19 +142510,19 @@ public final class Core {
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -142807,19 +142807,19 @@ public final class Core {
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -143762,19 +143762,19 @@ public final class Core {
       double rcma4 = 0;
       double[] ring1;
       int ring1_Idx = 0;
-      int maxIdx_ring1 = (30)-1;
+      int maxIdx_ring1 = 0;
       double[] ring2;
       int ring2_Idx = 0;
-      int maxIdx_ring2 = (30)-1;
+      int maxIdx_ring2 = 0;
       double[] ring3;
       int ring3_Idx = 0;
-      int maxIdx_ring3 = (30)-1;
+      int maxIdx_ring3 = 0;
       double[] ring4;
       int ring4_Idx = 0;
-      int maxIdx_ring4 = (30)-1;
+      int maxIdx_ring4 = 0;
       double[] sigRing;
       int sigRing_Idx = 0;
-      int maxIdx_sigRing = (30)-1;
+      int maxIdx_sigRing = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -164352,7 +164352,7 @@ public final class Core {
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -164561,7 +164561,7 @@ public final class Core {
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -165100,7 +165100,7 @@ public final class Core {
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -166648,10 +166648,10 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double highest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -166800,10 +166800,10 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long highest = 0;
       long tmp = 0;
       int outIdx = 0;
@@ -166891,10 +166891,10 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double highest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -167003,10 +167003,10 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long highest = 0;
       long tmp = 0;
       int outIdx = 0;
@@ -169054,10 +169054,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -169262,10 +169262,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -169893,10 +169893,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (30)-1;
+      int maxIdx_ring = 0;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (30)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -170746,7 +170746,7 @@ public final class Core {
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -170923,7 +170923,7 @@ public final class Core {
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -171423,7 +171423,7 @@ public final class Core {
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -171751,16 +171751,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpHigh = 0;
@@ -171943,16 +171943,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpHigh = 0;
@@ -172060,16 +172060,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpHigh = 0;
@@ -172204,16 +172204,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpHigh = 0;
@@ -172969,16 +172969,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpLow = 0;
@@ -173163,16 +173163,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpLow = 0;
@@ -173284,16 +173284,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpLow = 0;
@@ -173432,16 +173432,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpLow = 0;
@@ -174214,10 +174214,10 @@ public final class Core {
    {
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -174365,10 +174365,10 @@ public final class Core {
    {
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long tmp = 0;
       int outIdx = 0;
@@ -174456,10 +174456,10 @@ public final class Core {
    {
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double tmp = 0;
       int outIdx = 0;
@@ -174568,10 +174568,10 @@ public final class Core {
    {
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long tmp = 0;
       int outIdx = 0;
@@ -175928,16 +175928,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double highest = 0;
       double lowest = 0;
       double tmpHigh = 0;
@@ -176121,16 +176121,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long highest = 0;
       long lowest = 0;
       long tmpHigh = 0;
@@ -176243,16 +176243,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double highest = 0;
       double lowest = 0;
       double tmpHigh = 0;
@@ -176395,16 +176395,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long highest = 0;
       long lowest = 0;
       long tmpHigh = 0;
@@ -185306,10 +185306,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -185505,10 +185505,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -186088,10 +186088,10 @@ public final class Core {
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring = 0;
       double[] sorted;
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -191094,16 +191094,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double emaK = 0;
       double emaBeta = 0;
       double highest = 0;
@@ -191377,16 +191377,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double emaK = 0;
       double emaBeta = 0;
       long highest = 0;
@@ -191600,16 +191600,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double emaK = 0;
       double emaBeta = 0;
       double highest = 0;
@@ -191859,16 +191859,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double emaK = 0;
       double emaBeta = 0;
       long highest = 0;
@@ -199508,7 +199508,7 @@ public final class Core {
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -199685,7 +199685,7 @@ public final class Core {
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -200281,7 +200281,7 @@ public final class Core {
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing = 0;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -218422,22 +218422,22 @@ public final class Core {
    {
       double[] lineRing;
       int lineRing_Idx = 0;
-      int maxIdx_lineRing = (30)-1;
+      int maxIdx_lineRing;
       double[] lineSufHi;
       int lineSufHi_Idx = 0;
-      int maxIdx_lineSufHi = (30)-1;
+      int maxIdx_lineSufHi;
       double[] lineSufLo;
       int lineSufLo_Idx = 0;
-      int maxIdx_lineSufLo = (30)-1;
+      int maxIdx_lineSufLo;
       double[] pfRing;
       int pfRing_Idx = 0;
-      int maxIdx_pfRing = (30)-1;
+      int maxIdx_pfRing;
       double[] pfSufHi;
       int pfSufHi_Idx = 0;
-      int maxIdx_pfSufHi = (30)-1;
+      int maxIdx_pfSufHi;
       double[] pfSufLo;
       int pfSufLo_Idx = 0;
-      int maxIdx_pfSufLo = (30)-1;
+      int maxIdx_pfSufLo;
       double prevFast = 0;
       double prevSlow = 0;
       double fastK = 0;
@@ -218856,22 +218856,22 @@ public final class Core {
    {
       double[] lineRing;
       int lineRing_Idx = 0;
-      int maxIdx_lineRing = (30)-1;
+      int maxIdx_lineRing;
       double[] lineSufHi;
       int lineSufHi_Idx = 0;
-      int maxIdx_lineSufHi = (30)-1;
+      int maxIdx_lineSufHi;
       double[] lineSufLo;
       int lineSufLo_Idx = 0;
-      int maxIdx_lineSufLo = (30)-1;
+      int maxIdx_lineSufLo;
       double[] pfRing;
       int pfRing_Idx = 0;
-      int maxIdx_pfRing = (30)-1;
+      int maxIdx_pfRing;
       double[] pfSufHi;
       int pfSufHi_Idx = 0;
-      int maxIdx_pfSufHi = (30)-1;
+      int maxIdx_pfSufHi;
       double[] pfSufLo;
       int pfSufLo_Idx = 0;
-      int maxIdx_pfSufLo = (30)-1;
+      int maxIdx_pfSufLo;
       double prevFast = 0;
       double prevSlow = 0;
       double fastK = 0;
@@ -219869,22 +219869,22 @@ public final class Core {
    {
       double[] lineRing;
       int lineRing_Idx = 0;
-      int maxIdx_lineRing = (30)-1;
+      int maxIdx_lineRing = 0;
       double[] lineSufHi;
       int lineSufHi_Idx = 0;
-      int maxIdx_lineSufHi = (30)-1;
+      int maxIdx_lineSufHi = 0;
       double[] lineSufLo;
       int lineSufLo_Idx = 0;
-      int maxIdx_lineSufLo = (30)-1;
+      int maxIdx_lineSufLo = 0;
       double[] pfRing;
       int pfRing_Idx = 0;
-      int maxIdx_pfRing = (30)-1;
+      int maxIdx_pfRing = 0;
       double[] pfSufHi;
       int pfSufHi_Idx = 0;
-      int maxIdx_pfSufHi = (30)-1;
+      int maxIdx_pfSufHi = 0;
       double[] pfSufLo;
       int pfSufLo_Idx = 0;
-      int maxIdx_pfSufLo = (30)-1;
+      int maxIdx_pfSufLo = 0;
       double prevFast = 0;
       double prevSlow = 0;
       double fastK = 0;
@@ -239504,7 +239504,7 @@ public final class Core {
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -239607,7 +239607,7 @@ public final class Core {
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -240098,7 +240098,7 @@ public final class Core {
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -240421,7 +240421,7 @@ public final class Core {
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -240768,7 +240768,7 @@ public final class Core {
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -241621,7 +241621,7 @@ public final class Core {
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -249222,7 +249222,7 @@ public final class Core {
       int nCi = 0;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -249537,7 +249537,7 @@ public final class Core {
       int nCi = 0;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -250212,7 +250212,7 @@ public final class Core {
       int nCi = 0;
       double[] wtBuffer;
       int wtBuffer_Idx = 0;
-      int maxIdx_wtBuffer = (32)-1;
+      int maxIdx_wtBuffer = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -251141,16 +251141,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmp = 0;
@@ -251370,16 +251370,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmp = 0;
@@ -251514,16 +251514,16 @@ public final class Core {
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmp = 0;
@@ -251685,16 +251685,16 @@ public final class Core {
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmp = 0;

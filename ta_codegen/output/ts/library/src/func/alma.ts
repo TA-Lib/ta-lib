@@ -690,7 +690,7 @@ function almaOpenImpl(
   let m = 0;
   let weights!: Float64Array;
   let weights_Idx = 0;
-  let maxIdx_weights = (30) - 1;
+  let maxIdx_weights = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

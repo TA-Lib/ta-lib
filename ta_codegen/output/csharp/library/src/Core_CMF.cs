@@ -129,7 +129,7 @@ public partial class Core
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -286,7 +286,7 @@ public partial class Core
       double[] mfv_flow;
       double[] mfv_volume;
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -853,7 +853,7 @@ public partial class Core
       double[] mfv_flow = [];
       double[] mfv_volume = [];
       int mfv_Idx = 0;
-      int maxIdx_mfv = (50)-1;
+      int maxIdx_mfv = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

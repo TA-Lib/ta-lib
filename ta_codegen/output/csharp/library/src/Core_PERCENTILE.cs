@@ -138,7 +138,7 @@ public partial class Core
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -348,7 +348,7 @@ public partial class Core
       int mid = 0;
       double[] ring;
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring;
       double[] sorted;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -978,10 +978,10 @@ public partial class Core
       int mid = 0;
       double[] ring = [];
       int ring_Idx = 0;
-      int maxIdx_ring = (100)-1;
+      int maxIdx_ring = 0;
       double[] sorted = [];
       int sorted_Idx = 0;
-      int maxIdx_sorted = (100)-1;
+      int maxIdx_sorted = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -79,7 +79,7 @@
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -182,7 +182,7 @@
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -673,7 +673,7 @@
       int j = 0;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
-      int maxIdx_sqDrawdown = (30)-1;
+      int maxIdx_sqDrawdown = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

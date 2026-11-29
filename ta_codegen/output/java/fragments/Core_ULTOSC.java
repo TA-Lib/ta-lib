@@ -140,7 +140,7 @@
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -487,7 +487,7 @@
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1340,7 +1340,7 @@
       double[] term_closeMinusTrueLow;
       double[] term_trueRange;
       int term_Idx = 0;
-      int maxIdx_term = (32)-1;
+      int maxIdx_term = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

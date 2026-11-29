@@ -101,7 +101,7 @@ export function ulcerRollImpl(
   let j = 0;
   let sqDrawdown!: Float64Array;
   let sqDrawdown_Idx = 0;
-  let maxIdx_sqDrawdown = (30) - 1;
+  let maxIdx_sqDrawdown = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -673,7 +673,7 @@ function ulcerRollOpenImpl(
   let j = 0;
   let sqDrawdown!: Float64Array;
   let sqDrawdown_Idx = 0;
-  let maxIdx_sqDrawdown = (30) - 1;
+  let maxIdx_sqDrawdown = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

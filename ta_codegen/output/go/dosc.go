@@ -99,7 +99,6 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	var local_dsBuffer [32]float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
-	maxIdx_dsBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -649,7 +648,6 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	var dsBuffer []float64
 	var dsBuffer_Idx int32
 	var maxIdx_dsBuffer int32
-	maxIdx_dsBuffer = 31
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

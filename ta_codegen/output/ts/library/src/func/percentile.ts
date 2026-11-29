@@ -187,7 +187,7 @@ export function percentileImpl(
   let room = 0;
   let ring!: Float64Array;
   let ring_Idx = 0;
-  let maxIdx_ring = (100) - 1;
+  let maxIdx_ring = 0;
   let sorted!: Float64Array;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -1795,10 +1795,10 @@ function percentileOpenImpl(
   let room = 0;
   let ring!: Float64Array;
   let ring_Idx = 0;
-  let maxIdx_ring = (100) - 1;
+  let maxIdx_ring = 0;
   let sorted!: Float64Array;
   let sorted_Idx = 0;
-  let maxIdx_sorted = (100) - 1;
+  let maxIdx_sorted = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

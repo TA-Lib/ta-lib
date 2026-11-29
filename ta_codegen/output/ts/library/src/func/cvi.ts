@@ -113,7 +113,7 @@ export function cviImpl(
   let lookbackTotal = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
-  let maxIdx_emaRing = (32) - 1;
+  let maxIdx_emaRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -665,7 +665,7 @@ function cviOpenImpl(
   let lookbackTotal = 0;
   let emaRing!: Float64Array;
   let emaRing_Idx = 0;
-  let maxIdx_emaRing = (32) - 1;
+  let maxIdx_emaRing = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

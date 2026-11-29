@@ -100,7 +100,7 @@
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -277,7 +277,7 @@
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -873,7 +873,7 @@
       int barsSinceRebuild = 0;
       double[] termRing;
       int termRing_Idx = 0;
-      int maxIdx_termRing = (32)-1;
+      int maxIdx_termRing = 0;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -796,7 +796,7 @@ public partial class Core
       int m = 0;
       double[] weights = [];
       int weights_Idx = 0;
-      int maxIdx_weights = (30)-1;
+      int maxIdx_weights = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -511,7 +511,6 @@ func (c *Core) almaOpenImpl(sp *ALMAStream, inReal []float64, startIdx, optInTim
 	var weights []float64
 	var weights_Idx int32
 	var maxIdx_weights int32
-	maxIdx_weights = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

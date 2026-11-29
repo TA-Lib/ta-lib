@@ -139,7 +139,7 @@ export function hmaImpl(
   let rw = 0;
   let dRing!: Float64Array;
   let dRing_Idx = 0;
-  let maxIdx_dRing = (50) - 1;
+  let maxIdx_dRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -1312,7 +1312,7 @@ function hmaOpenImpl(
     let w = 0;
     let rw = 0;
     let dRing_Idx = 0;
-    let maxIdx_dRing = (50) - 1;
+    let maxIdx_dRing = 0;
     /* Keep the weights double: they stay exact (never above the period), and
      * an integer weight slows the Rust loop.
      */
@@ -1499,7 +1499,7 @@ function hmaOpenImpl(
     let rw = 0;
     let dRing!: Float64Array;
     let dRing_Idx = 0;
-    let maxIdx_dRing = (50) - 1;
+    let maxIdx_dRing = 0;
     /* Keep the weights double: they stay exact (never above the period), and
      * an integer weight slows the Rust loop.
      */

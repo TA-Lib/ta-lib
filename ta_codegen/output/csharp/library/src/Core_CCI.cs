@@ -149,7 +149,7 @@ public partial class Core
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -336,7 +336,7 @@ public partial class Core
       int flatRun = 0;
       double[] circBuffer;
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -959,7 +959,7 @@ public partial class Core
       int flatRun = 0;
       double[] circBuffer = [];
       int circBuffer_Idx = 0;
-      int maxIdx_circBuffer = (30)-1;
+      int maxIdx_circBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

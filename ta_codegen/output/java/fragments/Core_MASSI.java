@@ -100,7 +100,7 @@
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -309,7 +309,7 @@
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -848,7 +848,7 @@
       int n2 = 0;
       double[] ratioRing;
       int ratioRing_Idx = 0;
-      int maxIdx_ratioRing = (32)-1;
+      int maxIdx_ratioRing = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

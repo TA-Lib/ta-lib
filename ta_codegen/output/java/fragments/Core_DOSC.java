@@ -138,7 +138,7 @@
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -447,7 +447,7 @@
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1103,7 +1103,7 @@
       int n2 = 0;
       double[] dsBuffer;
       int dsBuffer_Idx = 0;
-      int maxIdx_dsBuffer = (32)-1;
+      int maxIdx_dsBuffer = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

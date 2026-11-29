@@ -158,7 +158,7 @@ export function doscImpl(
   let n2 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
-  let maxIdx_dsBuffer = (32) - 1;
+  let maxIdx_dsBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -1046,7 +1046,7 @@ function doscOpenImpl(
   let n2 = 0;
   let dsBuffer!: Float64Array;
   let dsBuffer_Idx = 0;
-  let maxIdx_dsBuffer = (32) - 1;
+  let maxIdx_dsBuffer = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

@@ -71,7 +71,6 @@ func (c *Core) stcImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	var local_lineRing [30]float64
 	var lineRing_Idx int32
 	var maxIdx_lineRing int32
-	maxIdx_lineRing = 29
 	var lineSufHi []float64
 	var local_lineSufHi [30]float64
 	var lineSufLo []float64
@@ -80,7 +79,6 @@ func (c *Core) stcImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	var local_pfRing [30]float64
 	var pfRing_Idx int32
 	var maxIdx_pfRing int32
-	maxIdx_pfRing = 29
 	var pfSufHi []float64
 	var local_pfSufHi [30]float64
 	var pfSufLo []float64
@@ -996,27 +994,21 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	var lineRing []float64
 	var lineRing_Idx int32
 	var maxIdx_lineRing int32
-	maxIdx_lineRing = 29
 	var lineSufHi []float64
 	var lineSufHi_Idx int32
 	var maxIdx_lineSufHi int32
-	maxIdx_lineSufHi = 29
 	var lineSufLo []float64
 	var lineSufLo_Idx int32
 	var maxIdx_lineSufLo int32
-	maxIdx_lineSufLo = 29
 	var pfRing []float64
 	var pfRing_Idx int32
 	var maxIdx_pfRing int32
-	maxIdx_pfRing = 29
 	var pfSufHi []float64
 	var pfSufHi_Idx int32
 	var maxIdx_pfSufHi int32
-	maxIdx_pfSufHi = 29
 	var pfSufLo []float64
 	var pfSufLo_Idx int32
 	var maxIdx_pfSufLo int32
-	maxIdx_pfSufLo = 29
 	var prevFast float64
 	var prevSlow float64
 	var fastK float64

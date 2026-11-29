@@ -77,7 +77,6 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 	var local_ratioRing [32]float64
 	var ratioRing_Idx int32
 	var maxIdx_ratioRing int32
-	maxIdx_ratioRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -510,7 +509,6 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	var ratioRing []float64
 	var ratioRing_Idx int32
 	var maxIdx_ratioRing int32
-	maxIdx_ratioRing = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

@@ -129,7 +129,7 @@ public partial class Core
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;
@@ -335,7 +335,7 @@ public partial class Core
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;
@@ -975,7 +975,7 @@ public partial class Core
       double[] slot_oldHigh = [];
       double[] slot_oldLow = [];
       int slot_Idx = 0;
-      int maxIdx_slot = (32)-1;
+      int maxIdx_slot = 0;
       double tmpHigh = 0;
       double tmpLow = 0;
       double preHigh = 0;

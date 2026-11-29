@@ -145,7 +145,7 @@ public partial class Core
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -327,7 +327,7 @@ public partial class Core
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -876,7 +876,7 @@ public partial class Core
       double[] mflow_positive = [];
       double[] mflow_negative = [];
       int mflow_Idx = 0;
-      int maxIdx_mflow = (50)-1;
+      int maxIdx_mflow = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

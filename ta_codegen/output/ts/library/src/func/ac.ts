@@ -126,7 +126,7 @@ export function acImpl(
   let lookbackTotal = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
-  let maxIdx_oscBuffer = (32) - 1;
+  let maxIdx_oscBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -817,7 +817,7 @@ function acOpenImpl(
   let lookbackTotal = 0;
   let oscBuffer!: Float64Array;
   let oscBuffer_Idx = 0;
-  let maxIdx_oscBuffer = (32) - 1;
+  let maxIdx_oscBuffer = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

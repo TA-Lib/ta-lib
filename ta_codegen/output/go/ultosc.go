@@ -100,7 +100,6 @@ func (c *Core) ultoscImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	var local_term_trueRange [32]float64
 	var term_Idx int32
 	var maxIdx_term int32
-	maxIdx_term = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -875,7 +874,6 @@ func (c *Core) ultoscOpenImpl(sp *ULTOSCStream, inHigh, inLow, inClose []float64
 	var term_trueRange []float64
 	var term_Idx int32
 	var maxIdx_term int32
-	maxIdx_term = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

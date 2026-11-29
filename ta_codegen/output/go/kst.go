@@ -131,27 +131,22 @@ func (c *Core) kstImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period
 	var local_ring1 [30]float64
 	var ring1_Idx int32
 	var maxIdx_ring1 int32
-	maxIdx_ring1 = 29
 	var ring2 []float64
 	var local_ring2 [30]float64
 	var ring2_Idx int32
 	var maxIdx_ring2 int32
-	maxIdx_ring2 = 29
 	var ring3 []float64
 	var local_ring3 [30]float64
 	var ring3_Idx int32
 	var maxIdx_ring3 int32
-	maxIdx_ring3 = 29
 	var ring4 []float64
 	var local_ring4 [30]float64
 	var ring4_Idx int32
 	var maxIdx_ring4 int32
-	maxIdx_ring4 = 29
 	var sigRing []float64
 	var local_sigRing [30]float64
 	var sigRing_Idx int32
 	var maxIdx_sigRing int32
-	maxIdx_sigRing = 29
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -1162,23 +1157,18 @@ func (c *Core) kstOpenImpl(sp *KSTStream, inReal []float64, startIdx, optInROC1P
 	var ring1 []float64
 	var ring1_Idx int32
 	var maxIdx_ring1 int32
-	maxIdx_ring1 = 29
 	var ring2 []float64
 	var ring2_Idx int32
 	var maxIdx_ring2 int32
-	maxIdx_ring2 = 29
 	var ring3 []float64
 	var ring3_Idx int32
 	var maxIdx_ring3 int32
-	maxIdx_ring3 = 29
 	var ring4 []float64
 	var ring4_Idx int32
 	var maxIdx_ring4 int32
-	maxIdx_ring4 = 29
 	var sigRing []float64
 	var sigRing_Idx int32
 	var maxIdx_sigRing int32
-	maxIdx_sigRing = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

@@ -69,16 +69,16 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpHigh = 0;
@@ -261,16 +261,16 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpHigh = 0;
@@ -378,16 +378,16 @@
    {
       double[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       double[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       double[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       double[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       double lowest = 0;
       double highest = 0;
       double tmpHigh = 0;
@@ -522,16 +522,16 @@
    {
       long[] sufHighest;
       int sufHighest_Idx = 0;
-      int maxIdx_sufHighest = (30)-1;
+      int maxIdx_sufHighest;
       long[] preHighest;
       int preHighest_Idx = 0;
-      int maxIdx_preHighest = (30)-1;
+      int maxIdx_preHighest;
       long[] sufLowest;
       int sufLowest_Idx = 0;
-      int maxIdx_sufLowest = (30)-1;
+      int maxIdx_sufLowest;
       long[] preLowest;
       int preLowest_Idx = 0;
-      int maxIdx_preLowest = (30)-1;
+      int maxIdx_preLowest;
       long lowest = 0;
       long highest = 0;
       long tmpHigh = 0;

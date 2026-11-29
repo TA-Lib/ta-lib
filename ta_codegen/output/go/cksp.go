@@ -69,14 +69,12 @@ func (c *Core) ckspImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64
 	var local_hhBuf [30]float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var local_llBuf [30]float64
 	var hsBuf []float64
 	var local_hsBuf [30]float64
 	var hsBuf_Idx int32
 	var maxIdx_hsBuf int32
-	maxIdx_hsBuf = 29
 	var lsBuf []float64
 	var local_lsBuf [30]float64
 	var i int32
@@ -902,19 +900,15 @@ func (c *Core) ckspOpenImpl(sp *CKSPStream, inHigh, inLow, inClose []float64, st
 	var hhBuf []float64
 	var hhBuf_Idx int32
 	var maxIdx_hhBuf int32
-	maxIdx_hhBuf = 29
 	var llBuf []float64
 	var llBuf_Idx int32
 	var maxIdx_llBuf int32
-	maxIdx_llBuf = 29
 	var hsBuf []float64
 	var hsBuf_Idx int32
 	var maxIdx_hsBuf int32
-	maxIdx_hsBuf = 29
 	var lsBuf []float64
 	var lsBuf_Idx int32
 	var maxIdx_lsBuf int32
-	maxIdx_lsBuf = 29
 	var i int32
 	var ip int32
 	var iq int32

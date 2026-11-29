@@ -77,7 +77,6 @@ func (c *Core) rogerssatchellImpl(startIdx, endIdx int32, inOpen, inHigh, inLow,
 	var local_termRing [32]float64
 	var termRing_Idx int32
 	var maxIdx_termRing int32
-	maxIdx_termRing = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -550,7 +549,6 @@ func (c *Core) rogerssatchellOpenImpl(sp *ROGERSSATCHELLStream, inOpen, inHigh, 
 	var termRing []float64
 	var termRing_Idx int32
 	var maxIdx_termRing int32
-	maxIdx_termRing = 31
 	if len(inOpen) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

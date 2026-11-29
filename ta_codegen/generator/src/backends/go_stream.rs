@@ -1556,7 +1556,9 @@ fn emit_body_decls(b: &mut B, open_body: &[Statement]) {
             }
             b.line(format!("var {id}_Idx int32"));
             b.line(format!("var maxIdx_{id} int32"));
-            b.line(format!("maxIdx_{id} = {}", static_size - 1));
+            if super::common::circbuf_bound_is_static(open_body, id) {
+                b.line(format!("maxIdx_{id} = {}", static_size - 1));
+            }
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {

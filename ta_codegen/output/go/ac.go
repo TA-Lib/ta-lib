@@ -71,7 +71,6 @@ func (c *Core) acImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInFast
 	var local_oscBuffer [32]float64
 	var oscBuffer_Idx int32
 	var maxIdx_oscBuffer int32
-	maxIdx_oscBuffer = 31
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -483,7 +482,6 @@ func (c *Core) acOpenImpl(sp *ACStream, inHigh, inLow []float64, startIdx, optIn
 	var oscBuffer []float64
 	var oscBuffer_Idx int32
 	var maxIdx_oscBuffer int32
-	maxIdx_oscBuffer = 31
 	if len(inHigh) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

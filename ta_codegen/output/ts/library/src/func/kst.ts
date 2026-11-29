@@ -199,19 +199,19 @@ export function kstImpl(
   let rcma4 = 0;
   let ring1!: Float64Array;
   let ring1_Idx = 0;
-  let maxIdx_ring1 = (30) - 1;
+  let maxIdx_ring1 = 0;
   let ring2!: Float64Array;
   let ring2_Idx = 0;
-  let maxIdx_ring2 = (30) - 1;
+  let maxIdx_ring2 = 0;
   let ring3!: Float64Array;
   let ring3_Idx = 0;
-  let maxIdx_ring3 = (30) - 1;
+  let maxIdx_ring3 = 0;
   let ring4!: Float64Array;
   let ring4_Idx = 0;
-  let maxIdx_ring4 = (30) - 1;
+  let maxIdx_ring4 = 0;
   let sigRing!: Float64Array;
   let sigRing_Idx = 0;
-  let maxIdx_sigRing = (30) - 1;
+  let maxIdx_sigRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -1427,19 +1427,19 @@ function kstOpenImpl(
   let rcma4 = 0;
   let ring1!: Float64Array;
   let ring1_Idx = 0;
-  let maxIdx_ring1 = (30) - 1;
+  let maxIdx_ring1 = 0;
   let ring2!: Float64Array;
   let ring2_Idx = 0;
-  let maxIdx_ring2 = (30) - 1;
+  let maxIdx_ring2 = 0;
   let ring3!: Float64Array;
   let ring3_Idx = 0;
-  let maxIdx_ring3 = (30) - 1;
+  let maxIdx_ring3 = 0;
   let ring4!: Float64Array;
   let ring4_Idx = 0;
-  let maxIdx_ring4 = (30) - 1;
+  let maxIdx_ring4 = 0;
   let sigRing!: Float64Array;
   let sigRing_Idx = 0;
-  let maxIdx_sigRing = (30) - 1;
+  let maxIdx_sigRing = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

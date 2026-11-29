@@ -121,7 +121,7 @@ export function rogerssatchellImpl(
   let barsSinceRebuild = 0;
   let termRing!: Float64Array;
   let termRing_Idx = 0;
-  let maxIdx_termRing = (32) - 1;
+  let maxIdx_termRing = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -860,7 +860,7 @@ function rogerssatchellOpenImpl(
   let barsSinceRebuild = 0;
   let termRing!: Float64Array;
   let termRing_Idx = 0;
-  let maxIdx_termRing = (32) - 1;
+  let maxIdx_termRing = 0;
   const historyLen = inOpen.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

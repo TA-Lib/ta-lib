@@ -65,7 +65,6 @@ func (c *Core) medianImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	var local_ring [30]float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 29
 	var sorted []float64
 	var local_sorted [30]float64
 	if startIdx < 0 || startIdx > IndexMax {
@@ -588,11 +587,9 @@ func (c *Core) medianOpenImpl(sp *MEDIANStream, inReal []float64, startIdx, optI
 	var ring []float64
 	var ring_Idx int32
 	var maxIdx_ring int32
-	maxIdx_ring = 29
 	var sorted []float64
 	var sorted_Idx int32
 	var maxIdx_sorted int32
-	maxIdx_sorted = 29
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
 	}

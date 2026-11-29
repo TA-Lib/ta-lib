@@ -158,7 +158,7 @@ public partial class Core
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -373,7 +373,7 @@ public partial class Core
       double roc2 = 0;
       double[] sRing;
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1024,7 +1024,7 @@ public partial class Core
       double roc2 = 0;
       double[] sRing = [];
       int sRing_Idx = 0;
-      int maxIdx_sRing = (50)-1;
+      int maxIdx_sRing = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

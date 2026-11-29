@@ -116,7 +116,7 @@
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -478,7 +478,7 @@
       double rw = 0;
       double[] dRing;
       int dRing_Idx = 0;
-      int maxIdx_dRing = (50)-1;
+      int maxIdx_dRing;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1486,7 +1486,7 @@
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */
@@ -1675,7 +1675,7 @@
          double rw = 0;
          double[] dRing;
          int dRing_Idx = 0;
-         int maxIdx_dRing = (50)-1;
+         int maxIdx_dRing = 0;
          /* Keep the weights double: they stay exact (never above the period), and
           * an integer weight slows the Rust loop.
           */

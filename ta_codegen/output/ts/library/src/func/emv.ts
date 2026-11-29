@@ -112,7 +112,7 @@ export function emvImpl(
   let i = 0;
   let rawBuffer!: Float64Array;
   let rawBuffer_Idx = 0;
-  let maxIdx_rawBuffer = (50) - 1;
+  let maxIdx_rawBuffer = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -674,7 +674,7 @@ function emvOpenImpl(
   let i = 0;
   let rawBuffer!: Float64Array;
   let rawBuffer_Idx = 0;
-  let maxIdx_rawBuffer = (50) - 1;
+  let maxIdx_rawBuffer = 0;
   const historyLen = inHigh.length;
   let endIdx = historyLen - 1;
   if (historyLen > Core.INDEX_MAX + 1) {

@@ -132,7 +132,7 @@ public partial class Core
       int i = 0;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -249,7 +249,7 @@ public partial class Core
       int i = 0;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -761,7 +761,7 @@ public partial class Core
       int i = 0;
       double[] rawBuffer = [];
       int rawBuffer_Idx = 0;
-      int maxIdx_rawBuffer = (50)-1;
+      int maxIdx_rawBuffer = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
