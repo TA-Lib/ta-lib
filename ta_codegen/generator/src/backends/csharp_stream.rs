@@ -198,6 +198,9 @@ fn bar_params(func: &FuncDef) -> (String, String) {
 struct CsStreamNames;
 
 impl streaming::NameMap for CsStreamNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }
@@ -243,6 +246,9 @@ impl streaming::NameMap for CsStreamNames {
 struct CsTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for CsTapeNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         streaming::NameMap::state(&CsStreamNames, name)
     }
@@ -4469,6 +4475,9 @@ struct CsComposedNames {
 }
 
 impl streaming::NameMap for CsComposedNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }

@@ -127,6 +127,9 @@ fn comma(list: &[String]) -> String {
 macro_rules! names_through {
     ($t:ty, $output:expr, $tape:expr) => {
         impl streaming::NameMap for $t {
+            fn hoists_wrapped_slot(&self) -> bool {
+                true
+            }
             fn state(&self, name: &str) -> String {
                 format!("sp.{name}")
             }

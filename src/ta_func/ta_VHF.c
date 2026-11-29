@@ -530,7 +530,6 @@ TA_LIB_API TA_RetCode TA_VHF_Peek( const TA_VHF_Stream *stream, double inReal, d
    double *win_i_inReal;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkIdx0 = 0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
@@ -548,8 +547,7 @@ TA_LIB_API TA_RetCode TA_VHF_Peek( const TA_VHF_Stream *stream, double inReal, d
    sumChange = 0.0;
    for( i = sp->optInTimePeriod; i >= 0; i -= 1 )
    {
-      pkIdx0 = (sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i;
-      tempReal = (pkIdx0 != pkSlot0) ? win_i_inReal[pkIdx0] : pkVal0;
+      tempReal = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
       if( i < sp->optInTimePeriod )
       {
          sumChange += fabs(tempReal - prev);

@@ -594,13 +594,13 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			winPos_jFull = sp.winPos_jFull
 			win_jFull_inReal = sp.win_jFull_inReal
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
-				var _T6 int32
+				var _T9 int32
 				if winPos_jFull+winCap_jFull-jFull >= winCap_jFull {
-					_T6 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
+					_T9 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
 				} else {
-					_T6 = winPos_jFull + winCap_jFull - jFull
+					_T9 = winPos_jFull + winCap_jFull - jFull
 				}
-				tempReal2 = win_jFull_inReal[_T6]
+				tempReal2 = win_jFull_inReal[_T9]
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -675,13 +675,13 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			winPos_jFull = sp.winPos_jFull
 			win_jFull_inReal = sp.win_jFull_inReal
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
-				var _T7 int32
+				var _T10 int32
 				if winPos_jFull+winCap_jFull-jFull >= winCap_jFull {
-					_T7 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
+					_T10 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
 				} else {
-					_T7 = winPos_jFull + winCap_jFull - jFull
+					_T10 = winPos_jFull + winCap_jFull - jFull
 				}
-				tempReal2 = win_jFull_inReal[_T7]
+				tempReal2 = win_jFull_inReal[_T10]
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -708,13 +708,13 @@ func (sp *HMAStream) Update(inReal float64) (float64, error) {
 			winPos_jHalf = sp.winPos_jHalf
 			win_jHalf_inReal = sp.win_jHalf_inReal
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
-				var _T8 int32
+				var _T11 int32
 				if winPos_jHalf+winCap_jHalf-jHalf >= winCap_jHalf {
-					_T8 = winPos_jHalf + winCap_jHalf - jHalf - winCap_jHalf
+					_T11 = winPos_jHalf + winCap_jHalf - jHalf - winCap_jHalf
 				} else {
-					_T8 = winPos_jHalf + winCap_jHalf - jHalf
+					_T11 = winPos_jHalf + winCap_jHalf - jHalf
 				}
-				tempReal2 = win_jHalf_inReal[_T8]
+				tempReal2 = win_jHalf_inReal[_T11]
 				subHalf += tempReal2
 				periodSumHalf += float64(tempReal2 * rw)
 				rw += 1.0
@@ -816,7 +816,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		trailingFull := sp.trailingFull
 		pkSlot0 := int32(-1)
 		var pkVal0 float64
-		var pkIdx0 int32
 		pkSlot0 = sp.winPos_jFull
 		pkVal0 = inReal
 		tempReal = inReal
@@ -840,14 +839,19 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 				} else {
 					_T0 = winPos_jFull + winCap_jFull - jFull
 				}
-				pkIdx0 = _T0
-				var _T1 float64
-				if pkIdx0 != pkSlot0 {
-					_T1 = win_jFull_inReal[pkIdx0]
+				var _T2 float64
+				if _T0 != pkSlot0 {
+					var _T1 int32
+					if winPos_jFull+winCap_jFull-jFull >= winCap_jFull {
+						_T1 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
+					} else {
+						_T1 = winPos_jFull + winCap_jFull - jFull
+					}
+					_T2 = win_jFull_inReal[_T1]
 				} else {
-					_T1 = pkVal0
+					_T2 = pkVal0
 				}
-				tempReal2 = _T1
+				tempReal2 = _T2
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -891,8 +895,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		var pkVal0 float64
 		pkSlot1 := int32(-1)
 		var pkVal1 float64
-		var pkIdx0 int32
-		var pkIdx1 int32
 		pkSlot0 = sp.winPos_jFull
 		pkVal0 = inReal
 		pkSlot1 = sp.winPos_jHalf
@@ -913,20 +915,25 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 			winPos_jFull = sp.winPos_jFull
 			win_jFull_inReal = sp.win_jFull_inReal
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
-				var _T2 int32
+				var _T3 int32
 				if winPos_jFull+winCap_jFull-jFull >= winCap_jFull {
-					_T2 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
+					_T3 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
 				} else {
-					_T2 = winPos_jFull + winCap_jFull - jFull
+					_T3 = winPos_jFull + winCap_jFull - jFull
 				}
-				pkIdx0 = _T2
-				var _T3 float64
-				if pkIdx0 != pkSlot0 {
-					_T3 = win_jFull_inReal[pkIdx0]
+				var _T5 float64
+				if _T3 != pkSlot0 {
+					var _T4 int32
+					if winPos_jFull+winCap_jFull-jFull >= winCap_jFull {
+						_T4 = winPos_jFull + winCap_jFull - jFull - winCap_jFull
+					} else {
+						_T4 = winPos_jFull + winCap_jFull - jFull
+					}
+					_T5 = win_jFull_inReal[_T4]
 				} else {
-					_T3 = pkVal0
+					_T5 = pkVal0
 				}
-				tempReal2 = _T3
+				tempReal2 = _T5
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -949,20 +956,25 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 			winPos_jHalf = sp.winPos_jHalf
 			win_jHalf_inReal = sp.win_jHalf_inReal
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
-				var _T4 int32
+				var _T6 int32
 				if winPos_jHalf+winCap_jHalf-jHalf >= winCap_jHalf {
-					_T4 = winPos_jHalf + winCap_jHalf - jHalf - winCap_jHalf
+					_T6 = winPos_jHalf + winCap_jHalf - jHalf - winCap_jHalf
 				} else {
-					_T4 = winPos_jHalf + winCap_jHalf - jHalf
+					_T6 = winPos_jHalf + winCap_jHalf - jHalf
 				}
-				pkIdx1 = _T4
-				var _T5 float64
-				if pkIdx1 != pkSlot1 {
-					_T5 = win_jHalf_inReal[pkIdx1]
+				var _T8 float64
+				if _T6 != pkSlot1 {
+					var _T7 int32
+					if winPos_jHalf+winCap_jHalf-jHalf >= winCap_jHalf {
+						_T7 = winPos_jHalf + winCap_jHalf - jHalf - winCap_jHalf
+					} else {
+						_T7 = winPos_jHalf + winCap_jHalf - jHalf
+					}
+					_T8 = win_jHalf_inReal[_T7]
 				} else {
-					_T5 = pkVal1
+					_T8 = pkVal1
 				}
-				tempReal2 = _T5
+				tempReal2 = _T8
 				subHalf += tempReal2
 				periodSumHalf += float64(tempReal2 * rw)
 				rw += 1.0
@@ -1776,13 +1788,13 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
-				var _T9 float64
+				var _T12 float64
 				if (tapeBase-jFull)&tapeMask != pkSlot0 {
-					_T9 = tape[(tapeBase-jFull)&tapeMask]
+					_T12 = tape[(tapeBase-jFull)&tapeMask]
 				} else {
-					_T9 = pkVal0
+					_T12 = pkVal0
 				}
-				tempReal2 = _T9
+				tempReal2 = _T12
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -1833,13 +1845,13 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			rw = 1.0
 			lookbackFull = sp.lookbackFull
 			for jFull = lookbackFull; jFull >= 0; jFull -= 1 {
-				var _T10 float64
+				var _T13 float64
 				if (tapeBase-jFull)&tapeMask != pkSlot0 {
-					_T10 = tape[(tapeBase-jFull)&tapeMask]
+					_T13 = tape[(tapeBase-jFull)&tapeMask]
 				} else {
-					_T10 = pkVal0
+					_T13 = pkVal0
 				}
-				tempReal2 = _T10
+				tempReal2 = _T13
 				periodSubFull += tempReal2
 				periodSumFull += float64(tempReal2 * rw)
 				rw += 1.0
@@ -1859,13 +1871,13 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 			rw = 1.0
 			lookbackHalf = sp.lookbackHalf
 			for jHalf = lookbackHalf; jHalf >= 0; jHalf -= 1 {
-				var _T11 float64
+				var _T14 float64
 				if (tapeBase-jHalf)&tapeMask != pkSlot0 {
-					_T11 = tape[(tapeBase-jHalf)&tapeMask]
+					_T14 = tape[(tapeBase-jHalf)&tapeMask]
 				} else {
-					_T11 = pkVal0
+					_T14 = pkVal0
 				}
-				tempReal2 = _T11
+				tempReal2 = _T14
 				subHalf += tempReal2
 				periodSumHalf += float64(tempReal2 * rw)
 				rw += 1.0

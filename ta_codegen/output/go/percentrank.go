@@ -257,13 +257,13 @@ func (sp *PERCENTRANKStream) Update(inReal float64) (float64, error) {
 	winPos_i = sp.winPos_i
 	win_i_inReal = sp.win_i_inReal
 	for i = optInTimePeriod; i >= 1; i -= 1 {
-		var _T2 int32
+		var _T3 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T2 = winPos_i + winCap_i - i - winCap_i
+			_T3 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T2 = winPos_i + winCap_i - i
+			_T3 = winPos_i + winCap_i - i
 		}
-		if win_i_inReal[_T2] < current {
+		if win_i_inReal[_T3] < current {
 			count += 1
 		}
 	}
@@ -291,7 +291,6 @@ func (sp *PERCENTRANKStream) Peek(inReal float64) (float64, error) {
 	var cur_outReal float64
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	var pkIdx0 int32
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	current = inReal
@@ -307,14 +306,19 @@ func (sp *PERCENTRANKStream) Peek(inReal float64) (float64, error) {
 		} else {
 			_T0 = winPos_i + winCap_i - i
 		}
-		pkIdx0 = _T0
-		var _T1 float64
-		if pkIdx0 != pkSlot0 {
-			_T1 = win_i_inReal[pkIdx0]
+		var _T2 float64
+		if _T0 != pkSlot0 {
+			var _T1 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T1 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T1 = winPos_i + winCap_i - i
+			}
+			_T2 = win_i_inReal[_T1]
 		} else {
-			_T1 = pkVal0
+			_T2 = pkVal0
 		}
-		if _T1 < current {
+		if _T2 < current {
 			count += 1
 		}
 	}

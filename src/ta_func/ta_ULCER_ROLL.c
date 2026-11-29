@@ -683,7 +683,6 @@ TA_LIB_API TA_RetCode TA_ULCER_ROLL_Peek( const TA_ULCER_ROLL_Stream *stream, do
    double *win_i_inReal;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkIdx0 = 0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
@@ -700,8 +699,7 @@ TA_LIB_API TA_RetCode TA_ULCER_ROLL_Peek( const TA_ULCER_ROLL_Stream *stream, do
       highestAge = 0;
       for( i = 0; i < sp->optInTimePeriod; i += 1 )
       {
-         pkIdx0 = (sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i;
-         tmp = (pkIdx0 != pkSlot0) ? win_i_inReal[pkIdx0] : pkVal0;
+         tmp = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
          if( tmp > highest )
          {
             highest = tmp;

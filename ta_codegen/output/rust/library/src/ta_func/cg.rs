@@ -1705,11 +1705,6 @@ impl CgStream {
             let ylim = sp.ylim;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
-            let mut pkIdx1: usize = 0;
-            let mut pkIdx2: usize = 0;
-            let mut pkIdx3: usize = 0;
-            let mut pkIdx4: usize = 0;
             pkSlot0 = sp.winPos_j as usize;
             pkVal0 = inReal;
             // Between bars the sums hold the window less its oldest value.
@@ -1760,8 +1755,7 @@ impl CgStream {
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                 j = sp.lookbackTotal;
                 loop {
-                    pkIdx0 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                    den += if pkIdx0 != pkSlot0 { sp.win_j_inReal[pkIdx0 as usize] } else { pkVal0 };
+                    den += if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
                     num += den;
                     if j == 0 { break; }
                     j -= 1;
@@ -1773,8 +1767,7 @@ impl CgStream {
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                 j = sp.lookbackTotal;
                 loop {
-                    pkIdx1 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                    x = (if pkIdx1 != pkSlot0 { sp.win_j_inReal[pkIdx1 as usize] } else { pkVal0 }).abs();
+                    x = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }).abs();
                     if x >= maxAbs {
                         maxAbs = x;
                     }
@@ -1829,8 +1822,7 @@ impl CgStream {
                 // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                 j = sp.lookbackTotal;
                 loop {
-                    pkIdx2 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                    x = if pkIdx2 != pkSlot0 { sp.win_j_inReal[pkIdx2 as usize] } else { pkVal0 };
+                    x = if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
                     den += x;
                     num += den;
                     y = (x * scale2Mid).abs();
@@ -1886,8 +1878,7 @@ impl CgStream {
                         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                         j = sp.lookbackTotal;
                         loop {
-                            pkIdx3 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                            y = (if pkIdx3 != pkSlot0 { sp.win_j_inReal[pkIdx3 as usize] } else { pkVal0 }) * scale;
+                            y = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }) * scale;
                             t = y * invWidth;
                             a = t + 6.755399441055744e15 - 6.755399441055744e15;
                             t = a * width;
@@ -1903,8 +1894,7 @@ impl CgStream {
                         // for( j = sp.lookbackTotal; j >= 0; j -= 1 )
                         j = sp.lookbackTotal;
                         loop {
-                            pkIdx4 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                            y = (if pkIdx4 != pkSlot0 { sp.win_j_inReal[pkIdx4 as usize] } else { pkVal0 }) * scale;
+                            y = (if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 }) * scale;
                             t = y * invWidthSq;
                             a = t + 6.755399441055744e15 - 6.755399441055744e15;
                             t = a * widthSq;

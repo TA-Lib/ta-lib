@@ -2076,11 +2076,6 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
    double *win_j_inReal;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkIdx0 = 0;
-   int pkIdx1 = 0;
-   int pkIdx2 = 0;
-   int pkIdx3 = 0;
-   int pkIdx4 = 0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
@@ -2161,8 +2156,7 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
       den = 0.0;
       for( j = sp->lookbackTotal; j >= 0; j -= 1 )
       {
-         pkIdx0 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
-         den += (pkIdx0 != pkSlot0) ? win_j_inReal[pkIdx0] : pkVal0;
+         den += (((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0;
          num += den;
       }
    } else if( fits == 0 )
@@ -2175,8 +2169,7 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
       k = 0;
       for( j = sp->lookbackTotal; j >= 0; j -= 1 )
       {
-         pkIdx1 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
-         x = fabs((pkIdx1 != pkSlot0) ? win_j_inReal[pkIdx1] : pkVal0);
+         x = fabs((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0);
          if( x >= maxAbs )
          {
             maxAbs = x;
@@ -2241,8 +2234,7 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
       k = 0;
       for( j = sp->lookbackTotal; j >= 0; j -= 1 )
       {
-         pkIdx2 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
-         x = (pkIdx2 != pkSlot0) ? win_j_inReal[pkIdx2] : pkVal0;
+         x = (((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0;
          den += x;
          num += den;
          y = fabs(x * scale2Mid);
@@ -2317,8 +2309,7 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
          {
             for( j = sp->lookbackTotal; j >= 0; j -= 1 )
             {
-               pkIdx3 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
-               y = ((pkIdx3 != pkSlot0) ? win_j_inReal[pkIdx3] : pkVal0) * scale;
+               y = ((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0) * scale;
                t = y * invWidth;
                a = t + 6.755399441055744e15 - 6.755399441055744e15;
                t = a * width;
@@ -2332,8 +2323,7 @@ TA_LIB_API TA_RetCode TA_CG_Peek( const TA_CG_Stream *stream, double inReal, dou
          {
             for( j = sp->lookbackTotal; j >= 0; j -= 1 )
             {
-               pkIdx4 = (sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j;
-               y = ((pkIdx4 != pkSlot0) ? win_j_inReal[pkIdx4] : pkVal0) * scale;
+               y = ((((sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j) != pkSlot0) ? win_j_inReal[(sp->winPos_j + sp->winCap_j - j >= sp->winCap_j) ? sp->winPos_j + sp->winCap_j - j - sp->winCap_j : sp->winPos_j + sp->winCap_j - j] : pkVal0) * scale;
                t = y * invWidthSq;
                a = t + 6.755399441055744e15 - 6.755399441055744e15;
                t = a * widthSq;

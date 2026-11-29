@@ -453,8 +453,6 @@ TA_LIB_API TA_RetCode TA_IMI_Peek( const TA_IMI_Stream *stream, double inOpen, d
    double pkVal0 = 0.0;
    int pkSlot1 = -1;
    double pkVal1 = 0.0;
-   int pkIdx0 = 0;
-   int pkIdx1 = 0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inOpen ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
@@ -468,9 +466,7 @@ TA_LIB_API TA_RetCode TA_IMI_Peek( const TA_IMI_Stream *stream, double inOpen, d
    downsum = 0.0;
    for( i = sp->optInTimePeriod - 1; i >= 0; i -= 1 )
    {
-      pkIdx0 = (sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i;
-      pkIdx1 = (sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i;
-      diff = ((pkIdx0 != pkSlot1) ? win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx1 != pkSlot0) ? win_i_inOpen[pkIdx1] : pkVal0);
+      diff = ((((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot1) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1) - ((((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inOpen[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0);
       /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
        * compiles a ternary to a branch and gcc an if/else; either mispredicts
        * on random data, though the if/else retires fewer instructions.

@@ -748,8 +748,6 @@ impl FractalStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
-            let mut pkIdx1: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inHigh;
             pkSlot1 = sp.winPos_i as usize;
@@ -761,10 +759,8 @@ impl FractalStream {
             // for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 )
             i = (sp.optInLeftBars + sp.optInRightBars) as usize;
             loop {
-                pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
-                tempHigh = if pkIdx0 != pkSlot0 { sp.win_i_inHigh[pkIdx0 as usize] } else { pkVal0 };
-                pkIdx1 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
-                tempLow = if pkIdx1 != pkSlot1 { sp.win_i_inLow[pkIdx1 as usize] } else { pkVal1 };
+                tempHigh = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inHigh[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
+                tempLow = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot1 { sp.win_i_inLow[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 };
                 if i == (sp.optInRightBars as usize) {
                     pivotHigh = tempHigh;
                     pivotLow = tempLow;

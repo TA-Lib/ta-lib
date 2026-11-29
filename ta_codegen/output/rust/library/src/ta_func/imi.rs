@@ -608,8 +608,6 @@ impl ImiStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
-            let mut pkIdx1: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inOpen;
             pkSlot1 = sp.winPos_i as usize;
@@ -619,9 +617,7 @@ impl ImiStream {
             // for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 )
             i = (sp.optInTimePeriod - 1) as usize;
             loop {
-                pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
-                pkIdx1 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
-                diff = (if pkIdx0 != pkSlot1 { sp.win_i_inClose[pkIdx0 as usize] } else { pkVal1 }) - (if pkIdx1 != pkSlot0 { sp.win_i_inOpen[pkIdx1 as usize] } else { pkVal0 });
+                diff = (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot1 { sp.win_i_inClose[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal1 }) - (if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inOpen[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 });
                 // max(diff, 0) spelled with fabs is branch-free in every backend. Java
                 // compiles a ternary to a branch and gcc an if/else; either mispredicts
                 // on random data, though the if/else retires fewer instructions.

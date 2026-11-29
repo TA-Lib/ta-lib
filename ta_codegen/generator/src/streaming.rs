@@ -7936,6 +7936,12 @@ fn collect_decl_order(stmts: &[Statement], out: &mut Vec<String>) {
 
 /// How a rewritten variable is addressed by the target language.
 pub trait NameMap {
+    /// Whether a peek select holds a wrapped ring index in a temporary rather
+    /// than naming it twice: an ahead-of-time compiler merges the two copies
+    /// itself, and the hoist only moved its layout; a JIT keeps both.
+    fn hoists_wrapped_slot(&self) -> bool {
+        false
+    }
     /// A state-struct field (carried scalar, param, or lag slot).
     fn state(&self, name: &str) -> String;
     /// The scalar `update` parameter carrying `array`'s current bar.
@@ -9651,7 +9657,8 @@ fn widest_peek(
     // shadow-rewrite a read in the KEPT prefix, moving arithmetic this pass has
     // no business moving.
     let wide = transition_buffers_with_state_arrays(model, names);
-    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed).is_ok() {
+    let hoist = names.hoists_wrapped_slot();
+    let elected = if peek_with(transition, &wide, &model.temps, slot_cast.clone(), unshadowed, hoist).is_ok() {
         wide
     } else {
         transition_buffers(model, names)
@@ -9662,6 +9669,7 @@ fn widest_peek(
         &model.temps,
         slot_cast,
         unshadowed,
+        hoist,
     )
 }
 
@@ -10297,7 +10305,7 @@ pub fn peek_transition(
     temps: &[(String, VarType)],
     slot_cast: Option<VarType>,
 ) -> Result<PeekTransition, String> {
-    peek_with(transition, buffers, temps, slot_cast, &[])
+    peek_with(transition, buffers, temps, slot_cast, &[], false)
 }
 
 /// [`peek_transition`] where a load equal to `unshadowed[i].0` skips the
@@ -10308,6 +10316,7 @@ fn peek_with(
     temps: &[(String, VarType)],
     slot_cast: Option<VarType>,
     unshadowed: &[(Expr, Expr)],
+    hoist_wrapped: bool,
 ) -> Result<PeekTransition, String> {
     // A peek carries nothing to the next bar, which is all `UNLIKELY` is for. Kept,
     // it can cost a call per peek: clang's hot/cold splitting marks the hinted
@@ -10341,6 +10350,7 @@ fn peek_with(
         shadowed: &shadowed,
         unshadowed,
         slot_cast,
+        hoist_wrapped,
         armed: BTreeMap::new(),
         pending: Vec::new(),
         cond_depth: 0,
@@ -10556,6 +10566,7 @@ struct PeekRewrite<'a> {
     /// `(load, slot)`: that exact load never reads the shadow stored at `slot`.
     unshadowed: &'a [(Expr, Expr)],
     slot_cast: Option<VarType>,
+    hoist_wrapped: bool,
     /// Buffer -> indices into `out.shadows` whose store may have run.
     armed: BTreeMap<String, Vec<usize>>,
     /// Slot loads hoisted out of the statement being rewritten.
@@ -10834,7 +10845,7 @@ impl PeekRewrite<'_> {
                 // counter has to move it once, before the comparison; a wrapped
                 // ring index is hoisted too where the hoist runs exactly when
                 // the load would.
-                let wrapped = matches!(idx, Expr::Ternary(..));
+                let wrapped = self.hoist_wrapped && matches!(idx, Expr::Ternary(..));
                 let hoisted = has_side_effect(&idx) || (wrapped && self.cond_depth == 0);
                 let idx = if hoisted {
                     assert_eq!(

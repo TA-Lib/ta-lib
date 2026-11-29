@@ -322,20 +322,20 @@ func (sp *CHOPTRStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 	win_i_inLow = sp.win_i_inLow
 	for i = optInTimePeriod; i >= 0; i -= 1 {
 		if i < optInTimePeriod {
-			var _T6 int32
+			var _T9 int32
 			if winPos_i+winCap_i-i >= winCap_i {
-				_T6 = winPos_i + winCap_i - i - winCap_i
+				_T9 = winPos_i + winCap_i - i - winCap_i
 			} else {
-				_T6 = winPos_i + winCap_i - i
+				_T9 = winPos_i + winCap_i - i
 			}
-			tempHT = win_i_inHigh[_T6]
-			var _T7 int32
+			tempHT = win_i_inHigh[_T9]
+			var _T10 int32
 			if winPos_i+winCap_i-i >= winCap_i {
-				_T7 = winPos_i + winCap_i - i - winCap_i
+				_T10 = winPos_i + winCap_i - i - winCap_i
 			} else {
-				_T7 = winPos_i + winCap_i - i
+				_T10 = winPos_i + winCap_i - i
 			}
-			tempLT = win_i_inLow[_T7]
+			tempLT = win_i_inLow[_T10]
 			trueHigh = tempHT
 			if prevClose > trueHigh {
 				trueHigh = prevClose
@@ -352,13 +352,13 @@ func (sp *CHOPTRStream) Update(inHigh, inLow, inClose float64) (float64, error) 
 				lowest = trueLow
 			}
 		}
-		var _T8 int32
+		var _T11 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T8 = winPos_i + winCap_i - i - winCap_i
+			_T11 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T8 = winPos_i + winCap_i - i
+			_T11 = winPos_i + winCap_i - i
 		}
-		prevClose = win_i_inClose[_T8]
+		prevClose = win_i_inClose[_T11]
 	}
 	if sumTR <= 0.0 {
 		sp.cur_outReal = 100.0
@@ -401,9 +401,6 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	var pkVal1 float64
 	pkSlot2 := int32(-1)
 	var pkVal2 float64
-	var pkIdx0 int32
-	var pkIdx1 int32
-	var pkIdx2 int32
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inHigh
 	pkSlot1 = sp.winPos_i
@@ -428,28 +425,38 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 			} else {
 				_T0 = winPos_i + winCap_i - i
 			}
-			pkIdx0 = _T0
-			var _T1 float64
-			if pkIdx0 != pkSlot0 {
-				_T1 = win_i_inHigh[pkIdx0]
+			var _T2 float64
+			if _T0 != pkSlot0 {
+				var _T1 int32
+				if winPos_i+winCap_i-i >= winCap_i {
+					_T1 = winPos_i + winCap_i - i - winCap_i
+				} else {
+					_T1 = winPos_i + winCap_i - i
+				}
+				_T2 = win_i_inHigh[_T1]
 			} else {
-				_T1 = pkVal0
+				_T2 = pkVal0
 			}
-			tempHT = _T1
-			var _T2 int32
+			tempHT = _T2
+			var _T3 int32
 			if winPos_i+winCap_i-i >= winCap_i {
-				_T2 = winPos_i + winCap_i - i - winCap_i
+				_T3 = winPos_i + winCap_i - i - winCap_i
 			} else {
-				_T2 = winPos_i + winCap_i - i
+				_T3 = winPos_i + winCap_i - i
 			}
-			pkIdx1 = _T2
-			var _T3 float64
-			if pkIdx1 != pkSlot1 {
-				_T3 = win_i_inLow[pkIdx1]
+			var _T5 float64
+			if _T3 != pkSlot1 {
+				var _T4 int32
+				if winPos_i+winCap_i-i >= winCap_i {
+					_T4 = winPos_i + winCap_i - i - winCap_i
+				} else {
+					_T4 = winPos_i + winCap_i - i
+				}
+				_T5 = win_i_inLow[_T4]
 			} else {
-				_T3 = pkVal1
+				_T5 = pkVal1
 			}
-			tempLT = _T3
+			tempLT = _T5
 			trueHigh = tempHT
 			if prevClose > trueHigh {
 				trueHigh = prevClose
@@ -466,20 +473,25 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 				lowest = trueLow
 			}
 		}
-		var _T4 int32
+		var _T6 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T4 = winPos_i + winCap_i - i - winCap_i
+			_T6 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T4 = winPos_i + winCap_i - i
+			_T6 = winPos_i + winCap_i - i
 		}
-		pkIdx2 = _T4
-		var _T5 float64
-		if pkIdx2 != pkSlot2 {
-			_T5 = win_i_inClose[pkIdx2]
+		var _T8 float64
+		if _T6 != pkSlot2 {
+			var _T7 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T7 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T7 = winPos_i + winCap_i - i
+			}
+			_T8 = win_i_inClose[_T7]
 		} else {
-			_T5 = pkVal2
+			_T8 = pkVal2
 		}
-		prevClose = _T5
+		prevClose = _T8
 	}
 	if sumTR <= 0.0 {
 		cur_outReal = 100.0

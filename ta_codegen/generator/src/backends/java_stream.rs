@@ -177,6 +177,9 @@ fn bar_params(func: &FuncDef) -> (String, String) {
 struct JavaStreamNames;
 
 impl streaming::NameMap for JavaStreamNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }
@@ -225,6 +228,9 @@ impl streaming::NameMap for JavaStreamNames {
 struct JavaTapeNames(streaming::TapeNames);
 
 impl streaming::NameMap for JavaTapeNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         streaming::NameMap::state(&JavaStreamNames, name)
     }
@@ -4165,6 +4171,9 @@ struct JavaComposedNames {
 }
 
 impl streaming::NameMap for JavaComposedNames {
+    fn hoists_wrapped_slot(&self) -> bool {
+        true
+    }
     fn state(&self, name: &str) -> String {
         format!("sp.{name}")
     }

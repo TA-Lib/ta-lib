@@ -1034,7 +1034,6 @@ impl WmaStream {
             let mut periodSum = sp.periodSum;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
             if sp.optInTimePeriod == 1 {
                 *outReal = inReal;
                 return Ok(*outReal);
@@ -1094,8 +1093,7 @@ impl WmaStream {
                 // for( j = sp.lookbackWin; j >= 0; j -= 1 )
                 j = sp.lookbackWin;
                 loop {
-                    pkIdx0 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                    tempReal = if pkIdx0 != pkSlot0 { sp.win_j_inReal[pkIdx0 as usize] } else { pkVal0 };
+                    tempReal = if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
                     periodSum += tempReal * (rw as f64);
                     rw += 1;
                     if j == 0 { break; }

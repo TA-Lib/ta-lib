@@ -1581,7 +1581,6 @@ impl HtTrendlineStream {
             let mut smoothPeriod = sp.smoothPeriod;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inReal;
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
@@ -1708,8 +1707,7 @@ impl HtTrendlineStream {
             i = 0;
             while i < 50 {
                 if (i as i32) < DCPeriodInt {
-                    pkIdx0 = (if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize;
-                    tempReal += if pkIdx0 != pkSlot0 { sp.win_i_inReal[pkIdx0 as usize] } else { pkVal0 };
+                    tempReal += if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
                 }
                 i += 1;
             }

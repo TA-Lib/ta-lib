@@ -347,13 +347,13 @@ func (sp *WMAStream) Update(inReal float64) (float64, error) {
 		winPos_j = sp.winPos_j
 		win_j_inReal = sp.win_j_inReal
 		for j = lookbackWin; j >= 0; j -= 1 {
-			var _T2 int32
+			var _T3 int32
 			if winPos_j+winCap_j-j >= winCap_j {
-				_T2 = winPos_j + winCap_j - j - winCap_j
+				_T3 = winPos_j + winCap_j - j - winCap_j
 			} else {
-				_T2 = winPos_j + winCap_j - j
+				_T3 = winPos_j + winCap_j - j
 			}
-			tempReal = win_j_inReal[_T2]
+			tempReal = win_j_inReal[_T3]
 			periodSub += tempReal
 			periodSum += float64(tempReal * float64(rw))
 			rw += 1
@@ -397,7 +397,6 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 	periodSum := sp.periodSum
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	var pkIdx0 int32
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
 		return cur_outReal, nil
@@ -422,14 +421,19 @@ func (sp *WMAStream) Peek(inReal float64) (float64, error) {
 			} else {
 				_T0 = winPos_j + winCap_j - j
 			}
-			pkIdx0 = _T0
-			var _T1 float64
-			if pkIdx0 != pkSlot0 {
-				_T1 = win_j_inReal[pkIdx0]
+			var _T2 float64
+			if _T0 != pkSlot0 {
+				var _T1 int32
+				if winPos_j+winCap_j-j >= winCap_j {
+					_T1 = winPos_j + winCap_j - j - winCap_j
+				} else {
+					_T1 = winPos_j + winCap_j - j
+				}
+				_T2 = win_j_inReal[_T1]
 			} else {
-				_T1 = pkVal0
+				_T2 = pkVal0
 			}
-			tempReal = _T1
+			tempReal = _T2
 			periodSum += float64(tempReal * float64(rw))
 			rw += 1
 		}
@@ -735,13 +739,13 @@ func wmaPeekTape(sp *WMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		rw = 1
 		lookbackWin = sp.lookbackWin
 		for j = lookbackWin; j >= 0; j -= 1 {
-			var _T3 float64
+			var _T4 float64
 			if (tapeBase-j)&tapeMask != pkSlot0 {
-				_T3 = tape[(tapeBase-j)&tapeMask]
+				_T4 = tape[(tapeBase-j)&tapeMask]
 			} else {
-				_T3 = pkVal0
+				_T4 = pkVal0
 			}
-			tempReal = _T3
+			tempReal = _T4
 			periodSum += float64(tempReal * float64(rw))
 			rw += 1
 		}

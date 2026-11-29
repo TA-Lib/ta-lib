@@ -339,20 +339,20 @@ func (sp *FRACTALStream) Update(inHigh, inLow float64) (int32, int32, error) {
 	win_i_inHigh = sp.win_i_inHigh
 	win_i_inLow = sp.win_i_inLow
 	for i = optInLeftBars + optInRightBars; i >= 0; i -= 1 {
-		var _T4 int32
+		var _T6 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T4 = winPos_i + winCap_i - i - winCap_i
+			_T6 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T4 = winPos_i + winCap_i - i
+			_T6 = winPos_i + winCap_i - i
 		}
-		tempHigh = win_i_inHigh[_T4]
-		var _T5 int32
+		tempHigh = win_i_inHigh[_T6]
+		var _T7 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T5 = winPos_i + winCap_i - i - winCap_i
+			_T7 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T5 = winPos_i + winCap_i - i
+			_T7 = winPos_i + winCap_i - i
 		}
-		tempLow = win_i_inLow[_T5]
+		tempLow = win_i_inLow[_T7]
 		if i == optInRightBars {
 			pivotHigh = tempHigh
 			pivotLow = tempLow
@@ -410,8 +410,6 @@ func (sp *FRACTALStream) Peek(inHigh, inLow float64) (int32, int32, error) {
 	var pkVal0 float64
 	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	var pkIdx0 int32
-	var pkIdx1 int32
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inHigh
 	pkSlot1 = sp.winPos_i
@@ -433,28 +431,38 @@ func (sp *FRACTALStream) Peek(inHigh, inLow float64) (int32, int32, error) {
 		} else {
 			_T0 = winPos_i + winCap_i - i
 		}
-		pkIdx0 = _T0
-		var _T1 float64
-		if pkIdx0 != pkSlot0 {
-			_T1 = win_i_inHigh[pkIdx0]
+		var _T2 float64
+		if _T0 != pkSlot0 {
+			var _T1 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T1 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T1 = winPos_i + winCap_i - i
+			}
+			_T2 = win_i_inHigh[_T1]
 		} else {
-			_T1 = pkVal0
+			_T2 = pkVal0
 		}
-		tempHigh = _T1
-		var _T2 int32
+		tempHigh = _T2
+		var _T3 int32
 		if winPos_i+winCap_i-i >= winCap_i {
-			_T2 = winPos_i + winCap_i - i - winCap_i
+			_T3 = winPos_i + winCap_i - i - winCap_i
 		} else {
-			_T2 = winPos_i + winCap_i - i
+			_T3 = winPos_i + winCap_i - i
 		}
-		pkIdx1 = _T2
-		var _T3 float64
-		if pkIdx1 != pkSlot1 {
-			_T3 = win_i_inLow[pkIdx1]
+		var _T5 float64
+		if _T3 != pkSlot1 {
+			var _T4 int32
+			if winPos_i+winCap_i-i >= winCap_i {
+				_T4 = winPos_i + winCap_i - i - winCap_i
+			} else {
+				_T4 = winPos_i + winCap_i - i
+			}
+			_T5 = win_i_inLow[_T4]
 		} else {
-			_T3 = pkVal1
+			_T5 = pkVal1
 		}
-		tempLow = _T3
+		tempLow = _T5
 		if i == optInRightBars {
 			pivotHigh = tempHigh
 			pivotLow = tempLow

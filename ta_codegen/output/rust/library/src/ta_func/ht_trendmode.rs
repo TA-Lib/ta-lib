@@ -1920,7 +1920,6 @@ impl HtTrendmodeStream {
             let mut pkVal0: f64 = 0.0_f64;
             let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkIdx0: usize = 0;
             pkSlot0 = sp.winPos_j as usize;
             pkVal0 = inReal;
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
@@ -2103,8 +2102,7 @@ impl HtTrendmodeStream {
             j = 0;
             while j < 50 {
                 if (j as i32) < DCPeriodInt {
-                    pkIdx0 = (if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize;
-                    tempReal += if pkIdx0 != pkSlot0 { sp.win_j_inReal[pkIdx0 as usize] } else { pkVal0 };
+                    tempReal += if ((if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize) != pkSlot0 { sp.win_j_inReal[(if sp.winPos_j + sp.winCap_j - j >= sp.winCap_j { sp.winPos_j + sp.winCap_j - j - sp.winCap_j } else { sp.winPos_j + sp.winCap_j - j }) as usize] } else { pkVal0 };
                 }
                 j += 1;
             }
