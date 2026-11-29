@@ -2798,6 +2798,35 @@ int TA_COSH_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
    (void)params;
    return TA_COSH_DisplayShift( outputIdx );
 }
+TA_RetCode TA_CPR_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_CPR(
+               startIdx,
+               endIdx,
+               params->in[0].data.inPrice.high, /* inHigh */
+               params->in[0].data.inPrice.low, /* inLow */
+               params->in[0].data.inPrice.close, /* inClose */
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal, /*  outRealUpperBand */
+               params->out[1].data.outReal, /*  outRealMiddleBand */
+               params->out[2].data.outReal /*  outRealLowerBand */
+               );
+}
+unsigned int TA_CPR_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   (void)params;
+   return TA_CPR_Lookback( );
+}
+int TA_CPR_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   (void)params;
+   return TA_CPR_DisplayShift( outputIdx );
+}
 TA_RetCode TA_CRSI_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

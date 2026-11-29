@@ -103,6 +103,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_CORREL.c \
 	ta_COS.c \
 	ta_COSH.c \
+	ta_CPR.c \
 	ta_CRSI.c \
 	ta_CTI.c \
 	ta_CUMSUM.c \

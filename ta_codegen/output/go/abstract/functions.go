@@ -1083,6 +1083,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
 		"{}", lookbackCOSH, displayShiftCOSH, callCOSH},
+	{"CPR", GroupOverlapStudies, "Central Pivot Range", 0x03000000, -1,
+		[]InputInfo{
+			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+		},
+		nil,
+		[]OutputInfo{
+			{OutputReal, "outRealUpperBand", 0x00000800},
+			{OutputReal, "outRealMiddleBand", 0x00000001},
+			{OutputReal, "outRealLowerBand", 0x00001000},
+		},
+		"{}", lookbackCPR, displayShiftCPR, callCPR},
 	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
@@ -3988,6 +3999,18 @@ func displayShiftCOSH(c *talib.Core, h *ParamHolder, outputIdx int) (int, error)
 
 func callCOSH(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.COSH(startIdx, endIdx, h.reals[0], h.realOuts[0])
+}
+
+func lookbackCPR(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.CPRLookback()
+}
+
+func displayShiftCPR(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.CPRDisplayShift(outputIdx)
+}
+
+func callCPR(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.CPR(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.realOuts[0], h.realOuts[1], h.realOuts[2])
 }
 
 func lookbackCRSI(c *talib.Core, h *ParamHolder) (int, error) {

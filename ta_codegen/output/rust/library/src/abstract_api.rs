@@ -535,11 +535,13 @@ pub enum FuncId {
     MAENV,
     /// Ehlers SuperSmoother Filter — [`Core::ssf`](crate::Core::ssf).
     SSF,
+    /// Central Pivot Range — [`Core::cpr`](crate::Core::cpr).
+    CPR,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 246;
+    pub const COUNT: usize = 247;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -900,7 +902,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 246] = [
+static FUNC_TABLE: [FuncInfo; 247] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3607,10 +3609,21 @@ static FUNC_TABLE: [FuncInfo; 246] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
         unst_id: Some(FuncUnstId::SSF),
     },
+    FuncInfo {
+        id: FuncId::CPR,
+        name: "CPR",
+        group: Group::OverlapStudies,
+        hint: "Central Pivot Range",
+        flags: FuncFlags(0x03000000),
+        inputs: &[InputInfo { param_name: "inPriceHLC", kind: InputType::Price, flags: InputFlags(0x0000000e) }, ],
+        opt_inputs: &[],
+        outputs: &[OutputInfo { param_name: "outRealUpperBand", kind: OutputType::Real, flags: OutputFlags(0x00000800) }, OutputInfo { param_name: "outRealMiddleBand", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, OutputInfo { param_name: "outRealLowerBand", kind: OutputType::Real, flags: OutputFlags(0x00001000) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 246] = [
+static ATTRIBUTES: [&str; 247] = [
     "{}",
     "{}",
     "{}",
@@ -3850,6 +3863,7 @@ static ATTRIBUTES: [&str; 246] = [
     "{}",
     "{}",
     "{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}",
+    "{}",
     "{}",
     "{}",
     "{}",
@@ -4121,6 +4135,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "GATOR" => FuncId::GATOR,
         "MAENV" => FuncId::MAENV,
         "SSF" => FuncId::SSF,
+        "CPR" => FuncId::CPR,
         _ => return None,
     })
 }
@@ -4632,6 +4647,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::GATOR => self.core.gator_lookback(self.int_opt[0], self.int_opt[1], self.int_opt[2], self.int_opt[3], self.int_opt[4], self.int_opt[5]),
             FuncId::MAENV => self.core.maenv_lookback(self.int_opt[0], self.real_opt[1], self.real_opt[2], MAType::try_from(self.int_opt[3])?),
             FuncId::SSF => self.core.ssf_lookback(self.int_opt[0]),
+            FuncId::CPR => self.core.cpr_lookback(),
         }
     }
 
@@ -4891,6 +4907,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::GATOR => self.core.gator_display_shift(self.int_opt[0], self.int_opt[1], self.int_opt[2], self.int_opt[3], self.int_opt[4], self.int_opt[5], output_idx),
             FuncId::MAENV => self.core.maenv_display_shift(self.int_opt[0], self.real_opt[1], self.real_opt[2], MAType::try_from(self.int_opt[3])?, output_idx),
             FuncId::SSF => self.core.ssf_display_shift(self.int_opt[0], output_idx),
+            FuncId::CPR => self.core.cpr_display_shift(output_idx),
         }
     }
 
@@ -8320,6 +8337,24 @@ impl<'a> ParamHolder<'a> {
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.ssf(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
                 self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::CPR => {
+                let i0_1 = self.price[0][1].ok_or(RetCode::InputNotAllInitialize)?;
+                let i0_2 = self.price[0][2].ok_or(RetCode::InputNotAllInitialize)?;
+                let i0_3 = self.price[0][3].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() || self.real_out[1].is_none() || self.real_out[2].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o1 = self.real_out[1].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let o2 = self.real_out[2].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.cpr(start_idx, end_idx, i0_1, i0_2, i0_3, &mut *o0, &mut *o1, &mut *o2);
+                self.real_out[0] = Some(o0);
+                self.real_out[1] = Some(o1);
+                self.real_out[2] = Some(o2);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
                     Err(e) => e,

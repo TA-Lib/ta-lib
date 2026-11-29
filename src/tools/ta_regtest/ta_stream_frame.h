@@ -4207,6 +4207,50 @@ static TA_RetCode TA_COSH_SFrameClose( void *stream )
    return TA_COSH_Close( (TA_COSH_Stream *)stream );
 }
 
+static TA_RetCode TA_CPR_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_CPR_Open(
+               (TA_CPR_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_CPR_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_CPR_OpenAndFill(
+               (TA_CPR_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_CPR_SFrameClose( void *stream )
+{
+   return TA_CPR_Close( (TA_CPR_Stream *)stream );
+}
+
 static TA_RetCode TA_CRSI_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10164,6 +10208,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_COS, 0, NULL, 1, TA_VOutIsInt_COS, 0, { -1, -1, -1 } },
    { "COSH", TA_COSH_SFrameOpen, TA_COSH_SFrameFill, TA_COSH_SFrameClose,
      1, TA_VIn_COSH, 0, NULL, 1, TA_VOutIsInt_COSH, 0, { -1, -1, -1 } },
+   { "CPR", TA_CPR_SFrameOpen, TA_CPR_SFrameFill, TA_CPR_SFrameClose,
+     3, TA_VIn_CPR, 0, NULL, 3, TA_VOutIsInt_CPR, 0, { -1, -1, -1 } },
    { "CRSI", TA_CRSI_SFrameOpen, TA_CRSI_SFrameFill, TA_CRSI_SFrameClose,
      1, TA_VIn_CRSI, 3, TA_VOpt_CRSI, 1, TA_VOutIsInt_CRSI, 0, { -1, -1, -1 } },
    { "CTI", TA_CTI_SFrameOpen, TA_CTI_SFrameFill, TA_CTI_SFrameClose,
@@ -10458,6 +10504,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 246
+#define TA_STREAM_TABLE_SIZE 247
 
 #endif /* TA_STREAM_FRAME_H */

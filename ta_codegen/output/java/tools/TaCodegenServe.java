@@ -99934,6 +99934,708 @@ class Core {
      *
      *  MMDDYY BY     Description
      *  -------------------------------------------------------------------
+     *  112826 MF,CC  First version (#626).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#cpr} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int cprLookback( )
+       {
+          return 1 ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#cpr}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int cprDisplayShift( int outputIdx )
+       {
+          if( outputIdx < 0 || outputIdx >= 3 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode cprImpl( int startIdx,
+                        int endIdx,
+                        double inHigh[],
+                        double inLow[],
+                        double inClose[],
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outRealUpperBand[],
+                        double outRealMiddleBand[],
+                        double outRealLowerBand[] )
+       {
+          int i = 0;
+          int outIdx = 0;
+          double h = 0;
+          double l = 0;
+          double c = 0;
+          double p = 0;
+          double bc = 0;
+          double tc = 0;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          if( startIdx < 1 ) {
+             startIdx = 1;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          outIdx = 0;
+          for( i = startIdx; i <= endIdx; i += 1 ) {
+             /* Read all three inputs before any store: an output may alias an input,
+              * and at startIdx 1 the slot written is the slot read.
+              */
+             h = inHigh[i - 1];
+             l = inLow[i - 1];
+             c = inClose[i - 1];
+             p = (h + l + c) / 3.0;
+             bc = (h + l) / 2.0;
+             tc = p - bc + p;
+             outRealMiddleBand[outIdx] = p;
+             if( tc < bc ) {
+                outRealUpperBand[outIdx] = bc;
+                outRealLowerBand[outIdx] = tc;
+             } else {
+                outRealUpperBand[outIdx] = tc;
+                outRealLowerBand[outIdx] = bc;
+             }
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode cprImpl( int startIdx,
+                        int endIdx,
+                        float inHigh[],
+                        float inLow[],
+                        float inClose[],
+                        MInteger outBegIdx,
+                        MInteger outNBElement,
+                        double outRealUpperBand[],
+                        double outRealMiddleBand[],
+                        double outRealLowerBand[] )
+       {
+          int i = 0;
+          int outIdx = 0;
+          double h = 0;
+          double l = 0;
+          double c = 0;
+          double p = 0;
+          double bc = 0;
+          double tc = 0;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( outRealUpperBand == outRealMiddleBand || outRealUpperBand == outRealLowerBand || outRealMiddleBand == outRealLowerBand ) {
+             return RetCode.BAD_PARAM ;
+          }
+          if( startIdx < 1 ) {
+             startIdx = 1;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          outIdx = 0;
+          for( i = startIdx; i <= endIdx; i += 1 ) {
+             h = (double)inHigh[i - 1];
+             l = (double)inLow[i - 1];
+             c = (double)inClose[i - 1];
+             p = (h + l + c) / 3.0;
+             bc = (h + l) / 2.0;
+             tc = p - bc + p;
+             outRealMiddleBand[outIdx] = p;
+             if( tc < bc ) {
+                outRealUpperBand[outIdx] = bc;
+                outRealLowerBand[outIdx] = tc;
+             } else {
+                outRealUpperBand[outIdx] = tc;
+                outRealLowerBand[outIdx] = bc;
+             }
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * Central Pivot Range: a central pivot and two lines straddling it, computed
+        * from the previous bar's high, low and close and held for the current bar.
+        * The distance between the outer lines is the reading: an unusually narrow
+        * range tends to precede a trending bar, an unusually wide one a rangebound
+        * bar.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/cpr">ta-lib.org/functions/cpr</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>The levels come from the previous bar, so the bars fed in set the period of the range: daily bars give the daily range drawn over an intraday session, weekly bars the weekly one.</li>
+        * <li>The two outer lines are the midpoint of the previous bar's high and low, and that midpoint mirrored across the pivot. The mirrored line is the higher one when the previous close is above the midpoint and the lower one when it is below, so the outputs are ordered at every bar: the upper output is always the higher line. Ochoa labels the levels the same way.</li>
+        * <li>The first bar produces no value because it has no previous bar.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#cprLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inHigh High price of each bar.
+        * @param inLow Low price of each bar.
+        * @param inClose Close price of each bar.
+        * @param outRealUpperBand The higher of the two outer lines. Must hold at
+        *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outRealMiddleBand The central pivot. Must hold at least
+        *        {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @param outRealLowerBand The lower of the two outer lines. Must hold at
+        *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#typprice
+        * @see Core#medprice
+        * @see Core#donchian
+        */
+       public OutRange cpr( int startIdx,
+                            int endIdx,
+                            double inHigh[],
+                            double inLow[],
+                            double inClose[],
+                            double outRealUpperBand[],
+                            double outRealMiddleBand[],
+                            double outRealLowerBand[] )
+       {
+          requireIndexRange("CPR", startIdx, endIdx);
+          int guardStart = clampedStart("CPR", startIdx, cprLookback());
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("CPR", "inHigh", inHigh, guardInLen);
+          requireLength("CPR", "inLow", inLow, guardInLen);
+          requireLength("CPR", "inClose", inClose, guardInLen);
+          requireLength("CPR", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("CPR", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("CPR", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("CPR", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * Central Pivot Range: a central pivot and two lines straddling it, computed
+        * from the previous bar's high, low and close and held for the current bar.
+        * The distance between the outer lines is the reading: an unusually narrow
+        * range tends to precede a trending bar, an unusually wide one a rangebound
+        * bar.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/cpr">ta-lib.org/functions/cpr</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>The levels come from the previous bar, so the bars fed in set the period of the range: daily bars give the daily range drawn over an intraday session, weekly bars the weekly one.</li>
+        * <li>The two outer lines are the midpoint of the previous bar's high and low, and that midpoint mirrored across the pivot. The mirrored line is the higher one when the previous close is above the midpoint and the lower one when it is below, so the outputs are ordered at every bar: the upper output is always the higher line. Ochoa labels the levels the same way.</li>
+        * <li>The first bar produces no value because it has no previous bar.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#cprLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inHigh High price of each bar.
+        * @param inLow Low price of each bar.
+        * @param inClose Close price of each bar.
+        * @param outRealUpperBand The higher of the two outer lines. Must hold at
+        *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @param outRealMiddleBand The central pivot. Must hold at least
+        *        {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and never be
+        *        empty: an empty array is an absent output.
+        * @param outRealLowerBand The lower of the two outer lines. Must hold at
+        *        least {@code endIdx - max(startIdx, cprLookback(...)) + 1} values, and
+        *        never be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#typprice
+        * @see Core#medprice
+        * @see Core#donchian
+        */
+       public OutRange cpr( int startIdx,
+                            int endIdx,
+                            float inHigh[],
+                            float inLow[],
+                            float inClose[],
+                            double outRealUpperBand[],
+                            double outRealMiddleBand[],
+                            double outRealLowerBand[] )
+       {
+          requireIndexRange("CPR", startIdx, endIdx);
+          int guardStart = clampedStart("CPR", startIdx, cprLookback());
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("CPR", "inHigh", inHigh, guardInLen);
+          requireLength("CPR", "inLow", inLow, guardInLen);
+          requireLength("CPR", "inClose", inClose, guardInLen);
+          requireLength("CPR", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("CPR", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("CPR", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("CPR", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live CPR stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#cpr} over the same series.
+        * Open with {@link Core#cprOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class CprStream {
+          private Core core;
+          private double lag1_inHigh;
+          private double lag1_inLow;
+          private double lag1_inClose;
+          private double cur_outRealUpperBand;
+          private double cur_outRealMiddleBand;
+          private double cur_outRealLowerBand;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private CprStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#cpr} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value(CprOut)} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("CPR advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private CprStream( CprStream other ) {
+             this.core = other.core;
+             this.lag1_inHigh = other.lag1_inHigh;
+             this.lag1_inLow = other.lag1_inLow;
+             this.lag1_inClose = other.lag1_inClose;
+             this.cur_outRealUpperBand = other.cur_outRealUpperBand;
+             this.cur_outRealMiddleBand = other.cur_outRealMiddleBand;
+             this.cur_outRealLowerBand = other.cur_outRealLowerBand;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, writing the new current values into the {@code out} the CALLER owns.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value(CprOut)} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public void update( double inHigh, double inLow, double inClose, CprOut out ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("CPR update", RetCode.OUT_OF_RANGE_END_INDEX);
+             requireArgument("CPR update", "out", out);
+             if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+                throw nonFiniteBar("CPR update", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+             core.cprStepImpl(this, inHigh, inLow, inClose);
+             this.outRangeCount++;
+             out.realUpperBand = this.cur_outRealUpperBand;
+             out.realMiddleBand = this.cur_outRealMiddleBand;
+             out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would write — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public void peek( double inHigh, double inLow, double inClose, CprOut out ) {
+             requireArgument("CPR peek", "out", out);
+             if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
+                throw nonFiniteBar("CPR peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
+             CprStream sp = this;
+             double h = 0.0;
+             double l = 0.0;
+             double c = 0.0;
+             double p = 0.0;
+             double bc = 0.0;
+             double tc = 0.0;
+             double cur_outRealLowerBand = 0.0;
+             double cur_outRealMiddleBand = 0.0;
+             double cur_outRealUpperBand = 0.0;
+             /* Read all three inputs before any store: an output may alias an input,
+              * and at startIdx 1 the slot written is the slot read.
+              */
+             h = sp.lag1_inHigh;
+             l = sp.lag1_inLow;
+             c = sp.lag1_inClose;
+             p = (h + l + c) / 3.0;
+             bc = (h + l) / 2.0;
+             tc = p - bc + p;
+             cur_outRealMiddleBand = p;
+             if( tc < bc ) {
+                cur_outRealUpperBand = bc;
+                cur_outRealLowerBand = tc;
+             } else {
+                cur_outRealUpperBand = tc;
+                cur_outRealLowerBand = bc;
+             }
+             out.realUpperBand = cur_outRealUpperBand;
+             out.realMiddleBand = cur_outRealMiddleBand;
+             out.realLowerBand = cur_outRealLowerBand;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} wrote.
+           * A pure field read; {@code peek} does not change it. Overwrites {@code out}.
+           */
+          public void value( CprOut out ) {
+             requireArgument("CPR value", "out", out);
+             out.realUpperBand = this.cur_outRealUpperBand;
+             out.realMiddleBand = this.cur_outRealMiddleBand;
+             out.realLowerBand = this.cur_outRealLowerBand;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public CprStream clone() {
+             return new CprStream(this);
+          }
+       }
+
+       /**
+        * The outputs of one CPR bar, written by the stream into an object the
+        * CALLER owns. Allocate one and reuse it: {@code update}, {@code peek}
+        * and {@code value} overwrite its fields, so the sink itself costs
+        * nothing per bar.
+        *
+        * <p><b>Its contents are only valid until the next call that writes it.</b>
+        * It is a mutable buffer, not a reading: a reference kept past that call,
+        * or one put in a collection, sees the value change underneath it. Copy the
+        * fields out if the reading has to outlive the call.
+        *
+        * <p>Deliberately no {@code equals} or {@code hashCode}: a mutable type
+        * with value equality breaks the {@code HashMap}/{@code HashSet}
+        * invariant the moment a reused instance becomes a key. Compare the fields.
+        */
+       public static final class CprOut {
+          /** The higher of the two outer lines. */
+          public double realUpperBand;
+          /** The central pivot. */
+          public double realMiddleBand;
+          /** The lower of the two outer lines. */
+          public double realLowerBand;
+       }
+       private void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
+       {
+          double h = 0.0;
+          double l = 0.0;
+          double c = 0.0;
+          double p = 0.0;
+          double bc = 0.0;
+          double tc = 0.0;
+          /* Read all three inputs before any store: an output may alias an input,
+           * and at startIdx 1 the slot written is the slot read.
+           */
+          h = sp.lag1_inHigh;
+          l = sp.lag1_inLow;
+          c = sp.lag1_inClose;
+          p = (h + l + c) / 3.0;
+          bc = (h + l) / 2.0;
+          tc = p - bc + p;
+          sp.cur_outRealMiddleBand = p;
+          if( tc < bc ) {
+             sp.cur_outRealUpperBand = bc;
+             sp.cur_outRealLowerBand = tc;
+          } else {
+             sp.cur_outRealUpperBand = tc;
+             sp.cur_outRealLowerBand = bc;
+          }
+          sp.lag1_inHigh = inHigh;
+          sp.lag1_inLow = inLow;
+          sp.lag1_inClose = inClose;
+       }
+       private RetCode cprOpenImpl( CprStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
+       {
+          int i = 0;
+          int outIdx = 0;
+          double h = 0;
+          double l = 0;
+          double c = 0;
+          double p = 0;
+          double bc = 0;
+          double tc = 0;
+          int historyLen = inHigh.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( inLow.length != inHigh.length || inClose.length != inHigh.length ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          if( startIdx < 1 ) {
+             startIdx = 1;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          outIdx = 0;
+          for( i = startIdx; i <= endIdx; i += 1 ) {
+             /* Read all three inputs before any store: an output may alias an input,
+              * and at startIdx 1 the slot written is the slot read.
+              */
+             h = inHigh[i - 1];
+             l = inLow[i - 1];
+             c = inClose[i - 1];
+             p = (h + l + c) / 3.0;
+             bc = (h + l) / 2.0;
+             tc = p - bc + p;
+             outRealMiddleBand[outIdx * outStride] = p;
+             if( tc < bc ) {
+                outRealUpperBand[outIdx * outStride] = bc;
+                outRealLowerBand[outIdx * outStride] = tc;
+             } else {
+                outRealUpperBand[outIdx * outStride] = tc;
+                outRealLowerBand[outIdx * outStride] = bc;
+             }
+             outIdx += 1;
+          }
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          sp.lag1_inHigh = inHigh[historyLen - 1];
+          sp.lag1_inLow = inLow[historyLen - 1];
+          sp.lag1_inClose = inClose[historyLen - 1];
+          sp.cur_outRealUpperBand = outRealUpperBand[(outNBElement.value - 1) * outStride];
+          sp.cur_outRealMiddleBand = outRealMiddleBand[(outNBElement.value - 1) * outStride];
+          sp.cur_outRealLowerBand = outRealLowerBand[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* cprOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       CprStream cprOpenAndFillInternal( double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+       {
+          CprStream sp = new CprStream(this);
+          RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("CPR openAndFill", inHigh.length, startIdx, cprLookback());
+          }
+          throw streamFailure("CPR openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind cprOpen (composition seam). */
+       CprStream cprOpenInternal( double inHigh[], double inLow[], double inClose[], int startIdx )
+       {
+          CprStream sp = new CprStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outRealUpperBand = new double[1];
+          double[] sink_outRealMiddleBand = new double[1];
+          double[] sink_outRealLowerBand = new double[1];
+          RetCode retCode = cprOpenImpl(sp, inHigh, inLow, inClose, startIdx, outBegIdx, outNBElement, sink_outRealUpperBand, sink_outRealMiddleBand, sink_outRealLowerBand, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("CPR open", inHigh.length, startIdx, cprLookback());
+          }
+          throw streamFailure("CPR open", retCode);
+       }
+       /**
+        * Open a live CPR stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#cpr} at that bar.
+        * <p>The history must hold at least {@code cprLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public CprStream cprOpen( double inHigh[], double inLow[], double inClose[] )
+       {
+          requireArgument("CPR open", "inHigh", inHigh);
+          requireHistory("CPR open", inHigh.length);
+          requireArgument("CPR open", "inLow", inLow);
+          requireArgument("CPR open", "inClose", inClose);
+          requireHistoryLength("CPR open", "inLow", inLow.length, inHigh.length);
+          requireHistoryLength("CPR open", "inClose", inClose.length, inHigh.length);
+          return cprOpenInternal(inHigh, inLow, inClose, 0);
+       }
+       /**
+        * {@link Core#cprOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#cpr} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link CprStream#outRange()}.
+        */
+       public CprStream cprOpenAndFill( double inHigh[], double inLow[], double inClose[], double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] )
+       {
+          requireArgument("CPR openAndFill", "inHigh", inHigh);
+          requireHistory("CPR openAndFill", inHigh.length);
+          requireArgument("CPR openAndFill", "inLow", inLow);
+          requireArgument("CPR openAndFill", "inClose", inClose);
+          int guardOutLen = openFillCount("CPR openAndFill", inHigh.length, cprLookback());
+          requireHistoryLength("CPR openAndFill", "inLow", inLow.length, inHigh.length);
+          requireHistoryLength("CPR openAndFill", "inClose", inClose.length, inHigh.length);
+          requireLength("CPR openAndFill", "outRealUpperBand", outRealUpperBand, guardOutLen);
+          requireLength("CPR openAndFill", "outRealMiddleBand", outRealMiddleBand, guardOutLen);
+          requireLength("CPR openAndFill", "outRealLowerBand", outRealLowerBand, guardOutLen);
+          if( (Object)outRealUpperBand == (Object)inHigh || (Object)outRealUpperBand == (Object)inLow || (Object)outRealUpperBand == (Object)inClose || (Object)outRealMiddleBand == (Object)inHigh || (Object)outRealMiddleBand == (Object)inLow || (Object)outRealMiddleBand == (Object)inClose || (Object)outRealLowerBand == (Object)inHigh || (Object)outRealLowerBand == (Object)inLow || (Object)outRealLowerBand == (Object)inClose || (Object)outRealUpperBand == (Object)outRealMiddleBand || (Object)outRealUpperBand == (Object)outRealLowerBand || (Object)outRealMiddleBand == (Object)outRealLowerBand ) {
+             throw streamFailure("CPR openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return cprOpenAndFillInternal(inHigh, inLow, inClose, 0, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+       }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  MF       Mario Fortier
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
      *  092226 MF,CC  Initial version (#431).
      */
 
@@ -253696,7 +254398,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "17dbb2c5cb4f3304";
+    static final String SPLICED_GENCODE_DIGEST = "b84f9e9b9eb46f5c";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
@@ -254276,6 +254978,10 @@ public class TaCodegenServe {
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{  },
             new AbsOut[]{ new AbsOut(0,"outReal",257) }));
+        ABSTRACT.put("CPR", new AbsFunc("CPR", "Overlap Studies", "Central Pivot Range", 50331648,
+            new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
+            new AbsOpt[]{  },
+            new AbsOut[]{ new AbsOut(0,"outRealUpperBand",2048), new AbsOut(0,"outRealMiddleBand",1), new AbsOut(0,"outRealLowerBand",4096) }));
         ABSTRACT.put("CRSI", new AbsFunc("CRSI", "Momentum Indicators", "Connors Relative Strength Index", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",3.0, 0,0,0,0,0,0, 2,100000,2,20,1, null), new AbsOpt(2,"optInStreakPeriod",0,"Streak Period","Time period of the RSI of the up/down streak",2.0, 0,0,0,0,0,0, 2,100000,2,20,1, null), new AbsOpt(2,"optInRankPeriod",0,"Rank Period","Number of previous one-bar returns the current one is ranked against",100.0, 0,0,0,0,0,0, 2,10000,20,200,20, null) },
@@ -255086,6 +255792,7 @@ public class TaCodegenServe {
         "TA_CORREL",
         "TA_COS",
         "TA_COSH",
+        "TA_CPR",
         "TA_CRSI",
         "TA_CTI",
         "TA_CUMSUM",
@@ -255338,152 +256045,153 @@ public class TaCodegenServe {
             case 97: return handle_CORREL(json);
             case 98: return handle_COS(json);
             case 99: return handle_COSH(json);
-            case 100: return handle_CRSI(json);
-            case 101: return handle_CTI(json);
-            case 102: return handle_CUMSUM(json);
-            case 103: return handle_CVI(json);
-            case 104: return handle_DEMA(json);
-            case 105: return handle_DIV(json);
-            case 106: return handle_DONCHIAN(json);
-            case 107: return handle_DOSC(json);
-            case 108: return handle_DPO(json);
-            case 109: return handle_DX(json);
-            case 110: return handle_EFI(json);
-            case 111: return handle_EMA(json);
-            case 112: return handle_EMV(json);
-            case 113: return handle_ER(json);
-            case 114: return handle_ERI(json);
-            case 115: return handle_EXP(json);
-            case 116: return handle_FISHER(json);
-            case 117: return handle_FLOOR(json);
-            case 118: return handle_FOSC(json);
-            case 119: return handle_FRACTAL(json);
-            case 120: return handle_FRAMA(json);
-            case 121: return handle_GATOR(json);
-            case 122: return handle_HA(json);
-            case 123: return handle_HMA(json);
-            case 124: return handle_HT_DCPERIOD(json);
-            case 125: return handle_HT_DCPHASE(json);
-            case 126: return handle_HT_PHASOR(json);
-            case 127: return handle_HT_SINE(json);
-            case 128: return handle_HT_TRENDLINE(json);
-            case 129: return handle_HT_TRENDMODE(json);
-            case 130: return handle_IBS(json);
-            case 131: return handle_ICHIMOKU(json);
-            case 132: return handle_IMI(json);
-            case 133: return handle_KAMA(json);
-            case 134: return handle_KC(json);
-            case 135: return handle_KDJ(json);
-            case 136: return handle_KST(json);
-            case 137: return handle_KSTEXT(json);
-            case 138: return handle_KURTOSIS(json);
-            case 139: return handle_KVO(json);
-            case 140: return handle_LINEARREG(json);
-            case 141: return handle_LINEARREG_ANGLE(json);
-            case 142: return handle_LINEARREG_INTERCEPT(json);
-            case 143: return handle_LINEARREG_SLOPE(json);
-            case 144: return handle_LN(json);
-            case 145: return handle_LOG10(json);
-            case 146: return handle_MA(json);
-            case 147: return handle_MACD(json);
-            case 148: return handle_MACDEXT(json);
-            case 149: return handle_MACDFIX(json);
-            case 150: return handle_MACDV(json);
-            case 151: return handle_MAENV(json);
-            case 152: return handle_MAMA(json);
-            case 153: return handle_MARKETFI(json);
-            case 154: return handle_MASSI(json);
-            case 155: return handle_MAVP(json);
-            case 156: return handle_MAX(json);
-            case 157: return handle_MAXINDEX(json);
-            case 158: return handle_MCGD(json);
-            case 159: return handle_MEDIAN(json);
-            case 160: return handle_MEDPRICE(json);
-            case 161: return handle_MFI(json);
-            case 162: return handle_MIDPOINT(json);
-            case 163: return handle_MIDPRICE(json);
-            case 164: return handle_MIN(json);
-            case 165: return handle_MININDEX(json);
-            case 166: return handle_MINMAX(json);
-            case 167: return handle_MINMAXINDEX(json);
-            case 168: return handle_MINUS_DI(json);
-            case 169: return handle_MINUS_DM(json);
-            case 170: return handle_MOM(json);
-            case 171: return handle_MULT(json);
-            case 172: return handle_NATR(json);
-            case 173: return handle_NVI(json);
-            case 174: return handle_OBV(json);
-            case 175: return handle_PERCENTB(json);
-            case 176: return handle_PERCENTILE(json);
-            case 177: return handle_PERCENTRANK(json);
-            case 178: return handle_PLUS_DI(json);
-            case 179: return handle_PLUS_DM(json);
-            case 180: return handle_PPO(json);
-            case 181: return handle_PSO(json);
-            case 182: return handle_PVI(json);
-            case 183: return handle_PVO(json);
-            case 184: return handle_PVT(json);
-            case 185: return handle_QSTICK(json);
-            case 186: return handle_RMA(json);
-            case 187: return handle_ROC(json);
-            case 188: return handle_ROCP(json);
-            case 189: return handle_ROCR(json);
-            case 190: return handle_ROCR100(json);
-            case 191: return handle_ROGERSSATCHELL(json);
-            case 192: return handle_RSI(json);
-            case 193: return handle_RVI(json);
-            case 194: return handle_RVIR(json);
-            case 195: return handle_RVOL(json);
-            case 196: return handle_SAR(json);
-            case 197: return handle_SAREXT(json);
-            case 198: return handle_SHARPE(json);
-            case 199: return handle_SI(json);
-            case 200: return handle_SIN(json);
-            case 201: return handle_SINH(json);
-            case 202: return handle_SKEW(json);
-            case 203: return handle_SMA(json);
-            case 204: return handle_SMI(json);
-            case 205: return handle_SORTINO(json);
-            case 206: return handle_SQRT(json);
-            case 207: return handle_SQZMOM(json);
-            case 208: return handle_SSF(json);
-            case 209: return handle_STC(json);
-            case 210: return handle_STDDEV(json);
-            case 211: return handle_STOCH(json);
-            case 212: return handle_STOCHF(json);
-            case 213: return handle_STOCHRSI(json);
-            case 214: return handle_SUB(json);
-            case 215: return handle_SUM(json);
-            case 216: return handle_SUPERTREND(json);
-            case 217: return handle_SWAK_2PHP(json);
-            case 218: return handle_SWAK_BP(json);
-            case 219: return handle_SWAK_BUTTER(json);
-            case 220: return handle_SWAK_GAUSS(json);
-            case 221: return handle_SWAK_HP(json);
-            case 222: return handle_T3(json);
-            case 223: return handle_TAN(json);
-            case 224: return handle_TANH(json);
-            case 225: return handle_TEMA(json);
-            case 226: return handle_TRANGE(json);
-            case 227: return handle_TRIMA(json);
-            case 228: return handle_TRIX(json);
-            case 229: return handle_TSF(json);
-            case 230: return handle_TSI(json);
-            case 231: return handle_TYPPRICE(json);
-            case 232: return handle_ULTOSC(json);
-            case 233: return handle_VAR(json);
-            case 234: return handle_VHF(json);
-            case 235: return handle_VIDYA(json);
-            case 236: return handle_VORTEX(json);
-            case 237: return handle_VWAP(json);
-            case 238: return handle_VWMA(json);
-            case 239: return handle_WAD(json);
-            case 240: return handle_WAVETREND(json);
-            case 241: return handle_WCLPRICE(json);
-            case 242: return handle_WILLR(json);
-            case 243: return handle_WMA(json);
-            case 244: return handle_ZIGZAG(json);
-            case 245: return handle_ZLEMA(json);
+            case 100: return handle_CPR(json);
+            case 101: return handle_CRSI(json);
+            case 102: return handle_CTI(json);
+            case 103: return handle_CUMSUM(json);
+            case 104: return handle_CVI(json);
+            case 105: return handle_DEMA(json);
+            case 106: return handle_DIV(json);
+            case 107: return handle_DONCHIAN(json);
+            case 108: return handle_DOSC(json);
+            case 109: return handle_DPO(json);
+            case 110: return handle_DX(json);
+            case 111: return handle_EFI(json);
+            case 112: return handle_EMA(json);
+            case 113: return handle_EMV(json);
+            case 114: return handle_ER(json);
+            case 115: return handle_ERI(json);
+            case 116: return handle_EXP(json);
+            case 117: return handle_FISHER(json);
+            case 118: return handle_FLOOR(json);
+            case 119: return handle_FOSC(json);
+            case 120: return handle_FRACTAL(json);
+            case 121: return handle_FRAMA(json);
+            case 122: return handle_GATOR(json);
+            case 123: return handle_HA(json);
+            case 124: return handle_HMA(json);
+            case 125: return handle_HT_DCPERIOD(json);
+            case 126: return handle_HT_DCPHASE(json);
+            case 127: return handle_HT_PHASOR(json);
+            case 128: return handle_HT_SINE(json);
+            case 129: return handle_HT_TRENDLINE(json);
+            case 130: return handle_HT_TRENDMODE(json);
+            case 131: return handle_IBS(json);
+            case 132: return handle_ICHIMOKU(json);
+            case 133: return handle_IMI(json);
+            case 134: return handle_KAMA(json);
+            case 135: return handle_KC(json);
+            case 136: return handle_KDJ(json);
+            case 137: return handle_KST(json);
+            case 138: return handle_KSTEXT(json);
+            case 139: return handle_KURTOSIS(json);
+            case 140: return handle_KVO(json);
+            case 141: return handle_LINEARREG(json);
+            case 142: return handle_LINEARREG_ANGLE(json);
+            case 143: return handle_LINEARREG_INTERCEPT(json);
+            case 144: return handle_LINEARREG_SLOPE(json);
+            case 145: return handle_LN(json);
+            case 146: return handle_LOG10(json);
+            case 147: return handle_MA(json);
+            case 148: return handle_MACD(json);
+            case 149: return handle_MACDEXT(json);
+            case 150: return handle_MACDFIX(json);
+            case 151: return handle_MACDV(json);
+            case 152: return handle_MAENV(json);
+            case 153: return handle_MAMA(json);
+            case 154: return handle_MARKETFI(json);
+            case 155: return handle_MASSI(json);
+            case 156: return handle_MAVP(json);
+            case 157: return handle_MAX(json);
+            case 158: return handle_MAXINDEX(json);
+            case 159: return handle_MCGD(json);
+            case 160: return handle_MEDIAN(json);
+            case 161: return handle_MEDPRICE(json);
+            case 162: return handle_MFI(json);
+            case 163: return handle_MIDPOINT(json);
+            case 164: return handle_MIDPRICE(json);
+            case 165: return handle_MIN(json);
+            case 166: return handle_MININDEX(json);
+            case 167: return handle_MINMAX(json);
+            case 168: return handle_MINMAXINDEX(json);
+            case 169: return handle_MINUS_DI(json);
+            case 170: return handle_MINUS_DM(json);
+            case 171: return handle_MOM(json);
+            case 172: return handle_MULT(json);
+            case 173: return handle_NATR(json);
+            case 174: return handle_NVI(json);
+            case 175: return handle_OBV(json);
+            case 176: return handle_PERCENTB(json);
+            case 177: return handle_PERCENTILE(json);
+            case 178: return handle_PERCENTRANK(json);
+            case 179: return handle_PLUS_DI(json);
+            case 180: return handle_PLUS_DM(json);
+            case 181: return handle_PPO(json);
+            case 182: return handle_PSO(json);
+            case 183: return handle_PVI(json);
+            case 184: return handle_PVO(json);
+            case 185: return handle_PVT(json);
+            case 186: return handle_QSTICK(json);
+            case 187: return handle_RMA(json);
+            case 188: return handle_ROC(json);
+            case 189: return handle_ROCP(json);
+            case 190: return handle_ROCR(json);
+            case 191: return handle_ROCR100(json);
+            case 192: return handle_ROGERSSATCHELL(json);
+            case 193: return handle_RSI(json);
+            case 194: return handle_RVI(json);
+            case 195: return handle_RVIR(json);
+            case 196: return handle_RVOL(json);
+            case 197: return handle_SAR(json);
+            case 198: return handle_SAREXT(json);
+            case 199: return handle_SHARPE(json);
+            case 200: return handle_SI(json);
+            case 201: return handle_SIN(json);
+            case 202: return handle_SINH(json);
+            case 203: return handle_SKEW(json);
+            case 204: return handle_SMA(json);
+            case 205: return handle_SMI(json);
+            case 206: return handle_SORTINO(json);
+            case 207: return handle_SQRT(json);
+            case 208: return handle_SQZMOM(json);
+            case 209: return handle_SSF(json);
+            case 210: return handle_STC(json);
+            case 211: return handle_STDDEV(json);
+            case 212: return handle_STOCH(json);
+            case 213: return handle_STOCHF(json);
+            case 214: return handle_STOCHRSI(json);
+            case 215: return handle_SUB(json);
+            case 216: return handle_SUM(json);
+            case 217: return handle_SUPERTREND(json);
+            case 218: return handle_SWAK_2PHP(json);
+            case 219: return handle_SWAK_BP(json);
+            case 220: return handle_SWAK_BUTTER(json);
+            case 221: return handle_SWAK_GAUSS(json);
+            case 222: return handle_SWAK_HP(json);
+            case 223: return handle_T3(json);
+            case 224: return handle_TAN(json);
+            case 225: return handle_TANH(json);
+            case 226: return handle_TEMA(json);
+            case 227: return handle_TRANGE(json);
+            case 228: return handle_TRIMA(json);
+            case 229: return handle_TRIX(json);
+            case 230: return handle_TSF(json);
+            case 231: return handle_TSI(json);
+            case 232: return handle_TYPPRICE(json);
+            case 233: return handle_ULTOSC(json);
+            case 234: return handle_VAR(json);
+            case 235: return handle_VHF(json);
+            case 236: return handle_VIDYA(json);
+            case 237: return handle_VORTEX(json);
+            case 238: return handle_VWAP(json);
+            case 239: return handle_VWMA(json);
+            case 240: return handle_WAD(json);
+            case 241: return handle_WAVETREND(json);
+            case 242: return handle_WCLPRICE(json);
+            case 243: return handle_WILLR(json);
+            case 244: return handle_WMA(json);
+            case 245: return handle_ZIGZAG(json);
+            case 246: return handle_ZLEMA(json);
             default: return null;
         }
     }
@@ -271918,6 +272626,174 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideCosh(core, json, endIdx, inReal, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_CPR(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inHigh;
+        double[] inLow;
+        double[] inClose;
+        if (use_preloaded != 0 && refN > 0) {
+            inHigh = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refHigh, 0, inHigh, 0, refN);
+            inLow = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refLow, 0, inLow, 0, refN);
+            inClose = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inClose, 0, refN);
+        } else {
+            inHigh = jsonDoubleArray(json, "inHigh");
+            inLow = jsonDoubleArray(json, "inLow");
+            inClose = jsonDoubleArray(json, "inClose");
+        }
+        boolean _optRejected = false;
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.cprLookback();
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr1 = new double[_outLen];
+        java.util.Arrays.fill(outArr1, Double.longBitsToDouble(TAIL_F64_BITS));
+        double[] outArr2 = new double[_outLen];
+        java.util.Arrays.fill(outArr2, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
+        double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
+        double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
+        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+        if (_timed) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                rc = core.cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        } else {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.cpr(startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.cprOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
+            } else {
+                Core.CprStream _wh = core.cprOpenAndFill(_warm_inHigh, _warm_inLow, _warm_inClose, outArr0, outArr1, outArr2);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inHigh = new float[inHigh.length];
+            for (int _fi = 0; _fi < inHigh.length; _fi++) f_inHigh[_fi] = (float)inHigh[_fi];
+            float[] f_inLow = new float[inLow.length];
+            for (int _fi = 0; _fi < inLow.length; _fi++) f_inLow[_fi] = (float)inLow[_fi];
+            float[] f_inClose = new float[inClose.length];
+            for (int _fi = 0; _fi < inClose.length; _fi++) f_inClose[_fi] = (float)inClose[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.cpr(startIdx, endIdx, f_inHigh, f_inLow, f_inClose, outArr0, outArr1, outArr2);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value) + tailDirty(outArr1, outNBElement.value) + tailDirty(outArr2, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+                _h = svHashF64(_h, outArr1, outNBElement.value);
+                _h = svHashF64(_h, outArr2, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideCpr(core, json, endIdx, inHigh, inLow, inClose, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"outReal1\":").append(doubleArrayToJson(outArr1, outNBElement.value));
+        sb.append(",\"outReal2\":").append(doubleArrayToJson(outArr2, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideCpr(core, json, endIdx, inHigh, inLow, inClose, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -312084,6 +312960,225 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_CPR(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        double[] b1 = new double[svN];
+        double[] b2 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { rc = c2.cprImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2); }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.cprLookback();
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.cprOpen(fz_h, fz_l, fz_c); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashF64(svHash, b1, nb.value);
+            svHash = svHashF64(svHash, b2, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                double[] f1 = new double[svN];
+                java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                double[] f2 = new double[svN];
+                java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                Core.CprStream _fh = c2.cprOpenAndFill(fz_h, fz_l, fz_c, f0, f1, f2);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f1[i], b1[i], zsign)) fillOk = false;
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f2[i], b2[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f1[i] != (double)-1.2345678901234e300) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f2[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.cprOpenAndFill(fz_h, fz_l, fz_c, fz_h, f1, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+                try { c2.cprOpenAndFill(fz_h, fz_l, fz_c, f0, f0, f2); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases output */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.CprStream st;
+                try { st = c2.cprOpen(java.util.Arrays.copyOf(fz_h, p), java.util.Arrays.copyOf(fz_l, p), java.util.Arrays.copyOf(fz_c, p)); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                Core.CprOut v0 = new Core.CprOut(); st.value(v0);
+                if (svXtierNe(v0.realUpperBand, b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                if (svXtierNe(v0.realMiddleBand, b1[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":1,\"where\":\"open\""; }
+                if (svXtierNe(v0.realLowerBand, b2[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":2,\"where\":\"open\""; }
+                Core.CprOut pk = new Core.CprOut();
+                Core.CprOut up = new Core.CprOut();
+                Core.CprOut vc = new Core.CprOut();
+                Core.CprOut rp = new Core.CprOut();
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    try { st.peek(fz_h[t], fz_l[t], fz_c[t], pk); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], rp); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        try { st.peek(fz_h[t], fz_l[t], fz_c[t], rp); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp.realUpperBand, pk.realUpperBand)) peekRepAll = false;
+                            if (svBne(rp.realMiddleBand, pk.realMiddleBand)) peekRepAll = false;
+                            if (svBne(rp.realLowerBand, pk.realLowerBand)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    st.update(fz_h[t], fz_l[t], fz_c[t], up);
+                    if (pkTook && svBne(pk.realUpperBand, up.realUpperBand)) peekAll = false;
+                    if (pkTook && svBne(pk.realMiddleBand, up.realMiddleBand)) peekAll = false;
+                    if (pkTook && svBne(pk.realLowerBand, up.realLowerBand)) peekAll = false;
+                    try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], pk); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    st.value(vc);
+                    if (svBne(vc.realUpperBand, up.realUpperBand)) allOk = false;
+                    if (svBne(vc.realMiddleBand, up.realMiddleBand)) allOk = false;
+                    if (svBne(vc.realLowerBand, up.realLowerBand)) allOk = false;
+                    if (svXtierNe(up.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realUpperBand)) + "\""; }
+                    if (svXtierNe(up.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":1,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b1[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realMiddleBand)) + "\""; }
+                    if (svXtierNe(up.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":2,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b2[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up.realLowerBand)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        double[] f1 = new double[svN];
+                        java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                        double[] f2 = new double[svN];
+                        java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                        Core.CprStream sA = c2.cprOpenAndFill(java.util.Arrays.copyOf(fz_h, p0), java.util.Arrays.copyOf(fz_l, p0), java.util.Arrays.copyOf(fz_c, p0), f0, f1, f2);
+                        int mid = (p0 + svN) / 2;
+                        Core.CprOut uA = new Core.CprOut();
+                        Core.CprOut uB = new Core.CprOut();
+                        for (int t = p0; t < mid; t++) {
+                            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+                            if (svXtierNe(uA.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svXtierNe(uA.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.CprStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        double[] fk1 = new double[svN];
+                        double[] fk2 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            sB.update(fz_h[t], fz_l[t], fz_c[t], uB);
+                            fk0[t] = uB.realUpperBand;
+                            if (svXtierNe(uB.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk1[t] = uB.realMiddleBand;
+                            if (svXtierNe(uB.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            fk2[t] = uB.realLowerBand;
+                            if (svXtierNe(uB.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+                            if (svBne(uA.realUpperBand, fk0[t]) || svXtierNe(uA.realUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.realMiddleBand, fk1[t]) || svXtierNe(uA.realMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                            if (svBne(uA.realLowerBand, fk2[t]) || svXtierNe(uA.realLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.cprOpen(java.util.Arrays.copyOf(fz_h, lb), java.util.Arrays.copyOf(fz_l, lb), java.util.Arrays.copyOf(fz_c, lb)); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    double[] f1 = new double[svN];
+                    java.util.Arrays.fill(f1, (double)-1.2345678901234e300);
+                    double[] f2 = new double[svN];
+                    java.util.Arrays.fill(f2, (double)-1.2345678901234e300);
+                    try { c2.cprOpenAndFill(java.util.Arrays.copyOf(fz_h, lb), java.util.Arrays.copyOf(fz_l, lb), java.util.Arrays.copyOf(fz_c, lb), f0, f1, f2); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { rcS = c2.cprImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2); }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.CprStream stA = c2.cprOpenInternal(java.util.Arrays.copyOf(fz_h, svN), java.util.Arrays.copyOf(fz_l, svN), java.util.Arrays.copyOf(fz_c, svN), Sidx);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String sv_CRSI(String json) {
         int svShape = jsonInt(json, "gen_shape");
         int svSeed = jsonInt(json, "gen_seed");
@@ -339520,6 +340615,7 @@ public class TaCodegenServe {
         case "TA_CORREL": return sv_CORREL(json);
         case "TA_COS": return sv_COS(json);
         case "TA_COSH": return sv_COSH(json);
+        case "TA_CPR": return sv_CPR(json);
         case "TA_CRSI": return sv_CRSI(json);
         case "TA_CTI": return sv_CTI(json);
         case "TA_CUMSUM": return sv_CUMSUM(json);
@@ -349906,6 +351002,117 @@ public class TaCodegenServe {
                     for (int k = 0; k < nb; k++) {
                         boolean cmp = true;
                         if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideCpr(Core core, String json, int endIdx, double[] inHigh, double[] inLow, double[] inClose, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyCpr(core, json, endIdx, inHigh, inLow, inClose, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyCpr(Core core, String json, int endIdx, double[] inHigh, double[] inLow, double[] inClose, RideResult r) {
+        try { r.lb = core.cprLookback(); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inHigh.length < navail) navail = inHigh.length;
+        if (inLow.length < navail) navail = inLow.length;
+        if (inClose.length < navail) navail = inClose.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inHigh, m) || !rideFinite(inLow, m) || !rideFinite(inClose, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_CPR");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMixArr(hash, inHigh, m);
+        hash = rideMixArr(hash, inLow, m);
+        hash = rideMixArr(hash, inClose, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        double[] rb1 = new double[m];
+        double[] rb2 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.cpr(0, m - 1, java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), rb0, rb1, rb2); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.cprOpen(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m)); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try { core.cprOpenAndFill(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), fb0, fb1, fb2); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.CprStream st = core.cprOpen(java.util.Arrays.copyOf(inHigh, lb + 1), java.util.Arrays.copyOf(inLow, lb + 1), java.util.Arrays.copyOf(inClose, lb + 1));
+            Core.CprOut uo = new Core.CprOut(); st.value(uo);
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uo.realUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realUpperBand); }
+            if (cmp && svXtierNe(rb1[lb - beg], uo.realMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realMiddleBand); }
+            if (cmp && svXtierNe(rb2[lb - beg], uo.realLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[lb - beg]); r.stream = Double.doubleToRawLongBits(uo.realLowerBand); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                st.update(inHigh[t], inLow[t], inClose[t], uo);
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uo.realUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realUpperBand); }
+                if (cmp && svXtierNe(rb1[t - beg], uo.realMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realMiddleBand); }
+                if (cmp && svXtierNe(rb2[t - beg], uo.realLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[t - beg]); r.stream = Double.doubleToRawLongBits(uo.realLowerBand); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            double[] fb1 = new double[m];
+            double[] fb2 = new double[m];
+            try {
+                Core.CprStream st2 = core.cprOpenAndFill(java.util.Arrays.copyOf(inHigh, m), java.util.Arrays.copyOf(inLow, m), java.util.Arrays.copyOf(inClose, m), fb0, fb1, fb2);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp && svXtierNe(rb1[k], fb1[k], r.benign)) { cmp = false; r.out = 1; r.batch = Double.doubleToRawLongBits(rb1[k]); r.stream = Double.doubleToRawLongBits(fb1[k]); }
+                        if (cmp && svXtierNe(rb2[k], fb2[k], r.benign)) { cmp = false; r.out = 2; r.batch = Double.doubleToRawLongBits(rb2[k]); r.stream = Double.doubleToRawLongBits(fb2[k]); }
                         if (cmp) r.fillBars++;
                         if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
                     }

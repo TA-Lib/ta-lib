@@ -251,6 +251,7 @@ public final class Functions {
       put(m, f_CORREL());
       put(m, f_COS());
       put(m, f_COSH());
+      put(m, f_CPR());
       put(m, f_CRSI());
       put(m, f_CTI());
       put(m, f_CUMSUM());
@@ -1949,6 +1950,20 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000101)
+         ));
+   }
+
+   private static FuncInfo f_CPR() {
+      return new FuncInfo(
+         "CPR", "Overlap Studies", "Central Pivot Range", 0x03000000,
+         List.of(
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E)
+         ),
+         List.of(),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
+            new OutputInfo(OutputType.REAL, "outRealMiddleBand", 0x00000001),
+            new OutputInfo(OutputType.REAL, "outRealLowerBand", 0x00001000)
          ));
    }
 

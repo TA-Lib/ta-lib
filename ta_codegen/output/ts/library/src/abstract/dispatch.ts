@@ -137,6 +137,7 @@ import * as COPPOCK from '../func/coppock.ts';
 import * as CORREL from '../func/correl.ts';
 import * as COS from '../func/cos.ts';
 import * as COSH from '../func/cosh.ts';
+import * as CPR from '../func/cpr.ts';
 import * as CRSI from '../func/crsi.ts';
 import * as CTI from '../func/cti.ts';
 import * as CUMSUM from '../func/cumsum.ts';
@@ -792,6 +793,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => COSH.coshLookbackPositional(h.core),
     displayShift: (h, o) => COSH.coshDisplayShiftPositional(o, h.core),
     call: (h, s, e) => COSH.coshPositional(s, e, h.inputs[0]!, h.outputs[0] as Float64Array, h.core),
+  }],
+  ['CPR', {
+    lookback: (h) => CPR.cprLookbackPositional(h.core),
+    displayShift: (h, o) => CPR.cprDisplayShiftPositional(o, h.core),
+    call: (h, s, e) => CPR.cprPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.outputs[0] as Float64Array, h.outputs[1] as Float64Array, h.outputs[2] as Float64Array, h.core),
   }],
   ['CRSI', {
     lookback: (h) => CRSI.crsiLookbackPositional(h.opts[0], h.opts[1], h.opts[2], h.core),

@@ -98,6 +98,7 @@ COPPOCK             Coppock Curve
 CORREL              Pearson's Correlation Coefficient (r)
 COS                 Vector Trigonometric Cos
 COSH                Vector Trigonometric Cosh
+CPR                 Central Pivot Range
 CRSI                Connors Relative Strength Index
 CTI                 Correlation Trend Indicator
 CUMSUM              Cumulative Sum

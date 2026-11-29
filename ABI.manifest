@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 4:0:3
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3242
+function-count 3255
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -1202,6 +1202,16 @@ function TA_RetCode TA_COS_OutRange(const TA_COS_Stream *, int *, int *)
 function TA_RetCode TA_COS_Peek(const TA_COS_Stream *, double, double *)
 function TA_RetCode TA_COS_Update(TA_COS_Stream *, double, double *)
 function TA_RetCode TA_COS_Value(const TA_COS_Stream *, double *)
+function TA_RetCode TA_CPR(int, int, const double *, const double *, const double *, int *, int *, double *, double *, double *)
+function TA_RetCode TA_CPR_Advance(TA_CPR_Stream *)
+function TA_RetCode TA_CPR_Clone(const TA_CPR_Stream *, TA_CPR_Stream **)
+function TA_RetCode TA_CPR_Close(TA_CPR_Stream *)
+function TA_RetCode TA_CPR_Open(TA_CPR_Stream **, const double *, const double *, const double *, int, double *, double *, double *)
+function TA_RetCode TA_CPR_OpenAndFill(TA_CPR_Stream **, const double *, const double *, const double *, int, int *, int *, double *, double *, double *)
+function TA_RetCode TA_CPR_OutRange(const TA_CPR_Stream *, int *, int *)
+function TA_RetCode TA_CPR_Peek(const TA_CPR_Stream *, double, double, double, double *, double *, double *)
+function TA_RetCode TA_CPR_Update(TA_CPR_Stream *, double, double, double, double *, double *, double *)
+function TA_RetCode TA_CPR_Value(const TA_CPR_Stream *, double *, double *, double *)
 function TA_RetCode TA_CRSI(int, int, const double *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_CRSI_Advance(TA_CRSI_Stream *)
 function TA_RetCode TA_CRSI_Clone(const TA_CRSI_Stream *, TA_CRSI_Stream **)
@@ -2541,6 +2551,7 @@ function TA_RetCode TA_S_COPPOCK(int, int, const float *, int, int, int, int *, 
 function TA_RetCode TA_S_CORREL(int, int, const float *, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_COS(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_COSH(int, int, const float *, int *, int *, double *)
+function TA_RetCode TA_S_CPR(int, int, const float *, const float *, const float *, int *, int *, double *, double *, double *)
 function TA_RetCode TA_S_CRSI(int, int, const float *, int, int, int, int *, int *, double *)
 function TA_RetCode TA_S_CTI(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_CUMSUM(int, int, const float *, int *, int *, double *)
@@ -3148,6 +3159,8 @@ function int TA_COSH_DisplayShift(int)
 function int TA_COSH_Lookback(void)
 function int TA_COS_DisplayShift(int)
 function int TA_COS_Lookback(void)
+function int TA_CPR_DisplayShift(int)
+function int TA_CPR_Lookback(void)
 function int TA_CRSI_DisplayShift(int, int, int, int)
 function int TA_CRSI_Lookback(int, int, int)
 function int TA_CTI_DisplayShift(int, int)

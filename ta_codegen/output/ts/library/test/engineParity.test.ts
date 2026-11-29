@@ -997,6 +997,14 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'CPR', fn: 'cpr', pos: 'cprPositional', lookback: 'cprLookback', stem: 'cpr', args: (d) => [{ high: d.high, low: d.low, close: d.close }], legs: (d) => [d.high, d.low, d.close], outs: ['f', 'f', 'f'],
+    bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], frame: [24, 24],
+    params: [],
+    vectors: [
+      ['defaults'],
+    ],
+  },
+  {
     name: 'CRSI', fn: 'crsi', pos: 'crsiPositional', lookback: 'crsiLookback', stem: 'crsi', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [

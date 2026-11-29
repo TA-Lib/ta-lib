@@ -115,6 +115,7 @@ struct TA_COPPOCK_Stream;
 struct TA_CORREL_Stream;
 struct TA_COS_Stream;
 struct TA_COSH_Stream;
+struct TA_CPR_Stream;
 struct TA_CRSI_Stream;
 struct TA_CTI_Stream;
 struct TA_CUMSUM_Stream;
@@ -361,6 +362,7 @@ TA_RetCode TA_COPPOCK_OpenInternal( struct TA_COPPOCK_Stream **stream, const dou
 TA_RetCode TA_CORREL_OpenInternal( struct TA_CORREL_Stream **stream, const double inReal0[], const double inReal1[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_COS_OpenInternal( struct TA_COS_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
 TA_RetCode TA_COSH_OpenInternal( struct TA_COSH_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
+TA_RetCode TA_CPR_OpenInternal( struct TA_CPR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, double *outRealUpperBand, double *outRealMiddleBand, double *outRealLowerBand );
 TA_RetCode TA_CRSI_OpenInternal( struct TA_CRSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, double *outReal );
 TA_RetCode TA_CTI_OpenInternal( struct TA_CTI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_CUMSUM_OpenInternal( struct TA_CUMSUM_Stream **stream, const double inReal[], int startIdx, int historyLen, double *outReal );
@@ -609,6 +611,7 @@ TA_RetCode TA_COPPOCK_OpenAndFillInternal( struct TA_COPPOCK_Stream **stream, co
 TA_RetCode TA_CORREL_OpenAndFillInternal( struct TA_CORREL_Stream **stream, const double inReal0[], const double inReal1[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_COS_OpenAndFillInternal( struct TA_COS_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_COSH_OpenAndFillInternal( struct TA_COSH_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_CPR_OpenAndFillInternal( struct TA_CPR_Stream **stream, const double inHigh[], const double inLow[], const double inClose[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[] );
 TA_RetCode TA_CRSI_OpenAndFillInternal( struct TA_CRSI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_CTI_OpenAndFillInternal( struct TA_CTI_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_CUMSUM_OpenAndFillInternal( struct TA_CUMSUM_Stream **stream, const double inReal[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );

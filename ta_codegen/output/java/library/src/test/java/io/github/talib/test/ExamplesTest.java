@@ -1701,6 +1701,27 @@ public class ExamplesTest {
         check("COSH", noNaN(out, r.count()));
     }
 
+    static void cpr() {
+        double[] high = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        double[] low = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        double[] close = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+        double[] upperBand = new double[252];
+        double[] middleBand = new double[252];
+        double[] lowerBand = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.cpr(0, high.length - 1, high, low, close, upperBand, middleBand, lowerBand);
+        if (!check("CPR", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d:%n", r.count(), r.begIdx());
+        System.out.printf(Locale.ROOT, "upperBand = [%.4f, ..., %.4f]%n", upperBand[0], upperBand[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "middleBand = [%.4f, ..., %.4f]%n", middleBand[0], middleBand[r.count() - 1]);
+        System.out.printf(Locale.ROOT, "lowerBand = [%.4f, ..., %.4f]%n", lowerBand[0], lowerBand[r.count() - 1]);
+        check("CPR", allFinite(upperBand, r.count()));
+    }
+
     static void crsi() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -3871,6 +3892,7 @@ public class ExamplesTest {
         correl();
         cos();
         cosh();
+        cpr();
         crsi();
         cti();
         cumsum();

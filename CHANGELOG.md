@@ -17,6 +17,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
+  - CPR: Central Pivot Range, the previous bar's central pivot and the two lines straddling it (#626)
   - GATOR: Gator Oscillator, the gaps between the Alligator's lines as two histograms (#583)
   - MACDV: MACD-V, Spiroglou's volatility-normalised MACD, the EMA spread over the ATR (#570)
   - MAENV: Moving Average Envelope, a moving average with one band a fixed percentage above and one below (#610)

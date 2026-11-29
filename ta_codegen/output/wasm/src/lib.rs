@@ -2143,6 +2143,30 @@ pub unsafe extern "C" fn correl_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn cpr_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inHigh: *const f64,
+    inLow: *const f64,
+    inClose: *const f64,
+    len: usize,
+    outRealUpperBand: *mut f64,
+    outRealMiddleBand: *mut f64,
+    outRealLowerBand: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outRealUpperBand, out_len), span(outRealMiddleBand, out_len), span(outRealLowerBand, out_len)], &[span(inHigh, len), span(inLow, len), span(inClose, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inHigh), Some(inLow), Some(inClose), Some(outRealUpperBand), Some(outRealMiddleBand), Some(outRealLowerBand),) = (input(inHigh, len), input(inLow, len), input(inClose, len), output(outRealUpperBand, out_len), output(outRealMiddleBand, out_len), output(outRealLowerBand, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.cpr(startIdx, endIdx, inHigh, inLow, inClose, outRealUpperBand, outRealMiddleBand, outRealLowerBand))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn crsi_batch(
     startIdx: usize,
     endIdx: usize,

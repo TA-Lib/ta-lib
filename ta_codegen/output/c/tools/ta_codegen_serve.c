@@ -120,6 +120,7 @@
 #include "ta_func/ta_CORREL.c"
 #include "ta_func/ta_COS.c"
 #include "ta_func/ta_COSH.c"
+#include "ta_func/ta_CPR.c"
 #include "ta_func/ta_CRSI.c"
 #include "ta_func/ta_CTI.c"
 #include "ta_func/ta_CUMSUM.c"
@@ -686,6 +687,7 @@ static int sv_steq_TA_COPPOCK( const struct TA_COPPOCK_Stream *a, const struct T
 static int sv_steq_TA_CORREL( const struct TA_CORREL_Stream *a, const struct TA_CORREL_Stream *b, const char **w, int *z );
 static int sv_steq_TA_COS( const struct TA_COS_Stream *a, const struct TA_COS_Stream *b, const char **w, int *z );
 static int sv_steq_TA_COSH( const struct TA_COSH_Stream *a, const struct TA_COSH_Stream *b, const char **w, int *z );
+static int sv_steq_TA_CPR( const struct TA_CPR_Stream *a, const struct TA_CPR_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CRSI( const struct TA_CRSI_Stream *a, const struct TA_CRSI_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CTI( const struct TA_CTI_Stream *a, const struct TA_CTI_Stream *b, const char **w, int *z );
 static int sv_steq_TA_CUMSUM( const struct TA_CUMSUM_Stream *a, const struct TA_CUMSUM_Stream *b, const char **w, int *z );
@@ -3867,6 +3869,21 @@ static int sv_steq_TA_COSH( const struct TA_COSH_Stream *a, const struct TA_COSH
    if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
    if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
    if( sv_step_ne(a->cur_outReal, b->cur_outReal, z) ) { *w = "cur_outReal"; return 1; }
+   return 0;
+}
+
+static int sv_steq_TA_CPR( const struct TA_CPR_Stream *a, const struct TA_CPR_Stream *b, const char **w, int *z )
+{
+   int k = 0, ix = 0, ia = 0, ib = 0;
+   (void)k; (void)ix; (void)ia; (void)ib;
+   if( a->outRangeBegIdx != b->outRangeBegIdx ) { *w = "outRangeBegIdx"; return 1; }
+   if( a->outRangeCount != b->outRangeCount ) { *w = "outRangeCount"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealUpperBand, b->cur_outRealUpperBand, z) ) { *w = "cur_outRealUpperBand"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealMiddleBand, b->cur_outRealMiddleBand, z) ) { *w = "cur_outRealMiddleBand"; return 1; }
+   if( sv_xtier_ne(a->cur_outRealLowerBand, b->cur_outRealLowerBand, z) ) { *w = "cur_outRealLowerBand"; return 1; }
+   if( sv_xtier_ne(a->lag1_inHigh, b->lag1_inHigh, z) ) { *w = "lag1_inHigh"; return 1; }
+   if( sv_xtier_ne(a->lag1_inLow, b->lag1_inLow, z) ) { *w = "lag1_inLow"; return 1; }
+   if( sv_xtier_ne(a->lag1_inClose, b->lag1_inClose, z) ) { *w = "lag1_inClose"; return 1; }
    return 0;
 }
 
@@ -35083,6 +35100,327 @@ static SV_NOINLINE void sv_verify_COSH(const char *json, char *resp, int resp_si
           }
         { TA_COSH_Stream *stSF = NULL; int sfB = 0, sfN = 0; TA_RetCode sfrc = TA_COSH_OpenAndFill(&stSF, sv_c, lb, &sfB, &sfN, sv_f0);
           if( sfrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "openAndFill accepted a history shorter than one output"; TA_COSH_Close(stSF); }
+          else if( sfrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "openAndFill rejected with the wrong retCode"; }
+          }
+    }
+    if( shortHistChecked && !shortHistOk ) allOk = 0;
+    if( fillChecked && !fillOk ) allOk = 0;
+    if( stateChecked && !stateOk ) allOk = 0;
+    if( cloneChecked && !cloneOk ) allOk = 0;
+    if( valueChecked && !valueOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"state_checked\":%d,\"state_legs\":%d,\"state_ok\":%d,\"state_bad\":\"%s\"", stateChecked, stateLegs, stateOk, stateWhat);
+    if( rangeChecked && !rangeOk ) allOk = 0;
+    pos = json_appendf(resp, resp_size, pos, ",\"range_checked\":%d,\"range_legs\":%d,\"range_sites\":%d,\"range_sites_all\":31,\"range_ok\":%d", rangeChecked, rangeLegs, rangeSites, rangeOk);
+    pos = json_appendf(resp, resp_size, pos, ",\"ema_variation\":%d,\"batch_beg\":%d,\"batch_nb\":%d,\"batch_hash\":\"%016llx\"", (int)TA_GetEMAVariation(), svBeg, svNb, svBatchHash);
+    pos = json_appendf(resp, resp_size, pos, ",\"fill_checked\":%d,\"fill_ok\":%d,\"fill_bars\":%d,\"ok\":%d,\"peek_checked\":%d,\"peek_ok\":%d,\"peek_reps\":%d,\"peek_rep_ok\":%d,\"peek_rejects\":%d,\"short_history_checked\":%d,\"short_history_ok\":%d,\"short_history_bad\":\"%s\",\"clone_checked\":%d,\"clone_legs\":%d,\"clone_ok\":%d,\"clone_bad\":\"%s\",\"value_checked\":%d,\"value_legs\":%d,\"value_ok\":%d,\"value_bad\":\"%s\",\"benign\":%d,\"vmath\":%d}", fillChecked, fillOk, fillBars, allOk, peekChecked, peekAll, peekReps, peekRepAll, peekRejects, shortHistChecked, shortHistOk, shortHistBad, cloneChecked, cloneLegs, cloneOk, cloneBad, valueChecked, valueLegs, valueOk, valueBad, svZsign, g_svVmath);
+}
+
+static SV_NOINLINE void sv_verify_CPR(const char *json, char *resp, int resp_size, int svN, int svK, int svCandle) {
+    (void)svK;
+    (void)svCandle;
+    TA_RetCode rc;
+    int svBeg = 0, svNb = 0, lb, li, npref, pos, allOk = 1, peekAll = 1;
+    int peekChecked = 0;
+    int peekReps = 0, peekRepAll = 1;
+    int peekRejects = 0;
+    TA_RetCode pkRc = TA_SUCCESS;
+    int cloneChecked = 0, cloneOk = 1, cloneLegs = 0;
+    int valueChecked = 0, valueOk = 1, valueLegs = 0;
+    const char *valueBad = "-";
+    const char *cloneBad = "-";
+    int shortHistChecked = 0, shortHistOk = 1;
+    const char *shortHistBad = "-";
+    const char *peekBad = "-";
+    int fillOk = 1, fillChecked = 0, fillBars = 0;
+    int stateChecked = 0, stateOk = 1, stateLegs = 0;
+    const char *stateWhat = "-";
+    TA_CPR_Stream *stEq = NULL;
+    int rangeChecked = 0, rangeOk = 1, rangeLegs = 0, rangeSites = 0;
+    int rB = 0, rN = 0;
+    int svZsign = 0;
+    int pref[4]; int pc[4];
+    rc = TA_CPR(0, svN - 1, sv_h, sv_l, sv_c, &svBeg, &svNb, sv_b0, sv_b1, sv_b2);
+    lb = TA_CPR_Lookback();
+    if( rc != TA_SUCCESS || svNb <= 0 ) {
+        int openRejects = 0;
+        { TA_CPR_Stream *st = NULL; double v0 = 0.0; double v1 = 0.0; double v2 = 0.0; TA_RetCode orc = TA_CPR_Open(&st, sv_h, sv_l, sv_c, svN, &v0, &v1, &v2);
+          if( orc != TA_SUCCESS && !st ) openRejects = 1; else TA_CPR_Close(st); }
+        snprintf(resp, resp_size, "{\"retCode\":%d,\"legs\":0,\"nb\":%d,\"openRejects\":%d,\"ok\":%d,\"peek_ok\":1,\"vmath\":%d}", (int)rc, svNb, openRejects, openRejects, g_svVmath);
+        return;
+    }
+    unsigned long long svBatchHash = fuzz_hash_init();
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b0, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b1, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_bytes(svBatchHash, sv_b2, (unsigned long)svNb * sizeof(double));
+    svBatchHash = fuzz_hash_fin(svBatchHash);
+    {
+        int fBeg = 0, fNb = 0, ft;
+        TA_CPR_Stream *stf = NULL;
+        TA_RetCode frc;
+        for( ft = 0; ft < SV_MAXN; ft++ ) {
+           sv_f0[ft] = SV_FILL_CANARY;
+           sv_f1[ft] = SV_FILL_CANARY;
+           sv_f2[ft] = SV_FILL_CANARY;
+        }
+        frc = TA_CPR_OpenAndFill(&stf, sv_h, sv_l, sv_c, svN, &fBeg, &fNb, sv_f0, sv_f1, sv_f2);
+        fillChecked = 1;
+        if( frc != TA_SUCCESS || !stf || fBeg != svBeg || fNb != svNb ) fillOk = 0;
+        if( fillOk && stf )
+        {
+           double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_CPR_Value( stf, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, sv_f0[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+           if( sv_bitne(vq1, sv_f1[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+           if( sv_bitne(vq2, sv_f2[svNb - 1]) ) { valueOk = 0; valueBad = "Value after OpenAndFill is not the last filled bar"; }
+        }
+        for( ft = 0; fillOk && ft < svNb; ft++ ) {
+            if( sv_xtier_ne(sv_f0[ft], sv_b0[ft], &svZsign) ) fillOk = 0;
+            if( sv_xtier_ne(sv_f1[ft], sv_b1[ft], &svZsign) ) fillOk = 0;
+            if( sv_xtier_ne(sv_f2[ft], sv_b2[ft], &svZsign) ) fillOk = 0;
+            fillBars++;
+        }
+        if( frc == TA_SUCCESS )
+           for( ft = fNb; fillOk && ft < SV_MAXN; ft++ ) {
+              if( sv_f0[ft] != SV_FILL_CANARY ) fillOk = 0;
+              if( sv_f1[ft] != SV_FILL_CANARY ) fillOk = 0;
+              if( sv_f2[ft] != SV_FILL_CANARY ) fillOk = 0;
+           }
+        if( frc == TA_SUCCESS && stf )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( stf, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( stf ) TA_CPR_Close(stf);
+    }
+    {
+        int alB = 0, alN = 0;
+        TA_CPR_Stream *sal = NULL;
+        TA_RetCode alrc = TA_CPR_OpenAndFill(&sal, sv_h, sv_l, sv_c, svN, &alB, &alN, sv_h, sv_f1, sv_f2);
+        if( !( alrc == TA_BAD_PARAM && !sal ) ) fillOk = 0;
+        if( sal ) TA_CPR_Close(sal);
+    }
+    {
+        int aaB = 0, aaN = 0;
+        TA_CPR_Stream *saa = NULL;
+        TA_RetCode aarc = TA_CPR_OpenAndFill(&saa, sv_h, sv_l, sv_c, svN, &aaB, &aaN, sv_f0, sv_f0, sv_f2);
+        if( !( aarc == TA_BAD_PARAM && !saa ) ) fillOk = 0;
+        if( saa ) TA_CPR_Close(saa);
+    }
+    npref = 0;
+    pc[0] = lb + 1; pc[1] = lb + 13; pc[2] = svN / 2; pc[3] = svN - 1;
+    for( li = 0; li < 4; li++ ) {
+        int P = pc[li]; int seen = 0, k;
+        if( P < lb + 1 ) P = lb + 1;
+        if( P > svN - 1 ) P = svN - 1;
+        if( P < 1 ) continue;
+        for( k = 0; k < npref; k++ ) if( pref[k] == P ) seen = 1;
+        if( !seen ) pref[npref++] = P;
+    }
+    {
+        double e0 = 0.0; double e1 = 0.0; double e2 = 0.0;
+        if( TA_CPR_Open( &stEq, sv_h, sv_l, sv_c, svN, &e0, &e1, &e2 ) != TA_SUCCESS ) stEq = NULL;
+    }
+    pos = json_appendf(resp, resp_size, 0, "{\"retCode\":0,\"beg\":%d,\"nb\":%d,\"legs\":%d", svBeg, svNb, npref);
+    for( li = 0; li < npref; li++ ) {
+        int P = pref[li]; int t, ok = 1, pkOk = 1, badBar = -1, badOut = -1;
+        double bv = 0.0, sv = 0.0;
+        TA_CPR_Stream *st = NULL;
+        double v0 = 0.0, pk0 = 0.0, rp0 = 0.0;
+        double v1 = 0.0, pk1 = 0.0, rp1 = 0.0;
+        double v2 = 0.0, pk2 = 0.0, rp2 = 0.0;
+        rc = TA_CPR_Open(&st, sv_h, sv_l, sv_c, P, &v0, &v1, &v2);
+        if( rc != TA_SUCCESS || !st ) { ok = 0; badBar = P - 1; }
+        if( ok && sv_xtier_ne(v0, sv_b0[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 0; bv = sv_b0[(P - 1) - svBeg]; sv = v0; }
+        if( ok && sv_xtier_ne(v1, sv_b1[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 1; bv = sv_b1[(P - 1) - svBeg]; sv = v1; }
+        if( ok && sv_xtier_ne(v2, sv_b2[(P - 1) - svBeg], &svZsign) ) { ok = 0; badBar = P - 1; badOut = 2; bv = sv_b2[(P - 1) - svBeg]; sv = v2; }
+        if( ok && st )
+        {
+           double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+           valueChecked = 1; valueLegs++;
+           if( TA_CPR_Value( st, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Open is not the last history bar: Value rejected a live stream"; }
+           if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+           if( sv_bitne(vq1, v1) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+           if( sv_bitne(vq2, v2) ) { valueOk = 0; valueBad = "Value after Open is not the last history bar"; }
+        }
+        for( t = P; ok && t < svN; t++ ) {
+            pkRc = TA_CPR_Peek(st, sv_h[t], sv_l[t], sv_c[t], &pk0, &pk1, &pk2);
+            if( pkRc != TA_SUCCESS ) peekRejects++;
+            if( (t % SV_PEEK_EVERY) == 0 )
+            {
+               if( TA_CPR_Peek(st, sv_h[t - 1], sv_l[t - 1], sv_c[t - 1], &rp0, &rp1, &rp2) != TA_SUCCESS ) peekRejects++;
+               if( pkRc == TA_SUCCESS && TA_CPR_Peek(st, sv_h[t], sv_l[t], sv_c[t], &rp0, &rp1, &rp2) == TA_SUCCESS )
+               {
+                  peekReps++;
+                  if( sv_bitne(rp0, pk0) || sv_bitne(rp1, pk1) || sv_bitne(rp2, pk2) ) peekRepAll = 0;
+               }
+               else peekRejects++;
+            }
+            TA_CPR_Update(st, sv_h[t], sv_l[t], sv_c[t], &v0, &v1, &v2);
+            if( pkRc == TA_SUCCESS && (sv_bitne(pk0, v0) || sv_bitne(pk1, v1) || sv_bitne(pk2, v2)) ) pkOk = 0;
+            if(  sv_xtier_ne(v0, sv_b0[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 0; bv = sv_b0[t - svBeg]; sv = v0; }
+            if(  sv_xtier_ne(v1, sv_b1[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 1; bv = sv_b1[t - svBeg]; sv = v1; }
+            if(  sv_xtier_ne(v2, sv_b2[t - svBeg], &svZsign) ) { ok = 0; badBar = t; badOut = 2; bv = sv_b2[t - svBeg]; sv = v2; }
+            if( ok )
+            {
+               double vq0 = 0.0; double vq1 = 0.0; double vq2 = 0.0;
+               valueChecked = 1; valueLegs++;
+               if( TA_CPR_Value( st, &vq0, &vq1, &vq2 ) != TA_SUCCESS ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed: Value rejected a live stream"; }
+               if( sv_bitne(vq0, v0) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+               if( sv_bitne(vq1, v1) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+               if( sv_bitne(vq2, v2) ) { valueOk = 0; valueBad = "Value after Update is not the bar just committed"; }
+            }
+        }
+        if( ok && st && stEq )
+        {
+            stateChecked = 1; stateLegs++;
+            if( sv_steq_TA_CPR( st, stEq, &stateWhat, &svZsign ) ) stateOk = 0;
+        }
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb ) rangeOk = 0;
+        }
+        if( ok && st && TA_CPR_Advance( st ) != TA_SUCCESS ) rangeOk = 0;
+        if( ok && st )
+        {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 16;
+            rB = -1; rN = -1;
+            if( TA_CPR_OutRange( st, &rB, &rN ) != TA_SUCCESS || rB != svBeg || rN != svNb + 1 ) rangeOk = 0;
+        }
+        if( st ) TA_CPR_Close(st);
+        pos = json_appendf(resp, resp_size, pos, ",\"p%d\":%d,\"match%d\":%d,\"peek%d\":%d", li, P, li, ok, li, pkOk);
+        if( !ok ) { allOk = 0; pos = json_appendf(resp, resp_size, pos, ",\"bar%d\":%d,\"out%d\":%d,\"batchv%d\":\"%a\",\"streamv%d\":\"%a\"", li, badBar, li, badOut, li, bv, li, sv); }
+        if( !pkOk ) peekAll = 0;
+    }
+    if( stEq )
+    {
+        TA_CPR_Stream *stPk = NULL; double q0 = 0.0; double q1 = 0.0; double q2 = 0.0;
+        if( TA_CPR_Open( &stPk, sv_h, sv_l, sv_c, svN, &q0, &q1, &q2 ) == TA_SUCCESS && stPk )
+        {
+            int pi;
+            for( pi = svBeg; pi < svN; pi += SV_PEEK_EVERY )
+            {
+                if( TA_CPR_Peek(stPk, sv_h[pi], sv_l[pi], sv_c[pi], &q0, &q1, &q2) == TA_SUCCESS ) peekChecked++;
+                else peekRejects++;
+            }
+            {
+                const char *pkWhat = "-";
+                if( sv_steq_TA_CPR( stPk, stEq, &pkWhat, &svZsign ) ) { peekAll = 0; peekBad = pkWhat; }
+            }
+        }
+        if( stPk ) TA_CPR_Close(stPk);
+    }
+    {
+        TA_CPR_Stream *cA = NULL, *cB = NULL;
+        double ca0 = 0.0; double ca1 = 0.0; double ca2 = 0.0; double cb0 = 0.0; double cb1 = 0.0; double cb2 = 0.0; double cv0 = 0.0; double cv1 = 0.0; double cv2 = 0.0;
+        int cp0 = lb + 1, cmid, t, cOk = 1, cfBeg = 0, cfNb = 0;
+        double *fk0 = NULL;
+        double *fk1 = NULL;
+        double *fk2 = NULL;
+        if( cp0 <= svN - 1 )
+        {
+            if( TA_CPR_OpenAndFill(&cA, sv_h, sv_l, sv_c, cp0, &cfBeg, &cfNb, &ca0, &ca1, &ca2) != TA_SUCCESS || !cA ) { cOk = 0; cloneBad = "OpenAndFill rejected the fork leg's prefix"; }
+            cmid = (cp0 + svN) / 2;
+            for( t = cp0; cOk && t < cmid; t++ )
+            {
+                TA_CPR_Update(cA, sv_h[t], sv_l[t], sv_c[t], &ca0, &ca1, &ca2);
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+                if( sv_xtier_ne(ca1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+                if( sv_xtier_ne(ca2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the filled handle left batch before the fork"; }
+            }
+            if( cOk )
+            {
+                if( TA_CPR_Clone(cA, &cB) != TA_SUCCESS || !cB ) { cOk = 0; cloneBad = "clone rejected"; }
+                else if( cB == cA ) { cOk = 0; cloneBad = "clone returned the original"; }
+            }
+            if( cOk )
+            {
+                if( TA_CPR_Value(cB, &cv0, &cv1, &cv2) != TA_SUCCESS ) { cOk = 0; cloneBad = "Value rejected the fork"; }
+                if( cOk && (sv_bitne(cv0, ca0)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+                if( cOk && (sv_bitne(cv1, ca1)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+                if( cOk && (sv_bitne(cv2, ca2)) ) { cOk = 0; cloneBad = "the fork's Value is not the bar it forked at"; }
+            }
+            if( cOk && TA_CPR_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && TA_CPR_Advance(cB) != TA_SUCCESS ) { cOk = 0; cloneBad = "Advance rejected the fork"; }
+            if( cOk && !(fk0 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            if( cOk && !(fk1 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            if( cOk && !(fk2 = (double *)malloc( sizeof(double) * (size_t)svN )) ) { cOk = 0; cloneBad = "no memory for the fork's outputs"; }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_CPR_Update(cB, sv_h[t], sv_l[t], sv_c[t], &cb0, &cb1, &cb2);
+                fk0[t] = cb0;
+                if( sv_xtier_ne(cb0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+                fk1[t] = cb1;
+                if( sv_xtier_ne(cb1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+                fk2[t] = cb2;
+                if( sv_xtier_ne(cb2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the fork left batch"; }
+            }
+            for( t = cmid; cOk && t < svN; t++ )
+            {
+                TA_CPR_Update(cA, sv_h[t], sv_l[t], sv_c[t], &ca0, &ca1, &ca2);
+                if( sv_bitne(ca0, fk0[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca0, sv_b0[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+                if( sv_bitne(ca1, fk1[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca1, sv_b1[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+                if( sv_bitne(ca2, fk2[t]) ) { cOk = 0; cloneBad = "the fork and the original disagree"; }
+                if( sv_xtier_ne(ca2, sv_b2[t - svBeg], &svZsign) ) { cOk = 0; cloneBad = "the original left batch after the fork"; }
+            }
+            free( fk0 );
+            free( fk1 );
+            free( fk2 );
+            cloneChecked = 1; cloneLegs++;
+            if( !cOk ) cloneOk = 0;
+            if( cOk )
+            {
+                int rbA = -1, rnA = -1, rbB = -1, rnB = -1;
+                rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                if( TA_CPR_OutRange( cA, &rbA, &rnA ) != TA_SUCCESS || rbA != svBeg || rnA != svNb ) { rangeOk = 0; cloneBad = "the original's range moved"; }
+                if( TA_CPR_OutRange( cB, &rbB, &rnB ) != TA_SUCCESS || rbB != svBeg || rnB != svNb + 2 ) { rangeOk = 0; cloneBad = "the fork's range is not the batch range plus the two bars it counted"; }
+            }
+            if( cA ) TA_CPR_Close(cA);
+            if( cB ) TA_CPR_Close(cB);
+        }
+    }
+    if( stEq ) { TA_CPR_Close(stEq); stEq = NULL; }
+    {
+        int Sidx = lb + (svN - lb) / 3;
+        if( Sidx > lb && Sidx < svN - 1 ) {
+            int svBegS = 0, svNbS = 0;
+            rc = TA_CPR(Sidx, svN - 1, sv_h, sv_l, sv_c, &svBegS, &svNbS, sv_b0, sv_b1, sv_b2);
+            if( rc == TA_SUCCESS && svNbS > 0 ) {
+                int ok = 1, badBar = -1, badOut = -1; double bv = 0.0, sv = 0.0;
+                double v0 = 0.0;
+                double v1 = 0.0;
+                double v2 = 0.0;
+                TA_CPR_Stream *stA = NULL;
+                TA_RetCode arc = TA_CPR_OpenInternal(&stA, sv_h, sv_l, sv_c, Sidx, svN, &v0, &v1, &v2);
+                if( arc != TA_SUCCESS || !stA ) ok = 0;
+                if( ok && sv_xtier_ne(v0, sv_b0[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 0; bv = sv_b0[(svN - 1) - svBegS]; sv = v0; }
+                if( ok && sv_xtier_ne(v1, sv_b1[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 1; bv = sv_b1[(svN - 1) - svBegS]; sv = v1; }
+                if( ok && sv_xtier_ne(v2, sv_b2[(svN - 1) - svBegS], &svZsign) ) { ok = 0; badBar = svN - 1; badOut = 2; bv = sv_b2[(svN - 1) - svBegS]; sv = v2; }
+                if( ok && stA )
+                {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                    rB = -1; rN = -1;
+                    if( TA_CPR_OutRange( stA, &rB, &rN ) != TA_SUCCESS || rB != svBegS || rN != svNbS ) rangeOk = 0;
+                }
+                if( stA ) TA_CPR_Close(stA);
+                if( !ok ) allOk = 0;
+                (void)badBar; (void)badOut; (void)bv; (void)sv;
+            }
+        }
+    }
+    if( lb >= 1 && lb < svN ) {
+        shortHistChecked = 1;
+        { TA_CPR_Stream *stSH = NULL; double sh0 = 0.0; double sh1 = 0.0; double sh2 = 0.0; TA_RetCode shrc = TA_CPR_Open(&stSH, sv_h, sv_l, sv_c, lb, &sh0, &sh1, &sh2);
+          if( shrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "open accepted a history shorter than one output"; TA_CPR_Close(stSH); }
+          else if( shrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "open rejected with the wrong retCode"; }
+          }
+        { TA_CPR_Stream *stSF = NULL; int sfB = 0, sfN = 0; TA_RetCode sfrc = TA_CPR_OpenAndFill(&stSF, sv_h, sv_l, sv_c, lb, &sfB, &sfN, sv_f0, sv_f1, sv_f2);
+          if( sfrc == TA_SUCCESS ) { shortHistOk = 0; shortHistBad = "openAndFill accepted a history shorter than one output"; TA_CPR_Close(stSF); }
           else if( sfrc != TA_INSUFFICIENT_HISTORY ) { shortHistOk = 0; shortHistBad = "openAndFill rejected with the wrong retCode"; }
           }
     }
@@ -76618,6 +76956,7 @@ static void handle_stream_verify(const char *json, char *resp, int resp_size) {
     if( fnLen == 9 && strncmp(fn, "TA_CORREL", 9) == 0 ) { sv_verify_CORREL(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_COS", 6) == 0 ) { sv_verify_COS(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 7 && strncmp(fn, "TA_COSH", 7) == 0 ) { sv_verify_COSH(json, resp, resp_size, svN, svK, svCandle); return; }
+    if( fnLen == 6 && strncmp(fn, "TA_CPR", 6) == 0 ) { sv_verify_CPR(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 7 && strncmp(fn, "TA_CRSI", 7) == 0 ) { sv_verify_CRSI(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 6 && strncmp(fn, "TA_CTI", 6) == 0 ) { sv_verify_CTI(json, resp, resp_size, svN, svK, svCandle); return; }
     if( fnLen == 9 && strncmp(fn, "TA_CUMSUM", 9) == 0 ) { sv_verify_CUMSUM(json, resp, resp_size, svN, svK, svCandle); return; }
@@ -89810,6 +90149,144 @@ static void sr_COSH( const char *json, int endIdx, char *resp, int resp_size, in
             }
         }
         if( srH2 ) TA_COSH_Close( srH2 );
+    }
+
+    if( srOk )
+    {
+        g_srKeyUsed[srSlot] = 1;
+        g_srKey[srSlot] = srKey;
+        g_srOpenBars[srSlot] = srOpenBars;
+        g_srFillBars[srSlot] = srFillBars;
+    }
+
+sr_out:
+    *pos = json_appendf(resp, resp_size, *pos,
+        ",\"ride_ok\":%d,\"ride_skip\":%d,\"ride_dedup\":%d,\"ride_open_bars\":%d,\"ride_fill_bars\":%d,\"ride_benign\":%d,\"ride_m\":%d,\"ride_lb\":%d"
+        ",\"ride_rej\":%d,\"ride_rc_batch\":%d,\"ride_rc_open\":%d,\"ride_rc_fill\":%d",
+        srOk, srSkip, srDedup, srOpenBars, srFillBars, srBenign, srM, srLb,
+        srRej, (int)srRcB, (int)srRcO, (int)srRcF);
+    if( !srOk )
+        *pos = json_appendf(resp, resp_size, *pos,
+            ",\"ride_leg\":%d,\"ride_bar\":%d,\"ride_out\":%d,\"ride_batch\":\"%016llx\",\"ride_stream\":\"%016llx\"",
+            srLeg, srBar, srOut, sr_bits(srA), sr_bits(srB));
+}
+
+static void sr_CPR( const char *json, int endIdx, char *resp, int resp_size, int *pos )
+{
+    int srLb = -1, srM = 0, srAvail, srT, srK, srCmp;
+    int srSkip = 0, srDedup = 0, srOk = 1, srBenign = 0;
+    int srOpenBars = 0, srFillBars = 0;
+    int srLeg = 0, srBar = -1, srOut = -1;
+    double srA = 0.0, srB = 0.0;
+    int srBeg = 0, srNb = 0, srSlot = 0, srRej = 0;
+    unsigned long long srKey;
+    TA_RetCode srRc, srRcB = TA_SUCCESS, srRcO = TA_SUCCESS, srRcF = TA_SUCCESS;
+
+    if( !sr_gate(json) ) return;
+
+    srLb = TA_CPR_Lookback(  );
+    srAvail = json_find_int(json, "use_preloaded") && g_refN > 0 ? g_refN : endIdx + 1;
+    { int _c = sr_count_array(json, "inHigh"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    { int _c = sr_count_array(json, "inLow"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    { int _c = sr_count_array(json, "inClose"); if( _c >= 0 && _c < srAvail ) srAvail = _c; }
+    srM = srLb >= 0 ? 2 * srLb + 10 : srAvail;
+    if( srM > srAvail ) srM = srAvail;
+    if( srM > SR_MAX_BARS ) { srSkip = 1; goto sr_out; }
+    if( srM < 1 ) { srSkip = 2; goto sr_out; }
+    if( srLb >= 0 && srM < srLb + 2 ) { srSkip = 3; goto sr_out; }
+    if( !sr_finite(g_inBuf0, srM) || !sr_finite(g_inBuf1, srM) || !sr_finite(g_inBuf2, srM) || 0 ) { srSkip = 4; goto sr_out; }
+
+    srKey = sr_ambient(fuzz_hash_init());
+    srKey = fuzz_hash_bytes(srKey, "TA_CPR", 6);
+    srKey = fuzz_hash_bytes(srKey, &srM, sizeof(srM));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf0, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf1, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_bytes(srKey, g_inBuf2, (unsigned long)srM * sizeof(double));
+    srKey = fuzz_hash_fin(srKey);
+    srSlot = (int)(srKey % (unsigned long long)SR_SEEN_N);
+    if( g_srKeyUsed[srSlot] && g_srKey[srSlot] == srKey )
+    {
+        srDedup = 1;
+        srOpenBars = g_srOpenBars[srSlot];
+        srFillBars = g_srFillBars[srSlot];
+        goto sr_out;
+    }
+
+    srRc = TA_CPR( 0, srM - 1, g_inBuf0, g_inBuf1, g_inBuf2, &srBeg, &srNb, sr_b0, sr_b1, sr_b2 );
+    if( srRc != TA_SUCCESS )
+    {
+        TA_CPR_Stream *srHR = NULL;
+        double srO0 = 0.0;
+        double srO1 = 0.0;
+        double srO2 = 0.0;
+        int srRBeg = 0, srRNb = 0;
+        srRcB = srRc;
+        srRcO = TA_CPR_Open( &srHR, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srO0, &srO1, &srO2 );
+        if( srHR ) TA_CPR_Close( srHR );
+        srHR = NULL;
+        srRcF = TA_CPR_OpenAndFill( &srHR, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srRBeg, &srRNb, sr_f0, sr_f1, sr_f2 );
+        if( srHR ) TA_CPR_Close( srHR );
+        srCmp = srRcO == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        srCmp = srRcF == srRcB;
+        if( srCmp ) srRej++;
+        if( !srCmp ) { srOk = 0; srLeg = 3; }
+        goto sr_out;
+    }
+    if( srLb < 0 ) { srSkip = 7; goto sr_out; }
+    if( srNb <= 0 ) { srSkip = 5; goto sr_out; }
+    if( srBeg != srLb ) { srSkip = 6; goto sr_out; }
+
+    {
+        TA_CPR_Stream *srH = NULL;
+        double srO0 = 0.0;
+        double srO1 = 0.0;
+        double srO2 = 0.0;
+        srRc = TA_CPR_Open( &srH, g_inBuf0, g_inBuf1, g_inBuf2, srLb + 1, &srO0, &srO1, &srO2 );
+        if( srRc != TA_SUCCESS || !srH ) { srOk = 0; srLeg = 1; srBar = srLb; }
+        if( srOk )
+        {
+            srCmp = 1;
+            if( srCmp && sv_xtier_ne(sr_b0[srLb - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srLb - srBeg]; srB = srO0; }
+            if( srCmp && sv_xtier_ne(sr_b1[srLb - srBeg], srO1, &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srLb - srBeg]; srB = srO1; }
+            if( srCmp && sv_xtier_ne(sr_b2[srLb - srBeg], srO2, &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srLb - srBeg]; srB = srO2; }
+            if( srCmp ) srOpenBars++;
+            if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srLb; }
+            for( srT = srLb + 1; srOk && srT < srM; srT++ )
+            {
+                srRc = TA_CPR_Update( srH, g_inBuf0[srT], g_inBuf1[srT], g_inBuf2[srT], &srO0, &srO1, &srO2 );
+                if( srRc != TA_SUCCESS ) { srOk = 0; srLeg = 1; srBar = srT; break; }
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srT - srBeg], srO0, &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srT - srBeg]; srB = srO0; }
+                if( srCmp && sv_xtier_ne(sr_b1[srT - srBeg], srO1, &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srT - srBeg]; srB = srO1; }
+                if( srCmp && sv_xtier_ne(sr_b2[srT - srBeg], srO2, &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srT - srBeg]; srB = srO2; }
+                if( srCmp ) srOpenBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 1; srBar = srT; }
+            }
+        }
+        if( srH ) TA_CPR_Close( srH );
+    }
+
+    if( srOk )
+    {
+        TA_CPR_Stream *srH2 = NULL;
+        int srFBeg = 0, srFNb = 0;
+        srRc = TA_CPR_OpenAndFill( &srH2, g_inBuf0, g_inBuf1, g_inBuf2, srM, &srFBeg, &srFNb, sr_f0, sr_f1, sr_f2 );
+        if( srRc != TA_SUCCESS || !srH2 || srFBeg != srBeg || srFNb != srNb ) { srOk = 0; srLeg = 2; srBar = -1; }
+        if( srOk )
+        {
+            for( srK = 0; srOk && srK < srNb; srK++ )
+            {
+                srCmp = 1;
+                if( srCmp && sv_xtier_ne(sr_b0[srK], sr_f0[srK], &srBenign) ) { srCmp = 0; srOut = 0; srA = sr_b0[srK]; srB = sr_f0[srK]; }
+                if( srCmp && sv_xtier_ne(sr_b1[srK], sr_f1[srK], &srBenign) ) { srCmp = 0; srOut = 1; srA = sr_b1[srK]; srB = sr_f1[srK]; }
+                if( srCmp && sv_xtier_ne(sr_b2[srK], sr_f2[srK], &srBenign) ) { srCmp = 0; srOut = 2; srA = sr_b2[srK]; srB = sr_f2[srK]; }
+                if( srCmp ) srFillBars++;
+                if( !srCmp ) { srOk = 0; srLeg = 2; srBar = srBeg + srK; }
+            }
+        }
+        if( srH2 ) TA_CPR_Close( srH2 );
     }
 
     if( srOk )
@@ -118494,6 +118971,109 @@ static void handle_request(const char *json, char *resp, int resp_size) {
 #endif /* TA_REF_SERVE */
         pos = json_appendf(resp, resp_size, pos, "}");
     }
+    else if ( methodLen == 6 && strncmp(method, "TA_CPR", 6) == 0 ) {
+        int startIdx = json_find_int(json, "startIdx");
+        int endIdx = json_find_int(json, "endIdx");
+        int use_preloaded = json_find_int(json, "use_preloaded");
+        if( use_preloaded && g_refN > 0 ) {
+            memcpy(g_inBuf0, g_refHigh, g_refN * sizeof(double));
+            memcpy(g_inBuf1, g_refLow, g_refN * sizeof(double));
+            memcpy(g_inBuf2, g_refClose, g_refN * sizeof(double));
+        } else {
+            json_find_double_array(json, "inHigh", g_inBuf0, MAX_ARRAY_SIZE);
+            json_find_double_array(json, "inLow", g_inBuf1, MAX_ARRAY_SIZE);
+            json_find_double_array(json, "inClose", g_inBuf2, MAX_ARRAY_SIZE);
+        }
+        int outBegIdx = 0, outNBElement = 0;
+        int bench_iters = json_find_int(json, "iters");
+        if( bench_iters < 1 ) bench_iters = 1;
+        int bench_mode = json_find_int(json, "bench_mode");
+#ifdef TA_REF_SERVE
+        if( bench_mode != 0 ) {
+            snprintf(resp, resp_size, "{\"retCode\":0,\"timing_ns\":0,\"unsupported_mode\":1}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        TA_RetCode rc = 0;
+        if( use_preloaded ) {
+            memcpy(g_inBuf0, g_refHigh, g_refN * sizeof(double));
+            memcpy(g_inBuf1, g_refLow, g_refN * sizeof(double));
+            memcpy(g_inBuf2, g_refClose, g_refN * sizeof(double));
+        }
+        long _t0 = 0;
+        for( int _bi = 0; _bi <= bench_iters; _bi++ ) {
+        if( _bi == 1 ) _t0 = get_nanotime();
+        if( bench_mode == 0 )
+        rc = TA_CPR(
+            startIdx, endIdx,
+            g_inBuf0,
+            g_inBuf1,
+            g_inBuf2,
+            &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+#ifndef TA_REF_SERVE
+        else if( bench_mode == 1 ) {
+            TA_CPR_Stream *_h = NULL;
+            double _openOut0 = 0;
+            double _openOut1 = 0;
+            double _openOut2 = 0;
+            rc = TA_CPR_Open( &_h, g_inBuf0, g_inBuf1, g_inBuf2, endIdx + 1, &_openOut0, &_openOut1, &_openOut2 );
+            if( _h ) TA_CPR_Close( _h );
+        }
+        else {
+            TA_CPR_Stream *_h = NULL;
+            rc = TA_CPR_OpenAndFill( &_h, g_inBuf0, g_inBuf1, g_inBuf2, endIdx + 1, &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2 );
+            if( _h ) TA_CPR_Close( _h );
+        }
+#endif /* TA_REF_SERVE */
+        }
+        long elapsed_ns = (get_nanotime() - _t0) / bench_iters;
+#ifndef TA_REF_SERVE
+        if( json_find_int(json, "want_hash") && !json_find_int(json, "full_output") ) {
+            unsigned long long _oh = fuzz_hash_init();
+            if( rc == TA_SUCCESS && outNBElement > 0 ) {
+                _oh = fuzz_hash_bytes(_oh, g_outBuf0, (unsigned long)outNBElement * sizeof(double));
+                _oh = fuzz_hash_bytes(_oh, g_outBuf1, (unsigned long)outNBElement * sizeof(double));
+                _oh = fuzz_hash_bytes(_oh, g_outBuf2, (unsigned long)outNBElement * sizeof(double));
+            }
+            _oh = fuzz_hash_fin(_oh);
+            int _hp = json_appendf(resp, resp_size, 0, "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_hash\":\"%016llx\"", (int)rc, outBegIdx, outNBElement, _oh);
+#ifndef TA_REF_SERVE
+            sr_CPR( json, endIdx, resp, resp_size, &_hp );
+#endif /* TA_REF_SERVE */
+            json_appendf(resp, resp_size, _hp, "}");
+            return;
+        }
+#endif /* TA_REF_SERVE */
+        int usedFloat = 0;
+        if( json_find_int(json, "use_float") ) {
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf0[_fi] = (float)g_inBuf0[_fi];
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf1[_fi] = (float)g_inBuf1[_fi];
+            for( int _fi = 0; _fi <= endIdx; _fi++ ) g_sinBuf2[_fi] = (float)g_inBuf2[_fi];
+            rc = TA_S_CPR(
+                startIdx, endIdx,
+                g_sinBuf0,
+                g_sinBuf1,
+                g_sinBuf2,
+                &outBegIdx, &outNBElement, g_outBuf0, g_outBuf1, g_outBuf2);
+            usedFloat = 1;
+        }
+        int pos = json_appendf(resp, resp_size, 0,
+            "{\"retCode\":%d,\"outBegIdx\":%d,\"outNBElement\":%d,\"out_len\":%d,\"timing_ns\":%ld",
+            (int)rc, outBegIdx, outNBElement, (int)MAX_ARRAY_SIZE, elapsed_ns);
+        if( !json_find_int(json, "no_output") ) {
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf0, outNBElement);
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal1\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf1, outNBElement);
+        pos = json_appendf(resp, resp_size, pos, ",\"outReal2\":");
+        pos = json_write_double_array(resp, resp_size, pos, g_outBuf2, outNBElement);
+        }
+        pos = json_appendf(resp, resp_size, pos, ",\"used_float\":%d", usedFloat);
+#ifndef TA_REF_SERVE
+        sr_CPR( json, endIdx, resp, resp_size, &pos );
+#endif /* TA_REF_SERVE */
+        pos = json_appendf(resp, resp_size, pos, "}");
+    }
     else if ( methodLen == 7 && strncmp(method, "TA_CRSI", 7) == 0 ) {
         int startIdx = json_find_int(json, "startIdx");
         int endIdx = json_find_int(json, "endIdx");
@@ -132636,6 +133216,11 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         snprintf(resp, resp_size,
             "{\"lookback\":%d}", lookback);
     }
+    else if ( methodLen == 15 && strncmp(method, "TA_CPR_Lookback", 15) == 0 ) {
+        int lookback = TA_CPR_Lookback();
+        snprintf(resp, resp_size,
+            "{\"lookback\":%d}", lookback);
+    }
     else if ( methodLen == 16 && strncmp(method, "TA_CRSI_Lookback", 16) == 0 ) {
         int optInTimePeriod = json_find_int(json, "optInTimePeriod");
         int optInStreakPeriod = json_find_int(json, "optInStreakPeriod");
@@ -133695,6 +134280,7 @@ static void handle_request(const char *json, char *resp, int resp_size) {
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CORREL\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_COS\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_COSH\"");
+        pos = json_appendf(resp, resp_size, pos, ",\"TA_CPR\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CRSI\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CTI\"");
         pos = json_appendf(resp, resp_size, pos, ",\"TA_CUMSUM\"");

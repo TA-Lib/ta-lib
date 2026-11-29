@@ -140,6 +140,7 @@ extern const TA_FuncDef TA_DEF_COPPOCK;
 extern const TA_FuncDef TA_DEF_CORREL;
 extern const TA_FuncDef TA_DEF_COS;
 extern const TA_FuncDef TA_DEF_COSH;
+extern const TA_FuncDef TA_DEF_CPR;
 extern const TA_FuncDef TA_DEF_CRSI;
 extern const TA_FuncDef TA_DEF_CTI;
 extern const TA_FuncDef TA_DEF_CUMSUM;
@@ -329,6 +330,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_BBANDS,
 &TA_DEF_CE,
 &TA_DEF_CKSP,
+&TA_DEF_CPR,
 &TA_DEF_DEMA,
 &TA_DEF_DONCHIAN,
 &TA_DEF_EMA,

@@ -2286,6 +2286,31 @@ static int example_COSH( void )
    return 0;
 }
 
+static int example_CPR( void )
+{
+   int n = 252;
+   double high[252]; /* your data, oldest first */
+   double low[252]; /* your data, oldest first */
+   double close[252]; /* your data, oldest first */
+   double upperBand[252], middleBand[252], lowerBand[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0; }
+   { int i; for( i = 0; i < n; i++ ) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0; }
+   { int i; for( i = 0; i < n; i++ ) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_CPR( 0, n - 1, high, low, close, &outBegIdx, &outNBElement, upperBand, middleBand, lowerBand );
+   if( !check( "CPR", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d:\n", outNBElement, outBegIdx );
+   printf( "upperBand = [%.4f, ..., %.4f]\n", upperBand[0], upperBand[outNBElement - 1] );
+   printf( "middleBand = [%.4f, ..., %.4f]\n", middleBand[0], middleBand[outNBElement - 1] );
+   printf( "lowerBand = [%.4f, ..., %.4f]\n", lowerBand[0], lowerBand[outNBElement - 1] );
+   if( !check( "CPR", all_finite( upperBand, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_CRSI( void )
 {
    int n = 252;
@@ -5294,6 +5319,7 @@ int main( void )
    example_CORREL();
    example_COS();
    example_COSH();
+   example_CPR();
    example_CRSI();
    example_CTI();
    example_CUMSUM();
@@ -5440,6 +5466,6 @@ int main( void )
    example_WMA();
    example_ZIGZAG();
    example_ZLEMA();
-   printf( "ta_examples: %d examples, %d failures\n", 246, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 247, failures );
    return failures == 0 ? 0 : 1;
 }

@@ -241,6 +241,8 @@ export { cos, cosLookback, cosDisplayShift, cosOpen, cosOpenAndFill, CosStream }
 export type { CosOptions, CosResult } from '../func/cos.ts';
 export { cosh, coshLookback, coshDisplayShift, coshOpen, coshOpenAndFill, CoshStream } from '../func/cosh.ts';
 export type { CoshOptions, CoshResult } from '../func/cosh.ts';
+export { cpr, cprLookback, cprDisplayShift, cprOpen, cprOpenAndFill, CprStream, CprOut } from '../func/cpr.ts';
+export type { CprOptions, CprResult } from '../func/cpr.ts';
 export { crsi, crsiLookback, crsiDisplayShift, crsiOpen, crsiOpenAndFill, CrsiStream } from '../func/crsi.ts';
 export type { CrsiOptions, CrsiResult } from '../func/crsi.ts';
 export { cti, ctiLookback, ctiDisplayShift, ctiOpen, ctiOpenAndFill, CtiStream } from '../func/cti.ts';

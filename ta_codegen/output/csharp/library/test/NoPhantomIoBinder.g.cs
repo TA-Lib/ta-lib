@@ -719,6 +719,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["CPR"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.CprImpl(
+                startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
+            return new CallOutcome(rc, b, n);
+        },
         ["CRSI"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.CrsiImpl(
@@ -2200,6 +2206,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["CPR"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.CprImpl(
+                startIdx, endIdx, Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
+            return new CallOutcome(rc, b, n);
+        },
         ["CRSI"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.CrsiImpl(
@@ -3181,6 +3193,7 @@ internal static class NoPhantomIoBinder
         ["CORREL"] = static (core, c) => core.CorrelOpen(c.Series(0), c.Series(1), c.IntOpt(0)),
         ["COS"] = static (core, c) => core.CosOpen(c.Series(0)),
         ["COSH"] = static (core, c) => core.CoshOpen(c.Series(0)),
+        ["CPR"] = static (core, c) => core.CprOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
         ["CRSI"] = static (core, c) => core.CrsiOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["CTI"] = static (core, c) => core.CtiOpen(c.Series(0), c.IntOpt(0)),
         ["CUMSUM"] = static (core, c) => core.CumsumOpen(c.Series(0)),

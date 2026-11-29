@@ -2187,6 +2187,40 @@ DEF_FUNCTION( COSH,
              );
 /* COSH END */
 
+/* CPR BEGIN */
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_CPR_UpperBand =
+                               { TA_Output_Real, "outRealUpperBand", TA_OUT_UPPER_LIMIT };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_CPR_MiddleBand =
+                               { TA_Output_Real, "outRealMiddleBand", TA_OUT_LINE };
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_CPR_LowerBand =
+                               { TA_Output_Real, "outRealLowerBand", TA_OUT_LOWER_LIMIT };
+
+static const TA_InputParameterInfo    *TA_CPR_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Price_HLC,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_CPR_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_CPR_UpperBand,
+  &TA_DEF_UI_Output_Real_CPR_MiddleBand,
+  &TA_DEF_UI_Output_Real_CPR_LowerBand,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_CPR_OptInputs[] =
+{ NULL };
+
+DEF_FUNCTION( CPR,
+              TA_GroupId_OverlapStudies,
+              "Central Pivot Range",
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM
+             );
+/* CPR END */
+
 /* CRSI BEGIN */
 static const TA_IntegerRange TA_DEF_CRSI_TimePeriod =
 {
@@ -2511,6 +2545,7 @@ const TA_FuncDef *TA_DEF_TableC[] =
    ADD_TO_TABLE(CORREL),
    ADD_TO_TABLE(COS),
    ADD_TO_TABLE(COSH),
+   ADD_TO_TABLE(CPR),
    ADD_TO_TABLE(CRSI),
    ADD_TO_TABLE(CTI),
    ADD_TO_TABLE(CUMSUM),

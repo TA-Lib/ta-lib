@@ -216,6 +216,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeCorrel(),
             MakeCos(),
             MakeCosh(),
+            MakeCpr(),
             MakeCrsi(),
             MakeCti(),
             MakeCumsum(),
@@ -2747,6 +2748,30 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Cosh(
                 startIdx, endIdx, c.Series(0), c.RealOut(0)));
+
+    private static FuncInfo MakeCpr() => new(
+        name: "CPR",
+        group: FunctionGroup.OverlapStudies,
+        hint: "Central Pivot Range",
+        flags: FuncFlags.Overlap | FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+        ],
+        optInputs: [],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outRealUpperBand", OutputFlags.UpperLimit),
+            new OutputInfo(OutputKind.Real, "outRealMiddleBand", OutputFlags.Line),
+            new OutputInfo(OutputKind.Real, "outRealLowerBand", OutputFlags.LowerLimit),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.CprLookback(),
+        displayShift: static (core, c, outputIdx) => core.CprDisplayShift(outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Cpr(
+                startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.RealOut(0), c.RealOut(1), c.RealOut(2)));
 
     private static FuncInfo MakeCrsi() => new(
         name: "CRSI",
