@@ -28,4 +28,8 @@ long meta_ride_mismatches( void );
  * every declared value and sign written at least once, every check live. */
 ErrorNumber meta_ride_whole_run( void );
 
+/* Calls between meta_ride_sweep(1) and (0) form the sign sweep. */
+void meta_ride_sweep( int on );
+ErrorNumber meta_ride_sweep_verdict( void );
+
 #endif

@@ -260,8 +260,10 @@ green `main` nightly says anything about metadata parity.
 
 `meta_ride.c` holds each successful `TA_<N>`, `TA_S_<N>` and `TA_CallFunc` the
 binary makes, in every mode, to what the function's `ta_abstract` metadata
-declares. A mismatch is a bug in the metadata or in the code, never a waiver:
-there is no list of function names and none may be added.
+declares. A mismatch is a bug in the metadata or in the code, never a waiver.
+The only function names in the file are declared classes the sweep cannot
+reach in-domain; a row fails once the sweep or the whole run reaches its class
+or the class is no longer declared, and none may be added.
 
 | check | fails when |
 |---|---|
@@ -278,22 +280,34 @@ writing nothing its metadata excludes.
 
 An unfiltered suite is also held to the whole, per function and per flag, over
 the union of its calls: every function called; every declared value and sign
-written by some call; a non-finite value from ordinary inputs for each
-`TA_FUNC_FLG_NAN_INF_OUT` function; a non-zero shift for each
-`TA_OUT_DISPLAY_SHIFT` output. So a flag declaring what no test provokes fails
-too, and the fix is a test on fixed data, never on a seeded sweep, whose reach
-changes from run to run.
+written by some call, inside the flags' domain for a real output; a non-finite
+value from ordinary inputs for each `TA_FUNC_FLG_NAN_INF_OUT` function; a
+non-zero shift for each `TA_OUT_DISPLAY_SHIFT` output. So a flag declaring what
+no test provokes fails too, and the fix is a test on fixed data, never on a
+seeded sweep, whose reach changes from run to run.
 
 **Nothing has to be routed.** `ta_meta_frame.h` (generated) renames every
 `TA_<N>` and `TA_S_<N>` to a wrapper, and `ta_test_priv.h` includes it, so a
 new suite or a new function is covered by existing. A file that calls the
 library without that header is outside the ride.
 
+**The sign sweep** (`test_abstract.c`, every run, filtered or not) feeds each
+function fixed series chosen by its flags: positive ones under
+`TA_FUNC_FLG_POSITIVE_INPUT`, and wholly negative, zero-crossing and all-zero
+ones as well without it, at the defaults and over each parameter's suggested
+axis. Inside the flags' domain each function must take every kind of input its
+flags admit, a volume array with a positive bar included, and each non-pattern
+output must write both signs if it declares both, else every class it
+declares. A class out of reach is fixed with a series or an axis keyed on
+metadata, never a function name.
+
 Not checked, each for a reason: `TA_OUT_UPPER_LIMIT` >= `TA_OUT_LOWER_LIMIT`
 is not a contract (BBANDS inverts under a negative deviation, ACCBANDS by a
 rounding at 1e11); `period1_identity` needs to know which parameter is the
 period, which `test_period_boundary.c` does; an unflagged function has no
-unstable period to set, so no call can show that flag missing.
+unstable period to set, so no call can show that flag missing;
+`TA_FUNC_FLG_POSITIVE_INPUT` gained or lost, since the flag is a declaration
+no output class can refute when the outputs are two-sided.
 
 ## The VARIANT gate — `TA_`/`TA_S_` bitwise parity, no oracle
 

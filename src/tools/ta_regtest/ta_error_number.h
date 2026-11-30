@@ -649,6 +649,9 @@ typedef enum
   TA_EMAV_GOLDEN               = 1740,
   TA_EMAV_VACUOUS              = 1741,
 
+  /* The sign sweep failed. */
+  TA_META_RIDE_SWEEP           = 1742,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,
