@@ -4192,3 +4192,29 @@ fn a_delay_plan_the_ema_variation_moves_is_refused() {
     };
     assert!(err.to_string().contains("the EMA variation changes the stream's delay plan"), "{err}");
 }
+
+#[test]
+fn peek_hoists_a_wrapped_ring_index_once_and_only_for_the_jits() {
+    // FRACTAL's peek reads its high and low rings at one wrapped slot. The JIT
+    // backends hoist that index into one temp shared by both loads (computing
+    // it twice cost V8 and C2 the hoist's gain); gcc and LLVM merge the copies
+    // themselves, and a hoist there only moved their layout.
+    use ta_codegen_lib::backends;
+    let (func, enums) = crate::common::load_indicator("fractal");
+    let registry = crate::common::make_registry();
+    let helpers = crate::common::make_helpers();
+    let hoists = |src: &str| src.lines().filter(|l| l.trim_start().starts_with("pkIdx")).count();
+    for (lang, src) in [
+        ("java", backends::java_stream::generate(&func, &enums, registry, helpers)),
+        ("csharp", backends::csharp_stream::generate(&func, &enums, registry, helpers)),
+    ] {
+        assert_eq!(hoists(&src), 1, "{lang}: one shared index assignment for both ring loads");
+        assert!(!src.contains("pkIdx1"), "{lang}: the low ring reuses the high ring's index");
+    }
+    for (lang, src) in [
+        ("c", backends::c_stream::generate(&func, &enums, registry, helpers)),
+        ("rust", backends::rust_stream::generate(&func, &enums, registry, helpers)),
+    ] {
+        assert!(!src.contains("pkIdx"), "{lang}: an AOT backend keeps the index inline");
+    }
+}

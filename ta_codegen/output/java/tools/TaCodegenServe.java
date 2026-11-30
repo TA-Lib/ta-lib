@@ -89986,7 +89986,6 @@ class Core {
              double pkVal2 = 0.0;
              int pkIdx0 = 0;
              int pkIdx1 = 0;
-             int pkIdx2 = 0;
              pkSlot0 = sp.winPos_i;
              pkVal0 = inHigh;
              pkSlot1 = sp.winPos_i;
@@ -90005,8 +90004,7 @@ class Core {
                 if( i < sp.optInTimePeriod ) {
                    pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
                    tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                   pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                   tempLT = (pkIdx1 != pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
+                   tempLT = (pkIdx0 != pkSlot1) ? sp.win_i_inLow[pkIdx0] : pkVal1;
                    trueHigh = tempHT;
                    if( prevClose > trueHigh ) {
                       trueHigh = prevClose;
@@ -90023,8 +90021,8 @@ class Core {
                       lowest = tempLT;
                    }
                 }
-                pkIdx2 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                prevClose = (pkIdx2 != pkSlot2) ? sp.win_i_inClose[pkIdx2] : pkVal2;
+                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+                prevClose = (pkIdx1 != pkSlot2) ? sp.win_i_inClose[pkIdx1] : pkVal2;
              }
              /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
               * a NaN box, or a NaN sum over a non-empty box, must reach the log
@@ -90851,7 +90849,6 @@ class Core {
              double pkVal2 = 0.0;
              int pkIdx0 = 0;
              int pkIdx1 = 0;
-             int pkIdx2 = 0;
              pkSlot0 = sp.winPos_i;
              pkVal0 = inHigh;
              pkSlot1 = sp.winPos_i;
@@ -90870,8 +90867,7 @@ class Core {
                 if( i < sp.optInTimePeriod ) {
                    pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
                    tempHT = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                   pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                   tempLT = (pkIdx1 != pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
+                   tempLT = (pkIdx0 != pkSlot1) ? sp.win_i_inLow[pkIdx0] : pkVal1;
                    trueHigh = tempHT;
                    if( prevClose > trueHigh ) {
                       trueHigh = prevClose;
@@ -90888,8 +90884,8 @@ class Core {
                       lowest = trueLow;
                    }
                 }
-                pkIdx2 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                prevClose = (pkIdx2 != pkSlot2) ? sp.win_i_inClose[pkIdx2] : pkVal2;
+                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+                prevClose = (pkIdx1 != pkSlot2) ? sp.win_i_inClose[pkIdx1] : pkVal2;
              }
              /* The seeds are the raw extrema of today's bar, which its own true
               * high and low always enclose, so they never outrun the true box.
@@ -117670,7 +117666,6 @@ class Core {
              int pkSlot1 = -1;
              double pkVal1 = 0.0;
              int pkIdx0 = 0;
-             int pkIdx1 = 0;
              pkSlot0 = sp.winPos_i;
              pkVal0 = inHigh;
              pkSlot1 = sp.winPos_i;
@@ -117682,8 +117677,7 @@ class Core {
              for( i = sp.optInLeftBars + sp.optInRightBars; i >= 0; i -= 1 ) {
                 pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
                 tempHigh = (pkIdx0 != pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                tempLow = (pkIdx1 != pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
+                tempLow = (pkIdx0 != pkSlot1) ? sp.win_i_inLow[pkIdx0] : pkVal1;
                 if( i == sp.optInRightBars ) {
                    pivotHigh = tempHigh;
                    pivotLow = tempLow;
@@ -138383,7 +138377,6 @@ class Core {
              int pkSlot1 = -1;
              double pkVal1 = 0.0;
              int pkIdx0 = 0;
-             int pkIdx1 = 0;
              pkSlot0 = sp.winPos_i;
              pkVal0 = inOpen;
              pkSlot1 = sp.winPos_i;
@@ -138392,8 +138385,7 @@ class Core {
              downsum = 0.0;
              for( i = sp.optInTimePeriod - 1; i >= 0; i -= 1 ) {
                 pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-                diff = ((pkIdx0 != pkSlot1) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx1 != pkSlot0) ? sp.win_i_inOpen[pkIdx1] : pkVal0);
+                diff = ((pkIdx0 != pkSlot1) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 != pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
                 /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
                  * compiles a ternary to a branch and gcc an if/else; either mispredicts
                  * on random data, though the if/else retires fewer instructions.
@@ -254975,7 +254967,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "37655fe24d495550";
+    static final String SPLICED_GENCODE_DIGEST = "830e75b500554f24";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

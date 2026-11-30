@@ -10353,6 +10353,7 @@ fn peek_with(
         hoist_wrapped,
         armed: BTreeMap::new(),
         pending: Vec::new(),
+        idx_temps: Vec::new(),
         cond_depth: 0,
         slot_exprs: Vec::new(),
         ranges: Vec::new(),
@@ -10510,6 +10511,17 @@ fn validate_peekable(
     Ok(())
 }
 
+/// No load, dereference or call: the value depends only on the names it reads.
+fn reads_no_memory(e: &Expr) -> bool {
+    let mut found = false;
+    walk_expr(e, &mut |x| {
+        if matches!(x, Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..)) {
+            found = true;
+        }
+    });
+    !found
+}
+
 /// Scalars and integer arithmetic only: a value that stays the same while none
 /// of the names in it is reassigned.
 fn is_scalar_arith(e: &Expr) -> bool {
@@ -10571,6 +10583,11 @@ struct PeekRewrite<'a> {
     armed: BTreeMap<String, Vec<usize>>,
     /// Slot loads hoisted out of the statement being rewritten.
     pending: Vec<Statement>,
+    /// Hoisted pure indices of the statement list being rewritten, whose temp
+    /// still holds them; `None` once a name the index reads may have been
+    /// written since. A nested body starts empty: its entry runs after header
+    /// writes and its loop runs again, so only siblings may share a temp.
+    idx_temps: Vec<Option<(Expr, String)>>,
     /// How many conditional operands deep the expression walk is. A hoist
     /// evaluates its index where the statement begins, so it is sound only at
     /// depth 0 — inside a ternary arm it would run an index the original
@@ -10587,12 +10604,16 @@ struct PeekRewrite<'a> {
 impl PeekRewrite<'_> {
     fn stmts(&mut self, list: &[Statement]) -> Vec<Statement> {
         let mut out = Vec::with_capacity(list.len());
+        let enclosing = std::mem::take(&mut self.idx_temps);
         for s in list {
             let outer = std::mem::take(&mut self.pending);
+            let known = self.idx_temps.len();
             let rewritten = self.stmt(s);
             let hoisted = std::mem::replace(&mut self.pending, outer);
+            self.forget_idx_temps(&names_written(std::slice::from_ref(s)));
             if matches!(&rewritten, Statement::Block { body } if body.is_empty()) {
                 debug_assert!(hoisted.is_empty(), "a dropped store hoists nothing");
+                self.idx_temps.truncate(known);
                 continue;
             }
             if hoisted.is_empty() {
@@ -10603,7 +10624,20 @@ impl PeekRewrite<'_> {
                 out.push(Statement::Block { body });
             }
         }
+        self.idx_temps = enclosing;
         out
+    }
+
+    fn forget_idx_temps(&mut self, written: &BTreeSet<String>) {
+        for t in &mut self.idx_temps {
+            if t.as_ref().is_some_and(|(e, _)| {
+                let mut names = BTreeSet::new();
+                expr_var_names(e, &mut names);
+                !names.is_disjoint(written)
+            }) {
+                *t = None;
+            }
+        }
     }
 
     /// Rewrite arms from the same entry state and union what they arm, so one
@@ -10854,15 +10888,26 @@ impl PeekRewrite<'_> {
                          conditional operand, where hoisting it would run an index \
                          the original skipped"
                     );
-                    let t = format!("pkIdx{}", self.out.slot_temps.len());
-                    self.out.slot_temps.push(t.clone());
                     let slot = self.as_slot(idx);
-                    self.pending.push(Statement::Assign {
-                        target: Expr::Var(t.clone()),
-                        value: slot,
-                        compound: false,
-                    });
-                    Expr::Var(t)
+                    // Two loads at one wrapped index (one per ring) share a temp:
+                    // computing it twice costs V8 the hoist's whole gain.
+                    let pure = !has_side_effect(&slot) && reads_no_memory(&slot);
+                    let known = self.idx_temps.iter().flatten().find(|(e, _)| *e == slot);
+                    if let (true, Some((_, t))) = (pure, known) {
+                        Expr::Var(t.clone())
+                    } else {
+                        let t = format!("pkIdx{}", self.out.slot_temps.len());
+                        self.out.slot_temps.push(t.clone());
+                        if pure {
+                            self.idx_temps.push(Some((slot.clone(), t.clone())));
+                        }
+                        self.pending.push(Statement::Assign {
+                            target: Expr::Var(t.clone()),
+                            value: slot,
+                            compound: false,
+                        });
+                        Expr::Var(t)
+                    }
                 } else {
                     idx
                 };

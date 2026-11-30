@@ -527,7 +527,6 @@ export class ChoptrStream {
     let pkVal2 = 0;
     let pkIdx0 = 0;
     let pkIdx1 = 0;
-    let pkIdx2 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inHigh;
     pkSlot1 = sp.winPos_i;
@@ -546,8 +545,7 @@ export class ChoptrStream {
       if (i < sp.optInTimePeriod) {
         pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
         tempHT = (pkIdx0 !== pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-        pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-        tempLT = (pkIdx1 !== pkSlot1) ? sp.win_i_inLow[pkIdx1] : pkVal1;
+        tempLT = (pkIdx0 !== pkSlot1) ? sp.win_i_inLow[pkIdx0] : pkVal1;
         trueHigh = tempHT;
         if (prevClose > trueHigh) {
           trueHigh = prevClose;
@@ -564,8 +562,8 @@ export class ChoptrStream {
           lowest = trueLow;
         }
       }
-      pkIdx2 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      prevClose = (pkIdx2 !== pkSlot2) ? sp.win_i_inClose[pkIdx2] : pkVal2;
+      pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
+      prevClose = (pkIdx1 !== pkSlot2) ? sp.win_i_inClose[pkIdx1] : pkVal2;
     }
     /* The seeds are the raw extrema of today's bar, which its own true
      * high and low always enclose, so they never outrun the true box.
