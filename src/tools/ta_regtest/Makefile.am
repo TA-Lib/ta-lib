@@ -74,6 +74,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_gator.c \
 	ta_test_func/test_kc.c \
 	ta_test_func/test_maenv.c \
+	ta_test_func/test_cpr.c \
 	ta_test_func/test_kurtosis.c \
 	ta_test_func/test_skew.c \
 	ta_test_func/test_sharpe.c \
@@ -123,6 +124,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_ema_variation.c \
 	ta_test_func/test_adr.c \
 	ta_test_func/test_rvol.c \
+	ta_test_func/test_ulcer_roll.c \
 	ta_test_func/test_variants.c \
 	ta_test_legacy.c \
 	test_internals.c

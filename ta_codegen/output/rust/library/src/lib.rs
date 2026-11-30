@@ -246,7 +246,7 @@
 //! * [`WAVETREND`](Core::wavetrend) — WaveTrend Oscillator
 //! * [`WILLR`](Core::willr) — Williams' %R
 //!
-//! ## Overlap Studies (38)
+//! ## Overlap Studies (39)
 //!
 //! * [`ACCBANDS`](Core::accbands) — Acceleration Bands
 //! * [`ALLIGATOR`](Core::alligator) — Williams Alligator
@@ -254,6 +254,7 @@
 //! * [`BBANDS`](Core::bbands) — Bollinger Bands
 //! * [`CE`](Core::ce) — Chandelier Exit
 //! * [`CKSP`](Core::cksp) — Chande Kroll Stop
+//! * [`CPR`](Core::cpr) — Central Pivot Range
 //! * [`DEMA`](Core::dema) — Double Exponential Moving Average
 //! * [`DONCHIAN`](Core::donchian) — Donchian Channels
 //! * [`EMA`](Core::ema) — Exponential Moving Average
@@ -379,7 +380,7 @@
 //! * [`TSF`](Core::tsf) — Time Series Forecast
 //! * [`VAR`](Core::var) — Variance
 //!
-//! ## Volatility Indicators (11)
+//! ## Volatility Indicators (12)
 //!
 //! * [`ADR`](Core::adr) — Average Day Range
 //! * [`ATR`](Core::atr) — Average True Range
@@ -392,6 +393,7 @@
 //! * [`RVI`](Core::rvi) — Relative Volatility Index
 //! * [`RVIR`](Core::rvir) — Relative Volatility Index, refined high/low form
 //! * [`TRANGE`](Core::trange) — True Range
+//! * [`ULCER_ROLL`](Core::ulcer_roll) — Ulcer Index, rolling high
 //!
 //! ## Volume Indicators (14)
 //!

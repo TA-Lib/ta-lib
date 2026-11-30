@@ -1083,6 +1083,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000101},
 		},
 		"{}", lookbackCOSH, displayShiftCOSH, callCOSH},
+	{"CPR", GroupOverlapStudies, "Central Pivot Range", 0x03000000, -1,
+		[]InputInfo{
+			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+		},
+		nil,
+		[]OutputInfo{
+			{OutputReal, "outRealUpperBand", 0x00000800},
+			{OutputReal, "outRealMiddleBand", 0x00000001},
+			{OutputReal, "outRealLowerBand", 0x00001000},
+		},
+		"{}", lookbackCPR, displayShiftCPR, callCPR},
 	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
@@ -2628,6 +2639,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackTYPPRICE, displayShiftTYPPRICE, callTYPPRICE},
+	{"ULCER_ROLL", GroupVolatilityIndicators, "Ulcer Index, rolling high", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000000, nil},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000001},
+		},
+		"{}", lookbackULCER_ROLL, displayShiftULCER_ROLL, callULCER_ROLL},
 	{"ULTOSC", GroupMomentumIndicators, "Ultimate Oscillator", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
@@ -3988,6 +4010,18 @@ func displayShiftCOSH(c *talib.Core, h *ParamHolder, outputIdx int) (int, error)
 
 func callCOSH(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.COSH(startIdx, endIdx, h.reals[0], h.realOuts[0])
+}
+
+func lookbackCPR(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.CPRLookback()
+}
+
+func displayShiftCPR(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.CPRDisplayShift(outputIdx)
+}
+
+func callCPR(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.CPR(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.realOuts[0], h.realOuts[1], h.realOuts[2])
 }
 
 func lookbackCRSI(c *talib.Core, h *ParamHolder) (int, error) {
@@ -5572,6 +5606,18 @@ func displayShiftTYPPRICE(c *talib.Core, h *ParamHolder, outputIdx int) (int, er
 
 func callTYPPRICE(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.TYPPRICE(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.realOuts[0])
+}
+
+func lookbackULCER_ROLL(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.ULCER_ROLLLookback(h.intOpts[0])
+}
+
+func displayShiftULCER_ROLL(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.ULCER_ROLLDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callULCER_ROLL(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.ULCER_ROLL(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackULTOSC(c *talib.Core, h *ParamHolder) (int, error) {

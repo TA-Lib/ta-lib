@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=peg stream_iters=1024 trend_strength=0.500000
-#commit	0461a3c7a9296c2bad0fade48d03b8c92bc506a3
-#generated	2026-11-28T13:56:25Z
+#commit	b863725ecca83cf592312b075a5aca292ef09683
+#generated	2026-11-29T13:54:42Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -508,6 +508,11 @@ COSH	open	0	210
 COSH	openfill	0	1520132
 COSH	peek	0	103440
 COSH	update	0	116753
+CPR	batch	0	80264
+CPR	open	0	205
+CPR	openfill	0	80312
+CPR	peek	0	57362
+CPR	update	0	79887
 CRSI	batch	0	5623394
 CRSI	open	0	5624300
 CRSI	openfill	0	5624086
@@ -1168,6 +1173,11 @@ TYPPRICE	open	0	149
 TYPPRICE	openfill	0	40176
 TYPPRICE	peek	0	40974
 TYPPRICE	update	0	50194
+ULCER_ROLL	batch	0	1745738
+ULCER_ROLL	open	0	1671110
+ULCER_ROLL	openfill	0	1764288
+ULCER_ROLL	peek	0	118800
+ULCER_ROLL	update	0	153948
 ULTOSC	batch	0	1283568
 ULTOSC	open	0	1264312
 ULTOSC	openfill	0	1303517
@@ -1224,8 +1234,8 @@ WILLR	openfill	0	2331383
 WILLR	peek	0	212836
 WILLR	update	0	225187
 WMA	batch	0	335626
-WMA	open	0	315940
-WMA	openfill	0	356288
+WMA	open	0	315938
+WMA	openfill	0	356287
 WMA	peek	0	37902
 WMA	update	0	89727
 ZIGZAG	batch	0	453715

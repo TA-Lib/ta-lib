@@ -2600,6 +2600,39 @@ func ExampleCore_COSH() {
 	// Output: 252 values from bar 0: [74.2099, ..., 74.2099]
 }
 
+func ExampleCore_CPR() {
+	high := make([]float64, 252) // your data, oldest first
+	for i := range high {
+		high[i] = 92 + float64((i%40-20)*(i%40-20)+(i%13-6)*(i%13-6))/20
+	}
+	low := make([]float64, 252) // your data, oldest first
+	for i := range low {
+		low[i] = 88 + float64((i%40-20)*(i%40-20)-(i%13-6)*(i%13-6))/20
+	}
+	close := make([]float64, 252) // your data, oldest first
+	for i := range close {
+		close[i] = 88.4 + float64((i%40-20)*(i%40-20)+4*(i%9-4)*(i%9-4))/20
+	}
+	upperBand := make([]float64, 252)
+	middleBand := make([]float64, 252)
+	lowerBand := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.CPR(0, len(high)-1, high, low, close, upperBand, middleBand, lowerBand)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d:\n", r.NBElement, r.BegIdx)
+	fmt.Printf("upperBand = [%.4f, ..., %.4f]\n", upperBand[0], upperBand[r.NBElement-1])
+	fmt.Printf("middleBand = [%.4f, ..., %.4f]\n", middleBand[0], middleBand[r.NBElement-1])
+	fmt.Printf("lowerBand = [%.4f, ..., %.4f]\n", lowerBand[0], lowerBand[r.NBElement-1])
+	// Output:
+	// 251 values from bar 1:
+	// upperBand = [111.0667, ..., 95.1333]
+	// middleBand = [110.5333, ..., 95.0667]
+	// lowerBand = [110.0000, ..., 95.0000]
+}
+
 func ExampleCore_CRSI() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {
@@ -5236,6 +5269,22 @@ func ExampleCore_TYPPRICE() {
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 	// Output: 252 values from bar 0: [110.5333, ..., 94.5833]
+}
+
+func ExampleCore_ulcer_roll() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.ULCER_ROLL(0, len(series)-1, series, 14, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 226 values from bar 26: [10.0470, ..., 8.5995]
 }
 
 func ExampleCore_ULTOSC() {

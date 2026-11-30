@@ -140,6 +140,7 @@ extern const TA_FuncDef TA_DEF_COPPOCK;
 extern const TA_FuncDef TA_DEF_CORREL;
 extern const TA_FuncDef TA_DEF_COS;
 extern const TA_FuncDef TA_DEF_COSH;
+extern const TA_FuncDef TA_DEF_CPR;
 extern const TA_FuncDef TA_DEF_CRSI;
 extern const TA_FuncDef TA_DEF_CTI;
 extern const TA_FuncDef TA_DEF_CUMSUM;
@@ -272,6 +273,7 @@ extern const TA_FuncDef TA_DEF_TRIX;
 extern const TA_FuncDef TA_DEF_TSF;
 extern const TA_FuncDef TA_DEF_TSI;
 extern const TA_FuncDef TA_DEF_TYPPRICE;
+extern const TA_FuncDef TA_DEF_ULCER_ROLL;
 extern const TA_FuncDef TA_DEF_ULTOSC;
 extern const TA_FuncDef TA_DEF_VAR;
 extern const TA_FuncDef TA_DEF_VHF;
@@ -329,6 +331,7 @@ const TA_FuncDef *TA_PerGroupFunc_2[] = {
 &TA_DEF_BBANDS,
 &TA_DEF_CE,
 &TA_DEF_CKSP,
+&TA_DEF_CPR,
 &TA_DEF_DEMA,
 &TA_DEF_DONCHIAN,
 &TA_DEF_EMA,
@@ -376,6 +379,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_RVI,
 &TA_DEF_RVIR,
 &TA_DEF_TRANGE,
+&TA_DEF_ULCER_ROLL,
 NULL };
 #define SIZE_GROUP_3 ((sizeof(TA_PerGroupFunc_3)/sizeof(const TA_FuncDef *))-1)
 

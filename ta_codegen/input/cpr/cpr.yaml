@@ -1,0 +1,18 @@
+name: CPR
+group: Overlap Studies
+hint: Central Pivot Range
+flags: [overlap, stream]
+inputs:
+  - name: inPriceHLC
+    type: price
+    price_components: [high, low, close]
+outputs:
+  - name: outRealUpperBand
+    type: real
+    flags: [upper_limit]
+  - name: outRealMiddleBand
+    type: real
+    flags: [line]
+  - name: outRealLowerBand
+    type: real
+    flags: [lower_limit]

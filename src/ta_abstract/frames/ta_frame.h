@@ -1147,6 +1147,17 @@ unsigned int TA_COSH_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_COSH_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_CPR_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_CPR_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_CPR_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_CRSI_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,
@@ -2597,6 +2608,17 @@ TA_RetCode TA_TYPPRICE_FramePP( const TA_ParamHolderPriv *params,
 unsigned int TA_TYPPRICE_FramePPLB( const TA_ParamHolderPriv *params )
 ;
 int TA_TYPPRICE_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
+TA_RetCode TA_ULCER_ROLL_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_ULCER_ROLL_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_ULCER_ROLL_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
 TA_RetCode TA_ULTOSC_FramePP( const TA_ParamHolderPriv *params,

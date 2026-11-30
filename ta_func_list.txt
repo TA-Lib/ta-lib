@@ -98,6 +98,7 @@ COPPOCK             Coppock Curve
 CORREL              Pearson's Correlation Coefficient (r)
 COS                 Vector Trigonometric Cos
 COSH                Vector Trigonometric Cosh
+CPR                 Central Pivot Range
 CRSI                Connors Relative Strength Index
 CTI                 Correlation Trend Indicator
 CUMSUM              Cumulative Sum
@@ -230,6 +231,7 @@ TRIX                1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 TSF                 Time Series Forecast
 TSI                 True Strength Index
 TYPPRICE            Typical Price
+ULCER_ROLL          Ulcer Index, rolling high
 ULTOSC              Ultimate Oscillator
 VAR                 Variance
 VHF                 Vertical Horizontal Filter

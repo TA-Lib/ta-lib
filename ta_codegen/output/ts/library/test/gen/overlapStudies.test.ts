@@ -40,17 +40,18 @@ import {
   MAType, accbands, accbandsOpen, accbandsOpenAndFill, alligator, alligatorOpen,
   alligatorOpenAndFill, alma, almaOpen, almaOpenAndFill, bbands, bbandsOpen,
   bbandsOpenAndFill, ce, ceOpen, ceOpenAndFill, cksp, ckspOpen, ckspOpenAndFill,
-  dema, demaOpen, demaOpenAndFill, donchian, donchianOpen, donchianOpenAndFill,
-  ema, emaOpen, emaOpenAndFill, frama, framaOpen, framaOpenAndFill, hma,
-  hmaOpen, hmaOpenAndFill, htTrendline, htTrendlineOpen, htTrendlineOpenAndFill,
-  ichimoku, ichimokuOpen, ichimokuOpenAndFill, kama, kamaOpen, kamaOpenAndFill,
-  kc, kcOpen, kcOpenAndFill, ma, maOpen, maOpenAndFill, maenv, maenvOpen,
-  maenvOpenAndFill, mama, mamaOpen, mamaOpenAndFill, mavp, mavpOpen,
-  mavpOpenAndFill, mcgd, mcgdOpen, mcgdOpenAndFill, midpoint, midpointOpen,
-  midpointOpenAndFill, midprice, midpriceOpen, midpriceOpenAndFill, rma,
-  rmaOpen, rmaOpenAndFill, sar, sarOpen, sarOpenAndFill, sarext, sarextOpen,
-  sarextOpenAndFill, sma, smaOpen, smaOpenAndFill, ssf, ssfOpen, ssfOpenAndFill,
-  supertrend, supertrendOpen, supertrendOpenAndFill, swakButter, swakButterOpen,
+  cpr, cprOpen, cprOpenAndFill, dema, demaOpen, demaOpenAndFill, donchian,
+  donchianOpen, donchianOpenAndFill, ema, emaOpen, emaOpenAndFill, frama,
+  framaOpen, framaOpenAndFill, hma, hmaOpen, hmaOpenAndFill, htTrendline,
+  htTrendlineOpen, htTrendlineOpenAndFill, ichimoku, ichimokuOpen,
+  ichimokuOpenAndFill, kama, kamaOpen, kamaOpenAndFill, kc, kcOpen,
+  kcOpenAndFill, ma, maOpen, maOpenAndFill, maenv, maenvOpen, maenvOpenAndFill,
+  mama, mamaOpen, mamaOpenAndFill, mavp, mavpOpen, mavpOpenAndFill, mcgd,
+  mcgdOpen, mcgdOpenAndFill, midpoint, midpointOpen, midpointOpenAndFill,
+  midprice, midpriceOpen, midpriceOpenAndFill, rma, rmaOpen, rmaOpenAndFill,
+  sar, sarOpen, sarOpenAndFill, sarext, sarextOpen, sarextOpenAndFill, sma,
+  smaOpen, smaOpenAndFill, ssf, ssfOpen, ssfOpenAndFill, supertrend,
+  supertrendOpen, supertrendOpenAndFill, swakButter, swakButterOpen,
   swakButterOpenAndFill, swakGauss, swakGaussOpen, swakGaussOpenAndFill, t3,
   t3Open, t3OpenAndFill, tema, temaOpen, temaOpenAndFill, trima, trimaOpen,
   trimaOpenAndFill, vidya, vidyaOpen, vidyaOpenAndFill, vwma, vwmaOpen,
@@ -492,6 +493,79 @@ test('CKSP: ckspOpenAndFill example', () => {
   for (let k = 0; k < outHighStop.length; k++) {
     assert.ok(Object.is(outHighStop[k], batch.outHighStop[k]));
     assert.ok(Object.is(outLowStop[k], batch.outLowStop[k]));
+  }
+});
+
+test('CPR: cpr example', () => {
+  const high = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+  const low = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+  const close = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+
+  const {
+    begIdx,
+    outUpperBand,
+    outMiddleBand,
+    outLowerBand,
+  } = cpr({ high, low, close });
+  console.log(outUpperBand.length + ' values from bar ' + begIdx + ':');
+  console.log('outUpperBand = [' + outUpperBand[0]?.toFixed(4) + ', ..., ' + outUpperBand[outUpperBand.length - 1]?.toFixed(4) + ']');
+  console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
+  console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
+
+  const count = outUpperBand.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, high.length);
+  assert.equal(outMiddleBand.length, count);
+  assert.equal(outLowerBand.length, count);
+  assert.ok(outUpperBand.every(Number.isFinite));
+});
+
+test('CPR: cprOpen example', () => {
+  const high = Float64Array.from({ length: 252 }, (_, i) =>
+    92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const low = Float64Array.from({ length: 252 }, (_, i) =>
+    88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const close = Float64Array.from({ length: 252 }, (_, i) =>
+    88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+  const stream = cprOpen({ high, low, close });
+  const peeked = stream.peek(101.4, 99.1, 100.9); // a forming bar: commits nothing
+  const updated = stream.update(101.4, 99.1, 100.9); // the bar closes
+
+  assert.ok(Object.is(peeked.outUpperBand, updated.outUpperBand));
+  assert.ok(Object.is(peeked.outMiddleBand, updated.outMiddleBand));
+  assert.ok(Object.is(peeked.outLowerBand, updated.outLowerBand));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, high.length + 1);
+});
+
+test('CPR: cprOpenAndFill example', () => {
+  const high = Float64Array.from({ length: 252 }, (_, i) =>
+    92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const low = Float64Array.from({ length: 252 }, (_, i) =>
+    88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0);
+  const close = Float64Array.from({ length: 252 }, (_, i) =>
+    88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0);
+  const {
+    stream,
+    begIdx,
+    outUpperBand,
+    outMiddleBand,
+    outLowerBand,
+  } = cprOpenAndFill({ high, low, close });
+  // outUpperBand[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = cpr({ high, low, close });
+  assert.deepEqual([begIdx, outUpperBand.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, outUpperBand.length], [batch.begIdx, batch.outUpperBand.length]);
+  assert.ok(outUpperBand.length > 0);
+  for (let k = 0; k < outUpperBand.length; k++) {
+    assert.ok(Object.is(outUpperBand[k], batch.outUpperBand[k]));
+    assert.ok(Object.is(outMiddleBand[k], batch.outMiddleBand[k]));
+    assert.ok(Object.is(outLowerBand[k], batch.outLowerBand[k]));
   }
 });
 

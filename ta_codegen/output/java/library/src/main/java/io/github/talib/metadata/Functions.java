@@ -251,6 +251,7 @@ public final class Functions {
       put(m, f_CORREL());
       put(m, f_COS());
       put(m, f_COSH());
+      put(m, f_CPR());
       put(m, f_CRSI());
       put(m, f_CTI());
       put(m, f_CUMSUM());
@@ -383,6 +384,7 @@ public final class Functions {
       put(m, f_TSF());
       put(m, f_TSI());
       put(m, f_TYPPRICE());
+      put(m, f_ULCER_ROLL());
       put(m, f_ULTOSC());
       put(m, f_VAR());
       put(m, f_VHF());
@@ -1949,6 +1951,20 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000101)
+         ));
+   }
+
+   private static FuncInfo f_CPR() {
+      return new FuncInfo(
+         "CPR", "Overlap Studies", "Central Pivot Range", 0x03000000,
+         List.of(
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E)
+         ),
+         List.of(),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
+            new OutputInfo(OutputType.REAL, "outRealMiddleBand", 0x00000001),
+            new OutputInfo(OutputType.REAL, "outRealLowerBand", 0x00001000)
          ));
    }
 
@@ -4724,6 +4740,24 @@ public final class Functions {
             new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E)
          ),
          List.of(),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+         ));
+   }
+
+   private static FuncInfo f_ULCER_ROLL() {
+      return new FuncInfo(
+         "ULCER_ROLL", "Volatility Indicators", "Ulcer Index, rolling high", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000000)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 14.0,
+               0.0, 0.0, 0, 0.0, 0.0, 0.0,
+               2, 10000, 4, 200, 1, null)
+         ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
          ));

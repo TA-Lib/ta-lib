@@ -1,9 +1,9 @@
 {
     "asset_file_name": "ta-lib-0.8.4-windows-x86_64.msi",
-    "sources_digest": "01881969e6643b72bc84d5f8f7304fc3",
+    "sources_digest": "6becd6db8fea6c052dddbe71e3b416fb",
     "builder_id": "github-actions[bot]",
     "built_success": "True",
-    "package_sha256": "c48bd34a383bb7efab657658a9a1a2e5f87a9b31173dc5b6370a95f491d4e19f",
+    "package_sha256": "cf719d4353a7fd8db19edaafd2309f6d95ea2758757f5cdb6dd3aa01bfe7f480",
     "ta_regtest_pass": "Disabled",
     "dist_test_pass": "True"
 }

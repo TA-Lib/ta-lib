@@ -111,6 +111,7 @@ import * as COPPOCK from '../library/src/func/coppock.ts';
 import * as CORREL from '../library/src/func/correl.ts';
 import * as COS from '../library/src/func/cos.ts';
 import * as COSH from '../library/src/func/cosh.ts';
+import * as CPR from '../library/src/func/cpr.ts';
 import * as CRSI from '../library/src/func/crsi.ts';
 import * as CTI from '../library/src/func/cti.ts';
 import * as CUMSUM from '../library/src/func/cumsum.ts';
@@ -243,6 +244,7 @@ import * as TRIX from '../library/src/func/trix.ts';
 import * as TSF from '../library/src/func/tsf.ts';
 import * as TSI from '../library/src/func/tsi.ts';
 import * as TYPPRICE from '../library/src/func/typprice.ts';
+import * as ULCER_ROLL from '../library/src/func/ulcerRoll.ts';
 import * as ULTOSC from '../library/src/func/ultosc.ts';
 import * as VAR from '../library/src/func/var.ts';
 import * as VHF from '../library/src/func/vhf.ts';
@@ -958,6 +960,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['CORREL', { exported: true, perIn: 16, perOut: 8, declined: () => false }],
   ['COS', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
   ['COSH', { exported: false, perIn: 8, perOut: 8, declined: () => false }],
+  ['CPR', { exported: true, perIn: 24, perOut: 24, declined: () => false }],
   ['CRSI', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['CTI', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['CUMSUM', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
@@ -1090,6 +1093,7 @@ const ENGINE_FACTS = new Map<string, { exported: boolean; perIn: number; perOut:
   ['TSF', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['TSI', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['TYPPRICE', { exported: true, perIn: 24, perOut: 8, declined: () => false }],
+  ['ULCER_ROLL', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['ULTOSC', { exported: true, perIn: 24, perOut: 8, declined: () => false }],
   ['VAR', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
   ['VHF', { exported: true, perIn: 8, perOut: 8, declined: () => false }],
@@ -1224,6 +1228,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_CORREL"',
   '"TA_COS"',
   '"TA_COSH"',
+  '"TA_CPR"',
   '"TA_CRSI"',
   '"TA_CTI"',
   '"TA_CUMSUM"',
@@ -1356,6 +1361,7 @@ const FUNCTION_LIST = '{"functions":[' + [
   '"TA_TSF"',
   '"TA_TSI"',
   '"TA_TYPPRICE"',
+  '"TA_ULCER_ROLL"',
   '"TA_ULTOSC"',
   '"TA_VAR"',
   '"TA_VHF"',
@@ -11216,6 +11222,109 @@ function handle_COSH(p: Params): string {
   }
   const rideFields = wasmEngine ? '' : rideCosh(core, p, endIdx, inReal);
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
+function handle_CPR(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inHigh = pre ? refHigh.slice(0, refN) : f64Array(p, 'inHigh');
+  const inLow = pre ? refLow.slice(0, refN) : f64Array(p, 'inLow');
+  const inClose = pre ? refClose.slice(0, refN) : f64Array(p, 'inClose');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inHigh = benchMode === 0 ? inHigh : warmView(inHigh, endIdx + 1);
+  const warm_inLow = benchMode === 0 ? inLow : warmView(inLow, endIdx + 1);
+  const warm_inClose = benchMode === 0 ? inClose : warmView(inClose, endIdx + 1);
+  const outLen = outLength(p, startIdx, endIdx, CPR.cprLookback({ core }));
+  const out0 = f64Out(outLen);
+  const out1 = f64Out(outLen);
+  const out2 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('CPR') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          CPR.cprOpen({ high: warm_inHigh, low: warm_inLow, close: warm_inClose }, { core });
+        } else {
+          const wh = CPR.cprOpenAndFill({ high: warm_inHigh, low: warm_inLow, close: warm_inClose }, { core, outUpperBand: out0, outMiddleBand: out1, outLowerBand: out2 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.outUpperBand.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (timed) {
+        rc = CPR.cprImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0, out1, out2);
+      } else if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0, out1, out2]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
+          (c) => buffered ? ENGINE.cpr({ high: inHigh, low: inLow, close: inClose }, { startIdx, endIdx, core: c, outUpperBand: out0, outMiddleBand: out1, outLowerBand: out2 }) : ENGINE.cpr({ high: inHigh, low: inLow, close: inClose }, { startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outUpperBand.length;
+        if (!buffered) {
+          out0.set(r.outUpperBand);
+          out1.set(r.outMiddleBand);
+          out2.set(r.outLowerBand);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = CPR.cpr({ high: inHigh, low: inLow, close: inClose }, { startIdx, endIdx, core, outUpperBand: out0, outMiddleBand: out1, outLowerBand: out2 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outUpperBand.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0, out1, out2]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
+          (c) => buffered ? ENGINE.cpr({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { startIdx, endIdx, core: c, outUpperBand: out0, outMiddleBand: out1, outLowerBand: out2 }) : ENGINE.cpr({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outUpperBand.length;
+        if (!buffered) {
+          out0.set(r.outUpperBand);
+          out1.set(r.outMiddleBand);
+          out2.set(r.outLowerBand);
+        }
+      } else {
+        const r = CPR.cpr({ high: Float32Array.from(inHigh), low: Float32Array.from(inLow), close: Float32Array.from(inClose) }, { startIdx, endIdx, core, outUpperBand: out0, outMiddleBand: out1, outLowerBand: out2 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.outUpperBand.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideCpr(core, p, endIdx, inHigh, inLow, inClose);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal', 'outReal1', 'outReal2'], [out0, out1, out2], usedFloat, elapsedNs, rideFields);
 }
 
 function handle_CRSI(p: Params): string {
@@ -24011,6 +24120,100 @@ function handle_TYPPRICE(p: Params): string {
   return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
 }
 
+function handle_ULCER_ROLL(p: Params): string {
+  const startIdx = int(p, 'startIdx', 0);
+  const endIdx = int(p, 'endIdx', 0);
+  const pre = int(p, 'use_preloaded', 0) !== 0 && refN > 0;
+  const inReal = pre ? refClose.slice(0, refN) : f64Array(p, 'inReal');
+  const benchMode = int(p, 'bench_mode', 0);
+  const warm_inReal = benchMode === 0 ? inReal : warmView(inReal, endIdx + 1);
+  const optInTimePeriod = int(p, 'optInTimePeriod', Core.INTEGER_DEFAULT);
+  const outLen = outLength(p, startIdx, endIdx, ULCER_ROLL.ulcerRollLookback({ timePeriod: optInTimePeriod, core }));
+  const out0 = f64Out(outLen);
+  const iters = benchIters(p);
+  const useFloat = int(p, 'use_float', 0) !== 0;
+  const replyCall = useFloat ? iters + 1 : iters;
+  const timed = int(p, 'timed', 0) !== 0;
+  if (wasmEngine && timed) return UNSUPPORTED_MODE;
+  const ord = wasmEngine && benchMode === 0 ? requestOrdinal('ULCER_ROLL') : 0;
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  let rc: number = RetCode.SUCCESS;
+  let t0 = 0n;
+  for (let bi = 0; bi <= iters; bi++) {
+    if (bi === 1) t0 = process.hrtime.bigint();
+    if (benchMode !== 0) {
+      try {
+        if (benchMode === 1) {
+          ULCER_ROLL.ulcerRollOpen(warm_inReal, { timePeriod: optInTimePeriod, core });
+        } else {
+          const wh = ULCER_ROLL.ulcerRollOpenAndFill(warm_inReal, { timePeriod: optInTimePeriod, core, outReal: out0 });
+          outBegIdx.value = wh.begIdx;
+          outNBElement.value = wh.values.length;
+        }
+        rc = RetCode.SUCCESS;
+      } catch (e) {
+        rc = e instanceof TALibError ? e.retCode : RetCode.BAD_PARAM;
+      }
+      continue;
+    }
+    try {
+      if (timed) {
+        rc = ULCER_ROLL.ulcerRollImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
+      } else if (wasmEngine) {
+        const buffered = ((ord + replyCall - bi) & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.ulcerRoll(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.ulcerRoll(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+        rc = RetCode.SUCCESS;
+      } else {
+        const r = ULCER_ROLL.ulcerRoll(inReal, { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        rc = RetCode.SUCCESS;
+      }
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+  }
+  const elapsedNs = (process.hrtime.bigint() - t0) / BigInt(iters);
+  let usedFloat = 0;
+  if (useFloat) {
+    try {
+      if (wasmEngine) {
+        const buffered = (ord & 1) === 1;
+        refill([out0]);
+        const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
+          (c) => buffered ? ENGINE.ulcerRoll(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c, outReal: out0 }) : ENGINE.ulcerRoll(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core: c }));
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+        if (!buffered) {
+          out0.set(r.values);
+        }
+      } else {
+        const r = ULCER_ROLL.ulcerRoll(Float32Array.from(inReal), { timePeriod: optInTimePeriod, startIdx, endIdx, core, outReal: out0 });
+        outBegIdx.value = r.begIdx;
+        outNBElement.value = r.values.length;
+      }
+      rc = RetCode.SUCCESS;
+    } catch (e) {
+      rc = failureCode(e);
+      outBegIdx.value = 0;
+      outNBElement.value = 0;
+    }
+    usedFloat = 1;
+  }
+  const rideFields = wasmEngine ? '' : rideUlcerRoll(core, p, endIdx, inReal, optInTimePeriod);
+  return reply(p, rc, outBegIdx.value, outNBElement.value, outLen, ['outReal'], [out0], usedFloat, elapsedNs, rideFields);
+}
+
 function handle_ULTOSC(p: Params): string {
   const startIdx = int(p, 'startIdx', 0);
   const endIdx = int(p, 'endIdx', 0);
@@ -25479,6 +25682,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_CORREL', handle_CORREL],
   ['TA_COS', handle_COS],
   ['TA_COSH', handle_COSH],
+  ['TA_CPR', handle_CPR],
   ['TA_CRSI', handle_CRSI],
   ['TA_CTI', handle_CTI],
   ['TA_CUMSUM', handle_CUMSUM],
@@ -25611,6 +25815,7 @@ const FUNCTIONS = new Map<string, (p: Params) => string>([
   ['TA_TSF', handle_TSF],
   ['TA_TSI', handle_TSI],
   ['TA_TYPPRICE', handle_TYPPRICE],
+  ['TA_ULCER_ROLL', handle_ULCER_ROLL],
   ['TA_ULTOSC', handle_ULTOSC],
   ['TA_VAR', handle_VAR],
   ['TA_VHF', handle_VHF],
@@ -42414,6 +42619,212 @@ function sv_COSH(p: Params): string {
         if (rcS === RetCode.SUCCESS && nbS.value > 0) {
           try {
             const stA = COSH.coshOpenInternal(c2, fz_c.slice(0, svN), Sidx);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
+function sv_CPR(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  const b1 = new Float64Array(svN);
+  const b2 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    const c2 = Core.builder().emaVariation(core.emaVariation()).build();
+    let rc: number;
+    try { rc = CPR.cprImpl(c2, 0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2); }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = CPR.cprLookback({ core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { CPR.cprOpen({ high: fz_h, low: fz_l, close: fz_c }, { core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashF64(svHash, b1, nb.value);
+    svHash = fuzzHashF64(svHash, b2, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = CPR.cprOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { core: c2, outUpperBand: f0, outMiddleBand: f1, outLowerBand: f2 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.outUpperBand.length !== _fr.count || _fh.outMiddleBand.length !== _fr.count || _fh.outLowerBand.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f1[i], b1[i], zsign)) fillOk = false;
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f2[i], b2[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f1[i] !== -1.2345678901234e300) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f2[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { CPR.cprOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { core: c2, outUpperBand: fz_h, outMiddleBand: f1, outLowerBand: f2 }); fillOk = false; } catch (e) { svRejected(e); }
+      try { CPR.cprOpenAndFill({ high: fz_h, low: fz_l, close: fz_c }, { core: c2, outUpperBand: f0, outMiddleBand: f0, outLowerBand: f2 }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: CPR.CprStream;
+      try { st = CPR.cprOpen({ high: fz_h.slice(0, P), low: fz_l.slice(0, P), close: fz_c.slice(0, P) }, { core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      const v0 = new CPR.CprOut(); st.value(v0);
+      if (svXtierNe(v0.outUpperBand, b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      if (svXtierNe(v0.outMiddleBand, b1[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":1,"where":"open"`; }
+      if (svXtierNe(v0.outLowerBand, b2[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":2,"where":"open"`; }
+      const pk = new CPR.CprOut();
+      const up = new CPR.CprOut();
+      const vc = new CPR.CprOut();
+      const rp = new CPR.CprOut();
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        try { st.peek(fz_h[t], fz_l[t], fz_c[t], pk); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], rp); } catch (e) { svRejected(e); peekRejects++; }
+          try { st.peek(fz_h[t], fz_l[t], fz_c[t], rp); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp.outUpperBand, pk.outUpperBand)) peekRepAll = false;
+            if (svBne(rp.outMiddleBand, pk.outMiddleBand)) peekRepAll = false;
+            if (svBne(rp.outLowerBand, pk.outLowerBand)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        st.update(fz_h[t], fz_l[t], fz_c[t], up);
+        if (pkTook && svBne(pk.outUpperBand, up.outUpperBand)) peekAll = false;
+        if (pkTook && svBne(pk.outMiddleBand, up.outMiddleBand)) peekAll = false;
+        if (pkTook && svBne(pk.outLowerBand, up.outLowerBand)) peekAll = false;
+        try { st.peek(fz_h[t - 1], fz_l[t - 1], fz_c[t - 1], pk); } catch (e) { svRejected(e); peekRejects++; }
+        st.value(vc);
+        if (svBne(vc.outUpperBand, up.outUpperBand)) allOk = false;
+        if (svBne(vc.outMiddleBand, up.outMiddleBand)) allOk = false;
+        if (svBne(vc.outLowerBand, up.outLowerBand)) allOk = false;
+        if (svXtierNe(up.outUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outUpperBand))}"`; }
+        if (svXtierNe(up.outMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":1,"batchv":"${hex64(float64Bits(b1[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outMiddleBand))}"`; }
+        if (svXtierNe(up.outLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":2,"batchv":"${hex64(float64Bits(b2[t - beg.value]))}","streamv":"${hex64(float64Bits(up.outLowerBand))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = CPR.cprOpenAndFill({ high: fz_h.slice(0, p0), low: fz_l.slice(0, p0), close: fz_c.slice(0, p0) }, { core: c2, outUpperBand: f0, outMiddleBand: f1, outLowerBand: f2 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          const uA = new CPR.CprOut();
+          const uB = new CPR.CprOut();
+          for (let t = p0; t < mid; t++) {
+            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+            if (svXtierNe(uA.outUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svXtierNe(uA.outMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svXtierNe(uA.outLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          const fk1 = new Float64Array(svN);
+          const fk2 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            sB.update(fz_h[t], fz_l[t], fz_c[t], uB);
+            fk0[t] = uB.outUpperBand;
+            if (svXtierNe(uB.outUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            fk1[t] = uB.outMiddleBand;
+            if (svXtierNe(uB.outMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            fk2[t] = uB.outLowerBand;
+            if (svXtierNe(uB.outLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            sA.update(fz_h[t], fz_l[t], fz_c[t], uA);
+            if (svBne(uA.outUpperBand, fk0[t]) || svXtierNe(uA.outUpperBand, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svBne(uA.outMiddleBand, fk1[t]) || svXtierNe(uA.outMiddleBand, b1[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+            if (svBne(uA.outLowerBand, fk2[t]) || svXtierNe(uA.outLowerBand, b2[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { CPR.cprOpen({ high: fz_h.slice(0, lb), low: fz_l.slice(0, lb), close: fz_c.slice(0, lb) }, { core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        const f1 = new Float64Array(svN).fill(-1.2345678901234e300);
+        const f2 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { CPR.cprOpenAndFill({ high: fz_h.slice(0, lb), low: fz_l.slice(0, lb), close: fz_c.slice(0, lb) }, { core: c2, outUpperBand: f0, outMiddleBand: f1, outLowerBand: f2 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { rcS = CPR.cprImpl(c2, Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2); }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = CPR.cprOpenInternal(c2, fz_h.slice(0, svN), fz_l.slice(0, svN), fz_c.slice(0, svN), Sidx);
             rangeChecked = 1; rangeLegs++; rangeSites |= 4;
             if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
           } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
@@ -66061,6 +66472,177 @@ function sv_TYPPRICE(p: Params): string {
   return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
 }
 
+function sv_ULCER_ROLL(p: Params): string {
+  const svShape = int(p, 'gen_shape', 0);
+  const svSeed = int(p, 'gen_seed', 0);
+  let svN = int(p, 'gen_n', 0);
+  if (svN < 2) svN = 2;
+  if (svN > 256) svN = 256;
+  const optInTimePeriod = int(p, 'optInTimePeriod', 14);
+  const fz_o = new Float64Array(svN);
+  const fz_h = new Float64Array(svN);
+  const fz_l = new Float64Array(svN);
+  const fz_c = new Float64Array(svN);
+  const fz_v = new Float64Array(svN);
+  const fz_oi = new Float64Array(svN);
+  fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+  const b0 = new Float64Array(svN);
+  let legs = 0;
+  let roundMask = 0;
+  let allOk = true;
+  let peekAll = true;
+  let peekReps = 0;
+  let peekRejects = 0;
+  let peekRepAll = true;
+  let fillChecked = 0;
+  let fillOk = true;
+  const beg = new MInteger();
+  const nb = new MInteger();
+  let diag = '';
+  let rangeChecked = 0;
+  let rangeOk = true;
+  let rangeLegs = 0;
+  let rangeSites = 0;
+  const zsign = [0];
+  const rounds = 1;
+  let svEv = -1;
+  let svHash = 0n;
+  for (let rd = 0; rd < rounds; rd++) {
+    const c2 = Core.builder().emaVariation(core.emaVariation()).build();
+    let rc: number;
+    try { rc = ULCER_ROLL.ulcerRollImpl(c2, 0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+    catch (e) { if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }
+    const lb = ULCER_ROLL.ulcerRollLookback({ timePeriod: optInTimePeriod, core: c2 });
+    if (rc !== RetCode.SUCCESS || nb.value === 0) {
+      let openRejects: boolean;
+      try { ULCER_ROLL.ulcerRollOpen(fz_c, { timePeriod: optInTimePeriod, core: c2 }); openRejects = false; } catch (e) { openRejects = svRejected(e); }
+      return `{"retCode":${rc},"legs":0,"nb":${nb.value},"openRejects":${openRejects ? 1 : 0},"ok":${openRejects ? 1 : 0},"peek_ok":1}`;
+    }
+    svEv = c2.emaVariation();
+    svHash = fuzzHashInit();
+    svHash = fuzzHashF64(svHash, b0, nb.value);
+    svHash = fuzzHashFin(svHash);
+    fillChecked = 1;
+    try {
+      const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+      const _fh = ULCER_ROLL.ulcerRollOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: f0 });
+      const _fr = _fh.stream.outRange();
+      rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) rangeOk = false;
+      if (_fh.begIdx !== _fr.begIdx || _fh.values.length !== _fr.count) fillOk = false;
+      if (_fr.begIdx !== beg.value || _fr.count !== nb.value) fillOk = false;
+      else {
+        for (let i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+        for (let i = nb.value; i < svN; i++) if (f0[i] !== -1.2345678901234e300) fillOk = false;
+      }
+      try { ULCER_ROLL.ulcerRollOpenAndFill(fz_c, { timePeriod: optInTimePeriod, core: c2, outReal: fz_c }); fillOk = false; } catch (e) { svRejected(e); }
+    } catch (e) { svRejected(e); fillOk = false; }
+    const pcs = [lb + 1, lb + 13, Math.trunc(svN / 2), svN - 1].sort((x, y) => x - y);
+    let prevP = -1;
+    for (let pi = 0; pi < pcs.length; pi++) {
+      const P = pcs[pi];
+      if (P < lb + 1 || P > svN - 1 || P === prevP) continue;
+      prevP = P;
+      let st: ULCER_ROLL.UlcerRollStream;
+      try { st = ULCER_ROLL.ulcerRollOpen(fz_c.slice(0, P), { timePeriod: optInTimePeriod, core: c2 }); }
+      catch (e) { svRejected(e); allOk = false; if (diag === '') diag = `,"openRejectP":${P}`; continue; }
+      legs++; roundMask |= 1 << rd;
+      if (svXtierNe(st.value(), b0[P - 1 - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${P - 1},"badOut":0,"where":"open"`; }
+      for (let t = P; t < svN; t++) {
+        let pkTook = true;
+        let pk = 0;
+        try { pk = st.peek(fz_c[t]); } catch (e) { svRejected(e); pkTook = false; peekRejects++; }
+        if (t % 7 === 0) {
+          let rpTook = pkTook;
+          try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+          let rp = 0;
+          try { rp = st.peek(fz_c[t]); } catch (e) { svRejected(e); rpTook = false; }
+          if (rpTook) {
+            peekReps++;
+            if (svBne(rp, pk)) peekRepAll = false;
+          } else { peekRejects++; }
+        }
+        const up = st.update(fz_c[t]);
+        if (pkTook && svBne(pk, up)) peekAll = false;
+        try { st.peek(fz_c[t - 1]); } catch (e) { svRejected(e); peekRejects++; }
+        if (svBne(st.value(), up)) allOk = false;
+        if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"badBar":${t},"badOut":0,"batchv":"${hex64(float64Bits(b0[t - beg.value]))}","streamv":"${hex64(float64Bits(up))}"`; }
+      }
+      if (allOk) {
+        rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value) rangeOk = false;
+        rangeLegs++; rangeSites |= 16;
+        st.advance();
+        if (st.outRange().begIdx !== beg.value || st.outRange().count !== nb.value + 1) rangeOk = false;
+      }
+    }
+    {
+      const p0 = lb + 1;
+      if (p0 <= svN - 1) {
+        try {
+          const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+          const sA = ULCER_ROLL.ulcerRollOpenAndFill(fz_c.slice(0, p0), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }).stream;
+          const mid = Math.trunc((p0 + svN) / 2);
+          for (let t = p0; t < mid; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          const sB = sA.clone();
+          sB.advance();
+          sB.advance();
+          const fk0 = new Float64Array(svN);
+          for (let t = mid; t < svN; t++) {
+            const uB = sB.update(fz_c[t]);
+            fk0[t] = uB;
+            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          for (let t = mid; t < svN; t++) {
+            const uA = sA.update(fz_c[t]);
+            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag === '') diag = `,"copyDiverged":${t}`; }
+          }
+          if (allOk) {
+            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+            if (sA.outRange().begIdx !== beg.value || sA.outRange().count !== nb.value) { rangeOk = false; if (diag === '') diag = ',"copyRangeSrc":1'; }
+            if (sB.outRange().begIdx !== beg.value || sB.outRange().count !== nb.value + 2) { rangeOk = false; if (diag === '') diag = ',"copyRange":1'; }
+          }
+        } catch (e) { svRejected(e); allOk = false; if (diag === '') diag = ',"copyOpenReject":1'; }
+      }
+    }
+    if (lb >= 1 && lb < svN) {
+      try { ULCER_ROLL.ulcerRollOpen(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2 }); allOk = false; if (diag === '') diag = ',"shortHistoryAccepted":1'; }
+      catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryWrongType":1'; } }
+      {
+        const f0 = new Float64Array(svN).fill(-1.2345678901234e300);
+        try { ULCER_ROLL.ulcerRollOpenAndFill(fz_c.slice(0, lb), { timePeriod: optInTimePeriod, core: c2, outReal: f0 }); allOk = false; if (diag === '') diag = ',"shortHistoryFillAccepted":1'; }
+        catch (e) { if (!svShortHistory(e)) { allOk = false; if (diag === '') diag = ',"shortHistoryFillWrongType":1'; } }
+      }
+    }
+    try {
+      const sD = ULCER_ROLL.ulcerRollOpen(fz_c, { timePeriod: Core.INTEGER_DEFAULT, core: c2 });
+      const sE = ULCER_ROLL.ulcerRollOpen(fz_c, { timePeriod: 14, core: c2 });
+      if (svBne(sD.value(), sE.value())) { allOk = false; if (diag === '') diag = ',"minValueDefault":1'; }
+    } catch (e) { svRejected(e); }
+    {
+      const Sidx = lb + Math.trunc((svN - lb) / 3);
+      if (Sidx > lb && Sidx < svN - 1) {
+        const begS = new MInteger();
+        const nbS = new MInteger();
+        let rcS: number;
+        try { rcS = ULCER_ROLL.ulcerRollImpl(c2, Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+        catch (e) { if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }
+        if (rcS === RetCode.SUCCESS && nbS.value > 0) {
+          try {
+            const stA = ULCER_ROLL.ulcerRollOpenInternal(c2, fz_c.slice(0, svN), Sidx, optInTimePeriod);
+            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+            if (stA.outRange().begIdx !== begS.value || stA.outRange().count !== nbS.value) rangeOk = false;
+          } catch (e) { svRejected(e); rangeOk = false; if (diag === '') diag = ',"anchoredOpenRejected":1'; }
+        }
+      }
+    }
+  }
+  return `{"retCode":0,"beg":${beg.value},"nb":${nb.value},"legs":${legs},"fill_checked":${fillChecked},"fill_ok":${fillOk ? 1 : 0},"range_checked":${rangeChecked},"range_legs":${rangeLegs},"range_sites":${rangeSites},"range_sites_all":31,"range_ok":${rangeOk ? 1 : 0},"step_ok":${allOk ? 1 : 0},"ok":${allOk && fillOk && rangeOk ? 1 : 0},"peek_ok":${peekAll ? 1 : 0},"peek_reps":${peekReps},"peek_rep_ok":${peekRepAll ? 1 : 0},"peek_rejects":${peekRejects},"benign":${zsign[0]},"round_mask":${roundMask}${diag}${svDigest(svEv, beg.value, nb.value, svHash)}}`;
+}
+
 function sv_ULTOSC(p: Params): string {
   const svShape = int(p, 'gen_shape', 0);
   const svSeed = int(p, 'gen_seed', 0);
@@ -68653,6 +69235,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_CORREL': return sv_CORREL(p);
     case 'TA_COS': return sv_COS(p);
     case 'TA_COSH': return sv_COSH(p);
+    case 'TA_CPR': return sv_CPR(p);
     case 'TA_CRSI': return sv_CRSI(p);
     case 'TA_CTI': return sv_CTI(p);
     case 'TA_CUMSUM': return sv_CUMSUM(p);
@@ -68785,6 +69368,7 @@ function handleStreamVerify(p: Params): string {
     case 'TA_TSF': return sv_TSF(p);
     case 'TA_TSI': return sv_TSI(p);
     case 'TA_TYPPRICE': return sv_TYPPRICE(p);
+    case 'TA_ULCER_ROLL': return sv_ULCER_ROLL(p);
     case 'TA_ULTOSC': return sv_ULTOSC(p);
     case 'TA_VAR': return sv_VAR(p);
     case 'TA_VHF': return sv_VHF(p);
@@ -79158,6 +79742,119 @@ function rideBodyCosh(core: Core, p: Params, endIdx: number, inReal: Float64Arra
         for (let k = 0; k < nb; k++) {
           let cmp = true;
           if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideCpr(core: Core, p: Params, endIdx: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyCpr(core, p, endIdx, inHigh, inLow, inClose, r);
+  return r.emit();
+}
+
+function rideBodyCpr(core: Core, p: Params, endIdx: number, inHigh: Float64Array, inLow: Float64Array, inClose: Float64Array, r: RideResult): void {
+  r.lb = CPR.cprLookback({ core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inHigh.length < navail) navail = inHigh.length;
+  if (inLow.length < navail) navail = inLow.length;
+  if (inClose.length < navail) navail = inClose.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inHigh, m) || !rideFinite(inLow, m) || !rideFinite(inClose, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_CPR');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMixArr(hash, inHigh, m);
+  hash = rideMixArr(hash, inLow, m);
+  hash = rideMixArr(hash, inClose, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  const rb1 = new Float64Array(m);
+  const rb2 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = CPR.cpr({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { startIdx: 0, endIdx: m - 1, core, outUpperBand: rb0, outMiddleBand: rb1, outLowerBand: rb2 }); beg = _rr.begIdx; nb = _rr.outUpperBand.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { CPR.cprOpen({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    const fb1 = new Float64Array(m);
+    const fb2 = new Float64Array(m);
+    try { CPR.cprOpenAndFill({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { core, outUpperBand: fb0, outMiddleBand: fb1, outLowerBand: fb2 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = CPR.cprOpen({ high: inHigh.slice(0, lb + 1), low: inLow.slice(0, lb + 1), close: inClose.slice(0, lb + 1) }, { core });
+    const uo = new CPR.CprOut(); st.value(uo);
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uo.outUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uo.outUpperBand); }
+    if (cmp && svXtierNe(rb1[lb - beg], uo.outMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[lb - beg]); r.stream = float64Bits(uo.outMiddleBand); }
+    if (cmp && svXtierNe(rb2[lb - beg], uo.outLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[lb - beg]); r.stream = float64Bits(uo.outLowerBand); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      st.update(inHigh[t], inLow[t], inClose[t], uo);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uo.outUpperBand, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uo.outUpperBand); }
+      if (cmp && svXtierNe(rb1[t - beg], uo.outMiddleBand, r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[t - beg]); r.stream = float64Bits(uo.outMiddleBand); }
+      if (cmp && svXtierNe(rb2[t - beg], uo.outLowerBand, r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[t - beg]); r.stream = float64Bits(uo.outLowerBand); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    const fb1 = new Float64Array(m);
+    const fb2 = new Float64Array(m);
+    try {
+      const f2 = CPR.cprOpenAndFill({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { core, outUpperBand: fb0, outMiddleBand: fb1, outLowerBand: fb2 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.outUpperBand.length !== nb || f2.outMiddleBand.length !== nb || f2.outLowerBand.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp && svXtierNe(rb1[k], fb1[k], r.benign)) { cmp = false; r.out = 1; r.batch = float64Bits(rb1[k]); r.stream = float64Bits(fb1[k]); }
+          if (cmp && svXtierNe(rb2[k], fb2[k], r.benign)) { cmp = false; r.out = 2; r.batch = float64Bits(rb2[k]); r.stream = float64Bits(fb2[k]); }
           if (cmp) r.fillBars++;
           if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
         }
@@ -92562,6 +93259,104 @@ function rideBodyTypprice(core: Core, p: Params, endIdx: number, inHigh: Float64
     const fb0 = new Float64Array(m);
     try {
       const f2 = TYPPRICE.typpriceOpenAndFill({ high: inHigh.slice(0, m), low: inLow.slice(0, m), close: inClose.slice(0, m) }, { core, outReal: fb0 });
+      const st2 = f2.stream;
+      if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
+      if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }
+      if (r.ok) {
+        for (let k = 0; k < nb; k++) {
+          let cmp = true;
+          if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[k]); r.stream = float64Bits(fb0[k]); }
+          if (cmp) r.fillBars++;
+          if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+        }
+      }
+    } catch (_e) { r.ok = false; r.leg = 2; }
+  }
+
+  if (r.ok) {
+    rideSeenUsed[slot] = 1; rideSeenA[slot] = hash.a; rideSeenB[slot] = hash.b;
+    rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+  }
+}
+
+function rideUlcerRoll(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number): string {
+  if (!rideGate(p)) return '';
+  const r = new RideResult();
+  rideBodyUlcerRoll(core, p, endIdx, inReal, optInTimePeriod, r);
+  return r.emit();
+}
+
+function rideBodyUlcerRoll(core: Core, p: Params, endIdx: number, inReal: Float64Array, optInTimePeriod: number, r: RideResult): void {
+  r.lb = ULCER_ROLL.ulcerRollLookback({ timePeriod: optInTimePeriod, core });
+  const lb = r.lb;
+  let navail = endIdx + 1;
+  if (inReal.length < navail) navail = inReal.length;
+  let m = lb >= 0 ? 2 * lb + 10 : navail;
+  if (m > navail) m = navail;
+  r.m = m;
+  if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+  if (m < 1) { r.skip = 2; return; }
+  if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+  if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+  let hash = rideKey();
+  hash = rideMixStr(hash, 'TA_ULCER_ROLL');
+  hash = rideMix(hash, m);
+  hash = rideMix(hash, rideGen);
+  hash = rideMix(hash, int(p, 'unstablePeriod', 0));
+  hash = rideMix(hash, optInTimePeriod);
+  hash = rideMixArr(hash, inReal, m);
+  const slot = hash.a & (RIDE_SEEN_N - 1);
+  if (rideSeenUsed[slot] !== 0 && rideSeenA[slot] === hash.a && rideSeenB[slot] === hash.b) {
+    r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+  }
+
+  const rb0 = new Float64Array(m);
+  let beg = 0;
+  let nb = 0;
+  let codeB = '';
+  let rejected = false;
+  try { const _rr = ULCER_ROLL.ulcerRoll(inReal.slice(0, m), { timePeriod: optInTimePeriod, startIdx: 0, endIdx: m - 1, core, outReal: rb0 }); beg = _rr.begIdx; nb = _rr.values.length; }
+  catch (_e) { r.rcBatch = rideCode(_e); codeB = rideCodeName(_e); rejected = true; }
+  if (rejected) {
+    let codeO = '';
+    let codeF = '';
+    try { ULCER_ROLL.ulcerRollOpen(inReal.slice(0, m), { timePeriod: optInTimePeriod, core }); } catch (_e) { r.rcOpen = rideCode(_e); codeO = rideCodeName(_e); }
+    const fb0 = new Float64Array(m);
+    try { ULCER_ROLL.ulcerRollOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 }); } catch (_e) { r.rcFill = rideCode(_e); codeF = rideCodeName(_e); }
+    const cmpO = r.rcOpen === r.rcBatch && codeO === codeB;
+    if (cmpO) r.rej++;
+    if (!cmpO) { r.ok = false; r.leg = r.rcOpen === r.rcBatch ? 4 : 3; }
+    const cmpF = r.rcFill === r.rcBatch && codeF === codeB;
+    if (cmpF) r.rej++;
+    if (!cmpF) { r.ok = false; r.leg = r.rcFill === r.rcBatch ? 4 : 3; }
+    return;
+  }
+  if (lb < 0) { r.skip = 7; return; }
+  if (nb === 0) { r.skip = 5; return; }
+  if (beg !== lb) { r.skip = 6; return; }
+
+  try {
+    let cmp: boolean;
+    const st = ULCER_ROLL.ulcerRollOpen(inReal.slice(0, lb + 1), { timePeriod: optInTimePeriod, core });
+    let uv = st.value();
+    cmp = true;
+    if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[lb - beg]); r.stream = float64Bits(uv); }
+    if (cmp) r.openBars++;
+    if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+    for (let t = lb + 1; r.ok && t < m; t++) {
+      uv = st.update(inReal[t]);
+      cmp = true;
+      if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = float64Bits(rb0[t - beg]); r.stream = float64Bits(uv); }
+      if (cmp) r.openBars++;
+      if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+    }
+  } catch (_e) { r.ok = false; r.leg = 1; }
+
+  if (r.ok) {
+    const fb0 = new Float64Array(m);
+    try {
+      const f2 = ULCER_ROLL.ulcerRollOpenAndFill(inReal.slice(0, m), { timePeriod: optInTimePeriod, core, outReal: fb0 });
       const st2 = f2.stream;
       if (f2.begIdx !== beg || f2.values.length !== nb) { r.ok = false; r.leg = 2; }
       if (st2.outRange().begIdx !== beg || st2.outRange().count !== nb) { r.ok = false; r.leg = 2; }

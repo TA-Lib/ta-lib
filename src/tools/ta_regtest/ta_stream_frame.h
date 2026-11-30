@@ -4207,6 +4207,50 @@ static TA_RetCode TA_COSH_SFrameClose( void *stream )
    return TA_COSH_Close( (TA_COSH_Stream *)stream );
 }
 
+static TA_RetCode TA_CPR_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_CPR_Open(
+               (TA_CPR_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_CPR_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)optIn;
+   (void)outInteger;
+   return TA_CPR_OpenAndFill(
+               (TA_CPR_Stream **)stream,
+               in[0] /* inHigh */,
+               in[1] /* inLow */,
+               in[2] /* inClose */,
+               historyLen,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outRealUpperBand */,
+               outReal[1] /* outRealMiddleBand */,
+               outReal[2] /* outRealLowerBand */
+               );
+}
+static TA_RetCode TA_CPR_SFrameClose( void *stream )
+{
+   return TA_CPR_Close( (TA_CPR_Stream *)stream );
+}
+
 static TA_RetCode TA_CRSI_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -9405,6 +9449,42 @@ static TA_RetCode TA_TYPPRICE_SFrameClose( void *stream )
    return TA_TYPPRICE_Close( (TA_TYPPRICE_Stream *)stream );
 }
 
+static TA_RetCode TA_ULCER_ROLL_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_ROLL_Open(
+               (TA_ULCER_ROLL_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_ROLL_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_ROLL_OpenAndFill(
+               (TA_ULCER_ROLL_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_ROLL_SFrameClose( void *stream )
+{
+   return TA_ULCER_ROLL_Close( (TA_ULCER_ROLL_Stream *)stream );
+}
+
 static TA_RetCode TA_ULTOSC_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10164,6 +10244,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_COS, 0, NULL, 1, TA_VOutIsInt_COS, 0, { -1, -1, -1 } },
    { "COSH", TA_COSH_SFrameOpen, TA_COSH_SFrameFill, TA_COSH_SFrameClose,
      1, TA_VIn_COSH, 0, NULL, 1, TA_VOutIsInt_COSH, 0, { -1, -1, -1 } },
+   { "CPR", TA_CPR_SFrameOpen, TA_CPR_SFrameFill, TA_CPR_SFrameClose,
+     3, TA_VIn_CPR, 0, NULL, 3, TA_VOutIsInt_CPR, 0, { -1, -1, -1 } },
    { "CRSI", TA_CRSI_SFrameOpen, TA_CRSI_SFrameFill, TA_CRSI_SFrameClose,
      1, TA_VIn_CRSI, 3, TA_VOpt_CRSI, 1, TA_VOutIsInt_CRSI, 0, { -1, -1, -1 } },
    { "CTI", TA_CTI_SFrameOpen, TA_CTI_SFrameFill, TA_CTI_SFrameClose,
@@ -10428,6 +10510,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_TSI, 2, TA_VOpt_TSI, 1, TA_VOutIsInt_TSI, 0, { -1, -1, -1 } },
    { "TYPPRICE", TA_TYPPRICE_SFrameOpen, TA_TYPPRICE_SFrameFill, TA_TYPPRICE_SFrameClose,
      3, TA_VIn_TYPPRICE, 0, NULL, 1, TA_VOutIsInt_TYPPRICE, 0, { -1, -1, -1 } },
+   { "ULCER_ROLL", TA_ULCER_ROLL_SFrameOpen, TA_ULCER_ROLL_SFrameFill, TA_ULCER_ROLL_SFrameClose,
+     1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0, { -1, -1, -1 } },
    { "ULTOSC", TA_ULTOSC_SFrameOpen, TA_ULTOSC_SFrameFill, TA_ULTOSC_SFrameClose,
      3, TA_VIn_ULTOSC, 3, TA_VOpt_ULTOSC, 1, TA_VOutIsInt_ULTOSC, 0, { -1, -1, -1 } },
    { "VAR", TA_VAR_SFrameOpen, TA_VAR_SFrameFill, TA_VAR_SFrameClose,
@@ -10458,6 +10542,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 246
+#define TA_STREAM_TABLE_SIZE 248
 
 #endif /* TA_STREAM_FRAME_H */

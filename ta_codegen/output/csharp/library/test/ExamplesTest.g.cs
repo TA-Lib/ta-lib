@@ -1809,6 +1809,28 @@ public static class ExamplesTest
         Check("COSH", NoNaN(outReal, r.Count));
     }
 
+    private static void Cpr()
+    {
+        var high = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) high[i] = 92 + ((i % 40 - 20) * (i % 40 - 20) + (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        var low = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) low[i] = 88 + ((i % 40 - 20) * (i % 40 - 20) - (i % 13 - 6) * (i % 13 - 6)) / 20.0;
+        var close = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
+        var upperBand = new double[252];
+        var middleBand = new double[252];
+        var lowerBand = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Cpr(0, high.Length - 1, high, low, close, upperBand, middleBand, lowerBand);
+        if (!Check("CPR", r.Count > 2)) return;
+        Console.WriteLine($"{r.Count} values from bar {r.BegIdx}:");
+        Console.WriteLine(FormattableString.Invariant($"upperBand = [{upperBand[0]:F4}, ..., {upperBand[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"middleBand = [{middleBand[0]:F4}, ..., {middleBand[r.Count - 1]:F4}]"));
+        Console.WriteLine(FormattableString.Invariant($"lowerBand = [{lowerBand[0]:F4}, ..., {lowerBand[r.Count - 1]:F4}]"));
+        Check("CPR", AllFinite(upperBand, r.Count));
+    }
+
     private static void Crsi()
     {
         var series = new double[252]; // your data, oldest first
@@ -3797,6 +3819,19 @@ public static class ExamplesTest
         Check("TYPPRICE", AllFinite(outReal, r.Count));
     }
 
+    private static void UlcerRoll()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.UlcerRoll(0, series.Length - 1, series, 14, outReal);
+        if (!Check("ULCER_ROLL", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("ULCER_ROLL", AllFinite(outReal, r.Count));
+    }
+
     private static void Ultosc()
     {
         var high = new double[252]; // your data, oldest first
@@ -4126,6 +4161,7 @@ public static class ExamplesTest
         Correl();
         Cos();
         Cosh();
+        Cpr();
         Crsi();
         Cti();
         Cumsum();
@@ -4258,6 +4294,7 @@ public static class ExamplesTest
         Tsf();
         Tsi();
         Typprice();
+        UlcerRoll();
         Ultosc();
         Var();
         Vhf();

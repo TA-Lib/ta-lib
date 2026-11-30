@@ -2438,14 +2438,14 @@ static TA_RangeStability stability_class(const TA_FuncInfo *funcInfo)
         "ACOS", "ASIN", "ATAN", "CEIL", "COS", "COSH", "EXP", "FLOOR", "LN",
         "LOG10", "SIN", "SINH", "SQRT", "TAN", "TANH", "ADD", "SUB", "MULT", "DIV",
         /* per-bar price transforms */
-        "AVGPRICE", "MEDPRICE", "TYPPRICE", "WCLPRICE", "BOP", "TRANGE",
+        "AVGPRICE", "MEDPRICE", "TYPPRICE", "WCLPRICE", "BOP", "TRANGE", "CPR",
         /* per-bar momentum (difference / ratio of two bars) */
         "MOM", "ROC", "ROCP", "ROCR", "ROCR100",
         /* comparison-selected window extrema (cached min/max, no FP accumulation) */
         "MIN", "MAX", "MINMAX", "MIDPOINT", "MIDPRICE", "WILLR", "AROON", "AROONOSC",
         "ICHIMOKU",
         /* fresh per-bar rescan (window re-summed in bar-absolute order each output) */
-        "AVGDEV", "ALMA",
+        "AVGDEV", "ALMA", "ULCER_ROLL",
         /* running sums held exactly, so no rounding is carried across bars */
         "CG",
         /* fresh per-bar rescan, integer count -- no FP total carried across bars */

@@ -241,6 +241,8 @@ export { cos, cosLookback, cosDisplayShift, cosOpen, cosOpenAndFill, CosStream }
 export type { CosOptions, CosResult } from '../func/cos.ts';
 export { cosh, coshLookback, coshDisplayShift, coshOpen, coshOpenAndFill, CoshStream } from '../func/cosh.ts';
 export type { CoshOptions, CoshResult } from '../func/cosh.ts';
+export { cpr, cprLookback, cprDisplayShift, cprOpen, cprOpenAndFill, CprStream, CprOut } from '../func/cpr.ts';
+export type { CprOptions, CprResult } from '../func/cpr.ts';
 export { crsi, crsiLookback, crsiDisplayShift, crsiOpen, crsiOpenAndFill, CrsiStream } from '../func/crsi.ts';
 export type { CrsiOptions, CrsiResult } from '../func/crsi.ts';
 export { cti, ctiLookback, ctiDisplayShift, ctiOpen, ctiOpenAndFill, CtiStream } from '../func/cti.ts';
@@ -505,6 +507,8 @@ export { tsi, tsiLookback, tsiDisplayShift, tsiOpen, tsiOpenAndFill, TsiStream }
 export type { TsiOptions, TsiResult } from '../func/tsi.ts';
 export { typprice, typpriceLookback, typpriceDisplayShift, typpriceOpen, typpriceOpenAndFill, TyppriceStream } from '../func/typprice.ts';
 export type { TyppriceOptions, TyppriceResult } from '../func/typprice.ts';
+export { ulcerRoll, ulcerRollLookback, ulcerRollDisplayShift, ulcerRollOpen, ulcerRollOpenAndFill, UlcerRollStream } from '../func/ulcerRoll.ts';
+export type { UlcerRollOptions, UlcerRollResult } from '../func/ulcerRoll.ts';
 export { ultosc, ultoscLookback, ultoscDisplayShift, ultoscOpen, ultoscOpenAndFill, UltoscStream } from '../func/ultosc.ts';
 export type { UltoscOptions, UltoscResult } from '../func/ultosc.ts';
 export { var_, varLookback, varDisplayShift, varOpen, varOpenAndFill, VarStream } from '../func/var.ts';

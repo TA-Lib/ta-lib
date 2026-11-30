@@ -1068,6 +1068,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000101 },
       ],
       '{}', dispatch),
+    FuncInfo.of('CPR', 'Overlap Studies', 'Central Pivot Range', 0x03000000,
+      [
+        { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000000E },
+      ],
+      [],
+      [
+        { type: OutputType.REAL, paramName: 'outRealUpperBand', key: 'outUpperBand', flags: 0x00000800 },
+        { type: OutputType.REAL, paramName: 'outRealMiddleBand', key: 'outMiddleBand', flags: 0x00000001 },
+        { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
+      ],
+      '{}', dispatch),
     FuncInfo.of('CRSI', 'Momentum Indicators', 'Connors Relative Strength Index', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
@@ -2609,6 +2620,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000000E },
       ],
       [],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+      ],
+      '{}', dispatch),
+    FuncInfo.of('ULCER_ROLL', 'Volatility Indicators', 'Ulcer Index, rolling high', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
       [
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],

@@ -9980,6 +9980,105 @@ fn legs_COSH(r: &mut Report) {
     r.legs_done("COSH", 1);
 }
 
+const V_CPR: &[&str] = &[
+    "defaults",
+];
+
+fn sub_CPR(r: &mut Report) {
+    let core = Core::new();
+    for &label in V_CPR {
+        let Ok(lb) = core.cpr_lookback() else { continue; };
+        r.control("CPR", label, run(|| {
+            let inHigh: Vec<f64> = Vec::with_capacity(1);
+            let inLow: Vec<f64> = Vec::with_capacity(1);
+            let inClose: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealUpperBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealMiddleBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealLowerBand: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(0, lb, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("CPR", label); continue; }
+        r.quiet("CPR", label, lb, run(|| {
+            let inHigh: Vec<f64> = Vec::with_capacity(1);
+            let inLow: Vec<f64> = Vec::with_capacity(1);
+            let inClose: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealUpperBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealMiddleBand: Vec<f64> = Vec::with_capacity(1);
+            let mut outRealLowerBand: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(0, lb - 1, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_CPR(r: &mut Report) {
+    let core = Core::new();
+    let Ok(lb) = core.cpr_lookback() else { r.no_legs("CPR"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("CPR", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = Vec::with_capacity(1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.leg("CPR", "inHigh", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = Vec::with_capacity(1);
+        let inClose: Vec<f64> = series("close", endIdx + 1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.leg("CPR", "inLow", 1, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    {
+        let inHigh: Vec<f64> = series("high", endIdx + 1);
+        let inLow: Vec<f64> = series("low", endIdx + 1);
+        let inClose: Vec<f64> = Vec::with_capacity(1);
+        let mut outRealUpperBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealMiddleBand: Vec<f64> = vec![Default::default(); 5];
+        let mut outRealLowerBand: Vec<f64> = vec![Default::default(); 5];
+        r.leg("CPR", "inClose", 2, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.cpr_impl(startIdx, endIdx, &inHigh, &inLow, &inClose, &mut _b, &mut _n, &mut outRealUpperBand, &mut outRealMiddleBand, &mut outRealLowerBand);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("CPR", 3);
+}
+
 const V_CRSI: &[(&str, i32, i32, i32)] = &[
     ("defaults", i32::MIN, i32::MIN, i32::MIN),
     ("minimums", 2i32, 2i32, 2i32),
@@ -19587,6 +19686,63 @@ fn legs_TYPPRICE(r: &mut Report) {
     r.legs_done("TYPPRICE", 3);
 }
 
+const V_ULCER_ROLL: &[(&str, i32)] = &[
+    ("defaults", i32::MIN),
+    ("minimums", 2i32),
+];
+
+fn sub_ULCER_ROLL(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod) in V_ULCER_ROLL {
+        let Ok(lb) = core.ulcer_roll_lookback(optInTimePeriod) else { continue; };
+        r.control("ULCER_ROLL", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_roll_impl(0, lb, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("ULCER_ROLL", label); continue; }
+        r.quiet("ULCER_ROLL", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_roll_impl(0, lb - 1, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_ULCER_ROLL(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let Ok(lb) = core.ulcer_roll_lookback(optInTimePeriod) else { r.no_legs("ULCER_ROLL"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("ULCER_ROLL", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_roll_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("ULCER_ROLL", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_roll_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("ULCER_ROLL", 1);
+}
+
 const V_ULTOSC: &[(&str, i32, i32, i32)] = &[
     ("defaults", i32::MIN, i32::MIN, i32::MIN),
     ("minimums", 1i32, 1i32, 1i32),
@@ -20785,6 +20941,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("CORREL", sub_CORREL, legs_CORREL),
     ("COS", sub_COS, legs_COS),
     ("COSH", sub_COSH, legs_COSH),
+    ("CPR", sub_CPR, legs_CPR),
     ("CRSI", sub_CRSI, legs_CRSI),
     ("CTI", sub_CTI, legs_CTI),
     ("CUMSUM", sub_CUMSUM, legs_CUMSUM),
@@ -20917,6 +21074,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("TSF", sub_TSF, legs_TSF),
     ("TSI", sub_TSI, legs_TSI),
     ("TYPPRICE", sub_TYPPRICE, legs_TYPPRICE),
+    ("ULCER_ROLL", sub_ULCER_ROLL, legs_ULCER_ROLL),
     ("ULTOSC", sub_ULTOSC, legs_ULTOSC),
     ("VAR", sub_VAR, legs_VAR),
     ("VHF", sub_VHF, legs_VHF),
@@ -20969,7 +21127,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 246, "probe count");
+    assert_eq!(PROBES.len(), 248, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

@@ -125,6 +125,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [BBANDS](/functions/bbands.md) — Bollinger Bands
 - [CE](/functions/ce.md) — Chandelier Exit
 - [CKSP](/functions/cksp.md) — Chande Kroll Stop
+- [CPR](/functions/cpr.md) — Central Pivot Range
 - [DEMA](/functions/dema.md) — Double Exponential Moving Average
 - [DONCHIAN](/functions/donchian.md) — Donchian Channels
 - [EMA](/functions/ema.md) — Exponential Moving Average
@@ -263,6 +264,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [RVI](/functions/rvi.md) — Relative Volatility Index
 - [RVIR](/functions/rvir.md) — Relative Volatility Index, refined high/low form
 - [TRANGE](/functions/trange.md) — True Range
+- [ULCER_ROLL](/functions/ulcer_roll.md) — Ulcer Index, rolling high
 
 ## Volume Indicators
 

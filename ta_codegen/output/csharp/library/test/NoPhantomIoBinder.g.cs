@@ -719,6 +719,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["CPR"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.CprImpl(
+                startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
+            return new CallOutcome(rc, b, n);
+        },
         ["CRSI"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.CrsiImpl(
@@ -1511,6 +1517,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ULCER_ROLL"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UlcerRollImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["ULTOSC"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.UltoscImpl(
@@ -2198,6 +2210,12 @@ internal static class NoPhantomIoBinder
         {
             RetCode rc = core.CoshImpl(
                 startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
+        ["CPR"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.CprImpl(
+                startIdx, endIdx, Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), out int b, out int n, c.RealOut(0), c.RealOut(1), c.RealOut(2));
             return new CallOutcome(rc, b, n);
         },
         ["CRSI"] = static (core, c, startIdx, endIdx) =>
@@ -2992,6 +3010,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Price(0, PriceComponents.High)), Narrow(c.Price(0, PriceComponents.Low)), Narrow(c.Price(0, PriceComponents.Close)), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ULCER_ROLL"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.UlcerRollImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["ULTOSC"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.UltoscImpl(
@@ -3181,6 +3205,7 @@ internal static class NoPhantomIoBinder
         ["CORREL"] = static (core, c) => core.CorrelOpen(c.Series(0), c.Series(1), c.IntOpt(0)),
         ["COS"] = static (core, c) => core.CosOpen(c.Series(0)),
         ["COSH"] = static (core, c) => core.CoshOpen(c.Series(0)),
+        ["CPR"] = static (core, c) => core.CprOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
         ["CRSI"] = static (core, c) => core.CrsiOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["CTI"] = static (core, c) => core.CtiOpen(c.Series(0), c.IntOpt(0)),
         ["CUMSUM"] = static (core, c) => core.CumsumOpen(c.Series(0)),
@@ -3313,6 +3338,7 @@ internal static class NoPhantomIoBinder
         ["TSF"] = static (core, c) => core.TsfOpen(c.Series(0), c.IntOpt(0)),
         ["TSI"] = static (core, c) => core.TsiOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1)),
         ["TYPPRICE"] = static (core, c) => core.TyppriceOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
+        ["ULCER_ROLL"] = static (core, c) => core.UlcerRollOpen(c.Series(0), c.IntOpt(0)),
         ["ULTOSC"] = static (core, c) => core.UltoscOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["VAR"] = static (core, c) => core.VarOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1)),
         ["VHF"] = static (core, c) => core.VhfOpen(c.Series(0), c.IntOpt(0)),
