@@ -802,9 +802,9 @@ pub struct EnumDef {
 #[derive(Debug, Clone)]
 pub struct EnumVariant {
     /// The variant identity, e.g. `SMA` or `HT_DCPERIOD`, and the source case
-    /// label (`MAType_SMA`). Kept verbatim in every backend only where the
-    /// member is published metadata (`MAType`, `FuncUnstId`); the enums we
-    /// coined take each backend's own case (docs/naming-spec.md section 4).
+    /// label (`MAType_SMA`). Kept verbatim in every backend for `MAType`,
+    /// `FuncUnstId` and `EMAVariation`; the other enums we coined take each
+    /// backend's own case.
     pub name: String,
     /// C constant name, e.g. `TA_MAType_SMA`. Composed from the enum's
     /// `c_prefix` — derived, never authored.

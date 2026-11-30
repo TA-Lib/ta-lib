@@ -98,7 +98,7 @@ public sealed class CoreBuilder
         Variation = seedVariation;
     }
 
-    /// <summary>Selects how every EMA-family stage is seeded, mirroring C's
+    /// <summary>Selects how the EMA family is seeded, mirroring C's
     /// <c>TA_SetEMAVariation</c>. A stream reads it when it opens.</summary>
     /// <param name="variation">The seeding rule.</param>
     /// <returns>This builder, for chaining.</returns>

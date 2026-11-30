@@ -199,7 +199,7 @@ public sealed partial class Core
         return _candleSettings[slot];
     }
 
-    /// <summary>Reads how every EMA-family stage is seeded.</summary>
+    /// <summary>Reads how the EMA family is seeded.</summary>
     /// <returns>The value set with <see cref="CoreBuilder.EmaVariation"/>.</returns>
     public EMAVariation EmaVariation()
     {

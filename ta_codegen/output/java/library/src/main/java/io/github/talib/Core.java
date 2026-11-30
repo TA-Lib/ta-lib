@@ -602,7 +602,7 @@ public final class Core {
    }
 
    /**
-    * How every EMA-family stage is seeded. Set it with
+    * How the EMA family is seeded. Set it with
     * {@link CoreBuilder#emaVariation(EMAVariation)}.
     */
    public EMAVariation emaVariation()

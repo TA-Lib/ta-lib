@@ -92,7 +92,7 @@ impl TryFrom<i32> for MAType {
     }
 }
 
-/// How every EMA-family stage is seeded: a setting, not a parameter, and no lookback depends on it.
+/// How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it.
 ///
 /// Set with [`CoreBuilder::ema_variation`]. The values are pinned ABI, shared
 /// with C's `TA_EMAVariation`.

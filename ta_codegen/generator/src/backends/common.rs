@@ -118,7 +118,7 @@ pub(crate) fn ma_pseudo_member_doc(variant: &str) -> Option<&'static str> {
 
 /// What `EMAVariation` selects, for every backend's doc comment on the type.
 pub(crate) const EMA_VARIATION_DOC: &str =
-    "How every EMA-family stage is seeded: a setting, not a parameter, and no lookback \
+    "How the EMA family is seeded: a setting, not a parameter, and no lookback \
      depends on it.";
 
 /// The doc of one `EMAVariation` member. A member with no entry fails generation.

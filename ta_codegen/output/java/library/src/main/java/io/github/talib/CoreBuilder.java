@@ -128,7 +128,7 @@ public final class CoreBuilder {
    }
 
    /**
-    * Selects how every EMA-family stage is seeded, mirroring the C
+    * Selects how the EMA family is seeded, mirroring the C
     * {@code TA_SetEMAVariation}. A stream reads it when it opens.
     *
     * @throws NullPointerException if {@code variation} is null

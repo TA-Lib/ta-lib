@@ -115,7 +115,7 @@ func (c *Core) UnstablePeriod(id FuncUnstId) (int, error) {
 	return int(c.unstablePeriod[id]), nil
 }
 
-// SetEMAVariation selects how every EMA-family stage is seeded; a stream reads
+// SetEMAVariation selects how the EMA family is seeded; a stream reads
 // it when it opens. A value that names no EMAVariation returns BadParam and
 // changes nothing.
 func (c *Core) SetEMAVariation(variation EMAVariation) error {
@@ -126,7 +126,7 @@ func (c *Core) SetEMAVariation(variation EMAVariation) error {
 	return nil
 }
 
-// EMAVariation returns how every EMA-family stage is seeded.
+// EMAVariation returns how the EMA family is seeded.
 func (c *Core) EMAVariation() EMAVariation {
 	return c.emaVariation
 }

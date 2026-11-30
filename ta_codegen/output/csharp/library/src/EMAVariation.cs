@@ -36,7 +36,7 @@
 
 namespace TALib;
 
-/// <summary>How every EMA-family stage is seeded: a setting, not a parameter, and no lookback depends on it. Set with <see cref="CoreBuilder.EmaVariation"/>.</summary>
+/// <summary>How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it. Set with <see cref="CoreBuilder.EmaVariation"/>.</summary>
 public enum EMAVariation
 {
     /// <summary>The default: each stage starts from the simple average of its first period inputs.</summary>

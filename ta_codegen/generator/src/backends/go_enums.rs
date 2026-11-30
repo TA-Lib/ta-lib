@@ -43,7 +43,7 @@ pub fn render(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
     if let Some(ev) = enums.get("EMAVariation") {
         let _ = write!(
             s,
-            "\n// EMAVariation selects how every EMA-family stage is seeded; see\n// [Core.SetEMAVariation].\ntype EMAVariation int32\n\n// The EMAVariation members.\nconst (\n"
+            "\n// EMAVariation selects how the EMA family is seeded; see\n// [Core.SetEMAVariation].\ntype EMAVariation int32\n\n// The EMAVariation members.\nconst (\n"
         );
         s.push_str(&const_block("EMAVariation", ev.variants.iter().map(|v| (v.name.as_str(), v.value))));
         s.push_str(")\n");

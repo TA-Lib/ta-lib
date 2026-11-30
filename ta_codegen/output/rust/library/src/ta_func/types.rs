@@ -345,7 +345,7 @@ pub struct Core {
     pub(crate) unstable_period: [i32; FuncUnstId::COUNT],
     /// Candlestick pattern settings.
     pub(crate) candle_settings: CandleSettings,
-    /// How every EMA-family stage is seeded.
+    /// How the EMA family is seeded.
     pub(crate) ema_variation: EMAVariation,
 }
 
@@ -462,7 +462,7 @@ impl Core {
         Ok(self.unstable_period[id as usize] as u32)
     }
 
-    /// How every EMA-family stage is seeded; set with [`CoreBuilder::ema_variation`].
+    /// How the EMA family is seeded; set with [`CoreBuilder::ema_variation`].
     pub fn ema_variation(&self) -> EMAVariation {
         self.ema_variation
     }
@@ -599,7 +599,7 @@ impl CoreBuilder {
         self
     }
 
-    /// Select how every EMA-family stage is seeded (mirrors the C
+    /// Select how the EMA family is seeded (mirrors the C
     /// `TA_SetEMAVariation`). A stream reads it when it opens.
     #[must_use]
     pub fn ema_variation(mut self, variation: EMAVariation) -> Self {

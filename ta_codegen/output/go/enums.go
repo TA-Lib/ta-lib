@@ -109,7 +109,7 @@ const (
 
 const funcUnstCount = 38
 
-// EMAVariation selects how every EMA-family stage is seeded; see
+// EMAVariation selects how the EMA family is seeded; see
 // [Core.SetEMAVariation].
 type EMAVariation int32
 
