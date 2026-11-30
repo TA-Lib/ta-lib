@@ -8,7 +8,7 @@ description: >-
 
 ## Summary
 
-Rolling average absolute deviation of a series from its own simple moving average over the last N periods. Measures dispersion around the window mean. Higher values indicate greater spread; zero when all values in the window are equal.
+Rolling average absolute deviation of a series from its own simple moving average over the last N periods. Measures dispersion around the window mean. Higher values indicate greater spread.
 
 ## Chart
 
@@ -24,7 +24,7 @@ Rolling average absolute deviation of a series from its own simple moving averag
 
 **Outputs**
 
-* `outReal`: `line`
+* `outReal`: `line` · `zero` · `positive`
 
 :::
 

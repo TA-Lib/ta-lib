@@ -34,7 +34,7 @@ An Auto level sets the unstable period by precision instead of by bars: for each
 | `SWAK_HP` | `ceil(K*n/6)` | proof |
 | `SWAK_GAUSS`, `SWAK_BUTTER`, `SWAK_2PHP` | `ceil((K+3)*(n+2)/9)` | proof |
 | `SWAK_BP` | `ceil((K+1)*n/(6*delta))` | proof |
-| `SSF` | `ceil(7*(K+2)*n/31)` | proof |
+| `SSF` | `ceil(7*(K+2)*n/31)` | proof, to a period of 2000 |
 | `FISHER` | `ceil(5*(K+6)/2)` | proof, limiter |
 | `T3` | `ceil(11*(X+4)*n/8)` | measurement |
 | `KAMA` | `25*X*isqrt(n)` | measurement |

@@ -37,7 +37,7 @@ Charting packages often overlay a four-state colour code (green / fade / fake / 
 
 MARKETFI_t = (high_t - low_t) / volume_t
 
-A bar with zero volume reports 0 rather than dividing: it facilitated no movement, and a successful call never emits NaN or ±Inf.
+A bar with zero volume reports 0 rather than dividing: it facilitated no movement.
 
 ## Inputs
 
