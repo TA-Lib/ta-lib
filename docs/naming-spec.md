@@ -88,7 +88,7 @@ it is not: `outBegIdx` gives `begIdx`, `outNBElement` gives `count`. Go keeps
 | `RangeType` | `TA_RangeType_RealBody` | `RealBody` | `REAL_BODY` | `RealBody` | `REAL_BODY` | `RangeTypeRealBody` |
 | `MAType` | `TA_MAType_SMA` | `SMA` (E2) | `SMA` | `SMA` (E2) | `SMA` | `MATypeSMA` (E2) |
 | `FuncUnstId` | `TA_FUNC_UNST_HT_DCPERIOD` | `HT_DCPERIOD` (E2) | `HT_DCPERIOD` | `HT_DCPERIOD` (E2) | `HT_DCPERIOD` | `FuncUnstIdHT_DCPERIOD` (E2) |
-| `EMAVariation` | `TA_EMAVariation_SMA_SEED` | `SMA_SEED` (E2) | `SMA_SEED` | `SMA_SEED` (E2) | `SMA_SEED` | `EMAVariationSMA_SEED` (E2) |
+| `EMAVariation` | `TA_EMAVariation_SMA_SEED` | `SmaSeed` | `SMA_SEED` | `SmaSeed` | `SMA_SEED` | `EMAVariationSmaSeed` |
 
 The two function-keyed enums keep the canonical spelling everywhere, Rust's
 `FuncId` with them: their members are the published metadata strings, down to
@@ -203,7 +203,6 @@ none is inherited by default.
   spelling** (`SMA`, `HT_DCPERIOD`, `UNUSED_1`): the same tokens are the
   published metadata strings, which is E3 in identifier position. Rust, C# and
   Go deviate from their conventions to do it; Java's and TypeScript's agree.
-  `EMAVariation`'s members (`SMA_SEED`, `FIRST_BAR_SEED`) keep C's spelling too.
 - **E3. The canonical name stays upper-case wherever it is data**, whatever the
   method is called: `byName("RSI")`, the metadata tables, the XML, the error
   messages, rustdoc and javadoc prose, the website. A rename of the methods must
