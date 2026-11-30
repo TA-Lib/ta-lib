@@ -36,11 +36,11 @@
 
 namespace TALib;
 
-/// <summary>How every EMA-family stage is seeded: a setting, not a parameter, and no lookback depends on it. Set with <see cref="CoreBuilder.EmaVariation"/>.</summary>
+/// <summary>How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it. Set with <see cref="CoreBuilder.EmaVariation"/>.</summary>
 public enum EMAVariation
 {
     /// <summary>The default: each stage starts from the simple average of its first period inputs.</summary>
-    SMA_SEED = 0,
+    SmaSeed = 0,
     /// <summary>Each stage fed by the input starts from the first value of the series in the caller's array, and each later stage from the first value the stage before it publishes: TA-Lib's MetaStock mode up to 0.7.1.</summary>
-    FIRST_BAR_SEED = 1,
+    FirstBarSeed = 1,
 }

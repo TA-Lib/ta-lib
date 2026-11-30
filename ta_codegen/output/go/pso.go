@@ -157,7 +157,7 @@ func (c *Core) psoImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	} else {
 		preLowest = make([]float64, optInFastK_Period)
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		today = optInFastK_Period - 1
 		for today < startIdx {
 			i = today - (optInFastK_Period - 1)
@@ -821,7 +821,7 @@ func (c *Core) psoOpenImpl(sp *PSOStream, inHigh, inLow, inClose []float64, star
 	lowest = 0.0
 	highestIdx = -1
 	lowestIdx = -1
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		today = optInFastK_Period - 1
 		nBar = 0

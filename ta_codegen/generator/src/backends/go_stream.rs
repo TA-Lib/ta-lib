@@ -2481,7 +2481,7 @@ fn emit_dispatch_open(o: &mut String, em: &Em, dp: &streaming::DispatchPlan, mod
     b.line(format!("switch {} {{", go_ident(&dp.param)));
     for arm in &dp.arms {
         let label = match crate::parser::enums::lookup_variant(&arm.label, em.svc.enums) {
-            Some((e, v)) => format!("int32({e}{})", v.name),
+            Some((e, v)) => format!("int32({})", e.member_path(&v.name, crate::ir::Lang::Go)),
             None => arm.label.clone(),
         };
         b.line(format!("case {label}:"));
@@ -2823,7 +2823,7 @@ fn emit_period_bank(o: &mut String, em: &Em, plan: &streaming::PeriodBankPlan) {
             let labels: Vec<String> = window_labels
                 .iter()
                 .map(|l| match crate::parser::enums::lookup_variant(l, em.svc.enums) {
-                    Some((e, v)) => format!("int32({e}{})", v.name),
+                    Some((e, v)) => format!("int32({})", e.member_path(&v.name, crate::ir::Lang::Go)),
                     None => l.clone(),
                 })
                 .collect();

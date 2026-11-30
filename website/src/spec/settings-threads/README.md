@@ -13,7 +13,7 @@ C keeps its settings (unstable periods, candle settings and the EMA variation) p
 - <a id="idle-settings"></a>**In C, change a setting only while no TA function is running and no stream is open.** A change is a call to `TA_SetUnstablePeriod`, `TA_SetEMAVariation`, `TA_SetCandleSettings`, `TA_RestoreCandleDefaultSettings` or `TA_Shutdown`. Between changes, any number of threads may call the library ([rT11](/spec/settings-threads/#rt11)); it assumes the `malloc` and `free` it allocates with are thread-safe.
 - <a id="one-writer"></a>**Run a writer alone on its stream handle.** The writers are `Update`, `Advance` and C's `Close`; not even `Peek` or `Value` may run alongside one. Separate handles, a clone included ([rH8](/spec/streaming/#rh8)), may each be driven on their own thread. Rust enforces this at compile time: the writing calls take `&mut self`, and every handle is `Send + Sync + Clone`. A Go stream belongs to one goroutine: no call on it may run alongside another.
 - <a id="go-settings"></a>**In Go, configure a `Core` before sharing it.** Call its setters only while no other goroutine uses it and no stream opened on it is in use. Between changes, any number of goroutines may call through it.
-- <a id="confine"></a>**Confine holders, builders and sinks to one thread.** A [parameter holder](/spec/abstract/#provides) is not thread-safe in C, Java and C#; neither is a Java or C# `CoreBuilder` nor the sink a Java multi-output stream writes into ([names](/spec/#names)). In C, the `const` in `TA_CallFunc`'s signature does not make a holder shareable: the call writes the output buffers bound to it.
+- <a id="confine"></a>**Confine holders, builders and sinks to one thread.** A [parameter holder](/spec/abstract/#provides) is not thread-safe in C, Java, C# and Go; neither is a Java or C# `CoreBuilder` nor the sink a Java multi-output stream writes into ([names](/spec/#names)). In C, the `const` in `TA_CallFunc`'s signature does not make a holder shareable: the call writes the output buffers bound to it.
 
 ## `Core` in Rust, Java, C# and TypeScript
 
@@ -51,13 +51,13 @@ The EMA variation selects the seed of the EMA family: `SMA_SEED`, the default, o
 
 <a id="rt13"></a>**rT13** The setting changes only the value an EMA starts from. The EMA formula is unchanged, and so are T3, Wilder smoothing (RSI, ATR, ADX) and the adaptive averages.
 
-<a id="rt14"></a>**rT14** Under `FIRST_BAR_SEED`, an EMA of the input, or of a series computed from the input bar by bar, starts from the first value of that series in the input array, whatever `startIdx` is. An EMA computed on the output of another EMA (the second EMA of DEMA, MACD's signal) or of RSI starts from the first value that output has in the call.
+<a id="rt14"></a>**rT14** Under `FIRST_BAR_SEED`, an EMA of the input, or of a series computed from the input bar by bar, starts from the first value of that series in the input array, whatever `startIdx` is. An EMA computed on the output of another average (the second EMA of DEMA, MACD's signal, STOCH's %D) or of RSI starts from the first value that output has in the call.
 
 <a id="rt15"></a>**rT15** No lookback changes ([rL5](/spec/lookback/#rl5)): the first output bar and the output count are the same under both ([rW1](/spec/inputs-outputs/#rw1)).
 
 <a id="rt16"></a>**rT16** Under `FIRST_BAR_SEED`, a call reads the input from its first element up to `startIdx`, not only the lookback bars before `startIdx` ([rL1](/spec/lookback/#rl1)). Its cost grows with `startIdx`.
 
-<a id="rt17"></a>**rT17** Under `FIRST_BAR_SEED`, a function whose EMAs all read the input (EMA, MACD's line) gives the same value for a bar whatever `startIdx` is, up to rounding. A function that chains EMAs (DEMA, TEMA, TRIX, MACD's signal) does not: compare its values only between calls with the same `startIdx`.
+<a id="rt17"></a>**rT17** Under `FIRST_BAR_SEED`, a function whose EMAs all read the input (EMA, MACD's line) gives the same value for a bar whatever `startIdx` is, up to rounding. A function that feeds an average into an EMA (DEMA, TEMA, TRIX, MACD's signal, STOCH's %D) does not: compare its values only between calls with the same `startIdx`.
 
 <a id="rt18"></a>**rT18** The setting affects exactly the [functions listed](/api/ema-variant-settings/#which-functions-follow-the-setting).
 

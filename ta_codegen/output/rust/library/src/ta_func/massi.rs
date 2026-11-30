@@ -260,7 +260,7 @@ impl Core {
         tempReal = 0.0;
         // The first-bar seed does not move with startIdx: the first EMA starts on
         // bar 0, the second on the first one's value where the default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];
@@ -677,7 +677,7 @@ impl Core {
         tempReal = 0.0;
         // The first-bar seed does not move with startIdx: the first EMA starts on
         // bar 0, the second on the first one's value where the default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
             while today <= startIdx {
                 hl = inHigh[today] - inLow[today];

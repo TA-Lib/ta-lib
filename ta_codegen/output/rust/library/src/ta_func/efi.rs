@@ -257,7 +257,7 @@ impl Core {
             return RetCode::Success;
         }
         *outBegIdx = startIdx;
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevClose = inClose[0];
             force = (inClose[1] - prevClose) * inVolume[1];
             prevClose = inClose[1];
@@ -671,7 +671,7 @@ impl Core {
             // Explicit because the recursion, at a k of 1.0 and a beta of 0.0, does
             // not keep the sign of a -0.0 force: a down bar on zero volume.
             *outBegIdx = startIdx;
-            if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+            if self.ema_variation == EMAVariation::FirstBarSeed {
                 prevClose = inClose[0];
                 force = (inClose[1] - prevClose) * inVolume[1];
                 prevClose = inClose[1];

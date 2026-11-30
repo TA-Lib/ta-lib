@@ -207,7 +207,7 @@ const (
 	// FuncUsesTranscendental: the function calls a transcendental math function,
 	// so a value may differ slightly between languages, between a stream and a
 	// batch call, and between machines. Not set on a function that reaches one
-	// only when an MA-type parameter selects MAMA or ALMA.
+	// only when an MA-type parameter selects MAMA, ALMA or SSF.
 	FuncUsesTranscendental FuncFlags = 0x00000004
 	// FuncPositiveInput: the function assumes its input is positive. A series that
 	// reaches or crosses zero, such as an oscillator or a spread, gets a

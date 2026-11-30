@@ -803,7 +803,7 @@ public final class Functions {
                2, 100000, 4, 200, 1, null)
          ),
          List.of(
-            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 
@@ -889,7 +889,7 @@ public final class Functions {
 
    private static FuncInfo f_BETA() {
       return new FuncInfo(
-         "BETA", "Statistic Functions", "Beta", 0x02000000,
+         "BETA", "Statistic Functions", "Beta", 0x02000008,
          List.of(
             new InputInfo(InputType.REAL, "inReal0", 0x00000000),
             new InputInfo(InputType.REAL, "inReal1", 0x00000000)
@@ -4036,7 +4036,7 @@ public final class Functions {
 
    private static FuncInfo f_SHARPE() {
       return new FuncInfo(
-         "SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 0x42000000,
+         "SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 0x42000008,
          List.of(
             new InputInfo(InputType.REAL, "inReal", 0x00000000)
          ),
@@ -4176,7 +4176,7 @@ public final class Functions {
 
    private static FuncInfo f_SORTINO() {
       return new FuncInfo(
-         "SORTINO", "Statistic Functions", "Rolling Sortino Ratio", 0x42000000,
+         "SORTINO", "Statistic Functions", "Rolling Sortino Ratio", 0x42000008,
          List.of(
             new InputInfo(InputType.REAL, "inReal", 0x00000000)
          ),

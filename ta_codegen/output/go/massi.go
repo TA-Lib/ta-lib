@@ -123,7 +123,7 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 	sum2 = 0.0
 	total = 0.0
 	tempReal = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		today = 0
 		if _n0 := int(startIdx) - int(today) + 1; _n0 > 0 {
 			_r2 := inHigh[today:][:_n0]
@@ -559,7 +559,7 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 	sum2 = 0.0
 	total = 0.0
 	tempReal = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		today = 0
 		for today <= startIdx {
 			hl = inHigh[today] - inLow[today]

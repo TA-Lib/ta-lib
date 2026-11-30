@@ -401,7 +401,7 @@ fn generate_unpruned(
 /// emits. A value with no named variant falls back to the cast, which is the same
 /// C# value — the enum is an `int` with names, so nothing is lost.
 fn csharp_enum_literal(enum_name: &str, value: i32, enums: &HashMap<String, EnumDef>) -> String {
-    super::common::enum_member_literal(enums, enum_name, value)
+    super::common::enum_member_literal(enums, enum_name, value, crate::ir::Lang::CSharp)
         .unwrap_or_else(|| format!("({enum_name}){value}"))
 }
 
@@ -1124,7 +1124,7 @@ fn gen_func_inner(
         float_input_params: &float_input_params,
         inline_counter: &inline_counter,
         fma: Some(&fma_sets),
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, crate::ir::Lang::CSharp),
         plain_selects: Cell::new(false),
         in_reduction_loop: Cell::new(false),
         batch: true,
@@ -2257,8 +2257,8 @@ pub(crate) fn render_statement_ctx(
 /// inverse of `render_java_switch_label`, which must strip the qualifier for
 /// pre-21 JDKs. C# requires the qualified form.
 pub(crate) fn render_csharp_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((enum_name, variant)) = lookup_variant(label, enums) {
-        format!("{enum_name}.{}", variant.name)
+    if let Some((def, variant)) = lookup_variant(label, enums) {
+        def.member_path(&variant.name, crate::ir::Lang::CSharp)
     } else {
         label.to_string()
     }
@@ -3332,7 +3332,7 @@ fn render_lookback_code(
         inline_counter: &inline_counter,
         // Lookback bodies are pure integer index arithmetic — no float multiply-add.
         fma: None,
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, crate::ir::Lang::CSharp),
         plain_selects: Cell::new(false),
         in_reduction_loop: Cell::new(false),
         batch: false,

@@ -102,7 +102,7 @@ func (c *Core) efiImpl(startIdx, endIdx int32, inClose, inVolume []float64, optI
 		return Success
 	}
 	*outBegIdx = startIdx
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevClose = inClose[0]
 		force = float64((inClose[1] - prevClose) * inVolume[1])
 		prevClose = inClose[1]
@@ -437,7 +437,7 @@ func (c *Core) efiOpenImpl(sp *EFIStream, inClose, inVolume []float64, startIdx,
 			return InsufficientHistory
 		}
 		*outBegIdx = startIdx
-		if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 			prevClose = inClose[0]
 			force = float64((inClose[1] - prevClose) * inVolume[1])
 			prevClose = inClose[1]

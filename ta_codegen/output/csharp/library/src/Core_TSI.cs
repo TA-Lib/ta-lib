@@ -216,7 +216,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: stage 1 starts on the
        * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevClose = inReal[0];
          today = 1;
          nBar = 0;
@@ -414,7 +414,7 @@ public partial class Core
       sumFirstDen = 0.0;
       sumSecondNum = 0.0;
       sumSecondDen = 0.0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevClose = (double)inReal[0];
          today = 1;
          nBar = 0;
@@ -993,7 +993,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: stage 1 starts on the
        * first change, stage 2 on stage 1's value where the default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevClose = inReal[0];
          today = 1;
          nBar = 0;

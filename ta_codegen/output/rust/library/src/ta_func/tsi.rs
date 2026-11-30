@@ -262,7 +262,7 @@ impl Core {
         sumSecondDen = 0.0;
         // The first-bar seed does not move with startIdx: stage 1 starts on the
         // first change, stage 2 on stage 1's value where the default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevClose = inReal[0];
             today = 1;
             nBar = 0;
@@ -671,7 +671,7 @@ impl Core {
         sumSecondDen = 0.0;
         // The first-bar seed does not move with startIdx: stage 1 starts on the
         // first change, stage 2 on stage 1's value where the default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevClose = inReal[0];
             today = 1;
             nBar = 0;

@@ -259,7 +259,7 @@ impl Core {
         }
         // The first-bar seed does not move with startIdx: EMA1 starts on
         // inReal[0], EMA2 on the first EMA1 value of the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
             while today <= startIdx - lookbackEMA {
@@ -594,7 +594,7 @@ impl Core {
         }
         // The first-bar seed does not move with startIdx: EMA1 starts on
         // inReal[0], EMA2 on the first EMA1 value of the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
             while today <= startIdx - lookbackEMA {

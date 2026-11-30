@@ -103,7 +103,7 @@ A common key is answered in every language, and the answer can differ with the l
 
 ## Attributes {#attributes}
 
-Metadata that a flag bit cannot carry, as one JSON object per function: C's `TA_GetFuncAttributes`, the function descriptor's `attributes` in Rust, Java and TypeScript and `Attributes` in C#, and the function's `<Attributes>` element in `ta_func_api.xml`. A function with none has `{}`, and no element in the XML.
+Metadata that a flag bit cannot carry, as one JSON object per function: C's `TA_GetFuncAttributes`, the function descriptor's `attributes` in Rust, Java and TypeScript, `Attributes` in C# and Go, and the function's `<Attributes>` element in `ta_func_api.xml`. A function with none has `{}`, and no element in the XML.
 
 A key of the function sits at the top level. A key of an input, an optional parameter or an output sits under `inputs`, `optInputs` or `outputs`, in an object named after the parameter. An empty object is left out. The string is canonical: no whitespace, keys in a fixed order, each number in plain decimal with no exponent and no `-0` (`30`, `26.5`, `1000000`), so two strings compare byte for byte. Parse it with any JSON parser and ignore a key you do not know ([rA8](/spec/abstract/#ra8)).
 

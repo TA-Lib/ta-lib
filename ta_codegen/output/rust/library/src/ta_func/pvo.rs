@@ -399,7 +399,7 @@ impl Core {
             _eSlowToday = _eSlowStart - self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
             // The first-bar seed: both EMA start on inVolume[0], as each does in
             // the general path, so the two stay bit-identical.
-            if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+            if self.ema_variation == EMAVariation::FirstBarSeed {
                 _eFast = inVolume[0];
                 _eSlow = inVolume[0];
                 _eToday = 1;

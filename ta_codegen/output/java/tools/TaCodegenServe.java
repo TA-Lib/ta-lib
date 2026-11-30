@@ -16189,8 +16189,7 @@ class Core {
        /**
         * Rolling average absolute deviation of a series from its own simple moving
         * average over the last N periods. Measures dispersion around the window
-        * mean. Higher values indicate greater spread; zero when all values in the
-        * window are equal.
+        * mean. Higher values indicate greater spread.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
         * <p>Values are written only where the indicator is defined. The returned
@@ -16247,8 +16246,7 @@ class Core {
        /**
         * Rolling average absolute deviation of a series from its own simple moving
         * average over the last N periods. Measures dispersion around the window
-        * mean. Higher values indicate greater spread; zero when all values in the
-        * window are equal.
+        * mean. Higher values indicate greater spread.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -20166,6 +20164,10 @@ class Core {
         * more volatile.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+        * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
         * library never pads with NaN. A valid range that ends before
@@ -20231,6 +20233,10 @@ class Core {
         * more volatile.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+        * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
         * result beyond {@code float} range is still representable.
@@ -115112,10 +115118,10 @@ class Core {
         * position in its rolling channel into a near-normal distribution. Extreme
         * values become rare and turning points sharp, where a plain channel
         * position spends much of its time pinned near the edges. The output is
-        * centred on zero and stays within ±7.6: the smoothed position is limited to
-        * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-        * Fisher line crossing its Trigger, the same line one bar later, is the
-        * author's entry signal.
+        * centred on zero and stays within about ±7.6: the smoothed position is
+        * limited to ±0.999 before the transform. A peak or trough marks a likely
+        * turn, and the Fisher line crossing its Trigger, the same line one bar
+        * later, is the author's entry signal.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
         * <p><b>Notes</b>
@@ -115188,10 +115194,10 @@ class Core {
         * position in its rolling channel into a near-normal distribution. Extreme
         * values become rare and turning points sharp, where a plain channel
         * position spends much of its time pinned near the edges. The output is
-        * centred on zero and stays within ±7.6: the smoothed position is limited to
-        * ±0.999 before the transform. A peak or trough marks a likely turn, and the
-        * Fisher line crossing its Trigger, the same line one bar later, is the
-        * author's entry signal.
+        * centred on zero and stays within about ±7.6: the smoothed position is
+        * limited to ±0.999 before the transform. A peak or trough marks a likely
+        * turn, and the Fisher line crossing its Trigger, the same line one bar
+        * later, is the author's entry signal.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/fisher">ta-lib.org/functions/fisher</a>.
         * <p><b>Notes</b>
@@ -207636,7 +207642,7 @@ class Core {
         * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
         * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
         * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-        * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+        * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -207713,7 +207719,7 @@ class Core {
         * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
         * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
         * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-        * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+        * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -214432,7 +214438,7 @@ class Core {
         * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
         * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
         * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-        * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+        * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -214511,7 +214517,7 @@ class Core {
         * <li>A window with no return below the MAR has no downside: the result is +Inf, and NaN when every return equals the MAR. In a rising market this is common. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
         * <li>The MAR is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
         * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-        * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+        * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -217380,8 +217386,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-        * can place.
+        * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+        * {@code SWAK_GAUSS} can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -217452,8 +217458,8 @@ class Core {
         * critical period is the wavelength that divides the pass band from the
         * reject band: cycles longer than it pass, shorter ones fall off at 12 dB
         * per octave, and a two-bar alternation is removed entirely. The poles are a
-        * complex pair, which no EMA of an EMA and none of the {@code SWAK_*} rows
-        * can place.
+        * complex pair, which no EMA of an EMA, {@code SWAK_BUTTER} or
+        * {@code SWAK_GAUSS} can place.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ssf">ta-lib.org/functions/ssf</a>.
         * <p><b>Notes</b>
@@ -255229,7 +255235,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "83176edf81e7a7c8";
+    static final String SPLICED_GENCODE_DIGEST = "9516abce15d19e26";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
@@ -255488,7 +255494,7 @@ public class TaCodegenServe {
         ABSTRACT.put("AVGDEV", new AbsFunc("AVGDEV", "Price Transform", "Average Deviation", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",14.0, 0,0,0,0,0,0, 2,100000,4,200,1, null) },
-            new AbsOut[]{ new AbsOut(0,"outReal",1) }));
+            new AbsOut[]{ new AbsOut(0,"outReal",1281) }));
         ABSTRACT.put("AVGPRICE", new AbsFunc("AVGPRICE", "Price Transform", "Average Price", 50331648,
             new AbsIn[]{ new AbsIn(0,"inPriceOHLC",15) },
             new AbsOpt[]{  },
@@ -255501,7 +255507,7 @@ public class TaCodegenServe {
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
-        ABSTRACT.put("BETA", new AbsFunc("BETA", "Statistic Functions", "Beta", 33554432,
+        ABSTRACT.put("BETA", new AbsFunc("BETA", "Statistic Functions", "Beta", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal0",0), new AbsIn(1,"inReal1",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null) },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
@@ -256205,7 +256211,7 @@ public class TaCodegenServe {
             new AbsIn[]{ new AbsIn(0,"inPriceHL",6) },
             new AbsOpt[]{ new AbsOpt(0,"optInStartValue",0,"Start Value","Start value and direction. 0 for Auto, >0 for Long, <0 for Short",0.0, -3e37,3e37,4,0.0,0.0,0.0, 0,0,0,0,0, null), new AbsOpt(0,"optInOffsetOnReverse",0,"Offset on Reverse","Percent offset added/removed to initial stop on short/long reversal",0.0, 0.0,3e37,4,0.01,0.15,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationInitLong",0,"AF Init Long","Acceleration Factor initial value for the Long direction",0.02, 0.0,3e37,4,0.01,0.19,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationLong",0,"AF Long","Acceleration Factor for the Long direction",0.02, 0.0,3e37,4,0.01,0.2,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationMaxLong",0,"AF Max Long","Acceleration Factor maximum value for the Long direction",0.2, 0.0,3e37,4,0.2,0.4,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationInitShort",0,"AF Init Short","Acceleration Factor initial value for the Short direction",0.02, 0.0,3e37,4,0.01,0.19,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationShort",0,"AF Short","Acceleration Factor for the Short direction",0.02, 0.0,3e37,4,0.01,0.2,0.01, 0,0,0,0,0, null), new AbsOpt(0,"optInAccelerationMaxShort",0,"AF Max Short","Acceleration Factor maximum value for the Short direction",0.2, 0.0,3e37,4,0.2,0.4,0.01, 0,0,0,0,0, null) },
             new AbsOut[]{ new AbsOut(0,"outReal",8) }));
-        ABSTRACT.put("SHARPE", new AbsFunc("SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 1107296256,
+        ABSTRACT.put("SHARPE", new AbsFunc("SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 1107296264,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Number of returns in the window",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInRiskFreeRate",0,"Risk-Free Rate per Bar","Risk-free return per bar",0.0, -3e37,3e37,8,0.0,0.001,0.0001, 0,0,0,0,0, null), new AbsOpt(0,"optInAnnualization",0,"Annualization","Bars per year",252.0, 0.0,3e37,2,1.0,365.0,1.0, 0,0,0,0,0, null) },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
@@ -256233,7 +256239,7 @@ public class TaCodegenServe {
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Period of the high/low range",13.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the second smoothing, applied to the first",2.0, 0,0,0,0,0,0, 2,100000,2,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the first smoothing, applied to the raw momentum",25.0, 0,0,0,0,0,0, 2,100000,2,200,1, null), new AbsOpt(2,"optInSignalPeriod",0,"Signal Period","Smoothing for the signal line (period length)",9.0, 0,0,0,0,0,0, 2,100000,2,200,1, null) },
             new AbsOut[]{ new AbsOut(0,"outSMI",1793), new AbsOut(0,"outSMISignal",1796) }));
-        ABSTRACT.put("SORTINO", new AbsFunc("SORTINO", "Statistic Functions", "Rolling Sortino Ratio", 1107296256,
+        ABSTRACT.put("SORTINO", new AbsFunc("SORTINO", "Statistic Functions", "Rolling Sortino Ratio", 1107296264,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
             new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Number of returns in the window",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInMAR",0,"Minimum Acceptable Return per Bar","Minimum acceptable return per bar",0.0, -3e37,3e37,8,0.0,0.001,0.0001, 0,0,0,0,0, null), new AbsOpt(0,"optInAnnualization",0,"Annualization","Bars per year",252.0, 0.0,3e37,2,1.0,365.0,1.0, 0,0,0,0,0, null) },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));

@@ -268,7 +268,7 @@ public partial class Core
        * each later stage on its feeder's value where the default seeds it, and
        * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
@@ -552,7 +552,7 @@ public partial class Core
       nAp = 0;
       prevAp = 0.0;
       prevEsa = 0.0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             ap = ((double)inHigh[today] + (double)inLow[today] + (double)inClose[today]) / 3.0;
@@ -1293,7 +1293,7 @@ public partial class Core
        * each later stage on its feeder's value where the default seeds it, and
        * from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;

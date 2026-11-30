@@ -327,7 +327,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: esa starts on bar 0,
         // each later stage on its feeder's value where the default seeds it, and
         // from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
@@ -875,7 +875,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: esa starts on bar 0,
         // each later stage on its feeder's value where the default seeds it, and
         // from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;

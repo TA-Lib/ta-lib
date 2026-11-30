@@ -300,6 +300,7 @@ fn the_enum_limit_macros_are_declared_next_to_the_enum() {
     let tri = EnumDef {
         name: "Tri".to_string(),
         c_prefix: "TA_Tri_".to_string(),
+        members_are_function_names: false,
         variants: (0..3)
             .map(|v| EnumVariant {
                 name: format!("V{v}"),
@@ -371,6 +372,7 @@ fn the_gate_bound_follows_the_member_set() {
         EnumDef {
             name: "Tri".to_string(),
             c_prefix: "TA_Tri_".to_string(),
+            members_are_function_names: false,
             variants: (0..3)
                 .map(|v| EnumVariant {
                     name: format!("V{v}"),
@@ -476,6 +478,37 @@ fn rust_funcunstid_pins_the_all_sentinel() {
         1,
         "only the wildcard carries a number; every other member takes its position"
     );
+}
+
+/// A member that names a function is spelled as the function in every backend;
+/// any other member takes the backend's own case, declared and referenced alike.
+#[test]
+fn enum_members_keep_function_names_and_otherwise_take_each_backend_s_case() {
+    let enums = load_enums();
+    let ma = &enums["MAType"];
+    let fu = &enums["FuncUnstId"];
+    let ev = &enums["EMAVariation"];
+    for (lang, sma, ht, seed, path) in [
+        (Lang::C, "TA_MAType_SMA", "TA_FUNC_UNST_HT_DCPERIOD", "TA_EMAVariation_FIRST_BAR_SEED", "TA_EMAVariation_FIRST_BAR_SEED"),
+        (Lang::Rust, "SMA", "HT_DCPERIOD", "FirstBarSeed", "EMAVariation::FirstBarSeed"),
+        (Lang::CSharp, "SMA", "HT_DCPERIOD", "FirstBarSeed", "EMAVariation.FirstBarSeed"),
+        (Lang::Go, "SMA", "HT_DCPERIOD", "FirstBarSeed", "EMAVariationFirstBarSeed"),
+        (Lang::Java, "SMA", "HT_DCPERIOD", "FIRST_BAR_SEED", "EMAVariation.FIRST_BAR_SEED"),
+        (Lang::Ts, "SMA", "HT_DCPERIOD", "FIRST_BAR_SEED", "EMAVariation.FIRST_BAR_SEED"),
+    ] {
+        assert_eq!(ma.member_ident("SMA", lang), sma, "{lang:?}");
+        assert_eq!(fu.member_ident("HT_DCPERIOD", lang), ht, "{lang:?}");
+        assert_eq!(ev.member_ident("FIRST_BAR_SEED", lang), seed, "{lang:?}");
+        assert_eq!(ev.member_path("FIRST_BAR_SEED", lang), path, "{lang:?}");
+    }
+
+    let rust = backends::rust_enums::render_ema_variation(&enums);
+    assert!(rust.contains("    SmaSeed = 0,") && rust.contains("0 => Self::SmaSeed,"), "{rust}");
+    assert!(!rust.contains("non_camel_case_types"), "{rust}");
+    assert!(backends::rust_enums::render_matype(&enums).contains("    TRIMA = 5,"));
+    let go = backends::go_enums::render(&[], &enums);
+    assert!(go.contains("\tEMAVariationFirstBarSeed EMAVariation = 1\n"), "{go}");
+    assert!(go.contains("\tMATypeSMA "), "{go}");
 }
 
 #[test]

@@ -698,6 +698,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
+   /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
    /// <see cref="OutRange"/> says where they start and how many there are, and
@@ -778,6 +781,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
+   /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
    /// <c>double</c> as they are read and all arithmetic is performed in

@@ -240,7 +240,7 @@ pub(crate) fn build_matype_map(
 ) -> std::collections::HashMap<String, String> {
     enums
         .values()
-        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), format!("{}::{}", e.name, v.name))))
+        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), e.member_path(&v.name, crate::ir::Lang::Rust))))
         .collect()
 }
 
@@ -1892,14 +1892,14 @@ pub(crate) fn gen_opt_param_validation_with(
                     e.variants
                         .iter()
                         .find(|v| f64::from(v.value) == default)
-                        .map(|v| v.name.clone())
+                        .map(|v| e.member_path(&v.name, crate::ir::Lang::Rust))
                 });
                 if let Some(resolved) = resolved {
                     out.push_str(&format!(
-                        "{pad}if {name} == {enum_name}::{} {{\n",
-                        def_variant.name
+                        "{pad}if {name} == {} {{\n",
+                        enums[enum_name].member_path(&def_variant.name, crate::ir::Lang::Rust)
                     ));
-                    out.push_str(&format!("{pad}    {name} = {enum_name}::{resolved};\n"));
+                    out.push_str(&format!("{pad}    {name} = {resolved};\n"));
                     out.push_str(&format!("{pad}}}\n"));
                 }
             }
@@ -4162,8 +4162,8 @@ pub fn render_statement(
 /// switch subject is the enum itself; it used to be the bare value, which is all
 /// an `i32` subject could match against.
 fn render_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((enum_name, variant)) = lookup_variant(label, enums) {
-        format!("{enum_name}::{}", variant.name)
+    if let Some((def, variant)) = lookup_variant(label, enums) {
+        def.member_path(&variant.name, crate::ir::Lang::Rust)
     } else {
         label.to_string()
     }

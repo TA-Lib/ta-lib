@@ -2159,7 +2159,7 @@ fn try_render_switch_as_ternary(
 /// Looks up the label in the enum registry to resolve the plain C enumerator name.
 /// Falls back to the raw label if not an enum variant.
 pub(crate) fn render_c_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((_enum_name, variant)) = lookup_variant(label, enums) {
+    if let Some((_def, variant)) = lookup_variant(label, enums) {
         variant.c_name.clone()
     } else {
         label.to_string()

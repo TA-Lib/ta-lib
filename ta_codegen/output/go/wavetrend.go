@@ -154,7 +154,7 @@ func (c *Core) wavetrendImpl(startIdx, endIdx int32, inHigh, inLow, inClose []fl
 	nAp = 0
 	prevAp = 0.0
 	prevEsa = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		today = 0
 		if _n0 := int(startIdx) - int(today) + 1; _n0 > 0 {
 			_r2 := inHigh[today:][:_n0]
@@ -692,7 +692,7 @@ func (c *Core) wavetrendOpenImpl(sp *WAVETRENDStream, inHigh, inLow, inClose []f
 	nAp = 0
 	prevAp = 0.0
 	prevEsa = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		today = 0
 		for today <= startIdx {
 			ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0

@@ -73,8 +73,8 @@ type Core struct {
 	emaVariation   EMAVariation
 }
 
-// NewCore returns a Core with C's defaults: no unstable period and the
-// default candlestick settings.
+// NewCore returns a Core with C's defaults: no unstable period, the default
+// candlestick settings and the default EMA variation.
 func NewCore() *Core {
 	return &Core{}
 }
@@ -115,18 +115,18 @@ func (c *Core) UnstablePeriod(id FuncUnstId) (int, error) {
 	return int(c.unstablePeriod[id]), nil
 }
 
-// SetEMAVariation selects how every EMA-family stage is seeded; a stream reads
+// SetEMAVariation selects how the EMA family is seeded; a stream reads
 // it when it opens. A value that names no EMAVariation returns BadParam and
 // changes nothing.
 func (c *Core) SetEMAVariation(variation EMAVariation) error {
-	if variation != EMAVariationSMA_SEED && variation != EMAVariationFIRST_BAR_SEED {
+	if variation != EMAVariationSmaSeed && variation != EMAVariationFirstBarSeed {
 		return BadParam
 	}
 	c.emaVariation = variation
 	return nil
 }
 
-// EMAVariation returns how every EMA-family stage is seeded.
+// EMAVariation returns how the EMA family is seeded.
 func (c *Core) EMAVariation() EMAVariation {
 	return c.emaVariation
 }

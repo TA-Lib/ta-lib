@@ -307,7 +307,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: both EMA start on
        * inClose[0], the signal EMA on the first line value of the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = inClose[0];
          prevFast = inClose[0];
          today = 1;
@@ -389,7 +389,7 @@ public partial class Core
       if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSignal = lineValue;
       } else {
          /* Seed the signal EMA with a simple average of the first 'signal period'
@@ -614,7 +614,7 @@ public partial class Core
          return RetCode.Success ;
       }
       lineIdx = startIdx - lookbackSignal;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = (double)inClose[0];
          prevFast = (double)inClose[0];
          today = 1;
@@ -683,7 +683,7 @@ public partial class Core
       if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSignal = lineValue;
       } else {
          prevSignal = 0.0;
@@ -1450,7 +1450,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: both EMA start on
        * inClose[0], the signal EMA on the first line value of the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = inClose[0];
          prevFast = inClose[0];
          today = 1;
@@ -1532,7 +1532,7 @@ public partial class Core
       if( !(Math.Abs(spread) <= 0.00000000000001 * (bandScale)) && !(Math.Abs(prevATR) <= 0.00000000000001 * (bandScale)) && prevATR >= 2.2250738585072014e-308 ) {
          lineValue = spread / prevATR * 100.0;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSignal = lineValue;
       } else {
          /* Seed the signal EMA with a simple average of the first 'signal period'

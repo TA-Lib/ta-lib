@@ -108,7 +108,7 @@ func (c *Core) kcImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		tpStartIdx = 0
 		emaLookback = startIdx
 	} else {
@@ -478,7 +478,7 @@ func (c *Core) kcOpenImpl(sp *KCStream, inHigh, inLow, inClose []float64, startI
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		tpStartIdx = 0
 		emaLookback = startIdx
 	} else {

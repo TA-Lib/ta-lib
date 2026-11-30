@@ -207,7 +207,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: the first EMA starts on
        * bar 0, the second on the first one's value where the default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             hl = inHigh[today] - inLow[today];
@@ -407,7 +407,7 @@ public partial class Core
       sum2 = 0.0;
       total = 0.0;
       tempReal = 0.0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             hl = (double)inHigh[today] - (double)inLow[today];
@@ -1008,7 +1008,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: the first EMA starts on
        * bar 0, the second on the first one's value where the default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = 0;
          while( today <= startIdx ) {
             hl = inHigh[today] - inLow[today];

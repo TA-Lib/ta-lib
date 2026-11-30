@@ -264,7 +264,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: both price EMA
         // start on inReal[0], the signal EMA on the first MACD-line value of
         // the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevFast = inReal[0];
             prevSlow = inReal[0];
             today = 1;
@@ -664,7 +664,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: both price EMA
         // start on inReal[0], the signal EMA on the first MACD-line value of
         // the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevFast = inReal[0];
             prevSlow = inReal[0];
             today = 1;

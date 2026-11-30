@@ -253,10 +253,10 @@ fn param_doc(opt: &OptInput, registry: &Registry, doc: &DocDef, enums: &HashMap<
     let mut facts: Vec<String> = Vec::new();
     if let ParamType::Enum(name) = &opt.param_type {
         if let Some(variant) = &m.default_variant {
-            facts.push(format!("Default {name}{variant}"));
+            facts.push(format!("Default {}", enums[name].member_path(variant, crate::ir::Lang::Go)));
         }
         if let Some(v) = super::common::enum_default_variant(enums, name) {
-            facts.push(format!("{name}{} selects the default", v.name));
+            facts.push(format!("{} selects the default", enums[name].member_path(&v.name, crate::ir::Lang::Go)));
         }
     } else {
         if let Some(d) = &m.default {
@@ -308,8 +308,8 @@ fn unstable_sentence(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> Option
     }
     let id = enums
         .get("FuncUnstId")
-        .and_then(|e| e.variants.iter().find(|v| v.name == func.name && !v.reserved))
-        .map_or_else(|| "this function".to_string(), |v| format!("FuncUnstId{}", v.name));
+        .and_then(|e| e.variants.iter().find(|v| v.name == func.name && !v.reserved).map(|v| e.member_path(&v.name, crate::ir::Lang::Go)))
+        .unwrap_or_else(|| "this function".to_string());
     Some(format!("The lookback includes the unstable period the Core holds for {id} (see [Core.SetUnstablePeriod])."))
 }
 

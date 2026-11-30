@@ -140,7 +140,7 @@ func (c *Core) eriImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	if beta < 0.5 {
 		beta = 1.0 - k
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevMA = inClose[0]
 		today = 1
 	} else {
@@ -491,7 +491,7 @@ func (c *Core) eriOpenImpl(sp *ERIStream, inHigh, inLow, inClose []float64, star
 		if beta < 0.5 {
 			beta = 1.0 - k
 		}
-		if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 			prevMA = inClose[0]
 			today = 1
 		} else {

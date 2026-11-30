@@ -49,7 +49,7 @@ pub fn example(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> Option<Snipp
     let mut args = vec!["0".to_string(), "n - 1".to_string()];
     args.extend(series.iter().map(|s| s.var.to_string()));
     args.extend(func.optional_inputs.iter().map(|opt| {
-        examples::opt_literal(opt, enums, super::rust_doc::fmt_real_literal, |e, v| format!("{}{v}", e.c_prefix))
+        examples::opt_literal(opt, enums, super::rust_doc::fmt_real_literal, |e, v| e.member_path(v, crate::ir::Lang::C))
     }));
     let mut outs = vec!["&outBegIdx".to_string(), "&outNBElement".to_string()];
     outs.extend(out_vars.iter().cloned());

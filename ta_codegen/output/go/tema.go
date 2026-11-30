@@ -115,7 +115,7 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		if _n9 := int(startIdx-lookbackEMA*2) - int(today) + 1; _n9 > 0 {
@@ -170,7 +170,7 @@ func (c *Core) temaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 		}
 		today += int32(_n17)
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA3 = prevEMA2
 	} else {
 		tempReal = 0.0
@@ -484,7 +484,7 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		for today <= startIdx-lookbackEMA*2 {
@@ -530,7 +530,7 @@ func (c *Core) temaOpenImpl(sp *TEMAStream, inReal []float64, startIdx, optInTim
 		today++
 		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA3 = prevEMA2
 	} else {
 		tempReal = 0.0

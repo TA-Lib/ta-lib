@@ -165,7 +165,7 @@ func (c *Core) macdvImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 		return Success
 	}
 	lineIdx = startIdx - lookbackSignal
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSlow = inClose[0]
 		prevFast = inClose[0]
 		today = 1
@@ -275,7 +275,7 @@ func (c *Core) macdvImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 	if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 		lineValue = float64(spread / prevATR * 100.0)
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSignal = lineValue
 	} else {
 		prevSignal = 0.0
@@ -828,7 +828,7 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 		return InsufficientHistory
 	}
 	lineIdx = startIdx - lookbackSignal
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSlow = inClose[0]
 		prevFast = inClose[0]
 		today = 1
@@ -927,7 +927,7 @@ func (c *Core) macdvOpenImpl(sp *MACDVStream, inHigh, inLow, inClose []float64, 
 	if !isZeroScaled(spread, bandScale) && !isZeroScaled(prevATR, bandScale) && prevATR >= 2.2250738585072014e-308 {
 		lineValue = float64(spread / prevATR * 100.0)
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSignal = lineValue
 	} else {
 		prevSignal = 0.0

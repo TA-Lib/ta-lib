@@ -37,7 +37,7 @@
 package io.github.talib;
 
 /**
- * How every EMA-family stage is seeded: a setting, not a parameter, and no lookback depends on it.
+ * How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it.
  *
  * <p>Set with {@link CoreBuilder#emaVariation(EMAVariation)}.
  */

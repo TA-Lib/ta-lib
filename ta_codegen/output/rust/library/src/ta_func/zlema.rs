@@ -228,7 +228,7 @@ impl Core {
         // In-place safe (outReal == inReal): both of a bar's reads precede its
         // write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
         // read never reaches a slot already written.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = lag;
             prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
@@ -569,7 +569,7 @@ impl Core {
         // In-place safe (outReal == inReal): both of a bar's reads precede its
         // write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
         // read never reaches a slot already written.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = lag;
             prevMA = 2.0 * inReal[today] - inReal[trailingIdx];

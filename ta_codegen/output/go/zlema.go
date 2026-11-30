@@ -114,7 +114,7 @@ func (c *Core) zlemaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		return Success
 	}
 	*outBegIdx = startIdx
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		today = lag
 		prevMA = float64(2.0*inReal[today]) - inReal[trailingIdx]
@@ -445,7 +445,7 @@ func (c *Core) zlemaOpenImpl(sp *ZLEMAStream, inReal []float64, startIdx, optInT
 		return InsufficientHistory
 	}
 	*outBegIdx = startIdx
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		today = lag
 		prevMA = float64(2.0*inReal[today]) - inReal[trailingIdx]

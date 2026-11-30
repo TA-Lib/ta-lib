@@ -162,7 +162,7 @@ export const FuncUnstIds = Object.freeze({
   Count: 38,
 } as const);
 
-/** How every EMA-family stage is seeded: a setting, not a parameter, and no lookback depends on it. Set with {@link CoreBuilder.emaVariation}. */
+/** How the EMA family is seeded: a setting, not a parameter, and no lookback depends on it. Set with {@link CoreBuilder.emaVariation}. */
 export const EMAVariation = Object.freeze({
   /** The default: each stage starts from the simple average of its first period inputs. */
   SMA_SEED: 0,

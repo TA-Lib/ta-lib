@@ -98,7 +98,7 @@ public sealed class CoreBuilder
         Variation = seedVariation;
     }
 
-    /// <summary>Selects how every EMA-family stage is seeded, mirroring C's
+    /// <summary>Selects how the EMA family is seeded, mirroring C's
     /// <c>TA_SetEMAVariation</c>. A stream reads it when it opens.</summary>
     /// <param name="variation">The seeding rule.</param>
     /// <returns>This builder, for chaining.</returns>
@@ -106,7 +106,7 @@ public sealed class CoreBuilder
     /// names no <see cref="EMAVariation"/> member; nothing is changed.</exception>
     public CoreBuilder EmaVariation(EMAVariation variation)
     {
-        if (variation != EMAVariation.SMA_SEED && variation != EMAVariation.FIRST_BAR_SEED)
+        if (variation != EMAVariation.SmaSeed && variation != EMAVariation.FirstBarSeed)
         {
             throw new ArgumentOutOfRangeException(nameof(variation), variation,
                 "not an EMAVariation member");

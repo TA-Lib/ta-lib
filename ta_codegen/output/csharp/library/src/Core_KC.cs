@@ -208,7 +208,7 @@ public partial class Core
       /* The first-bar seed: the typical price starts on bar 0 so the moving
        * average seeds there, and is entered at startIdx itself.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          tpStartIdx = 0;
          emaLookback = startIdx;
       } else {
@@ -319,7 +319,7 @@ public partial class Core
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          tpStartIdx = 0;
          emaLookback = startIdx;
       } else {
@@ -861,7 +861,7 @@ public partial class Core
       /* The first-bar seed: the typical price starts on bar 0 so the moving
        * average seeds there, and is entered at startIdx itself.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          tpStartIdx = 0;
          emaLookback = startIdx;
       } else {

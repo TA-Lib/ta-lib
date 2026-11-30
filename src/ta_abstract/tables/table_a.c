@@ -904,6 +904,9 @@ DEF_FUNCTION( ATR,
 /* ATR END */
 
 /* AVGDEV BEGIN */
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_AVGDEV_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_AVGDEV_Inputs[]    =
 {
   &TA_DEF_UI_Input_Real,
@@ -912,7 +915,7 @@ static const TA_InputParameterInfo    *TA_AVGDEV_Inputs[]    =
 
 static const TA_OutputParameterInfo   *TA_AVGDEV_Outputs[]   =
 {
-  &TA_DEF_UI_Output_Real,
+  &TA_DEF_UI_Output_Real_AVGDEV_Default,
   NULL
 };
 

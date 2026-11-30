@@ -158,7 +158,7 @@ export class CoreBuilder {
   /** @internal */
   emaVariationSetting: EMAVariation = EMAVariation.SMA_SEED;
 
-  /** How every EMA-family stage is seeded. A stream reads it when it opens. */
+  /** How the EMA family is seeded. A stream reads it when it opens. */
   emaVariation(variation: EMAVariation): this {
     if (variation !== EMAVariation.SMA_SEED && variation !== EMAVariation.FIRST_BAR_SEED) {
       throw badParam(`emaVariation: ${variation} is not an EMAVariation`);
@@ -267,7 +267,7 @@ export class Core {
   /** As {@link Core.UNSTABLE_AUTO_PREC_4}, to 8 significant digits. */
   static readonly UNSTABLE_AUTO_PREC_8 = UNSTABLE_AUTO_PREC_8;
 
-  /** Zero unstable periods and the default candle settings. */
+  /** Zero unstable periods, the default candle settings and the default EMA variation. */
   static readonly DEFAULT: Core = new Core();
 
   /** @internal Indexed by `FuncUnstId`. */
@@ -310,7 +310,7 @@ export class Core {
     return builder;
   }
 
-  /** How every EMA-family stage is seeded. */
+  /** How the EMA family is seeded. */
   emaVariation(): EMAVariation {
     return this.emaVariationSetting;
   }

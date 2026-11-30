@@ -241,7 +241,7 @@ impl Core {
         if emaBeta < 0.5 {
             emaBeta = 1.0 - (optInK_1 as f64);
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA = inHigh[0] - inLow[0];
             today = 1;
         } else {
@@ -574,7 +574,7 @@ impl Core {
         if emaBeta < 0.5 {
             emaBeta = 1.0 - (optInK_1 as f64);
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA = inHigh[0] - inLow[0];
             today = 1;
         } else {

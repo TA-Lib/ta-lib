@@ -113,7 +113,7 @@ func (c *Core) demaImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		if _n9 := int(startIdx-lookbackEMA) - int(today) + 1; _n9 > 0 {
@@ -445,7 +445,7 @@ func (c *Core) demaOpenImpl(sp *DEMAStream, inReal []float64, startIdx, optInTim
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		for today <= startIdx-lookbackEMA {

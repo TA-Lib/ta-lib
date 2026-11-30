@@ -22473,7 +22473,7 @@ TA_LIB_API TA_RetCode TA_SetUnstablePeriod( TA_FuncUnstId id,
 
 TA_LIB_API unsigned int TA_GetUnstablePeriod( TA_FuncUnstId id );
 
-/* How every EMA-family stage is seeded: TA_EMAVariation_SMA_SEED (the
+/* How the EMA family is seeded: TA_EMAVariation_SMA_SEED (the
  * default) with the simple average of its first period inputs, or
  * TA_EMAVariation_FIRST_BAR_SEED with the first value of the series
  * it reads. Process-wide like the unstable period, and read once per

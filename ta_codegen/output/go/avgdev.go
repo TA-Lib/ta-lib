@@ -134,8 +134,7 @@ func (c *Core) AVGDEVDisplayShift(optInTimePeriod, outputIdx int) (int, error) {
 //
 // Rolling average absolute deviation of a series from its own simple moving
 // average over the last N periods. Measures dispersion around the window mean.
-// Higher values indicate greater spread; zero when all values in the window are
-// equal.
+// Higher values indicate greater spread.
 //
 // Formula and more info at https://ta-lib.org/functions/avgdev.
 //

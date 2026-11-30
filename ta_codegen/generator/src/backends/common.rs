@@ -118,7 +118,7 @@ pub(crate) fn ma_pseudo_member_doc(variant: &str) -> Option<&'static str> {
 
 /// What `EMAVariation` selects, for every backend's doc comment on the type.
 pub(crate) const EMA_VARIATION_DOC: &str =
-    "How every EMA-family stage is seeded: a setting, not a parameter, and no lookback \
+    "How the EMA family is seeded: a setting, not a parameter, and no lookback \
      depends on it.";
 
 /// The doc of one `EMAVariation` member. A member with no entry fails generation.
@@ -288,19 +288,19 @@ pub(crate) fn enum_value_bounds(
     enum_value_bounds_of(enums.get(enum_name)?)
 }
 
-/// `Type.MEMBER` for `value`, when the enum declares a member with that value.
-///
-/// Java and C# spell a qualified enum member identically, so both render from
-/// here. They differ only in the fallback for a value no member carries: C# can
-/// cast, Java cannot — hence `Option` rather than a shared default.
+/// The qualified member for `value` in `lang`, when the enum declares a member
+/// with that value. The backends differ in the fallback for a value no member
+/// carries: C# can cast, Java cannot — hence `Option` rather than a shared default.
 #[must_use]
 pub(crate) fn enum_member_literal(
     enums: &HashMap<String, EnumDef>,
     enum_name: &str,
     value: i32,
+    lang: crate::ir::Lang,
 ) -> Option<String> {
-    let v = enums.get(enum_name)?.variants.iter().find(|v| v.value == value)?;
-    Some(format!("{enum_name}.{}", v.name))
+    let e = enums.get(enum_name)?;
+    let v = e.variants.iter().find(|v| v.value == value)?;
+    Some(e.member_path(&v.name, lang))
 }
 
 /// The candlestick helper functions (`ta_candlerange`, `ta_candleaverage`) whose

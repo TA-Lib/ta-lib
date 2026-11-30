@@ -261,7 +261,7 @@ fn param_doc(opt: &OptInput, doc: &DocDef, enums: &HashMap<String, EnumDef>) -> 
         // enum (issue #162), which is why this clause names the member instead.
         if let ParamType::Enum(name) = &opt.param_type {
             if let Some(v) = super::common::enum_default_variant(enums, name) {
-                meta.push(format!("{{@code {name}.{}}} selects the default", v.name));
+                meta.push(format!("{{@code {}}} selects the default", enums[name].member_path(&v.name, crate::ir::Lang::Java)));
             }
         }
     } else {

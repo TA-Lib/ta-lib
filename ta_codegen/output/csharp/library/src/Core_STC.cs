@@ -293,7 +293,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: both EMA start on
        * inReal[0]. The chain still starts at lineStart.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = inReal[0];
          prevFast = inReal[0];
          today = 1;
@@ -667,7 +667,7 @@ public partial class Core
       lastIdx = optInCyclePeriod - 1;
       lookbackSlow = EmaLookback(optInSlowPeriod);
       lineStart = startIdx - (lookbackTotal - lookbackSlow);
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = (double)inReal[0];
          prevFast = (double)inReal[0];
          today = 1;
@@ -1649,7 +1649,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: both EMA start on
        * inReal[0]. The chain still starts at lineStart.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevSlow = inReal[0];
          prevFast = inReal[0];
          today = 1;

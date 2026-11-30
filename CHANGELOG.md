@@ -11,9 +11,11 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - TypeScript: the `ta-lib` package is on npm (`npm install ta-lib`). WebAssembly-accelerated,
   with automatic TypeScript fallback. (#574)
 - EMA variant setting: `TA_SetEMAVariation(TA_EMAVariation_FIRST_BAR_SEED)` starts EMA, DEMA,
-  TEMA, TRIX, MACD and the other EMA-based functions from the first element of the input array
+  TEMA, TRIX, MACD and about 30 other functions from the first element of the input array
   instead of an SMA. Lookbacks are unchanged, and the default (`TA_EMAVariation_SMA_SEED`)
   changes no value. See https://ta-lib.org/api/ema-variant-settings/ (#622)
+- Abstract API: `TA_GetFuncAttributes` and new output flags tell a charting app more about
+  an output, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
@@ -33,6 +35,17 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - ~2x to 5x, up to 7x in batch: most candlestick patterns, batch and streaming. Pre-check,
   default-settings and branch-free optimizations (#566, #580). Thanks @Yvictor !
 - WCLPRICE: faster in Rust and TypeScript (#598)
+
+### Changed
+- (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
+- Opening a stream on an empty history returns `TA_INSUFFICIENT_HISTORY`, instead of
+  `TA_OUT_OF_RANGE_START_INDEX`.
+- Abstract API: candlestick outputs no longer carry `TA_OUT_LINE`, AVGDEV is no longer
+  flagged as an overlap, and BETA is flagged as needing positive input. (#585)
+- CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
+
+### Fixed
+- (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.
 
 ## [0.8.3] 2026-10-25
 ### Added

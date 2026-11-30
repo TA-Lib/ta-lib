@@ -185,10 +185,10 @@ pub(crate) struct JavaRenderCtx<'a> {
 /// C# and TS spelling (`MAType.SMA`) that the [`ExprEmitter::var`] hook uses for
 /// `optInMAType == TA_MAType_SMA` and setting comparisons.
 #[allow(clippy::implicit_hasher)]
-pub(crate) fn build_matype_map(enums: &HashMap<String, EnumDef>) -> HashMap<String, String> {
+pub(crate) fn build_matype_map(enums: &HashMap<String, EnumDef>, lang: Lang) -> HashMap<String, String> {
     enums
         .values()
-        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), format!("{}.{}", e.name, v.name))))
+        .flat_map(|e| e.variants.iter().map(move |v| (v.c_name.clone(), e.member_path(&v.name, lang))))
         .collect()
 }
 
@@ -587,14 +587,14 @@ pub(crate) fn emit_opt_param_validation(
                     // A declared default always names a member, so the literal
                     // resolves; Java has no int->enum cast to fall back on.
                     let Some(val) =
-                        super::common::enum_member_literal(enums, enum_name, default_val as i32)
+                        super::common::enum_member_literal(enums, enum_name, default_val as i32, Lang::Java)
                     else {
                         continue;
                     };
                     out.push_str(&format!(
-                        "      if( {name} == {enum_name}.{member} ) {{\n         {name} = {val};\n      }}\n",
+                        "      if( {name} == {member} ) {{\n         {name} = {val};\n      }}\n",
                         name = opt.name,
-                        member = def_variant.name
+                        member = enums[enum_name].member_path(&def_variant.name, Lang::Java)
                     ));
                 }
             }
@@ -1384,7 +1384,7 @@ fn gen_func_inner(
         float_input_params: &float_input_params,
         inline_counter: &inline_counter,
         fma: Some(&fma_sets),
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
         key_slots: key_slots.as_ref(),
     };
 
@@ -1567,7 +1567,7 @@ pub fn render_statement(
         // Auxiliary entry (no body available to derive fusion sets); fusion for
         // the shipped indicator bodies flows through gen_func_inner's context.
         fma: None,
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
     };
     render_statement_ctx(stmt, indent, &ctx, enums, registry, helpers)
 }
@@ -2114,12 +2114,12 @@ pub(crate) fn render_statement_ctx(
 }
 
 pub(crate) fn render_java_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    if let Some((_enum_name, variant)) = lookup_variant(label, enums) {
+    if let Some((def, variant)) = lookup_variant(label, enums) {
         // Enum switch case labels must be UNQUALIFIED ("case Sma:", not
         // "case MAType.Sma:"): qualified enum case labels are Java 21+
         // syntax, and the shipped Core.java must keep compiling on older
         // JDKs (the reference Java also emitted unqualified labels).
-        variant.name.clone()
+        def.member_ident(&variant.name, Lang::Java)
     } else {
         label.to_string()
     }
@@ -2925,7 +2925,7 @@ fn render_lookback_code(
         inline_counter: &inline_counter,
         // Lookback bodies are pure integer index arithmetic — no float multiply-add.
         fma: None,
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, Lang::Java),
     };
 
     // Declare local variables

@@ -72,7 +72,7 @@ pub(super) trait VectorSpelling {
     fn default(&self, opt: &OptInput) -> String;
     fn real(&self, v: f64) -> String;
     fn int(&self, v: i64) -> String;
-    fn member(&self, enum_name: &str, variant: &str) -> String;
+    fn member(&self, def: &EnumDef, variant: &str) -> String;
 }
 
 struct RustSpelling;
@@ -91,8 +91,8 @@ impl VectorSpelling for RustSpelling {
     fn int(&self, v: i64) -> String {
         format!("{v}i32")
     }
-    fn member(&self, enum_name: &str, variant: &str) -> String {
-        format!("{enum_name}::{variant}")
+    fn member(&self, def: &EnumDef, variant: &str) -> String {
+        def.member_path(variant, crate::ir::Lang::Rust)
     }
 }
 
@@ -164,7 +164,7 @@ pub(super) fn vectors(
             continue;
         };
         for variant in &def.variants {
-            let member = sp.member(enum_name, &variant.name);
+            let member = sp.member(def, &variant.name);
             let mut v = defaults.clone();
             v[k].clone_from(&member);
             out.push(Vector { label: format!("{}={}", opt.name, variant.name), values: v });

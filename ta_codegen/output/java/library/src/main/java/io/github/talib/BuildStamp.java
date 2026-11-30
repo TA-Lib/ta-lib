@@ -9,7 +9,7 @@ package io.github.talib;
  */
 public final class BuildStamp {
     /** Digest of the generated {@code Core} method text this build carries. */
-    public static final String GENCODE_DIGEST = "83176edf81e7a7c8";
+    public static final String GENCODE_DIGEST = "9516abce15d19e26";
 
     private BuildStamp() {
     }

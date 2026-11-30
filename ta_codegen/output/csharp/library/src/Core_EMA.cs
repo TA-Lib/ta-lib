@@ -205,7 +205,7 @@ public partial class Core
       outBegIdx = startIdx;
       /* Do the EMA calculation using tight loops. */
       /* The first-bar seed does not move with startIdx. */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevMA = inReal[0];
          today = 1;
       } else {
@@ -300,7 +300,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outBegIdx = startIdx;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevMA = (double)inReal[0];
          today = 1;
       } else {
@@ -737,7 +737,7 @@ public partial class Core
       outBegIdx = startIdx;
       /* Do the EMA calculation using tight loops. */
       /* The first-bar seed does not move with startIdx. */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevMA = inReal[0];
          today = 1;
       } else {

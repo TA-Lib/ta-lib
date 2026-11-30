@@ -368,7 +368,7 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
         "UsesTranscendental",
         "The function calls a transcendental math function, so a value may differ slightly between \
          languages, between a stream and a batch call, and between machines. Not set on a function \
-         that reaches one only when an MA-type parameter selects MAMA or ALMA.",
+         that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.",
     ),
     (
         "positive_input",

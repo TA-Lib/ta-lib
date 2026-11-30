@@ -4120,9 +4120,9 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
 /// render through) — never hardcoded per function. Panics on a label that does
 /// not resolve.
 fn dispatch_case_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
-    let (enum_name, variant) = crate::parser::enums::lookup_variant(label, enums)
+    let (def, variant) = crate::parser::enums::lookup_variant(label, enums)
         .unwrap_or_else(|| panic!("dispatch label `{label}` does not resolve to an enum variant"));
-    format!("{enum_name}::{}", variant.name)
+    def.member_path(&variant.name, crate::ir::Lang::Rust)
 }
 
 /// Emit the dispatch stream section (MA): a module-private enum over the

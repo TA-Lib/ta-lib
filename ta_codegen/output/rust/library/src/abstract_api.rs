@@ -688,7 +688,7 @@ flag_newtype!(
     /// The function calls a transcendental math function, so a value may differ
     /// slightly between languages, between a stream and a batch call, and
     /// between machines. Not set on a function that reaches one only when an
-    /// MA-type parameter selects MAMA or ALMA.
+    /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
     /// The function assumes its input is positive. A series that reaches or
     /// crosses zero, such as an oscillator or a spread, gets a successful call
@@ -1111,7 +1111,7 @@ static FUNC_TABLE: [FuncInfo; 248] = [
         flags: FuncFlags(0x02000000),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 14, suggested: (4, 200, 1) } }, ],
-        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
         unst_id: None,
     },
     FuncInfo {
@@ -1152,7 +1152,7 @@ static FUNC_TABLE: [FuncInfo; 248] = [
         name: "BETA",
         group: Group::StatisticFunctions,
         hint: "Beta",
-        flags: FuncFlags(0x02000000),
+        flags: FuncFlags(0x02000008),
         inputs: &[InputInfo { param_name: "inReal0", kind: InputType::Real, flags: InputFlags(0x00000000) }, InputInfo { param_name: "inReal1", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 1, max: 100000, default: 5, suggested: (1, 200, 1) } }, ],
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
@@ -3550,7 +3550,7 @@ static FUNC_TABLE: [FuncInfo; 248] = [
         name: "SHARPE",
         group: Group::StatisticFunctions,
         hint: "Rolling Sharpe Ratio",
-        flags: FuncFlags(0x42000000),
+        flags: FuncFlags(0x42000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Number of returns in the window", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInRiskFreeRate", display_name: "Risk-Free Rate per Bar", hint: "Risk-free return per bar", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 8, default: 0.0, suggested: (0.0, 0.001, 0.0001) } }, OptInputInfo { param_name: "optInAnnualization", display_name: "Annualization", hint: "Bars per year", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 2, default: 252.0, suggested: (1.0, 365.0, 1.0) } }, ],
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
@@ -3561,7 +3561,7 @@ static FUNC_TABLE: [FuncInfo; 248] = [
         name: "SORTINO",
         group: Group::StatisticFunctions,
         hint: "Rolling Sortino Ratio",
-        flags: FuncFlags(0x42000000),
+        flags: FuncFlags(0x42000008),
         inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
         opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Number of returns in the window", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInMAR", display_name: "Minimum Acceptable Return per Bar", hint: "Minimum acceptable return per bar", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: -3e37, max: 3e37, precision: 8, default: 0.0, suggested: (0.0, 0.001, 0.0001) } }, OptInputInfo { param_name: "optInAnnualization", display_name: "Annualization", hint: "Bars per year", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 2, default: 252.0, suggested: (1.0, 365.0, 1.0) } }, ],
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],

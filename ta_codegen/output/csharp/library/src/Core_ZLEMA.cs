@@ -201,7 +201,7 @@ public partial class Core
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = lag;
          prevMA = 2.0 * inReal[today] - inReal[trailingIdx];
@@ -309,7 +309,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outBegIdx = startIdx;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = lag;
          prevMA = 2.0 * (double)inReal[today] - (double)inReal[trailingIdx];
@@ -815,7 +815,7 @@ public partial class Core
        * write, and trailingIdx >= outIdx + optInTimePeriod - 1, so the trailing
        * read never reaches a slot already written.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = lag;
          prevMA = 2.0 * inReal[today] - inReal[trailingIdx];

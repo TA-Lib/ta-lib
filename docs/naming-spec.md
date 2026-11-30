@@ -68,10 +68,10 @@ there, while C#'s struct and Rust's tuple do not.
 | type | C (frozen) | Rust | Java | C# | TypeScript | Go |
 |---|---|---|---|---|---|---|
 | function holder | (globals) | `Core` | `Core` | `Core` | none: one module per function | `Core` |
-| builder | `TA_SetUnstablePeriod`, `TA_SetCandleSettings` | `CoreBuilder`, `unstable_period`, `candle_setting`, `restore_candle_default`, `build` | `CoreBuilder`, `unstablePeriod`, `candleSetting`, `restoreCandleDefault`, `build` | `CoreBuilder`, `UnstablePeriod`, `CandleSetting`, `RestoreCandleDefault`, `Build` | `CoreBuilder`, `unstablePeriod`, `candleSetting`, `restoreCandleDefault`, `build` | none: `NewCore`, then `SetUnstablePeriod`, `SetCandleSetting`, `RestoreCandleDefault` on `Core` |
+| builder | `TA_SetUnstablePeriod`, `TA_SetCandleSettings`, `TA_SetEMAVariation` | `CoreBuilder`, `unstable_period`, `candle_setting`, `restore_candle_default`, `ema_variation`, `build` | `CoreBuilder`, `unstablePeriod`, `candleSetting`, `restoreCandleDefault`, `emaVariation`, `build` | `CoreBuilder`, `UnstablePeriod`, `CandleSetting`, `RestoreCandleDefault`, `EmaVariation`, `Build` | `CoreBuilder`, `unstablePeriod`, `candleSetting`, `restoreCandleDefault`, `emaVariation`, `build` | none: `NewCore`, then `SetUnstablePeriod`, `SetCandleSetting`, `RestoreCandleDefault`, `SetEMAVariation` on `Core` |
 | output range | `outBegIdx`, `outNBElement` out-params | `OutRange { beg_idx, count }`, `EMPTY`, `is_empty` | `OutRange(begIdx, count)`, `EMPTY`, `isEmpty` | `OutRange { BegIdx, Count }`, `Empty`, `IsEmpty` | `OutRange(begIdx, count)`, `EMPTY`, `isEmpty` | `OutRange{BegIdx, NBElement}` |
 | candle setting | none: the arguments of `TA_SetCandleSettings` | `CandleSetting { range_type, avg_period, factor }` | `CandleSetting`, `rangeType()`, `avgPeriod()`, `factor()` | `CandleSetting`, `RangeType`, `AvgPeriod`, `Factor` | `CandleSetting`, `rangeType`, `avgPeriod`, `factor` | `CandleSetting{SettingType, RangeType, AvgPeriod, Factor}` |
-| enum type names | `TA_RetCode`, `TA_MAType`, `TA_FuncUnstId`, `TA_CandleSettingType`, `TA_RangeType` | `RetCode`, `MAType`, `FuncUnstId`, `CandleSettingType`, `RangeType` | same | same | same | same |
+| enum type names | `TA_RetCode`, `TA_MAType`, `TA_FuncUnstId`, `TA_CandleSettingType`, `TA_RangeType`, `TA_EMAVariation` | `RetCode`, `MAType`, `FuncUnstId`, `CandleSettingType`, `RangeType`, `EMAVariation` | same | same | same | same |
 
 C's word carries over where it is idiomatic in the target and is replaced where
 it is not: `outBegIdx` gives `begIdx`, `outNBElement` gives `count`. Go keeps
@@ -88,6 +88,7 @@ it is not: `outBegIdx` gives `begIdx`, `outNBElement` gives `count`. Go keeps
 | `RangeType` | `TA_RangeType_RealBody` | `RealBody` | `REAL_BODY` | `RealBody` | `REAL_BODY` | `RangeTypeRealBody` |
 | `MAType` | `TA_MAType_SMA` | `SMA` (E2) | `SMA` | `SMA` (E2) | `SMA` | `MATypeSMA` (E2) |
 | `FuncUnstId` | `TA_FUNC_UNST_HT_DCPERIOD` | `HT_DCPERIOD` (E2) | `HT_DCPERIOD` | `HT_DCPERIOD` (E2) | `HT_DCPERIOD` | `FuncUnstIdHT_DCPERIOD` (E2) |
+| `EMAVariation` | `TA_EMAVariation_SMA_SEED` | `SmaSeed` | `SMA_SEED` | `SmaSeed` | `SMA_SEED` | `EMAVariationSmaSeed` |
 
 The two function-keyed enums keep the canonical spelling everywhere, Rust's
 `FuncId` with them: their members are the published metadata strings, down to

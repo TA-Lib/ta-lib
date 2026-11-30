@@ -285,7 +285,7 @@ public partial class Core
        * there. A type with no stage reads only its own window, so its values do
        * not move. fastDIdx is startIdx's slot in tempBuffer.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          fastDIdx = startIdx - lookbackK;
       } else {
@@ -479,7 +479,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outIdx = 0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          fastDIdx = startIdx - lookbackK;
       } else {
@@ -1211,7 +1211,7 @@ public partial class Core
        * there. A type with no stage reads only its own window, so its values do
        * not move. fastDIdx is startIdx's slot in tempBuffer.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          fastDIdx = startIdx - lookbackK;
       } else {

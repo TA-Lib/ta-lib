@@ -35,10 +35,10 @@ TA_EMAVariation v = TA_GetEMAVariation();   /* TA_EMAVariation_FIRST_BAR_SEED */
 use ta_lib::{Core, EMAVariation};
 
 let core = Core::builder()
-    .ema_variation(EMAVariation::FIRST_BAR_SEED)
+    .ema_variation(EMAVariation::FirstBarSeed)
     .build()?;
 
-let v = core.ema_variation();   // EMAVariation::FIRST_BAR_SEED
+let v = core.ema_variation();   // EMAVariation::FirstBarSeed
 
 // Multithreading: the setting belongs to this Core and is fixed once the Core
 // is built, so the Core can be shared between threads. A stream reads it when
@@ -68,10 +68,10 @@ EMAVariation v = core.emaVariation();   // EMAVariation.FIRST_BAR_SEED
 using TALib;
 
 Core core = Core.Builder()
-    .EmaVariation(EMAVariation.FIRST_BAR_SEED)
+    .EmaVariation(EMAVariation.FirstBarSeed)
     .Build();
 
-EMAVariation v = core.EmaVariation();   // EMAVariation.FIRST_BAR_SEED
+EMAVariation v = core.EmaVariation();   // EMAVariation.FirstBarSeed
 
 // Multithreading: the setting belongs to this Core and is fixed once the Core
 // is built, so the Core can be shared between threads. A stream reads it when
@@ -100,11 +100,11 @@ const v = core.emaVariation();   // EMAVariation.FIRST_BAR_SEED
 import talib "ta-lib.github.io/go"
 
 core := talib.NewCore()
-if err := core.SetEMAVariation(talib.EMAVariationFIRST_BAR_SEED); err != nil {
+if err := core.SetEMAVariation(talib.EMAVariationFirstBarSeed); err != nil {
 	log.Fatal(err)
 }
 
-v := core.EMAVariation() // talib.EMAVariationFIRST_BAR_SEED
+v := core.EMAVariation() // talib.EMAVariationFirstBarSeed
 
 // Multithreading: call a Core's setters only while no other goroutine uses
 // it and no stream opened on it is in use.
@@ -122,7 +122,7 @@ Mostly a matter of preference: pick the seed of the tool or application you want
 | --- | --- | --- | --- |
 | TA-Lib (default), R `TTR::EMA`, TradingView `ta.ema` | SMA over `period` bars | Bar `period - 1` | `SMA_SEED` |
 | MetaStock | First element | Bar `period - 1` | `FIRST_BAR_SEED` |
-| Tulip Indicators, pandas `ewm(adjust=False)`, TradeStation `XAverage` | First element | Bar 0 | Not supported |
+| Tulip Indicators, pandas `ewm(adjust=False)`, TradeStation `XAverage` | First element | Bar 0 | `FIRST_BAR_SEED`, from bar `period - 1` |
 
 Two trade-offs beyond that:
 

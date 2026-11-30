@@ -84,7 +84,7 @@ Enum types drop C's `TA_`. Members:
 | `RangeType` | `TA_RangeType_RealBody` | `RealBody` | `REAL_BODY` | `RangeTypeRealBody` |
 | `MAType` | `TA_MAType_SMA` | `SMA` | `SMA` | `MATypeSMA` |
 | `FuncUnstId` | `TA_FUNC_UNST_HT_DCPERIOD` | `HT_DCPERIOD` | `HT_DCPERIOD` | `FuncUnstIdHT_DCPERIOD` |
-| `EMAVariation` | `TA_EMAVariation_FIRST_BAR_SEED` | `FIRST_BAR_SEED` | `FIRST_BAR_SEED` | `EMAVariationFIRST_BAR_SEED` |
+| `EMAVariation` | `TA_EMAVariation_FIRST_BAR_SEED` | `FirstBarSeed` | `FIRST_BAR_SEED` | `EMAVariationFirstBarSeed` |
 
 Constants: C prefixes `TA_` (`TA_INDEX_MAX`); Rust, Java, C# and TypeScript hold them on `Core`, C# in UpperCamel (`Core.IndexMax`); Go in the package, in UpperCamel (`talib.IndexMax`).
 

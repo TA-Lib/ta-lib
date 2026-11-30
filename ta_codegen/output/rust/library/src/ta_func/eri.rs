@@ -255,7 +255,7 @@ impl Core {
         if beta < 0.5 {
             beta = 1.0 - k;
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevMA = inClose[0];
             today = 1;
         } else {
@@ -646,7 +646,7 @@ impl Core {
             if beta < 0.5 {
                 beta = 1.0 - k;
             }
-            if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+            if self.ema_variation == EMAVariation::FirstBarSeed {
                 prevMA = inClose[0];
                 today = 1;
             } else {

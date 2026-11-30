@@ -148,7 +148,7 @@ func (c *Core) stochImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float6
 		return Success
 	}
 	outIdx = 0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		slowKIdx = startIdx - lookbackDSlow - lookbackK
 	} else {
@@ -789,7 +789,7 @@ func (c *Core) stochOpenImpl(sp *STOCHStream, inHigh, inLow, inClose []float64, 
 		return InsufficientHistory
 	}
 	outIdx = 0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		slowKIdx = startIdx - lookbackDSlow - lookbackK
 	} else {

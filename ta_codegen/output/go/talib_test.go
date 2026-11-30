@@ -458,18 +458,18 @@ func TestEveryExportedIdentifierIsDocumented(t *testing.T) {
 // changes nothing, two Cores answer by their own setting, and a stream keeps
 // the one it opened under after the Core moves on.
 func TestEMAVariation(t *testing.T) {
-	if got := NewCore().EMAVariation(); got != EMAVariationSMA_SEED {
+	if got := NewCore().EMAVariation(); got != EMAVariationSmaSeed {
 		t.Fatalf("a new Core answers %v, want SMA_SEED", got)
 	}
 	first := NewCore()
-	if err := first.SetEMAVariation(EMAVariationFIRST_BAR_SEED); err != nil {
+	if err := first.SetEMAVariation(EMAVariationFirstBarSeed); err != nil {
 		t.Fatal(err)
 	}
 	for _, bad := range []EMAVariation{2, -1, 99} {
 		if err := first.SetEMAVariation(bad); !errors.Is(err, BadParam) {
 			t.Errorf("SetEMAVariation(%d) = %v, want BadParam", bad, err)
 		}
-		if got := first.EMAVariation(); got != EMAVariationFIRST_BAR_SEED {
+		if got := first.EMAVariation(); got != EMAVariationFirstBarSeed {
 			t.Fatalf("a refused SetEMAVariation(%d) left %v", bad, got)
 		}
 	}
@@ -506,7 +506,7 @@ func TestEMAVariation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := first.SetEMAVariation(EMAVariationSMA_SEED); err != nil {
+	if err := first.SetEMAVariation(EMAVariationSmaSeed); err != nil {
 		t.Fatal(err)
 	}
 	for i := 60; i < len(in); i++ {

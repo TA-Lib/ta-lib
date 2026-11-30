@@ -312,12 +312,12 @@ pub enum CandleSettingType {
 /// Provides access to all TA-Lib technical-analysis functions.
 ///
 /// A `Core` is **immutable after construction**: it holds the value-affecting
-/// globals — per-function unstable periods and candlestick thresholds — and
-/// every indicator method takes `&self` and only *reads* them. That makes
-/// `Core` deeply immutable and `Send + Sync`, so a single instance can be shared
-/// read-only across threads (e.g. wrapped in an `Arc` with concurrent
-/// `core.sma(...)` calls) with no locking and no risk of configuration changing
-/// mid-computation.
+/// globals — per-function unstable periods, candlestick thresholds and the EMA
+/// variation — and every indicator method takes `&self` and only *reads* them.
+/// That makes `Core` deeply immutable and `Send + Sync`, so a single instance
+/// can be shared read-only across threads (e.g. wrapped in an `Arc` with
+/// concurrent `core.sma(...)` calls) with no locking and no risk of
+/// configuration changing mid-computation.
 ///
 /// Construct one with [`Core::new()`] for all-defaults, or with
 /// [`Core::builder()`] to configure settings up front:
@@ -336,7 +336,7 @@ pub struct Core {
     pub(crate) unstable_period: [i32; FuncUnstId::COUNT],
     /// Candlestick pattern settings.
     pub(crate) candle_settings: CandleSettings,
-    /// How every EMA-family stage is seeded.
+    /// How the EMA family is seeded.
     pub(crate) ema_variation: EMAVariation,
 }
 
@@ -403,7 +403,7 @@ impl Core {
         Self {
             unstable_period: [0; FuncUnstId::COUNT],
             candle_settings: CandleSettings::default_settings(),
-            ema_variation: EMAVariation::SMA_SEED,
+            ema_variation: EMAVariation::SmaSeed,
         }
     }
 
@@ -453,7 +453,7 @@ impl Core {
         Ok(self.unstable_period[id as usize] as u32)
     }
 
-    /// How every EMA-family stage is seeded; set with [`CoreBuilder::ema_variation`].
+    /// How the EMA family is seeded; set with [`CoreBuilder::ema_variation`].
     pub fn ema_variation(&self) -> EMAVariation {
         self.ema_variation
     }
@@ -521,7 +521,7 @@ impl CoreBuilder {
         Self {
             unstable_period: [0; FuncUnstId::COUNT],
             candle_settings: CandleSettings::default_settings(),
-            ema_variation: EMAVariation::SMA_SEED,
+            ema_variation: EMAVariation::SmaSeed,
             err: None,
         }
     }
@@ -581,7 +581,7 @@ impl CoreBuilder {
         self
     }
 
-    /// Select how every EMA-family stage is seeded (mirrors the C
+    /// Select how the EMA family is seeded (mirrors the C
     /// `TA_SetEMAVariation`). A stream reads it when it opens.
     #[must_use]
     pub fn ema_variation(mut self, variation: EMAVariation) -> Self {
@@ -788,10 +788,10 @@ mod tests {
 
     #[test]
     fn the_ema_variation_defaults_and_survives_to_builder() {
-        assert_eq!(Core::new().ema_variation(), EMAVariation::SMA_SEED);
-        let core = Core::builder().ema_variation(EMAVariation::FIRST_BAR_SEED).build().unwrap();
-        assert_eq!(core.ema_variation(), EMAVariation::FIRST_BAR_SEED);
-        assert_eq!(core.to_builder().build().unwrap().ema_variation(), EMAVariation::FIRST_BAR_SEED);
+        assert_eq!(Core::new().ema_variation(), EMAVariation::SmaSeed);
+        let core = Core::builder().ema_variation(EMAVariation::FirstBarSeed).build().unwrap();
+        assert_eq!(core.ema_variation(), EMAVariation::FirstBarSeed);
+        assert_eq!(core.to_builder().build().unwrap().ema_variation(), EMAVariation::FirstBarSeed);
         assert_eq!(EMAVariation::try_from(2), Err(RetCode::BadParam));
     }
 

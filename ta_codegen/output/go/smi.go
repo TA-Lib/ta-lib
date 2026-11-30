@@ -168,7 +168,7 @@ func (c *Core) smiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	lowest = 0.0
 	highestIdx = -1
 	lowestIdx = -1
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		today = optInTimePeriod - 1
 		nBar = 0
@@ -1007,7 +1007,7 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 	lowest = 0.0
 	highestIdx = -1
 	lowestIdx = -1
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		trailingIdx = 0
 		today = optInTimePeriod - 1
 		nBar = 0

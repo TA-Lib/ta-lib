@@ -65,10 +65,10 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <ctype.h>
 #include <math.h>
 #include <limits.h>
 #include "ta_test_priv.h"
+#include "meta_ride.h"
 #include "test_codegen.h"
 
 /**** External functions declarations. ****/
@@ -171,7 +171,7 @@ static ErrorNumber callWithDefaults( const char *funcName,
 /**** Local variables definitions.     ****/
 static double inputNegData[200];
 static double inputZeroData[200];
-static int    g_positiveInputMathZero = 0;
+static int    g_positiveInputZero = 0;
 static double inputRandFltEpsilon[200];
 static double inputRandDblEpsilon[200];
 static double inputRandomData[2000];
@@ -291,8 +291,10 @@ static const double *abstract_volume_view( const double *input, unsigned int siz
  * from different indices keeps the comparisons away from their boundaries.
  *
  * Sign- and zero-preserving by construction (min/max pick real samples and the
- * padding uses magnitudes), so it stays meaningful on every dataset here: a ]0,1[
- * ramp, negatives, and the +/-epsilon noise. Close keeps the identity so
+ * padding never exceeds the magnitude it pads), so it stays meaningful on every
+ * dataset here: a ]0,1[ ramp, negatives, and the +/-epsilon noise. A positive
+ * dataset must stay positive in every component, or a
+ * TA_FUNC_FLG_POSITIVE_INPUT function is fed a negative low. Close keeps the identity so
  * single-input and close-only functions see exactly what they did. Volume is
  * excluded — it has its own magnitude view for a separate reason.
  *
@@ -306,6 +308,12 @@ static const double *abstract_volume_view( const double *input, unsigned int siz
 #define ABSTRACT_VIEW_MAX (sizeof(inputRandomData)/sizeof(double))
 typedef char abstract_view_fits_largest_dataset[
     ABSTRACT_VIEW_MAX >= sizeof(inputNegData)/sizeof(double) ? 1 : -1];
+
+static double abstract_pad( double pad, double edge )
+{
+    double p = pad < 0.0 ? -pad : pad, e = edge < 0.0 ? -edge : edge;
+    return (p < e ? p : e) * 0.25;
+}
 
 static const double *abstract_price_view( const double *input, unsigned int size,
                                           TA_InputFlags component )
@@ -328,7 +336,7 @@ static const double *abstract_price_view( const double *input, unsigned int size
         {
             double c = input[i], o = input[(i+1) % size], pad = input[(i+2) % size];
             double top = c > o ? c : o;
-            highBuf[i] = top + (pad < 0.0 ? -pad : pad) * 0.25;
+            highBuf[i] = top + abstract_pad( pad, top );
         }
         return highBuf;
 
@@ -337,7 +345,7 @@ static const double *abstract_price_view( const double *input, unsigned int size
         {
             double c = input[i], o = input[(i+1) % size], pad = input[(i+3) % size];
             double bottom = c < o ? c : o;
-            lowBuf[i] = bottom - (pad < 0.0 ? -pad : pad) * 0.25;
+            lowBuf[i] = bottom - abstract_pad( pad, bottom );
         }
         return lowBuf;
 
@@ -3131,21 +3139,6 @@ static ErrorNumber testLookback( TA_ParamHolder *paramHolder )
   return TA_TEST_PASS;
 }
 
-/* Some processings are a bit different for functions under
- * the Math Operator and Math Transform category.
- */
-static int isMath( const TA_FuncInfo *funcInfo )
-{
-   int notMath;
-   notMath = (strlen(funcInfo->group) < 4) ||
-	   !((tolower(funcInfo->group[0]) == 'm') &&
-	     (tolower(funcInfo->group[1]) == 'a') &&
-	     (tolower(funcInfo->group[2]) == 't') &&
-	     (tolower(funcInfo->group[3]) == 'h'));
-
-   return !notMath;
-}
-
 #if 0
 // Unused for now
 static int isCandlePattern( const TA_FuncInfo *funcInfo )
@@ -3189,8 +3182,7 @@ static void testDefault( const TA_FuncInfo *funcInfo, void *opaqueData )
        return; \
 	} \
 }
-   /* Do not test value outside the ]0..1[ domain for the "Math" groups. */
-   if( !isMath(funcInfo) )
+   if( !(funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) )
    {
       CALL( inputNegData );
       CALL( inputZeroData );
@@ -3198,12 +3190,12 @@ static void testDefault( const TA_FuncInfo *funcInfo, void *opaqueData )
       CALL( inputRandDblEpsilon );
    }
 
-   /* Zero is outside most Math domains, but it is the boundary of a declared
-    * positive input, where the call must still succeed. */
-   else if( funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT )
+   /* Zero is the boundary of a declared positive input, where the call must
+    * still succeed. */
+   else
    {
       CALL( inputZeroData );
-      g_positiveInputMathZero++;
+      g_positiveInputZero++;
    }
 
    CALL( inputRandomData );
@@ -4904,6 +4896,272 @@ static void testHolderErrorContract( const TA_FuncInfo *funcInfo, void *opaqueDa
       *errorNumber = err;
 }
 
+/* The sign sweep: series and parameters come from metadata alone, never from a function name. */
+#define SIGN_SWEEP_N     512
+#define SIGN_SWEEP_SLOTS 4
+#define SIGN_SWEEP_OPT   16
+#define SIGN_SWEEP_REJECT_CEILING 55
+
+enum { SHAPE_RANDOM, SHAPE_FLAT, SHAPE_DOWN, SHAPE_TENT, SHAPE_CLIFF };
+enum { BARS_SHADOW, BARS_FLAT, BARS_CHAIN };
+
+typedef struct
+{
+   int shape, bars;
+   double scale, offset;
+   int positive;
+} SignSweepSet;
+
+/* Every shape but the cliff takes multiples of 1/8 from 1/8 up. Less 2 the random one
+ * crosses zero through 0, 1 and -1 exactly; at 1024 times it reaches past exp's
+ * underflow. A monotone run from the first bar is what a recursive smoother
+ * needs to reach its bound exactly, and chained bars (each opening at the last
+ * close, no shadow) are a straight run with no box to spare. A close falling by
+ * 2^60 makes its relative change exactly -1. Volume is its own series, with
+ * zeros, so it rises and falls on bars of either kind. */
+static const SignSweepSet signSweepSets[] = {
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,   0.0, 1 },
+   { SHAPE_RANDOM, BARS_SHADOW, 1024.0,   0.0, 1 },
+   { SHAPE_FLAT,   BARS_FLAT,      1.0,   0.0, 1 },
+   { SHAPE_DOWN,   BARS_CHAIN,     1.0,   0.0, 1 },
+   { SHAPE_TENT,   BARS_CHAIN,     1.0,   0.0, 1 },
+   { SHAPE_CLIFF,  BARS_SHADOW,    1.0,   0.0, 1 },
+   { SHAPE_RANDOM, BARS_SHADOW,   -1.0,   0.0, 0 },
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0, 0 },
+   { SHAPE_RANDOM, BARS_SHADOW, 1024.0, -2048.0, 0 },
+   { SHAPE_FLAT,   BARS_FLAT,      0.0,   0.0, 0 },
+   { SHAPE_DOWN,   BARS_CHAIN,     1.0, -32.0, 0 },
+};
+#define SIGN_SWEEP_SETS ((int)(sizeof(signSweepSets) / sizeof(signSweepSets[0])))
+
+typedef struct
+{
+   double real[SIGN_SWEEP_SLOTS][SIGN_SWEEP_N];
+   double open[SIGN_SWEEP_N], high[SIGN_SWEEP_N], low[SIGN_SWEEP_N];
+   double volume[SIGN_SWEEP_N], openInterest[SIGN_SWEEP_N];
+} SignSweepBars;
+static SignSweepBars signSweepBars[SIGN_SWEEP_SETS];
+static int signSweepRejected;
+static const char *signSweepRejectedBy[256];
+
+static void signSweepInit( void )
+{
+   unsigned int state = 0x2545F491u;
+   double volume[SIGN_SWEEP_N];
+   int d, k, i;
+
+   for( i = 0; i < SIGN_SWEEP_N; i++ )
+   {
+      state = state * 1103515245u + 12345u;
+      volume[i] = (double)((state >> 16) & 63u);
+   }
+   for( k = 0; k < SIGN_SWEEP_SLOTS; k++ )
+      for( i = 0; i < SIGN_SWEEP_N; i++ )
+      {
+         unsigned int h;
+         state = state * 1103515245u + 12345u;
+         h = (state >> 16) & 63u;
+         for( d = 0; d < SIGN_SWEEP_SETS; d++ )
+         {
+            const SignSweepSet *set = &signSweepSets[d];
+            double b;
+            switch( set->shape )
+            {
+            case SHAPE_RANDOM: b = (double)(h + 1u);                                     break;
+            case SHAPE_FLAT:   b = 8.0;                                                  break;
+            case SHAPE_DOWN:   b = (double)(SIGN_SWEEP_N - i);                           break;
+            case SHAPE_TENT:   b = (double)(i < SIGN_SWEEP_N/2 ? i + 1 : SIGN_SWEEP_N - i); break;
+            default:           b = ((i >> 3) & 1) ? ldexp( 1.0, -27 ) : ldexp( 1.0, 33 ); break;
+            }
+            signSweepBars[d].real[k][i] = b / 8.0 * set->scale + set->offset;
+         }
+      }
+   for( d = 0; d < SIGN_SWEEP_SETS; d++ )
+   {
+      SignSweepBars *s = &signSweepBars[d];
+      const double *c = s->real[0];
+      const double *view;
+
+      switch( signSweepSets[d].bars )
+      {
+      case BARS_SHADOW:
+         view = abstract_price_view( c, SIGN_SWEEP_N, TA_IN_PRICE_OPEN );
+         memcpy( s->open, view, sizeof(s->open) );
+         view = abstract_price_view( c, SIGN_SWEEP_N, TA_IN_PRICE_HIGH );
+         memcpy( s->high, view, sizeof(s->high) );
+         view = abstract_price_view( c, SIGN_SWEEP_N, TA_IN_PRICE_LOW );
+         memcpy( s->low, view, sizeof(s->low) );
+         break;
+      case BARS_FLAT:
+         memcpy( s->open, c, sizeof(s->open) );
+         memcpy( s->high, c, sizeof(s->high) );
+         memcpy( s->low, c, sizeof(s->low) );
+         break;
+      default:
+         for( i = 0; i < SIGN_SWEEP_N; i++ )
+         {
+            s->open[i] = c[i > 0 ? i - 1 : 0];
+            s->high[i] = s->open[i] > c[i] ? s->open[i] : c[i];
+            s->low[i]  = s->open[i] < c[i] ? s->open[i] : c[i];
+         }
+         break;
+      }
+      if( signSweepSets[d].bars == BARS_FLAT )
+         memcpy( s->volume, abstract_volume_view( c, SIGN_SWEEP_N ), sizeof(s->volume) );
+      else
+         memcpy( s->volume, volume, sizeof(s->volume) );
+      memcpy( s->openInterest, s->real[1], sizeof(s->openInterest) );
+   }
+}
+
+static void signSweepCall( const TA_FuncInfo *funcInfo, int set, const double *opt, int ends )
+{
+   const TA_FuncHandle *handle = funcInfo->handle;
+   const SignSweepBars *bars = &signSweepBars[set];
+   TA_ParamHolder *paramHolder;
+   TA_Integer outBegIdx, outNbElement;
+   unsigned int i;
+   int realSlot = 0, ok = 1;
+
+   if( TA_ParamHolderAlloc( handle, &paramHolder ) != TA_SUCCESS )
+      return;
+   for( i = 0; i < funcInfo->nbInput && ok; i++ )
+   {
+      const TA_InputParameterInfo *in;
+      TA_GetInputParameterInfo( handle, i, &in );
+      if( in->type == TA_Input_Price )
+         ok = TA_SetInputParamPricePtr( paramHolder, i,
+                 in->flags&TA_IN_PRICE_OPEN ? bars->open : NULL,
+                 in->flags&TA_IN_PRICE_HIGH ? bars->high : NULL,
+                 in->flags&TA_IN_PRICE_LOW ? bars->low : NULL,
+                 in->flags&TA_IN_PRICE_CLOSE ? bars->real[0] : NULL,
+                 in->flags&TA_IN_PRICE_VOLUME ? bars->volume : NULL,
+                 in->flags&TA_IN_PRICE_OPENINTEREST ? bars->openInterest : NULL ) == TA_SUCCESS;
+      else if( in->type == TA_Input_Real && realSlot < SIGN_SWEEP_SLOTS )
+         ok = TA_SetInputParamRealPtr( paramHolder, i, bars->real[realSlot++] ) == TA_SUCCESS;
+      else
+         ok = 0;
+   }
+   for( i = 0; i < funcInfo->nbOptInput && ok; i++ )
+   {
+      const TA_OptInputParameterInfo *oi;
+      TA_GetOptInputParameterInfo( handle, i, &oi );
+      if( oi->type == TA_OptInput_RealRange || oi->type == TA_OptInput_RealList )
+         ok = TA_SetOptInputParamReal( paramHolder, i, opt[i] ) == TA_SUCCESS;
+      else
+         ok = TA_SetOptInputParamInteger( paramHolder, i, (TA_Integer)opt[i] ) == TA_SUCCESS;
+   }
+   for( i = 0; i < funcInfo->nbOutput && ok; i++ )
+   {
+      const TA_OutputParameterInfo *out;
+      TA_GetOutputParameterInfo( handle, i, &out );
+      if( out->type == TA_Output_Real )
+         ok = TA_SetOutputParamRealPtr( paramHolder, i, output[i] ) == TA_SUCCESS;
+      else
+         ok = TA_SetOutputParamIntegerPtr( paramHolder, i, output_int[i] ) == TA_SUCCESS;
+   }
+   if( !ok ||
+       TA_CallFunc( paramHolder, 0, SIGN_SWEEP_N-1, &outBegIdx, &outNbElement ) != TA_SUCCESS )
+   {
+      if( !ends && signSweepRejected++ < 256 )
+         signSweepRejectedBy[signSweepRejected - 1] = funcInfo->name;
+   }
+   TA_ParamHolderFree( paramHolder );
+}
+
+/* A range's suggested ends that lie inside the range, or every value of a list. */
+static unsigned int signSweepValues( const TA_OptInputParameterInfo *oi, double values[],
+                                     unsigned int max )
+{
+   unsigned int n = 0, v;
+   double end[2], lo, hi;
+
+   if( !oi->dataSet )
+      return 0;
+   switch( oi->type )
+   {
+   case TA_OptInput_RealRange:
+   case TA_OptInput_IntegerRange:
+      if( oi->type == TA_OptInput_RealRange )
+      {
+         const TA_RealRange *r = (const TA_RealRange *)oi->dataSet;
+         end[0] = r->suggested_start; end[1] = r->suggested_end; lo = r->min; hi = r->max;
+      }
+      else
+      {
+         const TA_IntegerRange *r = (const TA_IntegerRange *)oi->dataSet;
+         end[0] = r->suggested_start; end[1] = r->suggested_end; lo = r->min; hi = r->max;
+      }
+      for( v = 0; v < 2; v++ )
+         if( end[v] >= lo && end[v] <= hi )
+            values[n++] = end[v];
+      break;
+   case TA_OptInput_RealList:
+      for( v = 0; v < ((const TA_RealList *)oi->dataSet)->nbElement && n < max; v++ )
+         values[n++] = ((const TA_RealList *)oi->dataSet)->data[v].value;
+      break;
+   case TA_OptInput_IntegerList:
+      for( v = 0; v < ((const TA_IntegerList *)oi->dataSet)->nbElement && n < max; v++ )
+         values[n++] = ((const TA_IntegerList *)oi->dataSet)->data[v].value;
+      break;
+   }
+   return n;
+}
+
+static void testSignSweep( const TA_FuncInfo *funcInfo, void *opaqueData )
+{
+   double opt[SIGN_SWEEP_OPT], moved[SIGN_SWEEP_OPT], ends[2][SIGN_SWEEP_OPT];
+   int positive = (funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0;
+   unsigned int k, v, n, nbEnds = 0;
+   int d, e;
+
+   if( funcInfo->nbOptInput > SIGN_SWEEP_OPT )
+   {
+      printf( "Failed: the sign sweep holds %d optional parameters, %s has %u\n",
+              SIGN_SWEEP_OPT, funcInfo->name, funcInfo->nbOptInput );
+      *(ErrorNumber *)opaqueData = TA_META_RIDE_SWEEP;
+      return;
+   }
+   for( k = 0; k < funcInfo->nbOptInput; k++ )
+   {
+      const TA_OptInputParameterInfo *oi;
+      double values[2];
+      TA_GetOptInputParameterInfo( funcInfo->handle, k, &oi );
+      opt[k] = ends[0][k] = ends[1][k] = oi->defaultValue;
+      if( (oi->type == TA_OptInput_RealRange || oi->type == TA_OptInput_IntegerRange) &&
+          signSweepValues( oi, values, 2 ) == 2 )
+      {
+         ends[0][k] = values[0];
+         ends[1][k] = values[1];
+         nbEnds += values[0] != opt[k] || values[1] != opt[k];
+      }
+   }
+   for( d = 0; d < SIGN_SWEEP_SETS; d++ )
+   {
+      if( positive && !signSweepSets[d].positive )
+         continue;
+      signSweepCall( funcInfo, d, opt, 0 );
+      for( k = 0; k < funcInfo->nbOptInput; k++ )
+      {
+         const TA_OptInputParameterInfo *oi;
+         double values[64];
+
+         TA_GetOptInputParameterInfo( funcInfo->handle, k, &oi );
+         n = signSweepValues( oi, values, 64 );
+         for( v = 0; v < n; v++ )
+         {
+            if( values[v] == opt[k] || (v > 0 && values[v] == values[v-1]) )
+               continue;
+            memcpy( moved, opt, sizeof(moved) );
+            moved[k] = values[v];
+            signSweepCall( funcInfo, d, moved, 0 );
+         }
+      }
+      for( e = 0; e < 2 && nbEnds > 1; e++ )
+         signSweepCall( funcInfo, d, ends[e], 1 );
+   }
+}
+
 static ErrorNumber test_default_calls(void)
 {
    ErrorNumber errNumber;
@@ -4956,13 +5214,34 @@ static ErrorNumber test_default_calls(void)
        inputRandDblEpsilon_int[i] = sign?1:-1;
    }
 
-   g_positiveInputMathZero = 0;
+   g_positiveInputZero = 0;
    TA_ForEachFunc( testDefault, &errNumber );
-   if( errNumber == TA_TEST_PASS && g_positiveInputMathZero == 0 )
+   if( errNumber == TA_TEST_PASS && g_positiveInputZero == 0 )
    {
-      printf( "Failed: no Math function declaring TA_FUNC_FLG_POSITIVE_INPUT was "
+      printf( "Failed: no function declaring TA_FUNC_FLG_POSITIVE_INPUT was "
               "called on the zero dataset\n" );
       errNumber = TA_ABS_TST_FAIL_POSITIVE_INPUT_VACUOUS;
+   }
+
+   if( errNumber == TA_TEST_PASS )
+   {
+      signSweepInit();
+      signSweepRejected = 0;
+      meta_ride_sweep( 1 );
+      TA_ForEachFunc( testSignSweep, &errNumber );
+      meta_ride_sweep( 0 );
+      if( signSweepRejected > SIGN_SWEEP_REJECT_CEILING )
+      {
+         int r;
+         printf( "Failed: the sign sweep had %d call(s) rejected, at most %d may be:",
+                 signSweepRejected, SIGN_SWEEP_REJECT_CEILING );
+         for( r = 0; r < signSweepRejected && r < 256; r++ )
+            printf( " TA_%s", signSweepRejectedBy[r] );
+         printf( "\n" );
+         errNumber = TA_META_RIDE_SWEEP;
+      }
+      if( errNumber == TA_TEST_PASS )
+         errNumber = meta_ride_sweep_verdict();
    }
 
    /* Every multi-output function must reject output-buffer aliasing (issue #108). */

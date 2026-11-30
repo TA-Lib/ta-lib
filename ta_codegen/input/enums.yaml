@@ -1,19 +1,22 @@
 # Enum type definitions for ta_codegen.
 #
-# ONE NAME PER VARIANT, spelled verbatim in every backend. C alone prepends the
-# enum's `c_prefix` — the same rule the indicator names follow (`SMA` in Rust,
-# Java and C#; `TA_SMA` in C). One spelling means nothing to keep in sync and no
-# way for a backend's constant to disagree with the name it is declared under.
+# ONE NAME PER VARIANT, written as C writes it after `c_prefix`. An enum whose
+# members name functions keeps that spelling in every backend, as the indicator
+# names do (`SMA` everywhere, `TA_SMA` in C). Any other takes each backend's own
+# case, as CandleSettingType does: `SMA_SEED` in Java and TypeScript, `SmaSeed`
+# in Rust, C# and Go.
 #
 #   c_prefix: the C constant prefix for this enum
-#   name:     the variant identity. Used verbatim by Rust, Java and C#, as the
-#             source case label (`MAType_SMA`), and by C after `c_prefix`.
+#   members_are_function_names: true when the members keep their spelling in
+#             every backend; absent otherwise
+#   name:     the variant identity, and the source case label (`MAType_SMA`)
 #   value:    the pinned integer. Part of the ABI: identical in every backend,
 #             append-only. Retire a variant by reserving its slot (see UNUSED_*
 #             below), never by deleting or renumbering it.
 
 MAType:
   c_prefix: TA_MAType_
+  members_are_function_names: true
   variants:
     - { name: SMA,   value: 0 }
     - { name: EMA,   value: 1 }
@@ -60,6 +63,7 @@ EMAVariation:
 # satisfies).
 FuncUnstId:
   c_prefix: TA_FUNC_UNST_
+  members_are_function_names: true
   variants:
     - { name: ADX,          value: 0 }
     - { name: UNUSED_1,     value: 1, reserved: true }   # reserved: was ADXR, knob was inert (#129); kept for ABI, reusable

@@ -18,6 +18,8 @@ struct YamlVariant {
 #[serde(deny_unknown_fields)]
 struct YamlEnum {
     c_prefix: String,
+    #[serde(default)]
+    members_are_function_names: bool,
     variants: Vec<YamlVariant>,
 }
 
@@ -46,14 +48,19 @@ pub fn load_enums(path: &Path) -> HashMap<String, EnumDef> {
             check_unique(&name, &variants, path);
             (
                 name.clone(),
-                EnumDef { name, c_prefix: spec.c_prefix, variants },
+                EnumDef {
+                    name,
+                    c_prefix: spec.c_prefix,
+                    members_are_function_names: spec.members_are_function_names,
+                    variants,
+                },
             )
         })
         .collect()
 }
 
-/// A variant's `name` and `value` are both identities: the name is the
-/// identifier every backend emits, the value is the pinned ABI integer. A
+/// A variant's `name` and `value` are both identities: the name is what
+/// every backend's identifier is spelled from, the value is the pinned ABI integer. A
 /// duplicate in either is caught here, at parse time, because downstream it
 /// surfaces only as a foreign-compiler error — a repeated `name` reaches javac
 /// as a duplicate enum constant, and a repeated `value` reaches nothing at all
@@ -83,20 +90,20 @@ fn check_unique(enum_name: &str, variants: &[EnumVariant], path: &Path) {
 
 /// Look up an enum variant by its case label (e.g. `"MAType_SMA"`).
 ///
-/// Returns `(enum_name, &EnumVariant)` if found, or `None` if the label
+/// Returns `(&EnumDef, &EnumVariant)` if found, or `None` if the label
 /// doesn't match any known enum variant.
 #[allow(clippy::implicit_hasher)]
 pub fn lookup_variant<'a>(
     label: &str,
     enums: &'a HashMap<String, EnumDef>,
-) -> Option<(&'a str, &'a EnumVariant)> {
+) -> Option<(&'a EnumDef, &'a EnumVariant)> {
     // Labels have the format `EnumName_VARIANT`, e.g. `MAType_SMA`
     for (enum_name, enum_def) in enums {
         let prefix = format!("{enum_name}_");
         if label.starts_with(&prefix) {
             let short = &label[prefix.len()..];
             if let Some(variant) = enum_def.variants.iter().find(|v| v.name == short) {
-                return Some((enum_name, variant));
+                return Some((enum_def, variant));
             }
         }
     }

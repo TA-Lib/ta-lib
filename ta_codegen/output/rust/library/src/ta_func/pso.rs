@@ -307,7 +307,7 @@ impl Core {
         }
         // The first-bar seed: both passes run up to the bar before startIdx here,
         // as pso_ALT1 runs them, and the scan below enters on its recursion.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             today = (optInFastK_Period - 1) as usize;
             while today < startIdx {
                 i = today - ((optInFastK_Period - 1) as usize);
@@ -824,7 +824,7 @@ impl Core {
         lowestIdx = -1;
         // The first-bar seed does not move with startIdx: pass 1 starts on the
         // first full window, pass 2 on pass 1's value where the default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = (optInFastK_Period - 1) as usize;
             nBar = 0;
