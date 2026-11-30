@@ -1179,7 +1179,7 @@ fn stream_ctx<'a>(
         key_slots: None,
         // Open code transcribes the batch prefix, which may compare a setting
         // or an MA type to an `enums.yaml` constant.
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, crate::ir::Lang::Java),
     }
 }
 
@@ -2232,7 +2232,7 @@ fn emit_open_region(
         float_input_params: &empty,
         inline_counter: counter,
         fma: Some(stream_fma),
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, crate::ir::Lang::Java),
     };
 
     // VarDecl initializations (mirrors gen_func_inner).
@@ -2885,7 +2885,7 @@ fn default_sentinels(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> Vec<St
             ParamType::Integer => "{@link Integer#MIN_VALUE}".to_string(),
             ParamType::Real => "{@link Core#REAL_DEFAULT}".to_string(),
             ParamType::Enum(name) => match common::enum_default_variant(enums, name) {
-                Some(v) => format!("{{@link {name}#{}}}", v.name),
+                Some(v) => format!("{{@link {name}#{}}}", enums[name].member_ident(&v.name, crate::ir::Lang::Java)),
                 None => continue,
             },
             ParamType::Price(_) => continue,
@@ -4548,7 +4548,7 @@ fn emit_composed_open(
         float_input_params: &empty,
         inline_counter: counter,
         fma: Some(stream_fma),
-        matype_map: build_matype_map(enums),
+        matype_map: build_matype_map(enums, crate::ir::Lang::Java),
     };
     let region_len = region_stmts.len();
     // Own inputs are exactly `historyLen` long — `emit_open_validation` above

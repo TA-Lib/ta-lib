@@ -189,7 +189,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	} else {
 		rsiValue = 50.0
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		if _n3 := int(startIdx) - int(rsiBar); _n3 > 0 {
 			_r5 := inReal[today:][:_n3]
 			for _k4 := range _r5 {
@@ -735,7 +735,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	} else {
 		rsiValue = 50.0
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		for rsiBar < startIdx {
 			if nRsi >= skipRSI {
 				n1 = nRsi - skipRSI

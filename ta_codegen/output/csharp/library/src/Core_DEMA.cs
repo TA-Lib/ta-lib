@@ -232,7 +232,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], EMA2 on the first EMA1 value of the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA ) {
@@ -365,7 +365,7 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = (double)inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA ) {
@@ -838,7 +838,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], EMA2 on the first EMA1 value of the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA ) {

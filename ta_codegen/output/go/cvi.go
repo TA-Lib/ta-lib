@@ -106,7 +106,7 @@ func (c *Core) cviImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInTim
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA = inHigh[0] - inLow[0]
 		today = 1
 	} else {
@@ -445,7 +445,7 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA = inHigh[0] - inLow[0]
 		today = 1
 	} else {

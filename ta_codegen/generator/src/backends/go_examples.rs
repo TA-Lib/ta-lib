@@ -181,7 +181,7 @@ fn sample(func: &FuncDef, enums: &HashMap<String, EnumDef>, bless: bool) -> Opti
     let mut args = vec!["0".to_string(), format!("len({first})-1")];
     args.extend(series.iter().map(|s| s.var.to_string()));
     args.extend(func.optional_inputs.iter().map(|opt| {
-        examples::opt_literal(opt, enums, super::doc_meta::fmt_real, |e, v| format!("talib.{}{v}", e.name))
+        examples::opt_literal(opt, enums, super::doc_meta::fmt_real, |e, v| format!("talib.{}", e.member_path(v, crate::ir::Lang::Go)))
     }));
     let lead = format!("r, err := core.{}(", func.name);
     let one = format!("{lead}{}, {})", args.join(", "), out_vars.join(", "));

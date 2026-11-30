@@ -242,7 +242,7 @@ public partial class Core
       /* The first-bar seed: both passes run up to the bar before startIdx here,
        * as pso_ALT1 runs them, and the scan below enters on its recursion.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = optInFastK_Period - 1;
          while( today < startIdx ) {
             i = today - (optInFastK_Period - 1);
@@ -496,7 +496,7 @@ public partial class Core
       preLowest = new double[optInFastK_Period];
       maxIdx_preLowest = (optInFastK_Period)-1;
       preLowest_Idx = 0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          today = optInFastK_Period - 1;
          while( today < startIdx ) {
             i = today - (optInFastK_Period - 1);
@@ -1226,7 +1226,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: pass 1 starts on the
        * first full window, pass 2 on pass 1's value where the default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = optInFastK_Period - 1;
          nBar = 0;

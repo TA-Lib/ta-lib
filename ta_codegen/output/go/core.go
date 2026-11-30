@@ -119,7 +119,7 @@ func (c *Core) UnstablePeriod(id FuncUnstId) (int, error) {
 // it when it opens. A value that names no EMAVariation returns BadParam and
 // changes nothing.
 func (c *Core) SetEMAVariation(variation EMAVariation) error {
-	if variation != EMAVariationSMA_SEED && variation != EMAVariationFIRST_BAR_SEED {
+	if variation != EMAVariationSmaSeed && variation != EMAVariationFirstBarSeed {
 		return BadParam
 	}
 	c.emaVariation = variation

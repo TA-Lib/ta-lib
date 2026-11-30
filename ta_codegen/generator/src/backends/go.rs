@@ -393,7 +393,7 @@ fn arith(l: CType, r: CType) -> CType {
 
 /// The enum constant a C name such as `TA_MAType_SMA` spells in Go.
 fn enum_const(name: &str, enums: &HashMap<String, EnumDef>) -> Option<String> {
-    enums.values().find_map(|e| e.variants.iter().find(|v| v.c_name == name).map(|v| format!("{}{}", e.name, v.name)))
+    enums.values().find_map(|e| e.variants.iter().find(|v| v.c_name == name).map(|v| e.member_path(&v.name, Lang::Go)))
 }
 
 /// A literal real as Go spells it: shortest round-trip text, sign apart.
@@ -1479,7 +1479,7 @@ impl<'a> Ctx<'a> {
 
     fn switch_label(&self, label: &str) -> String {
         match lookup_variant(label, self.svc.enums) {
-            Some((enum_name, variant)) => format!("int32({enum_name}{})", variant.name),
+            Some((def, variant)) => format!("int32({})", def.member_path(&variant.name, Lang::Go)),
             None => label.to_string(),
         }
     }
@@ -2940,12 +2940,12 @@ pub(super) fn opt_validation(func: &FuncDef, fail: &str, enums: &HashMap<String,
             }
             ParamType::Enum(enum_name) => {
                 let extra = super::common::enum_default_variant(enums, enum_name)
-                    .map(|v| format!(" || {name} == int32({enum_name}{})", v.name))
+                    .map(|v| format!(" || {name} == int32({})", enums[enum_name].member_path(&v.name, Lang::Go)))
                     .unwrap_or_default();
                 let val = enums
                     .get(enum_name)
                     .and_then(|e| e.variants.iter().find(|v| v.value == default_val as i32))
-                    .map_or_else(|| (default_val as i32).to_string(), |v| format!("int32({enum_name}{})", v.name));
+                    .map_or_else(|| (default_val as i32).to_string(), |v| format!("int32({})", enums[enum_name].member_path(&v.name, Lang::Go)));
                 out.push(format!("if {name} == IntegerDefault{extra} {{"));
                 out.push(format!("\t{name} = {val}"));
                 if let Some((min, max)) = super::common::int_bound_exprs(opt, enums, Lang::Go) {

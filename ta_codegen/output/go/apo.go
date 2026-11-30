@@ -202,7 +202,7 @@ func (c *Core) apoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 			_eSlowStart = startIdx
 		}
 		_eSlowToday = _eSlowStart - c.emaLookback(optInSlowPeriod)
-		if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 			_eFast = inReal[0]
 			_eSlow = inReal[0]
 			_eToday = 1

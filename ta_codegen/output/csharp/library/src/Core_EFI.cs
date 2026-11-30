@@ -206,7 +206,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outBegIdx = startIdx;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevClose = inClose[0];
          force = (inClose[1] - prevClose) * inVolume[1];
          prevClose = inClose[1];
@@ -313,7 +313,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outBegIdx = startIdx;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevClose = (double)inClose[0];
          force = ((double)inClose[1] - prevClose) * (double)inVolume[1];
          prevClose = (double)inClose[1];
@@ -883,7 +883,7 @@ public partial class Core
           * not keep the sign of a -0.0 force: a down bar on zero volume.
           */
          outBegIdx = startIdx;
-         if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
             prevClose = inClose[0];
             force = (inClose[1] - prevClose) * inVolume[1];
             prevClose = inClose[1];

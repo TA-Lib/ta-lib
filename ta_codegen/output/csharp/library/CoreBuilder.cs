@@ -106,7 +106,7 @@ public sealed class CoreBuilder
     /// names no <see cref="EMAVariation"/> member; nothing is changed.</exception>
     public CoreBuilder EmaVariation(EMAVariation variation)
     {
-        if (variation != EMAVariation.SMA_SEED && variation != EMAVariation.FIRST_BAR_SEED)
+        if (variation != EMAVariation.SmaSeed && variation != EMAVariation.FirstBarSeed)
         {
             throw new ArgumentOutOfRangeException(nameof(variation), variation,
                 "not an EMAVariation member");

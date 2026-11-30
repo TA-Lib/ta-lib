@@ -214,7 +214,7 @@ func (c *Core) stcImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	lastIdx = optInCyclePeriod - 1
 	lookbackSlow = c.emaLookback(optInSlowPeriod)
 	lineStart = startIdx - (lookbackTotal - lookbackSlow)
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSlow = inReal[0]
 		prevFast = inReal[0]
 		today = 1
@@ -1134,7 +1134,7 @@ func (c *Core) stcOpenImpl(sp *STCStream, inReal []float64, startIdx, optInFastP
 	lastIdx = optInCyclePeriod - 1
 	lookbackSlow = c.emaLookback(optInSlowPeriod)
 	lineStart = startIdx - (lookbackTotal - lookbackSlow)
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevSlow = inReal[0]
 		prevFast = inReal[0]
 		today = 1

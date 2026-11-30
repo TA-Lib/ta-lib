@@ -283,7 +283,7 @@ public partial class Core
        * the first full window, each later stage on its feeder's value where the
        * default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = optInTimePeriod - 1;
          nBar = 0;
@@ -666,7 +666,7 @@ public partial class Core
       lowest = 0.0;
       highestIdx = -1;
       lowestIdx = -1;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = optInTimePeriod - 1;
          nBar = 0;
@@ -1617,7 +1617,7 @@ public partial class Core
        * the first full window, each later stage on its feeder's value where the
        * default seeds it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          today = optInTimePeriod - 1;
          nBar = 0;

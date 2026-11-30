@@ -421,7 +421,7 @@ fn param_doc(opt: &OptInput, doc: &DocDef, enums: &HashMap<String, EnumDef>) -> 
         // at a typed enum.
         if let ParamType::Enum(name) = &opt.param_type {
             if let Some(v) = super::common::enum_default_variant(enums, name) {
-                meta.push(format!("`{name}::{}` selects the default", v.name));
+                meta.push(format!("`{}` selects the default", enums[name].member_path(&v.name, crate::ir::Lang::Rust)));
             }
         }
     } else {
@@ -522,7 +522,7 @@ pub(crate) fn example_opt_literal(
     opt: &crate::ir::OptInput,
     enums: &HashMap<String, EnumDef>,
 ) -> String {
-    examples::opt_literal(opt, enums, fmt_real_literal, |e, v| format!("{}::{v}", e.name))
+    examples::opt_literal(opt, enums, fmt_real_literal, |e, v| e.member_path(v, crate::ir::Lang::Rust))
 }
 
 /// The enum types a function's optional parameters use, for an example's `use`.

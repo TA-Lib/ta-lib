@@ -119,7 +119,7 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 	sumFirstDen = 0.0
 	sumSecondNum = 0.0
 	sumSecondDen = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevClose = inReal[0]
 		today = 1
 		nBar = 0
@@ -515,7 +515,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 	sumFirstDen = 0.0
 	sumSecondNum = 0.0
 	sumSecondDen = 0.0
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevClose = inReal[0]
 		today = 1
 		nBar = 0

@@ -86,7 +86,7 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		if _n0 := int(startIdx-(lookbackEMA*2+1)) - int(today) + 1; _n0 > 0 {
@@ -141,7 +141,7 @@ func (c *Core) trixImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 		}
 		today += int32(_n8)
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA3 = prevEMA2
 	} else {
 		tempReal = 0.0
@@ -427,7 +427,7 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 	if emaBeta < 0.5 {
 		emaBeta = 1.0 - optInK_1
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA1 = inReal[0]
 		today = 1
 		for today <= startIdx-(lookbackEMA*2+1) {
@@ -473,7 +473,7 @@ func (c *Core) trixOpenImpl(sp *TRIXStream, inReal []float64, startIdx, optInTim
 		today++
 		prevEMA2 = math.FMA(emaBeta, prevEMA2, float64(optInK_1*prevEMA1))
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevEMA3 = prevEMA2
 	} else {
 		tempReal = 0.0

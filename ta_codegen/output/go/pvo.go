@@ -233,7 +233,7 @@ func (c *Core) pvoImpl(startIdx, endIdx int32, inVolume []float64, optInFastPeri
 			_eSlowStart = startIdx
 		}
 		_eSlowToday = _eSlowStart - c.emaLookback(optInSlowPeriod)
-		if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+		if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 			_eFast = inVolume[0]
 			_eSlow = inVolume[0]
 			_eToday = 1

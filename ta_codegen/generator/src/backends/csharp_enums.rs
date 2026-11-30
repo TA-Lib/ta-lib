@@ -66,7 +66,7 @@ pub fn render_matype(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Str
             str::to_string,
         );
         s.push_str(&format!("    /// <summary>{summary}</summary>\n"));
-        s.push_str(&format!("    {} = {},\n", v.name, v.value));
+        s.push_str(&format!("    {} = {},\n", ma.member_ident(&v.name, Lang::CSharp), v.value));
     }
     s.push_str("}\n");
     if super::common::param_enum_names(funcs).contains(&ma.name) {
@@ -155,7 +155,7 @@ pub fn render_funcunstid(enums: &HashMap<String, EnumDef>) -> String {
             "    /// <summary>Unstable-period id for <c>{}</c>.</summary>\n",
             v.c_name
         ));
-        s.push_str(&format!("    {} = {},\n", v.name, v.value));
+        s.push_str(&format!("    {} = {},\n", fu.member_ident(&v.name, Lang::CSharp), v.value));
     }
     s.push('\n');
     s.push_str("    /// <summary>Wildcard: sets the unstable period for every function at\n");
@@ -193,7 +193,7 @@ pub fn generate_ema_variation(enums: &HashMap<String, EnumDef>, path: &Path) {
             "    /// <summary>{}</summary>\n",
             super::common::ema_variation_member_doc(&v.name)
         ));
-        s.push_str(&format!("    {} = {},\n", v.name, v.value));
+        s.push_str(&format!("    {} = {},\n", ev.member_ident(&v.name, Lang::CSharp), v.value));
     }
     s.push_str("}\n");
     super::write_if_changed(path, &s, "EMAVariation.cs", ev.variants.len());

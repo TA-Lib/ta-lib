@@ -98,13 +98,12 @@ impl TryFrom<i32> for MAType {
 /// with C's `TA_EMAVariation`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 #[non_exhaustive]
-#[allow(non_camel_case_types)]
 pub enum EMAVariation {
     /// The default: each stage starts from the simple average of its first period inputs.
     #[default]
-    SMA_SEED = 0,
+    SmaSeed = 0,
     /// Each stage fed by the input starts from the first value of the series in the caller's array, and each later stage from the first value the stage before it publishes: TA-Lib's MetaStock mode up to 0.7.1.
-    FIRST_BAR_SEED = 1,
+    FirstBarSeed = 1,
 }
 
 impl TryFrom<i32> for EMAVariation {
@@ -117,8 +116,8 @@ impl TryFrom<i32> for EMAVariation {
     /// [`RetCode::BadParam`] if the value names no member.
     fn try_from(value: i32) -> Result<Self, Self::Error> {
         Ok(match value {
-            0 => Self::SMA_SEED,
-            1 => Self::FIRST_BAR_SEED,
+            0 => Self::SmaSeed,
+            1 => Self::FirstBarSeed,
             _ => return Err(RetCode::BadParam),
         })
     }

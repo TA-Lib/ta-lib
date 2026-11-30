@@ -584,7 +584,7 @@ impl<'a> TsCtx<'a> {
             loop_depth: Cell::new(0),
             windows: Cell::new(false),
             in_for_header: Cell::new(false),
-            matype_map: build_matype_map(svc.enums),
+            matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
         }
     }
@@ -618,7 +618,7 @@ impl<'a> TsCtx<'a> {
             loop_depth: Cell::new(0),
             windows: Cell::new(false),
             in_for_header: Cell::new(false),
-            matype_map: build_matype_map(svc.enums),
+            matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
         }
     }
@@ -1039,9 +1039,9 @@ pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &Hash
             }
             ParamType::Enum(enum_name) => {
                 let extra = super::common::enum_default_variant(enums, enum_name)
-                    .map(|v| format!(" || {name} === {enum_name}.{}", v.name))
+                    .map(|v| format!(" || {name} === {}", enums[enum_name].member_path(&v.name, Lang::Ts)))
                     .unwrap_or_default();
-                let val = super::common::enum_member_literal(enums, enum_name, default_val as i32)
+                let val = super::common::enum_member_literal(enums, enum_name, default_val as i32, Lang::Ts)
                     .unwrap_or_else(|| (default_val as i32).to_string());
                 let _ = write!(out, "  if ({name} === Core.INTEGER_DEFAULT{extra}) {{\n    {name} = {val};\n  }}");
                 if let Some((min, max)) = super::common::int_bound_exprs(opt, enums, Lang::Ts) {
@@ -2157,7 +2157,7 @@ fn circbuf_ctor(t: &VarType) -> &'static str {
 
 pub(crate) fn render_switch_label(label: &str, enums: &HashMap<String, EnumDef>) -> String {
     match lookup_variant(label, enums) {
-        Some((enum_name, variant)) => format!("{enum_name}.{}", variant.name),
+        Some((def, variant)) => def.member_path(&variant.name, Lang::Ts),
         None => label.to_string(),
     }
 }

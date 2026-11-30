@@ -141,18 +141,18 @@ public static class CoreBuilderTest
     /// a FIRST_BAR_SEED Core opens equals that Core's batch.</summary>
     private static void EmaVariationIsPerCoreAndFixedAtOpen()
     {
-        Check(Core.Default.EmaVariation() == EMAVariation.SMA_SEED, "Core.Default is SMA_SEED");
-        Check(new Core().EmaVariation() == EMAVariation.SMA_SEED, "new Core() is SMA_SEED");
+        Check(Core.Default.EmaVariation() == EMAVariation.SmaSeed, "Core.Default is SMA_SEED");
+        Check(new Core().EmaVariation() == EMAVariation.SmaSeed, "new Core() is SMA_SEED");
 
-        CoreBuilder b = Core.Builder().EmaVariation(EMAVariation.FIRST_BAR_SEED);
+        CoreBuilder b = Core.Builder().EmaVariation(EMAVariation.FirstBarSeed);
         CheckThrows<ArgumentOutOfRangeException>(() => b.EmaVariation((EMAVariation)2),
             "an EMAVariation that names no member is refused");
         CheckThrows<ArgumentOutOfRangeException>(() => b.EmaVariation((EMAVariation)(-1)),
             "a negative EMAVariation is refused");
         Core first = b.Build();
-        Check(first.EmaVariation() == EMAVariation.FIRST_BAR_SEED,
+        Check(first.EmaVariation() == EMAVariation.FirstBarSeed,
             "the refused values left FIRST_BAR_SEED in the builder");
-        Check(first.ToBuilder().Build().EmaVariation() == EMAVariation.FIRST_BAR_SEED,
+        Check(first.ToBuilder().Build().EmaVariation() == EMAVariation.FirstBarSeed,
             "ToBuilder carries the EMA variation");
 
         double[] input = new double[120];
@@ -173,8 +173,8 @@ public static class CoreBuilderTest
         Check(Math.Abs(fb[0] - e) <= 1e-12 * Math.Abs(e), $"FIRST_BAR_SEED seeds on bar 0 ({fb[0]} vs {e})");
 
         Core.EmaStream st = first.EmaOpen(input.AsSpan(0, 60), 10);
-        b.EmaVariation(EMAVariation.SMA_SEED);
-        Check(b.Build().EmaVariation() == EMAVariation.SMA_SEED, "the builder moved on");
+        b.EmaVariation(EMAVariation.SmaSeed);
+        Check(b.Build().EmaVariation() == EMAVariation.SmaSeed, "the builder moved on");
         bool same = true;
         for (int t = 60; t < input.Length; t++)
         {

@@ -1490,13 +1490,13 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     s.push_str("enum MAType {\n");
     {
         let ma = enums.get("MAType").expect("MAType enum required");
-        let names: Vec<&str> = ma.variants.iter().map(|v| v.name.as_str()).collect();
+        let names: Vec<String> = ma.variants.iter().map(|v| ma.member_ident(&v.name, crate::ir::Lang::Java)).collect();
         s.push_str(&format!("    {};\n", names.join(", ")));
     }
     s.push_str("}\n\n");
 
     if let Some(ev) = enums.get("EMAVariation") {
-        let names: Vec<&str> = ev.variants.iter().map(|v| v.name.as_str()).collect();
+        let names: Vec<String> = ev.variants.iter().map(|v| ev.member_ident(&v.name, crate::ir::Lang::Java)).collect();
         s.push_str(&format!("enum EMAVariation {{\n    {};\n}}\n\n", names.join(", ")));
     }
 
@@ -1547,7 +1547,9 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     // Sized by the id count, so the wildcard gets no slot -- matching the
     // shipped CoreBuilder (#144).
     s.push_str("    int[] unstablePeriod = new int[FuncUnstId.COUNT];\n");
-    s.push_str("    EMAVariation emaVariation = EMAVariation.SMA_SEED;\n");
+    if let Some(ev) = enums.get("EMAVariation").and_then(|e| e.variants.first().map(|v| e.member_path(&v.name, crate::ir::Lang::Java))) {
+        s.push_str(&format!("    EMAVariation emaVariation = {ev};\n"));
+    }
     // candleSettings[] in CandleSettingType ordinal order. Defaults from
     // TA_RestoreCandleDefaultSettings in ta_global.c. RangeType: 0=RealBody, 1=HighLow, 2=Shadows.
     s.push_str("    static final CandleSetting[] DEFAULT_CANDLE_SETTINGS = {\n");
@@ -4103,7 +4105,7 @@ pub fn generate_rust_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
                     let first = enums
                         .get(enum_name)
                         .and_then(|e| e.variants.first())
-                        .map_or_else(|| "0".to_string(), |v| format!("{enum_name}::{}", v.name));
+                        .map_or_else(|| "0".to_string(), |v| enums[enum_name].member_path(&v.name, crate::ir::Lang::Rust));
                     s.push_str(&format!(
                         "            let {n}_raw = params[\"{n}\"].as_i64().unwrap_or({enum_name}::DEFAULT as i64) as i32;\n",
                         n = opt.name

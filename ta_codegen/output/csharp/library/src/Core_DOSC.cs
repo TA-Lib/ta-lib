@@ -301,7 +301,7 @@ public partial class Core
       /* The first-bar seed: each EMA starts on its feeder's first value where
        * the default seeds it. The RSI keeps its own seed and window.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
                n1 = nRsi - skipRSI;
@@ -579,7 +579,7 @@ public partial class Core
       } else {
          rsiValue = 50.0;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
                n1 = nRsi - skipRSI;
@@ -1308,7 +1308,7 @@ public partial class Core
       /* The first-bar seed: each EMA starts on its feeder's first value where
        * the default seeds it. The RSI keeps its own seed and window.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          while( rsiBar < startIdx ) {
             if( nRsi >= skipRSI ) {
                n1 = nRsi - skipRSI;

@@ -331,7 +331,7 @@ public partial class Core
          /* The first-bar seed: both EMA start on inReal[0], as each does in
           * the general path, so the two stay bit-identical.
           */
-         if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
             _eFast = inReal[0];
             _eSlow = inReal[0];
             _eToday = 1;
@@ -552,7 +552,7 @@ public partial class Core
             _eSlowStart = startIdx;
          }
          _eSlowToday = _eSlowStart - EmaLookback(optInSlowPeriod);
-         if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
             _eFast = (double)inReal[0];
             _eSlow = (double)inReal[0];
             _eToday = 1;

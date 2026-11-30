@@ -419,7 +419,7 @@ public partial class Core
       /* The first-bar seed: each rate of change starts on its first bar, so
        * each leg average seeds there and is entered at sigStart.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          rocStart1 = optInROC1Period;
          rocStart2 = optInROC2Period;
          rocStart3 = optInROC3Period;
@@ -696,7 +696,7 @@ public partial class Core
       if( lookbackMA4 > lookbackMA ) {
          lookbackMA = lookbackMA4;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          rocStart1 = optInROC1Period;
          rocStart2 = optInROC2Period;
          rocStart3 = optInROC3Period;
@@ -1477,7 +1477,7 @@ public partial class Core
       /* The first-bar seed: each rate of change starts on its first bar, so
        * each leg average seeds there and is entered at sigStart.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          rocStart1 = optInROC1Period;
          rocStart2 = optInROC2Period;
          rocStart3 = optInROC3Period;

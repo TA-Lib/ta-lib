@@ -318,7 +318,7 @@ impl Core {
         // The first-bar seed: Fast-K starts on its first bar, so Slow-K seeds
         // there; %D seeds on the first Slow-K the call uses, as by default. A type
         // with no stage reads only its own window, so its values do not move.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             slowKIdx = startIdx - lookbackDSlow - lookbackK;
         } else {
@@ -823,7 +823,7 @@ impl Core {
         // The first-bar seed: Fast-K starts on its first bar, so Slow-K seeds
         // there; %D seeds on the first Slow-K the call uses, as by default. A type
         // with no stage reads only its own window, so its values do not move.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             slowKIdx = startIdx - lookbackDSlow - lookbackK;
         } else {

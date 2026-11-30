@@ -218,7 +218,7 @@ impl Core {
         // materialized only over the window the moving average reads.
         // The first-bar seed: the typical price starts on bar 0 so the moving
         // average seeds there, and is entered at startIdx itself.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             tpStartIdx = 0;
             emaLookback = startIdx;
         } else {
@@ -548,7 +548,7 @@ impl Core {
         // materialized only over the window the moving average reads.
         // The first-bar seed: the typical price starts on bar 0 so the moving
         // average seeds there, and is entered at startIdx itself.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             tpStartIdx = 0;
             emaLookback = startIdx;
         } else {

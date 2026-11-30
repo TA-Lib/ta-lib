@@ -262,7 +262,7 @@ impl Core {
         }
         // The first-bar seed does not move with startIdx: EMA1 starts on
         // inReal[0], each later EMA on the first value of the one feeding it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
             while today <= startIdx - lookbackEMA * 2 {
@@ -301,7 +301,7 @@ impl Core {
             prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA3 = prevEMA2;
         } else {
             // Seed EMA3 with a simple average of the first 'period'
@@ -628,7 +628,7 @@ impl Core {
         }
         // The first-bar seed does not move with startIdx: EMA1 starts on
         // inReal[0], each later EMA on the first value of the one feeding it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
             while today <= startIdx - lookbackEMA * 2 {
@@ -667,7 +667,7 @@ impl Core {
             prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA3 = prevEMA2;
         } else {
             // Seed EMA3 with a simple average of the first 'period'

@@ -184,7 +184,7 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA = inHigh[0] - inLow[0];
          today = 1;
       } else {
@@ -295,7 +295,7 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA = (double)inHigh[0] - (double)inLow[0];
          today = 1;
       } else {
@@ -798,7 +798,7 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA = inHigh[0] - inLow[0];
          today = 1;
       } else {

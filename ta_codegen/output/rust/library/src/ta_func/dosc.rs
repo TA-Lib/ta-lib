@@ -355,7 +355,7 @@ impl Core {
         }
         // The first-bar seed: each EMA starts on its feeder's first value where
         // the default seeds it. The RSI keeps its own seed and window.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;
@@ -877,7 +877,7 @@ impl Core {
         }
         // The first-bar seed: each EMA starts on its feeder's first value where
         // the default seeds it. The RSI keeps its own seed and window.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;

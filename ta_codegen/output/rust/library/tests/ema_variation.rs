@@ -12,13 +12,13 @@ fn series(n: usize) -> Vec<f64> {
 
 #[test]
 fn each_core_answers_by_its_own_ema_variation_and_its_stream_equals_its_batch() {
-    assert_eq!(Core::new().ema_variation(), EMAVariation::SMA_SEED);
+    assert_eq!(Core::new().ema_variation(), EMAVariation::SmaSeed);
     assert_eq!(EMAVariation::try_from(2), Err(RetCode::BadParam));
     assert_eq!(EMAVariation::try_from(-1), Err(RetCode::BadParam));
 
-    let builder = Core::builder().ema_variation(EMAVariation::FIRST_BAR_SEED);
+    let builder = Core::builder().ema_variation(EMAVariation::FirstBarSeed);
     let first = builder.clone().build().unwrap();
-    assert_eq!(first.ema_variation(), EMAVariation::FIRST_BAR_SEED);
+    assert_eq!(first.ema_variation(), EMAVariation::FirstBarSeed);
 
     let input = series(120);
     let mut dflt = vec![0.0; input.len()];
@@ -34,8 +34,8 @@ fn each_core_answers_by_its_own_ema_variation_and_its_stream_equals_its_batch() 
     assert!((fb[0] - e).abs() <= 1e-12 * e.abs(), "seeded on bar 0: {} vs {}", fb[0], e);
 
     let (mut stream, _) = first.ema_open(&input[..60], 10).unwrap();
-    let reset = builder.ema_variation(EMAVariation::SMA_SEED).build().unwrap();
-    assert_eq!(reset.ema_variation(), EMAVariation::SMA_SEED);
+    let reset = builder.ema_variation(EMAVariation::SmaSeed).build().unwrap();
+    assert_eq!(reset.ema_variation(), EMAVariation::SmaSeed);
     for (t, x) in input.iter().enumerate().skip(60) {
         let v = stream.update(*x).unwrap();
         assert_eq!(v.to_bits(), fb[t - rf.beg_idx].to_bits(), "bar {t}");

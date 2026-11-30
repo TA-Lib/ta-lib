@@ -339,7 +339,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: the slow EMA starts on
         // the first full window, each later stage on its feeder's value where the
         // default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = (optInTimePeriod - 1) as usize;
             nBar = 0;
@@ -1020,7 +1020,7 @@ impl Core {
         // The first-bar seed does not move with startIdx: the slow EMA starts on
         // the first full window, each later stage on its feeder's value where the
         // default seeds it.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             today = (optInTimePeriod - 1) as usize;
             nBar = 0;

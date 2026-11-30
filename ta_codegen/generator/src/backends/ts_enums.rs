@@ -43,7 +43,7 @@ pub fn render(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
             },
             str::to_string,
         );
-        let _ = writeln!(s, "  /** {summary} */\n  {}: {},", v.name, v.value);
+        let _ = writeln!(s, "  /** {summary} */\n  {}: {},", ma.member_ident(&v.name, Lang::Ts), v.value);
     }
     s.push_str("} as const);\n");
     s.push_str("/** A member of {@link MAType}. */\n");
@@ -68,7 +68,7 @@ pub fn render(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
             s,
             "  /** Unstable-period id of `{}`. */\n  {}: {},",
             super::ts::func_ident(&v.name),
-            v.name,
+            fu.member_ident(&v.name, Lang::Ts),
             v.value
         );
     }
@@ -89,7 +89,7 @@ pub fn render(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> String {
             super::common::EMA_VARIATION_DOC
         );
         for v in &ev.variants {
-            let _ = writeln!(s, "  /** {} */\n  {}: {},", super::common::ema_variation_member_doc(&v.name), v.name, v.value);
+            let _ = writeln!(s, "  /** {} */\n  {}: {},", super::common::ema_variation_member_doc(&v.name), ev.member_ident(&v.name, Lang::Ts), v.value);
         }
         s.push_str("} as const);\n");
         s.push_str("/** A member of {@link EMAVariation}. */\n");

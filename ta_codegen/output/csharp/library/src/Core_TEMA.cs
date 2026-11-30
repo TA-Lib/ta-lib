@@ -234,7 +234,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA * 2 ) {
@@ -277,7 +277,7 @@ public partial class Core
          prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA3 = prevEMA2;
       } else {
          /* Seed EMA3 with a simple average of the first 'period'
@@ -392,7 +392,7 @@ public partial class Core
       if( emaBeta < 0.5 ) {
          emaBeta = 1.0 - optInK_1;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = (double)inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA * 2 ) {
@@ -423,7 +423,7 @@ public partial class Core
          prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * (double)inReal[today++]);
          prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA3 = prevEMA2;
       } else {
          tempReal = 0.0;
@@ -897,7 +897,7 @@ public partial class Core
       /* The first-bar seed does not move with startIdx: EMA1 starts on
        * inReal[0], each later EMA on the first value of the one feeding it.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA1 = inReal[0];
          today = 1;
          while( today <= startIdx - lookbackEMA * 2 ) {
@@ -940,7 +940,7 @@ public partial class Core
          prevEMA1 = Math.FusedMultiplyAdd(emaBeta, prevEMA1, optInK_1 * inReal[today++]);
          prevEMA2 = Math.FusedMultiplyAdd(emaBeta, prevEMA2, optInK_1 * prevEMA1);
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevEMA3 = prevEMA2;
       } else {
          /* Seed EMA3 with a simple average of the first 'period'

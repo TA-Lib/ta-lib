@@ -355,7 +355,7 @@ impl Core {
         lineIdx = startIdx - lookbackSignal;
         // The first-bar seed does not move with startIdx: both EMA start on
         // inClose[0], the signal EMA on the first line value of the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSlow = inClose[0];
             prevFast = inClose[0];
             today = 1;
@@ -450,7 +450,7 @@ impl Core {
         if !(spread.abs() <= 1e-14 * bandScale) && !(prevATR.abs() <= 1e-14 * bandScale) && prevATR >= 2.2250738585072014e-308 {
             lineValue = spread / prevATR * 100.0;
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSignal = lineValue;
         } else {
             // Seed the signal EMA with a simple average of the first 'signal period'
@@ -986,7 +986,7 @@ impl Core {
         lineIdx = startIdx - lookbackSignal;
         // The first-bar seed does not move with startIdx: both EMA start on
         // inClose[0], the signal EMA on the first line value of the call.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSlow = inClose[0];
             prevFast = inClose[0];
             today = 1;
@@ -1069,7 +1069,7 @@ impl Core {
         if !(spread.abs() <= 1e-14 * bandScale) && !(prevATR.abs() <= 1e-14 * bandScale) && prevATR >= 2.2250738585072014e-308 {
             lineValue = spread / prevATR * 100.0;
         }
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSignal = lineValue;
         } else {
             // Seed the signal EMA with a simple average of the first 'signal period'

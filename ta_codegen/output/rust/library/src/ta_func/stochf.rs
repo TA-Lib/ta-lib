@@ -284,7 +284,7 @@ impl Core {
         // The first-bar seed: Fast-K starts on its first bar, so Fast-D seeds
         // there. A type with no stage reads only its own window, so its values do
         // not move. fastDIdx is startIdx's slot in tempBuffer.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             fastDIdx = startIdx - lookbackK;
         } else {
@@ -758,7 +758,7 @@ impl Core {
         // The first-bar seed: Fast-K starts on its first bar, so Fast-D seeds
         // there. A type with no stage reads only its own window, so its values do
         // not move. fastDIdx is startIdx's slot in tempBuffer.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             trailingIdx = 0;
             fastDIdx = startIdx - lookbackK;
         } else {

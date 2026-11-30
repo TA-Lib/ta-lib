@@ -329,7 +329,7 @@ public partial class Core
        * there; %D seeds on the first Slow-K the call uses, as by default. A type
        * with no stage reads only its own window, so its values do not move.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          slowKIdx = startIdx - lookbackDSlow - lookbackK;
       } else {
@@ -549,7 +549,7 @@ public partial class Core
          return RetCode.Success ;
       }
       outIdx = 0;
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          slowKIdx = startIdx - lookbackDSlow - lookbackK;
       } else {
@@ -1326,7 +1326,7 @@ public partial class Core
        * there; %D seeds on the first Slow-K the call uses, as by default. A type
        * with no stage reads only its own window, so its values do not move.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          trailingIdx = 0;
          slowKIdx = startIdx - lookbackDSlow - lookbackK;
       } else {

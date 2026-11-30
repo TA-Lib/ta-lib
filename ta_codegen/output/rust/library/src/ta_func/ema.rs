@@ -231,7 +231,7 @@ impl Core {
         *outBegIdx = startIdx;
         // Do the EMA calculation using tight loops.
         // The first-bar seed does not move with startIdx.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevMA = inReal[0];
             today = 1;
         } else {
@@ -509,7 +509,7 @@ impl Core {
         *outBegIdx = startIdx;
         // Do the EMA calculation using tight loops.
         // The first-bar seed does not move with startIdx.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevMA = inReal[0];
             today = 1;
         } else {

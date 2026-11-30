@@ -412,7 +412,7 @@ impl Core {
         Self {
             unstable_period: [0; FuncUnstId::COUNT],
             candle_settings: CandleSettings::default_settings(),
-            ema_variation: EMAVariation::SMA_SEED,
+            ema_variation: EMAVariation::SmaSeed,
         }
     }
 
@@ -539,7 +539,7 @@ impl CoreBuilder {
         Self {
             unstable_period: [0; FuncUnstId::COUNT],
             candle_settings: CandleSettings::default_settings(),
-            ema_variation: EMAVariation::SMA_SEED,
+            ema_variation: EMAVariation::SmaSeed,
             err: None,
         }
     }
@@ -806,10 +806,10 @@ mod tests {
 
     #[test]
     fn the_ema_variation_defaults_and_survives_to_builder() {
-        assert_eq!(Core::new().ema_variation(), EMAVariation::SMA_SEED);
-        let core = Core::builder().ema_variation(EMAVariation::FIRST_BAR_SEED).build().unwrap();
-        assert_eq!(core.ema_variation(), EMAVariation::FIRST_BAR_SEED);
-        assert_eq!(core.to_builder().build().unwrap().ema_variation(), EMAVariation::FIRST_BAR_SEED);
+        assert_eq!(Core::new().ema_variation(), EMAVariation::SmaSeed);
+        let core = Core::builder().ema_variation(EMAVariation::FirstBarSeed).build().unwrap();
+        assert_eq!(core.ema_variation(), EMAVariation::FirstBarSeed);
+        assert_eq!(core.to_builder().build().unwrap().ema_variation(), EMAVariation::FirstBarSeed);
         assert_eq!(EMAVariation::try_from(2), Err(RetCode::BadParam));
     }
 

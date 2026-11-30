@@ -123,7 +123,7 @@ func (c *Core) emaImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 		return Success
 	}
 	*outBegIdx = startIdx
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevMA = inReal[0]
 		today = 1
 	} else {
@@ -423,7 +423,7 @@ func (c *Core) emaOpenImpl(sp *EMAStream, inReal []float64, startIdx, optInTimeP
 		return InsufficientHistory
 	}
 	*outBegIdx = startIdx
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevMA = inReal[0]
 		today = 1
 	} else {

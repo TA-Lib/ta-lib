@@ -32,8 +32,8 @@ impl VectorSpelling for TsSpelling {
     fn int(&self, v: i64) -> String {
         v.to_string()
     }
-    fn member(&self, enum_name: &str, variant: &str) -> String {
-        format!("{enum_name}.{variant}")
+    fn member(&self, def: &EnumDef, variant: &str) -> String {
+        def.member_path(variant, crate::ir::Lang::Ts)
     }
 }
 

@@ -103,7 +103,7 @@ func (c *Core) macdfixImpl(startIdx, endIdx int32, inReal []float64, optInSignal
 		*outNBElement = 0
 		return Success
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevFast = inReal[0]
 		prevSlow = inReal[0]
 		today = 1
@@ -496,7 +496,7 @@ func (c *Core) macdfixOpenImpl(sp *MACDFIXStream, inReal []float64, startIdx, op
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevFast = inReal[0]
 		prevSlow = inReal[0]
 		today = 1

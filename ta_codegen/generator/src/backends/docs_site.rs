@@ -1886,6 +1886,7 @@ mod tests {
             EnumDef {
                 name: "MAType".to_string(),
                 c_prefix: "TA_MAType_".to_string(),
+                members_are_function_names: true,
                 variants,
             },
         );

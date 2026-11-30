@@ -641,7 +641,7 @@ fn declined_spellings(opt: &OptInput, funcs: &[FuncDef], enums: &HashMap<String,
         .variants
         .iter()
         .filter(|v| declined.contains(&v.value))
-        .map(|v| TsSpelling.member(enum_name, &v.name))
+        .map(|v| TsSpelling.member(&enums[enum_name], &v.name))
         .collect()
 }
 

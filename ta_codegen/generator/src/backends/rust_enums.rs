@@ -15,7 +15,7 @@
 //!   It buys nothing in-crate: the generated dispatch already ends in a
 //!   wildcard that rejects, so an appended member compiles and lands there.
 
-use crate::ir::EnumDef;
+use crate::ir::{EnumDef, Lang};
 use std::collections::HashMap;
 
 /// Render the `MAType` enum plus its `TryFrom<i32>`.
@@ -45,7 +45,7 @@ pub fn render_matype(enums: &HashMap<String, EnumDef>) -> String {
         let doc = super::common::ma_pseudo_member_doc(&v.name)
             .map_or_else(|| format!("The `{}` moving average.", v.c_name), str::to_string);
         s.push_str(&format!("    /// {doc}\n"));
-        s.push_str(&format!("    {} = {},\n", v.name, v.value));
+        s.push_str(&format!("    {} = {},\n", ma.member_ident(&v.name, Lang::Rust), v.value));
     }
     s.push_str("}\n");
 
@@ -60,7 +60,7 @@ pub fn render_matype(enums: &HashMap<String, EnumDef>) -> String {
         String::new()
     } else {
         super::common::enum_default_variant(enums, "MAType").map_or_else(String::new, |d| {
-            format!("            i32::MIN => Self::{},\n", d.name)
+            format!("            i32::MIN => Self::{},\n", ma.member_ident(&d.name, Lang::Rust))
         })
     };
 
@@ -81,7 +81,7 @@ pub fn render_matype(enums: &HashMap<String, EnumDef>) -> String {
          Ok(match value {\n",
     );
     for v in &ma.variants {
-        s.push_str(&format!("            {} => Self::{},\n", v.value, v.name));
+        s.push_str(&format!("            {} => Self::{},\n", v.value, ma.member_ident(&v.name, Lang::Rust)));
     }
     s.push_str(&sentinel_arm);
     s.push_str(
@@ -105,7 +105,6 @@ pub fn render_ema_variation(enums: &HashMap<String, EnumDef>) -> String {
          /// with C's `TA_EMAVariation`.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]\n\
          #[non_exhaustive]\n\
-         #[allow(non_camel_case_types)]\n\
          pub enum EMAVariation {{\n",
         super::common::EMA_VARIATION_DOC
     );
@@ -114,7 +113,7 @@ pub fn render_ema_variation(enums: &HashMap<String, EnumDef>) -> String {
         if v.value == 0 {
             s.push_str("    #[default]\n");
         }
-        s.push_str(&format!("    {} = {},\n", v.name, v.value));
+        s.push_str(&format!("    {} = {},\n", ev.member_ident(&v.name, Lang::Rust), v.value));
     }
     s.push_str(
         "}\n\nimpl TryFrom<i32> for EMAVariation {\n    \
@@ -126,7 +125,7 @@ pub fn render_ema_variation(enums: &HashMap<String, EnumDef>) -> String {
          Ok(match value {\n",
     );
     for v in &ev.variants {
-        s.push_str(&format!("            {} => Self::{},\n", v.value, v.name));
+        s.push_str(&format!("            {} => Self::{},\n", v.value, ev.member_ident(&v.name, Lang::Rust)));
     }
     s.push_str("            _ => return Err(RetCode::BadParam),\n        })\n    }\n}\n");
     s

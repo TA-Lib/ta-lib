@@ -323,8 +323,8 @@ fn param_doc(opt: &OptInput, doc: &DocDef, enums: &HashMap<String, EnumDef>) -> 
         if let ParamType::Enum(name) = &opt.param_type {
             match super::common::enum_default_variant(enums, name) {
                 Some(v) => meta.push(format!(
-                    "<c>{name}.{}</c> (or <c>({name})int.MinValue</c>) selects the default",
-                    v.name
+                    "<c>{}</c> (or <c>({name})int.MinValue</c>) selects the default",
+                    enums[name].member_path(&v.name, crate::ir::Lang::CSharp)
                 )),
                 None => meta.push(format!("<c>({name})int.MinValue</c> selects the default")),
             }

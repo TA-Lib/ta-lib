@@ -280,7 +280,7 @@ public partial class Core
        * start on inReal[0], the signal EMA on the first MACD-line value of
        * the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevFast = inReal[0];
          prevSlow = inReal[0];
          today = 1;
@@ -487,7 +487,7 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevFast = (double)inReal[0];
          prevSlow = (double)inReal[0];
          today = 1;
@@ -1113,7 +1113,7 @@ public partial class Core
        * start on inReal[0], the signal EMA on the first MACD-line value of
        * the call.
        */
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevFast = inReal[0];
          prevSlow = inReal[0];
          today = 1;

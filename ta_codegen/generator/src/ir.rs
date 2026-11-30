@@ -795,16 +795,49 @@ pub struct EnumDef {
     /// C constant prefix, e.g. `TA_MAType_`. C is the only backend that adds
     /// anything to a variant's name.
     pub c_prefix: String,
+    /// Its members name functions (`SMA`, `HT_DCPERIOD`), so every backend
+    /// spells them as the function is spelled rather than in its own case.
+    pub members_are_function_names: bool,
     pub variants: Vec<EnumVariant>,
+}
+
+impl EnumDef {
+    /// The identifier member `name` is declared under in `lang`: C prefixes
+    /// `c_prefix`; Java and TypeScript keep `SCREAMING_CASE`; Rust, C# and Go
+    /// take `PascalCase` unless the members name functions. Every emitter that
+    /// prints a member asks this, so no backend can declare one spelling and
+    /// reference another.
+    #[must_use]
+    pub fn member_ident(&self, name: &str, lang: Lang) -> String {
+        match lang {
+            Lang::C => format!("{}{name}", self.c_prefix),
+            Lang::Java | Lang::Ts => name.to_string(),
+            Lang::Rust | Lang::CSharp | Lang::Go if self.members_are_function_names => name.to_string(),
+            Lang::Rust | Lang::CSharp | Lang::Go => crate::backends::common::pascal_words(name),
+        }
+    }
+
+    /// [`Self::member_ident`] as referenced from outside the type: `E::M` in
+    /// Rust, `E.M` in Java, C# and TypeScript, `EM` in Go, the constant in C.
+    #[must_use]
+    pub fn member_path(&self, name: &str, lang: Lang) -> String {
+        let ident = self.member_ident(name, lang);
+        let ty = &self.name;
+        match lang {
+            Lang::C => ident,
+            Lang::Rust => format!("{ty}::{ident}"),
+            Lang::Java | Lang::CSharp | Lang::Ts => format!("{ty}.{ident}"),
+            Lang::Go => format!("{ty}{ident}"),
+        }
+    }
 }
 
 /// A single variant of an enum type.
 #[derive(Debug, Clone)]
 pub struct EnumVariant {
     /// The variant identity, e.g. `SMA` or `HT_DCPERIOD`, and the source case
-    /// label (`MAType_SMA`). Kept verbatim in every backend for `MAType`,
-    /// `FuncUnstId` and `EMAVariation`; the other enums we coined take each
-    /// backend's own case.
+    /// label (`MAType_SMA`). Not an identifier in any backend:
+    /// [`EnumDef::member_ident`] spells it.
     pub name: String,
     /// C constant name, e.g. `TA_MAType_SMA`. Composed from the enum's
     /// `c_prefix` — derived, never authored.

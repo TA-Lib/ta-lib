@@ -147,7 +147,7 @@ func (c *Core) macdImpl(startIdx, endIdx int32, inReal []float64, optInFastPerio
 		*outNBElement = 0
 		return Success
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevFast = inReal[0]
 		prevSlow = inReal[0]
 		today = 1
@@ -594,7 +594,7 @@ func (c *Core) macdOpenImpl(sp *MACDStream, inReal []float64, startIdx, optInFas
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		prevFast = inReal[0]
 		prevSlow = inReal[0]
 		today = 1

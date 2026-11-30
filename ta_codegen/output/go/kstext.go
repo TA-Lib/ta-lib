@@ -269,7 +269,7 @@ func (c *Core) kstextImpl(startIdx, endIdx int32, inReal []float64, optInROC1Per
 	if lookbackMA4 > lookbackMA {
 		lookbackMA = lookbackMA4
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		rocStart1 = optInROC1Period
 		rocStart2 = optInROC2Period
 		rocStart3 = optInROC3Period
@@ -859,7 +859,7 @@ func (c *Core) kstextOpenImpl(sp *KSTEXTStream, inReal []float64, startIdx, optI
 	if lookbackMA4 > lookbackMA {
 		lookbackMA = lookbackMA4
 	}
-	if int32(c.emaVariation) == int32(EMAVariationFIRST_BAR_SEED) {
+	if int32(c.emaVariation) == int32(EMAVariationFirstBarSeed) {
 		rocStart1 = optInROC1Period
 		rocStart2 = optInROC2Period
 		rocStart3 = optInROC3Period

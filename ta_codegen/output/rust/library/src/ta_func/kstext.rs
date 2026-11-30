@@ -427,7 +427,7 @@ impl Core {
         }
         // The first-bar seed: each rate of change starts on its first bar, so
         // each leg average seeds there and is entered at sigStart.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             rocStart1 = optInROC1Period as usize;
             rocStart2 = optInROC2Period as usize;
             rocStart3 = optInROC3Period as usize;
@@ -886,7 +886,7 @@ impl Core {
         }
         // The first-bar seed: each rate of change starts on its first bar, so
         // each leg average seeds there and is entered at sigStart.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             rocStart1 = optInROC1Period as usize;
             rocStart2 = optInROC2Period as usize;
             rocStart3 = optInROC3Period as usize;

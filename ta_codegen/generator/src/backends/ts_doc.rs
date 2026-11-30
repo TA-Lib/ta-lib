@@ -597,7 +597,7 @@ fn param_doc(opt: &OptInput, doc: &DocDef, enums: &HashMap<String, EnumDef>) -> 
         }
         let mut selectors = vec!["`Core.INTEGER_DEFAULT`".to_string()];
         if let Some(v) = super::common::enum_default_variant(enums, name) {
-            selectors.push(format!("`{name}.{}`", v.name));
+            selectors.push(format!("`{}`", enums[name].member_path(&v.name, crate::ir::Lang::Ts)));
         }
         meta.push(format!("{} selects the default", selectors.join(" or ")));
     } else {
@@ -974,7 +974,7 @@ fn opt_literal(opt: &OptInput, enums: &HashMap<String, EnumDef>) -> (String, Opt
                 .get(name)
                 .and_then(|e| e.variants.iter().find(|v| f64::from(v.value).to_bits() == default.to_bits()));
             match variant {
-                Some(v) => (format!("{name}.{}", v.name), Some(name.clone())),
+                Some(v) => (enums[name].member_path(&v.name, crate::ir::Lang::Ts), Some(name.clone())),
                 None => ((default as i64).to_string(), None),
             }
         }

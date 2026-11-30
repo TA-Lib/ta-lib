@@ -226,7 +226,7 @@ public partial class Core
       if( beta < 0.5 ) {
          beta = 1.0 - k;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevMA = inClose[0];
          today = 1;
       } else {
@@ -367,7 +367,7 @@ public partial class Core
       if( beta < 0.5 ) {
          beta = 1.0 - k;
       }
-      if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+      if( this._emaVariation == EMAVariation.FirstBarSeed ) {
          prevMA = (double)inClose[0];
          today = 1;
       } else {
@@ -923,7 +923,7 @@ public partial class Core
          if( beta < 0.5 ) {
             beta = 1.0 - k;
          }
-         if( this._emaVariation == EMAVariation.FIRST_BAR_SEED ) {
+         if( this._emaVariation == EMAVariation.FirstBarSeed ) {
             prevMA = inClose[0];
             today = 1;
          } else {

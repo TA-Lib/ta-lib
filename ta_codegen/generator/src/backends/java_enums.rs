@@ -38,7 +38,7 @@ pub fn generate(enums: &HashMap<String, EnumDef>, path: &Path) {
     body.push('\t');
     body.push('\n');
     for (i, v) in fu.variants.iter().enumerate() {
-        body.push_str(&format!("\t  /* {i:03} */  {}({i}),\n", v.name));
+        body.push_str(&format!("\t  /* {i:03} */  {}({i}),\n", fu.member_ident(&v.name, crate::ir::Lang::Java)));
     }
     body.push('\n');
     body.push_str("\t  /** Wildcard: sets the unstable period for every function at once.\n");
@@ -100,7 +100,7 @@ pub fn generate_matype(enums: &HashMap<String, EnumDef>, path: &Path) {
         if let Some(doc) = super::common::ma_pseudo_member_doc(&v.name) {
             body.push_str(&format!("   /** {doc} */\n"));
         }
-        body.push_str(&format!("   {}{comma}\n", v.name));
+        body.push_str(&format!("   {}{comma}\n", ma.member_ident(&v.name, crate::ir::Lang::Java)));
     }
     body.push_str("};\n");
 
@@ -130,7 +130,7 @@ pub fn generate_ema_variation(enums: &HashMap<String, EnumDef>, path: &Path) {
         );
         let comma = if i + 1 == ev.variants.len() { "" } else { "," };
         s.push_str(&format!("   /** {} */\n", super::common::ema_variation_member_doc(&v.name)));
-        s.push_str(&format!("   {}{comma}\n", v.name));
+        s.push_str(&format!("   {}{comma}\n", ev.member_ident(&v.name, crate::ir::Lang::Java)));
     }
     s.push_str("}\n");
     super::write_if_changed(path, &s, "EMAVariation.java", ev.variants.len());

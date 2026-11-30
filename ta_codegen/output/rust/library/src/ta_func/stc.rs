@@ -349,7 +349,7 @@ impl Core {
         lineStart = startIdx - (lookbackTotal - lookbackSlow);
         // The first-bar seed does not move with startIdx: both EMA start on
         // inReal[0]. The chain still starts at lineStart.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSlow = inReal[0];
             prevFast = inReal[0];
             today = 1;
@@ -1049,7 +1049,7 @@ impl Core {
         lineStart = startIdx - (lookbackTotal - lookbackSlow);
         // The first-bar seed does not move with startIdx: both EMA start on
         // inReal[0]. The chain still starts at lineStart.
-        if self.ema_variation == EMAVariation::FIRST_BAR_SEED {
+        if self.ema_variation == EMAVariation::FirstBarSeed {
             prevSlow = inReal[0];
             prevFast = inReal[0];
             today = 1;
