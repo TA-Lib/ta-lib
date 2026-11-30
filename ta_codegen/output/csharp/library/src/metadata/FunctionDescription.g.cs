@@ -1378,6 +1378,7 @@ public static class FunctionDescription
 		<GroupId>Statistic Functions</GroupId>
 		<Flags>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -10307,6 +10308,7 @@ public static class FunctionDescription
 		<Flags>
 			<Flag>Streaming</Flag>
 			<Flag>Can Output NaN or +/-Inf</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>

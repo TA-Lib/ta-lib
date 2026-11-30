@@ -343,7 +343,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{}", lookbackBBW, displayShiftBBW, callBBW},
-	{"BETA", GroupStatisticFunctions, "Beta", 0x02000000, -1,
+	{"BETA", GroupStatisticFunctions, "Beta", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000000, nil},
 			{InputReal, "inReal1", 0x00000000, nil},
@@ -2235,7 +2235,7 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000008},
 		},
 		"{}", lookbackSAREXT, displayShiftSAREXT, callSAREXT},
-	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000000, -1,
+	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},

@@ -172,8 +172,7 @@
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -230,8 +229,7 @@
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in

@@ -16580,8 +16580,7 @@ public final class Core {
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>Values are written only where the indicator is defined. The returned
@@ -16638,8 +16637,7 @@ public final class Core {
    /**
     * Rolling average absolute deviation of a series from its own simple moving
     * average over the last N periods. Measures dispersion around the window
-    * mean. Higher values indicate greater spread; zero when all values in the
-    * window are equal.
+    * mean. Higher values indicate greater spread.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/avgdev">ta-lib.org/functions/avgdev</a>.
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -20557,6 +20555,10 @@ public final class Core {
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -20622,6 +20624,10 @@ public final class Core {
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.
@@ -207350,7 +207356,7 @@ public final class Core {
     * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -207427,7 +207433,7 @@ public final class Core {
     * <li>A window whose returns are all equal has no spread: the result is +Inf or -Inf by the sign of the mean excess return, and NaN when that mean is exactly 0. With an annualization of 0 it is NaN there and 0 elsewhere.</li>
     * <li>The risk-free rate is per bar, in the same unit as the returns. For an annual rate {@code R}, pass {@code (1+R)^(1/A) − 1}, where {@code A} is the annualization; it is not de-annualized for you.</li>
     * <li>An annualization of 1 gives the raw per-bar ratio.</li>
-    * <li>A zero price leaves no return to measure from it: the return of the bar after it counts as 0.</li>
+    * <li><b>The input is assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a

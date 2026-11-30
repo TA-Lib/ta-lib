@@ -229,7 +229,7 @@ static const TA_OptInputParameterInfo *TA_BETA_OptInputs[] =
 DEF_FUNCTION( BETA,
               TA_GroupId_Statistic,
               "Beta",
-              TA_FUNC_FLG_STREAM
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
              );
 /* BETA END */
 

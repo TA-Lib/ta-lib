@@ -646,6 +646,10 @@
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
     * library never pads with NaN. A valid range that ends before
@@ -711,6 +715,10 @@
     * more volatile.
     * <p>Formula and more info at <a
     * href="https://ta-lib.org/functions/beta">ta-lib.org/functions/beta</a>.
+    * <p><b>Notes</b>
+    * <ul>
+    * <li><b>The inputs are assumed positive.</b> The previous price is each return's divisor. Where it is exactly 0 the return counts as 0; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
     * result beyond {@code float} range is still representable.

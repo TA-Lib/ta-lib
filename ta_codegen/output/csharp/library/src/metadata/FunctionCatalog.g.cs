@@ -992,7 +992,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "BETA",
         group: FunctionGroup.StatisticFunctions,
         hint: "Beta",
-        flags: FuncFlags.Stream,
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [
@@ -5255,7 +5255,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "SHARPE",
         group: FunctionGroup.StatisticFunctions,
         hint: "Rolling Sharpe Ratio",
-        flags: FuncFlags.Stream | FuncFlags.NanInfOutput,
+        flags: FuncFlags.Stream | FuncFlags.NanInfOutput | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [

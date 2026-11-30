@@ -596,6 +596,12 @@ export function betaDisplayShift(outputIdx: number, options?: BetaOptions): numb
  * Formula and more info at
  * [ta-lib.org/functions/beta](https://ta-lib.org/functions/beta).
  *
+ * **Notes**
+ * - **The inputs are assumed positive.** The previous price is each return's
+ *   divisor. Where it is exactly 0 the return counts as 0; no error is returned. A
+ *   series that reaches or crosses zero, such as an oscillator or a spread, has no
+ *   meaningful result here.
+ *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends
  * before {@link betaLookback} is a success with empty outputs.
