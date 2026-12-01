@@ -46,16 +46,27 @@ pub(crate) use fmadd;
 #[inline]
 pub(crate) fn cold_arm() {}
 
-/// Opens a rare `TA_UNLIKELY` then-arm. Once inlined, `#[cold]` leaves no
-/// trace, and LLVM silently folds the arm's assignments into the hot path as
-/// selects and copies; the empty `black_box` keeps the arm a block of its own
-/// and emits no instruction. Keep it out of `cold_arm`: it stops a guarded loop
-/// unrolling.
+/// Opens a rare then-arm (`TA_UNLIKELY`, or a once-per-call float guard). Once
+/// inlined, `#[cold]` leaves no trace, and LLVM silently folds the arm's
+/// assignments into the hot path as selects and copies; the empty `black_box`
+/// keeps the arm a block of its own and emits no instruction. Keep it out of
+/// `cold_arm`: it stops a guarded loop unrolling.
 #[cold]
 #[inline]
 pub(crate) fn unlikely_arm() {
     core::hint::black_box(());
 }
+
+/// Opens a once-per-call float guard's then-arm: `unlikely_arm` on x86-64
+/// only. The blend it avoids costs a cycle per FMA on Intel P-cores alone;
+/// elsewhere the branch only stops the SLP vectorizer packing the setup.
+macro_rules! guard_arm {
+    () => {
+        #[cfg(target_arch = "x86_64")]
+        unlikely_arm();
+    };
+}
+pub(crate) use guard_arm;
 
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]

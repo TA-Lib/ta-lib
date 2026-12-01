@@ -300,11 +300,13 @@ impl Core {
         beta1 = ((optInChannelPeriod - 1) as f64) / ((optInChannelPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
+            guard_arm!();
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64);
         k2 = 1.0 - beta2;
         if beta2 < 0.5 {
+            guard_arm!();
             beta2 = 1.0 - k2;
         }
         esa = 0.0;
@@ -842,11 +844,13 @@ impl Core {
         beta1 = ((optInChannelPeriod - 1) as f64) / ((optInChannelPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
+            guard_arm!();
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInAveragePeriod - 1) as f64) / ((optInAveragePeriod + 1) as f64);
         k2 = 1.0 - beta2;
         if beta2 < 0.5 {
+            guard_arm!();
             beta2 = 1.0 - k2;
         }
         esa = 0.0;

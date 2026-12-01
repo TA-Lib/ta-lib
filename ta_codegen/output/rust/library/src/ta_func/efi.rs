@@ -212,6 +212,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // Move up the start index if there is not
@@ -558,6 +559,7 @@ impl Core {
             emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             optInK_1 = 1.0 - emaBeta;
             if emaBeta < 0.5 {
+                guard_arm!();
                 emaBeta = 1.0 - (optInK_1 as f64);
             }
             // Move up the start index if there is not
@@ -642,6 +644,7 @@ impl Core {
             emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             optInK_1 = 1.0 - emaBeta;
             if emaBeta < 0.5 {
+                guard_arm!();
                 emaBeta = 1.0 - (optInK_1 as f64);
             }
             // Move up the start index if there is not

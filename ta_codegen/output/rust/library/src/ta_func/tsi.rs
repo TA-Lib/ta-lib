@@ -238,11 +238,13 @@ impl Core {
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
         if betaFirst < 0.5 {
+            guard_arm!();
             betaFirst = 1.0 - kFirst;
         }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
         if betaSecond < 0.5 {
+            guard_arm!();
             betaSecond = 1.0 - kSecond;
         }
         lookbackFirst = self.ema_lookback(optInFirstPeriod).unwrap_or(usize::MAX);
@@ -641,11 +643,13 @@ impl Core {
         betaFirst = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         kFirst = 1.0 - betaFirst;
         if betaFirst < 0.5 {
+            guard_arm!();
             betaFirst = 1.0 - kFirst;
         }
         betaSecond = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         kSecond = 1.0 - betaSecond;
         if betaSecond < 0.5 {
+            guard_arm!();
             betaSecond = 1.0 - kSecond;
         }
         lookbackFirst = self.ema_lookback(optInFirstPeriod)?;

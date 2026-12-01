@@ -260,11 +260,13 @@ impl Core {
         one_minus_fastk = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastk = 1.0 - one_minus_fastk;
         if one_minus_fastk < 0.5 {
+            guard_arm!();
             one_minus_fastk = 1.0 - fastk;
         }
         one_minus_slowk = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowk = 1.0 - one_minus_slowk;
         if one_minus_slowk < 0.5 {
+            guard_arm!();
             one_minus_slowk = 1.0 - slowk;
         }
         // Initialize the two EMA
@@ -611,11 +613,13 @@ impl Core {
         one_minus_fastk = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastk = 1.0 - one_minus_fastk;
         if one_minus_fastk < 0.5 {
+            guard_arm!();
             one_minus_fastk = 1.0 - fastk;
         }
         one_minus_slowk = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowk = 1.0 - one_minus_slowk;
         if one_minus_slowk < 0.5 {
+            guard_arm!();
             one_minus_slowk = 1.0 - slowk;
         }
         // Initialize the two EMA

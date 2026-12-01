@@ -259,6 +259,7 @@ impl Core {
         emaBeta = ((optInEMAPeriod - 1) as f64) / ((optInEMAPeriod + 1) as f64);
         emaK = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - emaK;
         }
         lookbackEMA = self.ema_lookback(optInEMAPeriod).unwrap_or(usize::MAX);
@@ -799,6 +800,7 @@ impl Core {
         emaBeta = ((optInEMAPeriod - 1) as f64) / ((optInEMAPeriod + 1) as f64);
         emaK = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - emaK;
         }
         lookbackEMA = self.ema_lookback(optInEMAPeriod)?;

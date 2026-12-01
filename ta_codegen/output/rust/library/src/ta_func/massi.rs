@@ -244,6 +244,7 @@ impl Core {
         emaBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         ema1 = 0.0;
@@ -655,6 +656,7 @@ impl Core {
         emaBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         ema1 = 0.0;

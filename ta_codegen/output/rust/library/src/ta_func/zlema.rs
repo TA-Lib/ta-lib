@@ -179,6 +179,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding
@@ -531,6 +532,7 @@ impl Core {
         emaBeta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         optInK_1 = 1.0 - emaBeta;
         if emaBeta < 0.5 {
+            guard_arm!();
             emaBeta = 1.0 - (optInK_1 as f64);
         }
         // KEEP THIS ARITHMETIC EXACTLY AS WRITTEN -- the de-lag in one rounding

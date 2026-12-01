@@ -258,6 +258,7 @@ impl Core {
         }
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         if optInFastPeriod == 0 {
@@ -269,6 +270,7 @@ impl Core {
         }
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -278,6 +280,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         lookbackSignal = self.ema_lookback(optInSignalPeriod).unwrap_or(usize::MAX);
@@ -698,6 +701,7 @@ impl Core {
         }
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         if optInFastPeriod == 0 {
@@ -709,6 +713,7 @@ impl Core {
         }
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -718,6 +723,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         lookbackSignal = self.ema_lookback(optInSignalPeriod)?;

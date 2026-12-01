@@ -247,6 +247,7 @@ impl Core {
         beta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
         k = 1.0 - beta;
         if beta < 0.5 {
+            guard_arm!();
             beta = 1.0 - k;
         }
         if self.ema_variation == EMAVariation::FirstBarSeed {
@@ -632,6 +633,7 @@ impl Core {
             beta = ((optInTimePeriod - 1) as f64) / ((optInTimePeriod + 1) as f64);
             k = 1.0 - beta;
             if beta < 0.5 {
+                guard_arm!();
                 beta = 1.0 - k;
             }
             if self.ema_variation == EMAVariation::FirstBarSeed {

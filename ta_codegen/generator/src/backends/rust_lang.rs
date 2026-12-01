@@ -167,6 +167,9 @@ pub struct RustRenderCtx {
     pub stream_step: bool,
     /// An open frame kept on one path (no FMA dispatch): an exact product is not fused.
     pub one_path_open: bool,
+    /// The statements run once per call, outside every loop: a batch body or an
+    /// open frame, until a loop is entered. Step and peek code runs per bar.
+    pub function_scope: bool,
 }
 
 /// Locals that carry an enum value, mapped to their Rust type.
@@ -284,6 +287,7 @@ impl RustRenderCtx {
             circbuf_len_of: std::collections::HashMap::new(),
             stream_step: false,
             one_path_open: false,
+            function_scope: false,
         }
     }
 
@@ -693,6 +697,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         circbuf_len_of: collect_circbuf_len_of(&func.body),
         stream_step: false,
         one_path_open: false,
+        function_scope: true,
     };
 
     // `_private` holds the algorithm for the functions that declare one (Rust has
@@ -1128,6 +1133,7 @@ fn gen_guarded_func(
             circbuf_len_of: collect_circbuf_len_of(&func.body),
             stream_step: false,
             one_path_open: false,
+            function_scope: true,
         };
         let g_for_loop_vars = collect_for_loop_vars(&func.body);
         let g_var_inits: std::collections::HashMap<String, &Expr> = func
@@ -1235,6 +1241,7 @@ fn gen_guarded_func(
             circbuf_len_of: collect_circbuf_len_of(&func.body),
             stream_step: false,
             one_path_open: false,
+            function_scope: true,
         };
 
         // Use the same full rendering as the `_private` body
@@ -2929,6 +2936,38 @@ fn wrapping_index(e: &Expr, idx: &dyn Fn(&Expr) -> String) -> String {
 }
 
 impl RustStmt<'_, '_> {
+    /// `render` on a walker whose context has left function scope, or `None`
+    /// when it already has.
+    fn in_loop(&self, render: impl FnOnce(&RustStmt) -> String) -> Option<String> {
+        self.ctx.function_scope.then(|| {
+            let ctx = RustRenderCtx { function_scope: false, ..self.ctx.clone() };
+            render(&RustStmt { ctx: &ctx, ..*self })
+        })
+    }
+
+    /// `if( v < e ) v = x;` on a float `v`, run once per call, `x` not `e`.
+    /// If-converted, `v` comes out of a blend, and on Intel P-cores every FMA
+    /// reading a register last written by one takes a cycle more. Never in a
+    /// loop, where a hinted branch mispredicts per bar and stops unrolling.
+    fn is_float_reassign_guard(&self, condition: &Expr, then_body: &[Statement], else_body: &[Statement]) -> bool {
+        let [Statement::Assign { target: target @ Expr::Var(_), value, compound: false }] = then_body else { return false };
+        let Expr::BinOp(l, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, r) = condition else {
+            return false;
+        };
+        let other = match (l.as_ref() == target, r.as_ref() == target) {
+            (true, false) => r,
+            (false, true) => l,
+            _ => return false,
+        };
+        let as_number = |e: &Expr| match e {
+            Expr::Literal(v) => Some(*v),
+            Expr::IntLiteral(v) => i32::try_from(*v).ok().map(f64::from),
+            _ => None,
+        };
+        let clamp = value == other.as_ref() || as_number(value).is_some_and(|v| as_number(other) == Some(v));
+        self.ctx.function_scope && else_body.is_empty() && !clamp && expr_is_float_typed_ctx(target, Some(self.ctx))
+    }
+
     /// `new_value` as `target` stores it, converted to the destination's type.
     /// A select converts each arm instead, since an arm does not see the
     /// destination.
@@ -3303,11 +3342,11 @@ impl RustStmt<'_, '_> {
 
     /// Shared `if` tail (then-body + else branch with `} else if` collapse) used
     /// by both the flat and multi-line-condition rendering paths.
-    fn render_if_tail(&self, then_body: &[Statement], else_body: &[Statement], cold_then: bool, cold_else: bool, indent: usize) -> String {
+    fn render_if_tail(&self, then_body: &[Statement], else_body: &[Statement], then_hint: Option<&str>, cold_else: bool, indent: usize) -> String {
         let pad = " ".repeat(indent);
         let mut out = String::new();
-        if cold_then {
-            out.push_str(&format!("{pad}    unlikely_arm();\n"));
+        if let Some(hint) = then_hint {
+            out.push_str(&format!("{pad}    {hint}\n"));
         }
         for s in then_body {
             out.push_str(&self.walk_stmt(s, indent + 4));
@@ -3734,6 +3773,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
     }
 
     fn while_loop(&self, condition: &Expr, while_body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.while_loop(condition, while_body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         if let Some(out) = self.shift_as_copy_within(condition, while_body, &pad) {
             return out;
@@ -3776,6 +3818,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
     }
 
     fn do_while(&self, condition: &Expr, while_body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.do_while(condition, while_body, indent)) {
+            return out;
+        }
         let as_written = Statement::DoWhile { condition: condition.clone(), body: while_body.to_vec() };
         if let Some(out) = self.windowed(condition, while_body, None, &as_written, true, indent) {
             return out;
@@ -3796,13 +3841,18 @@ impl StatementEmitter for RustStmt<'_, '_> {
 
     #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
     fn if_stmt(&self, condition: &Expr, then_body: &[Statement], else_body: &[Statement], cond_comments: &[Option<Vec<String>>], indent: usize) -> String {
-        let (condition, cold_then) = super::builtins::strip_unlikely(condition);
+        let (condition, unlikely) = super::builtins::strip_unlikely(condition);
         let pad = " ".repeat(indent);
         // Skip post-allocation null-check blocks (dead code in Rust — Vec::new() never fails)
         if contains_alloc_err_return(then_body) {
             return String::new();
         }
         let cold_else = super::divisor_guard::is_divisor_guard(condition, then_body, else_body);
+        let then_hint = if unlikely {
+            Some("unlikely_arm();")
+        } else {
+            self.is_float_reassign_guard(condition, then_body, else_body).then_some("guard_arm!();")
+        };
         // Split `if(A && B)` into nested `if(A) { if(B)` when both sides
         // contain a candle function call (ta_candlerange/ta_candleaverage).
         // This prevents the compiler from speculatively computing both sides
@@ -3815,7 +3865,7 @@ impl StatementEmitter for RustStmt<'_, '_> {
                 let (outer_comments, inner_comments) = super::common::split_cond_comments(left, right, cond_comments);
                 // Render as: if left { if right { then } else { els } } else { els }
                 let inner_if = Statement::If {
-                    condition: if cold_then {
+                    condition: if unlikely {
                         Expr::FuncCall(super::builtins::UNLIKELY.to_string(), vec![*right.clone()])
                     } else {
                         *right.clone()
@@ -3860,7 +3910,7 @@ impl StatementEmitter for RustStmt<'_, '_> {
                 let mut out = format!("{pad}if ");
                 out.push_str(&cond_text);
                 out.push_str(&format!("{pad}{{\n"));
-                out.push_str(&self.render_if_tail(then_body, else_body, cold_then, cold_else, indent));
+                out.push_str(&self.render_if_tail(then_body, else_body, then_hint, cold_else, indent));
                 return out;
             }
         }
@@ -3869,7 +3919,7 @@ impl StatementEmitter for RustStmt<'_, '_> {
             pad,
             render_condition(condition, self.ctx, self.opt_real_params, self.registry, self.helpers)
         );
-        out.push_str(&self.render_if_tail(then_body, else_body, cold_then, cold_else, indent));
+        out.push_str(&self.render_if_tail(then_body, else_body, then_hint, cold_else, indent));
         out
     }
 
@@ -3925,6 +3975,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
 
     #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
     fn for_loop(&self, var: &str, count: &Expr, for_body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.for_loop(var, count, for_body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         let mut out = format!(
             "{}for {} in (1..={}).rev() {{\n",
@@ -3941,6 +3994,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
 
     #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
     fn for_c(&self, init: &Statement, condition: &Expr, update: &Statement, for_body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.for_c(init, condition, update, for_body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         if let [one] = for_body {
             let as_while = [one.clone(), update.clone()];

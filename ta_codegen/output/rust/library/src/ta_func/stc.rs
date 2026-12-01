@@ -275,11 +275,13 @@ impl Core {
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         // Rolling extrema, van Herk / Gil-Werman: the window ending in slot j is
@@ -992,11 +994,13 @@ impl Core {
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         // Rolling extrema, van Herk / Gil-Werman: the window ending in slot j is

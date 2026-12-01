@@ -220,6 +220,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         lookbackSignal = self.ema_lookback(optInSignalPeriod).unwrap_or(usize::MAX);
@@ -615,6 +616,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         lookbackSignal = self.ema_lookback(optInSignalPeriod)?;

@@ -305,11 +305,13 @@ impl Core {
         beta1 = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
+            guard_arm!();
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         k2 = 1.0 - beta2;
         if beta2 < 0.5 {
+            guard_arm!();
             beta2 = 1.0 - k2;
         }
         ema1 = 0.0;
@@ -823,11 +825,13 @@ impl Core {
         beta1 = ((optInFirstPeriod - 1) as f64) / ((optInFirstPeriod + 1) as f64);
         k1 = 1.0 - beta1;
         if beta1 < 0.5 {
+            guard_arm!();
             beta1 = 1.0 - k1;
         }
         beta2 = ((optInSecondPeriod - 1) as f64) / ((optInSecondPeriod + 1) as f64);
         k2 = 1.0 - beta2;
         if beta2 < 0.5 {
+            guard_arm!();
             beta2 = 1.0 - k2;
         }
         ema1 = 0.0;

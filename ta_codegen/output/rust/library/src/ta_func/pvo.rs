@@ -374,11 +374,13 @@ impl Core {
             _eFastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
             _eFastK = 1.0 - _eFastBeta;
             if _eFastBeta < 0.5 {
+                guard_arm!();
                 _eFastBeta = 1.0 - _eFastK;
             }
             _eSlowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
             _eSlowK = 1.0 - _eSlowBeta;
             if _eSlowBeta < 0.5 {
+                guard_arm!();
                 _eSlowBeta = 1.0 - _eSlowK;
             }
             _eFastToday = self.ema_lookback(optInFastPeriod).unwrap_or(usize::MAX);

@@ -2776,6 +2776,61 @@ TA_RetCode sma( int startIdx, int endIdx,
     }
 }
 
+/// A float re-assigned under a test on itself at function scope opens its arm
+/// with guard_arm!(); a clamp there (literals compared by value), a compound
+/// update, or the same guard in a loop, does not. Either
+/// way round changes no value.
+#[test]
+fn function_scope_float_guard_stays_a_branch() {
+    let src = r#"
+int sma_lookback( int optInTimePeriod )
+{
+   return optInTimePeriod - 1;
+}
+
+TA_RetCode sma( int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[] )
+{
+   double k, beta, top, total;
+   int i;
+   beta = ((double)(optInTimePeriod - 1)) / ((double)(optInTimePeriod + 1));
+   k = 1.0 - beta;
+   if( beta < 0.5 ) beta = 1.0 - k;
+   top = inReal[startIdx];
+   if( top > 1.0 ) top = 1.0;
+   if( top < 0 ) top = 0.0;
+   if( k < 0.25 ) k += beta;
+   total = top;
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      total = beta * total + k * inReal[i];
+      if( total < 0.25 ) total = 1.0 - k;
+      outReal[i - startIdx] = total;
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("sma", src);
+    let rust = generate_all(&func, &enums).rust;
+    let at = |cond: &str| rust.find(cond).unwrap_or_else(|| panic!("Rust renders `{cond}`:\n{rust}"));
+    for (cond, guard) in [
+        ("if beta < 0.5 {", true),
+        ("if top > 1.0 {", false),
+        ("if top < 0", false),
+        ("if k < 0.25 {", false),
+        ("if total < 0.25 {", false),
+    ] {
+        let opens = rust[at(cond)..].lines().nth(1).map(str::trim);
+        assert_eq!(opens == Some("guard_arm!();"), guard, "`{cond}` guard_arm!() expected {guard}:\n{rust}");
+        assert_ne!(opens, Some("unlikely_arm();"), "`{cond}` is no TA_UNLIKELY arm:\n{rust}");
+    }
+}
+
 /// A hint keeps its own `if` a branch and must leave every other select on the
 /// same name alone: a lost `c_max` or `MaxGt` changes no value.
 #[test]

@@ -301,16 +301,19 @@ impl Core {
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         lookbackSlow = self.ema_lookback(optInSlowPeriod).unwrap_or(usize::MAX);
@@ -976,16 +979,19 @@ impl Core {
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         lookbackSlow = self.ema_lookback(optInSlowPeriod)?;

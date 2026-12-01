@@ -287,16 +287,19 @@ impl Core {
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         // The anchor: only its H+L+C and range are read, and the trend starts at +1.
@@ -741,16 +744,19 @@ impl Core {
         betaFast = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         kFast = 1.0 - betaFast;
         if betaFast < 0.5 {
+            guard_arm!();
             betaFast = 1.0 - kFast;
         }
         betaSlow = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         kSlow = 1.0 - betaSlow;
         if betaSlow < 0.5 {
+            guard_arm!();
             betaSlow = 1.0 - kSlow;
         }
         betaSignal = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         kSignal = 1.0 - betaSignal;
         if betaSignal < 0.5 {
+            guard_arm!();
             betaSignal = 1.0 - kSignal;
         }
         // The anchor: only its H+L+C and range are read, and the trend starts at +1.

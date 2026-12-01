@@ -277,11 +277,13 @@ impl Core {
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -291,6 +293,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         // atr.c's Wilder coefficients: wAlpha derived FROM wBeta, never the
@@ -905,11 +908,13 @@ impl Core {
         slowBeta = ((optInSlowPeriod - 1) as f64) / ((optInSlowPeriod + 1) as f64);
         slowK = 1.0 - slowBeta;
         if slowBeta < 0.5 {
+            guard_arm!();
             slowBeta = 1.0 - slowK;
         }
         fastBeta = ((optInFastPeriod - 1) as f64) / ((optInFastPeriod + 1) as f64);
         fastK = 1.0 - fastBeta;
         if fastBeta < 0.5 {
+            guard_arm!();
             fastBeta = 1.0 - fastK;
         }
         // A signal period of 1 disables signal-line smoothing: the signal IS the
@@ -919,6 +924,7 @@ impl Core {
         signalBeta = ((optInSignalPeriod - 1) as f64) / ((optInSignalPeriod + 1) as f64);
         signalK = 1.0 - signalBeta;
         if signalBeta < 0.5 {
+            guard_arm!();
             signalBeta = 1.0 - signalK;
         }
         // atr.c's Wilder coefficients: wAlpha derived FROM wBeta, never the
