@@ -35,6 +35,8 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - ~2x to 5x, up to 7x in batch: most candlestick patterns, batch and streaming. Pre-check,
   default-settings and branch-free optimizations (#566, #580). Thanks @Yvictor !
 - WCLPRICE: faster in Rust and TypeScript (#598)
+- Rust: faster when built as a dependency with cargo's default release profile,
+  e.g. HMA ~2x, STC ~40%, and EMA, DEMA, TEMA, PPO and TRIX 10% to 25% on x86-64.
 
 ### Changed
 - (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
