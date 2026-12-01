@@ -3643,11 +3643,10 @@ fn generate_rust_crate_scaffolding(
     println!("  Scaffolding -> {}", lib_dir.join("LICENSE").display());
 
     // --- workspace Cargo.toml (virtual manifest — profiles apply at the root) ---
-    // `tools` alone gets parallel codegen: the server is its build's critical
-    // path, and the indicator code it times is the library's, codegen'd whole.
+    // `release` must stay cargo's default: it is what a dependent crate gets,
+    // so the servers and benches measure the crate as its users build it.
     let workspace_toml = "[workspace]\nmembers = [\"dispatch\", \"library\", \"tools\"]\nresolver = \"2\"\n\n\
-        [profile.release]\nlto = \"thin\"\ncodegen-units = 1\n\n\
-        [profile.release.package.ta-lib-tools]\ncodegen-units = 16\n";
+        [profile.tuned]\ninherits = \"release\"\nlto = \"thin\"\ncodegen-units = 1\n";
     write_if_changed(rust_dir.join("Cargo.toml"), workspace_toml).unwrap();
 
     // --- dispatch/ (issue #156): the runtime FMA-dispatch macro crate ---
@@ -3831,11 +3830,9 @@ path = "src/lib.rs"
     // --- .cargo/config.toml ---
     let cargo_config_dir = rust_dir.join(".cargo");
     std::fs::create_dir_all(&cargo_config_dir).unwrap();
-    let cargo_config = r#"# Build with the default target CPU (baseline x86-64 / aarch64).
-# This is what crates.io users get by default, so it is what the local
-# servers and benchmarks must measure — no native-tuning bias vs the
-# baseline-built C library and third-party comparison servers.
-# Opt into native tuning explicitly: RUSTFLAGS="-C target-cpu=native"
+    let cargo_config = r#"# No target-cpu or rustflags: with the default release profile this is how
+# a crate depending on ta-lib builds it, so local servers and benches measure that.
+# Opt in explicitly: RUSTFLAGS="-C target-cpu=native", or `--profile tuned`.
 [build]
 "#;
     write_if_changed(cargo_config_dir.join("config.toml"), cargo_config).unwrap();

@@ -68,6 +68,9 @@ same build. Measured `.text` on x86-64 gcc:
 
 3.9x between the extremes, from identical source. The build flags that
 all three build systems must keep in step are stated in the root `CLAUDE.md`.
+Every Rust timing (`ta_codegen_serve_rust`, `stream_ab.py --lang=rust`)
+builds cargo's default `release` profile, what a dependent crate gets; keep it
+that way. The generated workspace's `--profile tuned` opts into thin LTO and one codegen unit.
 
 Which tool measures which:
 

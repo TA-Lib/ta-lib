@@ -17,9 +17,9 @@ library, so a row is a library difference, not a harness difference. Rounds are
 interleaved and the arm order alternates: a fixed order biases every row the
 same way when the box drifts busier mid-run.
 
-Read the control split before any row. These binaries are single-CGU LTO (Rust)
-and one giant class (Java), so changing any function moves the layout of the
-rest; only a claim that clears the control noise is a claim.
+Read the control split before any row. Changing any function moves the layout of
+the rest, in the Rust crate and in Java's one giant class alike; only a claim that
+clears the control noise is a claim.
 
 The change column is the output; the ns columns are not. Each invocation builds
 into its own directory, so a function's absolute ns is comparable only against
@@ -436,14 +436,12 @@ RUST_BLOCK = """
 # nanoseconds. `--iters` is scaled down accordingly in main(). This is the only
 # mode that measures work proportional to the history rather than to one bar.
 #
-# The handle is bound and black_boxed rather than reduced to `.is_ok()`. The
-# harness builds with `lto = "thin"`, and observing only the Result discriminant
-# lets LLVM delete the whole open wherever the handle does not escape: 25 of 169
-# functions then time at ~0.3 ns — a 4096-bar warm-up reported as a quarter of a
-# nanosecond, silently reading as "unaffected" rather than "unmeasured".
-# Accumulator and stateless opens (AD, OBV, NVI, PVI, WAD, BOP, ROCR) are the
-# ones that vanish. update/peek never had this exposure: they keep the handle
-# live across the loop and black_box each returned value.
+# Bind and black_box the handle; never reduce it to `.is_ok()`. Wherever the
+# open is inlined (an `#[inline]` path, any LTO build) and the handle
+# does not escape, LLVM deletes the whole open, and the row times ~0.3 ns: a
+# warm-up silently reading as "unaffected" rather than "unmeasured".
+# Accumulator and stateless opens (AD, OBV, NVI, PVI, WAD, BOP, ROCR) vanish
+# first. update/peek keep the handle live and black_box each returned value.
 RUST_OPEN_BLOCK = """
     {
         let mut all: Vec<f64> = Vec::new();
@@ -949,13 +947,10 @@ def stage_tree(root, rev, dest, paths, strip, ignore=None):
         sys.exit(f"tar failed: {tar.stderr.decode()[:2000]}")
 
 
+# No [profile.release]: both arms build ta-lib the way a dependent crate does.
 RUST_WS = """[workspace]
 members = ["dispatch", "library", "bench"]
 resolver = "2"
-
-[profile.release]
-lto = "thin"
-codegen-units = 1
 """
 
 RUST_BENCH_TOML = """[package]
