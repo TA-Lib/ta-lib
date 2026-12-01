@@ -984,8 +984,10 @@ fn peek_frame_with(
             out.push(format!("{local} := sp.{name}"));
         }
     }
-    for sh in &pt.shadows {
-        out.push(format!("{} := int32(-1)", go_ident(&sh.slot_var)));
+    for (k, sh) in pt.shadows.iter().enumerate() {
+        if streaming::declares_slot(&pt.shadows, k) {
+            out.push(format!("{} := int32(-1)", go_ident(&sh.slot_var)));
+        }
         out.push(format!("var {} {}", go_ident(&sh.val_var), if sh.int_elem { "int32" } else { "float64" }));
     }
     for t in &pt.slot_temps {

@@ -706,7 +706,6 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Peek( const TA_AROONOSC_Stream *stream, double
    double *x_inLow;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -720,19 +719,18 @@ TA_LIB_API TA_RetCode TA_AROONOSC_Peek( const TA_AROONOSC_Stream *stream, double
    x_inLow = sp->x_inLow;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
-   pkSlot1 = sp->today & sp->xMask;
    pkVal1 = inLow;
    /* Keep track of the lowestIdx */
-   tmp = ((sp->today & sp->xMask) != pkSlot1) ? x_inLow[sp->today & sp->xMask] : pkVal1;
+   tmp = ((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1;
    if( lowestIdx < sp->trailingIdx )
    {
       lowestIdx = sp->trailingIdx;
-      lowest = ((lowestIdx & sp->xMask) != pkSlot1) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
+      lowest = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       i = lowestIdx;
       TA_UNROLL(4)
       while( ++i <= sp->today )
       {
-         tmp = ((i & sp->xMask) != pkSlot1) ? x_inLow[i & sp->xMask] : pkVal1;
+         tmp = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
          if( tmp <= lowest )
          {
             lowestIdx = i;

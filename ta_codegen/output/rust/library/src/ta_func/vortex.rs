@@ -1155,15 +1155,11 @@ impl VortexStream {
             let mut sVMP = sp.sVMP;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
-            let mut pkSlot2: usize = usize::MAX;
             let mut pkVal2: f64 = 0.0_f64;
             pkSlot0 = sp.ringPos_trailingIdx as usize;
             pkVal0 = inHigh;
-            pkSlot1 = sp.ringPos_trailingIdx as usize;
             pkVal1 = inLow;
-            pkSlot2 = sp.ringPos_trailingIdx as usize;
             pkVal2 = inClose;
             // Add on today's terms.
             tempLT = inLow;
@@ -1198,9 +1194,9 @@ impl VortexStream {
             curTR = sTR;
             curVMP = sVMP;
             curVMM = sVMM;
-            tempLT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot1 { sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal1 };
+            tempLT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inLow[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal1 };
             tempHT = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inHigh[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) as usize] } else { pkVal0 };
-            tempCY = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize) != pkSlot2 { sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize] } else { pkVal2 };
+            tempCY = if (((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize) != pkSlot0 { sp.ring_trailingIdx_inClose[((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) as usize] } else { pkVal2 };
             trueRange = tempHT - tempLT;
             tempDouble = (tempCY - tempHT).abs();
             trueRange = c_max(tempDouble, trueRange);

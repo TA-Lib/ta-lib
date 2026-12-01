@@ -1768,9 +1768,11 @@ fn peek_frame_arm(
         }
         let _ = writeln!(out, "{pad}let mut {name} = sp.{name};");
     }
-    for sh in &pt.shadows {
+    for (k, sh) in pt.shadows.iter().enumerate() {
         let (t, z) = if sh.int_elem { ("i32", "0_i32") } else { ("f64", "0.0_f64") };
-        let _ = writeln!(out, "{pad}let mut {}: usize = usize::MAX;", sh.slot_var);
+        if streaming::declares_slot(&pt.shadows, k) {
+            let _ = writeln!(out, "{pad}let mut {}: usize = usize::MAX;", sh.slot_var);
+        }
         let _ = writeln!(out, "{pad}let mut {}: {t} = {z};", sh.val_var);
     }
     for t in &pt.slot_temps {

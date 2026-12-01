@@ -596,14 +596,12 @@ export class MidpriceStream {
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inLow;
     tmpHigh = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
-    tmpLow = ((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmpLow = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
     if (highestIdx < sp.trailingIdx) {
       highestIdx = sp.trailingIdx;
       highest = ((highestIdx & sp.xMask) !== pkSlot0) ? sp.x_inHigh[highestIdx & sp.xMask] : pkVal0;
@@ -621,10 +619,10 @@ export class MidpriceStream {
     }
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
       while (++i <= sp.today) {
-        tmpLow = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tmpLow = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         if (tmpLow < lowest) {
           lowestIdx = i;
           lowest = tmpLow;

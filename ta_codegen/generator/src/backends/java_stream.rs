@@ -1493,9 +1493,11 @@ fn peek_frame_arm_named(
         };
         let _ = writeln!(out, "{pad}{jty} {name} = {init};");
     }
-    for sh in &pt.shadows {
+    for (k, sh) in pt.shadows.iter().enumerate() {
         let (t, z) = if sh.int_elem { ("int", "0") } else { ("double", "0.0") };
-        let _ = writeln!(out, "{pad}int {} = -1;", sh.slot_var);
+        if streaming::declares_slot(&pt.shadows, k) {
+            let _ = writeln!(out, "{pad}int {} = -1;", sh.slot_var);
+        }
         let _ = writeln!(out, "{pad}{t} {} = {z};", sh.val_var);
     }
     for t in &pt.slot_temps {

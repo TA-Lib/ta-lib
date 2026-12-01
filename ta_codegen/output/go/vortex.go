@@ -579,15 +579,11 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	sVMP := sp.sVMP
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	pkSlot2 := int32(-1)
 	var pkVal2 float64
 	pkSlot0 = sp.ringPos_trailingIdx
 	pkVal0 = inHigh
-	pkSlot1 = sp.ringPos_trailingIdx
 	pkVal1 = inLow
-	pkSlot2 = sp.ringPos_trailingIdx
 	pkVal2 = inClose
 	tempLT = inLow
 	tempHT = inHigh
@@ -610,7 +606,7 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	curVMP = sVMP
 	curVMM = sVMM
 	var _T0 float64
-	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx != pkSlot1 {
+	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx != pkSlot0 {
 		_T0 = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx]
 	} else {
 		_T0 = pkVal1
@@ -624,7 +620,7 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	}
 	tempHT = _T1
 	var _T2 float64
-	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx != pkSlot2 {
+	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx != pkSlot0 {
 		_T2 = sp.ring_trailingIdx_inClose[(sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx]
 	} else {
 		_T2 = pkVal2
@@ -643,14 +639,14 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 		_T3 = pkVal0
 	}
 	var _T4 float64
-	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx != pkSlot1 {
+	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx != pkSlot0 {
 		_T4 = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx-1)%sp.ringCap_trailingIdx]
 	} else {
 		_T4 = pkVal1
 	}
 	sVMP -= math.Abs(_T3 - _T4)
 	var _T5 float64
-	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx != pkSlot1 {
+	if (sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx != pkSlot0 {
 		_T5 = sp.ring_trailingIdx_inLow[(sp.ringPos_trailingIdx+sp.ringCap_trailingIdx-sp.ringLag_trailingIdx)%sp.ringCap_trailingIdx]
 	} else {
 		_T5 = pkVal1

@@ -1081,7 +1081,6 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
    double *x_inLow;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
 
    if( !stream || !outFisher || !outTrigger ) return TA_BAD_PARAM;
@@ -1096,7 +1095,6 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
    x_inLow = sp->x_inLow;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inHigh;
-   pkSlot1 = sp->today & sp->xMask;
    pkVal1 = inLow;
    /* The channel, over the midpoints rather than over the highs and the
     * lows separately: this indicator reads one series, which happens to be
@@ -1104,18 +1102,18 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
     * with the midpoint recomputed on the rare rescan rather than held in a
     * buffer the caller would have to own.
     */
-   price = ((((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0) + (((sp->today & sp->xMask) != pkSlot1) ? x_inLow[sp->today & sp->xMask] : pkVal1)) / 2.0;
+   price = ((((sp->today & sp->xMask) != pkSlot0) ? x_inHigh[sp->today & sp->xMask] : pkVal0) + (((sp->today & sp->xMask) != pkSlot0) ? x_inLow[sp->today & sp->xMask] : pkVal1)) / 2.0;
    if( highestIdx < sp->trailingIdx )
    {
       highestIdx = sp->trailingIdx;
       tempHigh = ((highestIdx & sp->xMask) != pkSlot0) ? x_inHigh[highestIdx & sp->xMask] : pkVal0;
-      tempLow = ((highestIdx & sp->xMask) != pkSlot1) ? x_inLow[highestIdx & sp->xMask] : pkVal1;
+      tempLow = ((highestIdx & sp->xMask) != pkSlot0) ? x_inLow[highestIdx & sp->xMask] : pkVal1;
       highest = (tempHigh + tempLow) / 2.0;
       i = highestIdx;
       while( ++i <= sp->today )
       {
          tempHigh = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
-         tempLow = ((i & sp->xMask) != pkSlot1) ? x_inLow[i & sp->xMask] : pkVal1;
+         tempLow = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
          tempReal = (tempHigh + tempLow) / 2.0;
          if( tempReal > highest )
          {
@@ -1132,13 +1130,13 @@ TA_LIB_API TA_RetCode TA_FISHER_Peek( const TA_FISHER_Stream *stream, double inH
    {
       lowestIdx = sp->trailingIdx;
       tempHigh = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inHigh[lowestIdx & sp->xMask] : pkVal0;
-      tempLow = ((lowestIdx & sp->xMask) != pkSlot1) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
+      tempLow = ((lowestIdx & sp->xMask) != pkSlot0) ? x_inLow[lowestIdx & sp->xMask] : pkVal1;
       lowest = (tempHigh + tempLow) / 2.0;
       i = lowestIdx;
       while( ++i <= sp->today )
       {
          tempHigh = ((i & sp->xMask) != pkSlot0) ? x_inHigh[i & sp->xMask] : pkVal0;
-         tempLow = ((i & sp->xMask) != pkSlot1) ? x_inLow[i & sp->xMask] : pkVal1;
+         tempLow = ((i & sp->xMask) != pkSlot0) ? x_inLow[i & sp->xMask] : pkVal1;
          tempReal = (tempHigh + tempLow) / 2.0;
          if( tempReal < lowest )
          {

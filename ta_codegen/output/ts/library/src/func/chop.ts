@@ -519,17 +519,13 @@ export class ChopStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
-    let pkSlot2 = -1;
     let pkVal2 = 0;
     let pkIdx0 = 0;
     let pkIdx1 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inHigh;
-    pkSlot1 = sp.winPos_i;
     pkVal1 = inLow;
-    pkSlot2 = sp.winPos_i;
     pkVal2 = inClose;
     /* Re-summed oldest to newest every bar, never a running total: a
      * running total leaves a residue on a window of zero true ranges, which
@@ -543,7 +539,7 @@ export class ChopStream {
       if (i < sp.optInTimePeriod) {
         pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
         tempHT = (pkIdx0 !== pkSlot0) ? sp.win_i_inHigh[pkIdx0] : pkVal0;
-        tempLT = (pkIdx0 !== pkSlot1) ? sp.win_i_inLow[pkIdx0] : pkVal1;
+        tempLT = (pkIdx0 !== pkSlot0) ? sp.win_i_inLow[pkIdx0] : pkVal1;
         trueHigh = tempHT;
         if (prevClose > trueHigh) {
           trueHigh = prevClose;
@@ -561,7 +557,7 @@ export class ChopStream {
         }
       }
       pkIdx1 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      prevClose = (pkIdx1 !== pkSlot2) ? sp.win_i_inClose[pkIdx1] : pkVal2;
+      prevClose = (pkIdx1 !== pkSlot0) ? sp.win_i_inClose[pkIdx1] : pkVal2;
     }
     /* Exact tests, never an epsilon band (issue #253). Keep the "<=" form:
      * a NaN box, or a NaN sum over a non-empty box, must reach the log

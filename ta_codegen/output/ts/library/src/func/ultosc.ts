@@ -857,7 +857,6 @@ export class UltoscStream {
     let trailingPos3 = sp.trailingPos3;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     /* Add on today's terms */
     tempLT = inLow;
@@ -876,7 +875,6 @@ export class UltoscStream {
     }
     pkSlot0 = term_Idx;
     pkVal0 = closeMinusTrueLow;
-    pkSlot1 = term_Idx;
     pkVal1 = trueRange;
     live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
     nullRun = (nullRun + 1) & (live - 1);
@@ -927,11 +925,11 @@ export class UltoscStream {
         output += a3Total / b3Total;
       }
       a1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
-      b1Total -= (trailingPos1 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
+      b1Total -= (trailingPos1 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos1] : pkVal1;
       a2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos2] : pkVal0;
-      b2Total -= (trailingPos2 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
+      b2Total -= (trailingPos2 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos2] : pkVal1;
       a3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_closeMinusTrueLow[trailingPos3] : pkVal0;
-      b3Total -= (trailingPos3 !== pkSlot1) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
+      b3Total -= (trailingPos3 !== pkSlot0) ? sp.cb_term_trueRange[trailingPos3] : pkVal1;
     }
     trailingPos1 += 1;
     if (trailingPos1 >= sp.optInTimePeriod3) {

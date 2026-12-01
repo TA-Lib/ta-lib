@@ -1247,17 +1247,15 @@ impl CorrelStream {
             let mut sumY2 = sp.sumY2;
             let mut pkSlot0: usize = usize::MAX;
             let mut pkVal0: f64 = 0.0_f64;
-            let mut pkSlot1: usize = usize::MAX;
             let mut pkVal1: f64 = 0.0_f64;
             pkSlot0 = (sp.today & sp.xMask) as usize;
             pkVal0 = inReal0;
-            pkSlot1 = (sp.today & sp.xMask) as usize;
             pkVal1 = inReal1;
             // Add the incoming value, measured against the shift.
             x = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(sp.today & sp.xMask) as usize] } else { pkVal0 }) - shiftX;
             sumX += x;
             sumX2 += x * x;
-            y = (if ((sp.today & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
+            y = (if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
             sumXY += x * y;
             sumY += y;
             sumY2 += y * y;
@@ -1297,7 +1295,7 @@ impl CorrelStream {
                 j = windowStart as i32;
                 while j <= sp.today {
                     tempReal += if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 };
-                    shiftY += if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
+                    shiftY += if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 };
                     j += 1;
                 }
                 shiftX = tempReal * sp.invPeriod;
@@ -1313,7 +1311,7 @@ impl CorrelStream {
                     x = (if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 }) - shiftX;
                     sumX += x;
                     sumX2 += x * x;
-                    y = (if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
+                    y = (if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
                     sumXY += x * y;
                     sumY += y;
                     sumY2 += y * y;
@@ -1332,7 +1330,7 @@ impl CorrelStream {
                         shiftX = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(sp.today & sp.xMask) as usize] } else { pkVal0 };
                     }
                     if ssY < 0.000001 * sumY2 {
-                        shiftY = if ((sp.today & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 };
+                        shiftY = if ((sp.today & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(sp.today & sp.xMask) as usize] } else { pkVal1 };
                     }
                     sumY2 = 0.0;
                     sumX2 = sumY2;
@@ -1345,7 +1343,7 @@ impl CorrelStream {
                         x = (if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal0[(j & sp.xMask) as usize] } else { pkVal0 }) - shiftX;
                         sumX += x;
                         sumX2 += x * x;
-                        y = (if ((j & sp.xMask) as usize) != pkSlot1 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
+                        y = (if ((j & sp.xMask) as usize) != pkSlot0 { sp.x_inReal1[(j & sp.xMask) as usize] } else { pkVal1 }) - shiftY;
                         sumXY += x * y;
                         sumY += y;
                         sumY2 += y * y;

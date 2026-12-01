@@ -320,11 +320,9 @@ func (sp *IMIStream) Peek(inOpen, inClose float64) (float64, error) {
 	var cur_outReal float64
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inOpen
-	pkSlot1 = sp.winPos_i
 	pkVal1 = inClose
 	upsum = 0.0
 	downsum = 0.0
@@ -341,7 +339,7 @@ func (sp *IMIStream) Peek(inOpen, inClose float64) (float64, error) {
 			_T0 = winPos_i + winCap_i - i
 		}
 		var _T2 float64
-		if _T0 != pkSlot1 {
+		if _T0 != pkSlot0 {
 			var _T1 int32
 			if winPos_i+winCap_i-i >= winCap_i {
 				_T1 = winPos_i + winCap_i - i - winCap_i

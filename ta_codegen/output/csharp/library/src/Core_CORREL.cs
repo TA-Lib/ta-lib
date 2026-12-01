@@ -910,17 +910,15 @@ public partial class Core
          int trailingIdx = sp.trailingIdx;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
-         int pkSlot1 = -1;
          double pkVal1 = 0.0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal0;
-         pkSlot1 = sp.today & sp.xMask;
          pkVal1 = inReal1;
          /* Add the incoming value, measured against the shift. */
          x = (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0) - shiftX;
          sumX += x;
          sumX2 += x * x;
-         y = (((sp.today & sp.xMask) != pkSlot1) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1) - shiftY;
+         y = (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1) - shiftY;
          sumXY += x * y;
          sumY += y;
          sumY2 += y * y;
@@ -961,7 +959,7 @@ public partial class Core
             shiftY = 0.0;
             for( j = windowStart; j <= sp.today; j += 1 ) {
                tempReal += ((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
-               shiftY += ((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+               shiftY += ((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
             }
             shiftX = tempReal * sp.invPeriod;
             shiftY = shiftY * sp.invPeriod;
@@ -974,7 +972,7 @@ public partial class Core
                x = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
                sumX += x;
                sumX2 += x * x;
-               y = (((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+               y = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
                sumXY += x * y;
                sumY += y;
                sumY2 += y * y;
@@ -993,7 +991,7 @@ public partial class Core
                   shiftX = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal0[sp.today & sp.xMask] : pkVal0;
                }
                if( ssY < 0.000001 * sumY2 ) {
-                  shiftY = ((sp.today & sp.xMask) != pkSlot1) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1;
+                  shiftY = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal1[sp.today & sp.xMask] : pkVal1;
                }
                sumY2 = 0.0;
                sumX2 = sumY2;
@@ -1004,7 +1002,7 @@ public partial class Core
                   x = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0) - shiftX;
                   sumX += x;
                   sumX2 += x * x;
-                  y = (((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
+                  y = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - shiftY;
                   sumXY += x * y;
                   sumY += y;
                   sumY2 += y * y;

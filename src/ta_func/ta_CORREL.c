@@ -1286,7 +1286,6 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
    double *x_inReal1;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1306,13 +1305,12 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
    x_inReal1 = sp->x_inReal1;
    pkSlot0 = sp->today & sp->xMask;
    pkVal0 = inReal0;
-   pkSlot1 = sp->today & sp->xMask;
    pkVal1 = inReal1;
    /* Add the incoming value, measured against the shift. */
    x = (((sp->today & sp->xMask) != pkSlot0) ? x_inReal0[sp->today & sp->xMask] : pkVal0) - shiftX;
    sumX += x;
    sumX2 += x * x;
-   y = (((sp->today & sp->xMask) != pkSlot1) ? x_inReal1[sp->today & sp->xMask] : pkVal1) - shiftY;
+   y = (((sp->today & sp->xMask) != pkSlot0) ? x_inReal1[sp->today & sp->xMask] : pkVal1) - shiftY;
    sumXY += x * y;
    sumY += y;
    sumY2 += y * y;
@@ -1355,7 +1353,7 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
       for( j = windowStart; j <= sp->today; j += 1 )
       {
          tempReal += ((j & sp->xMask) != pkSlot0) ? x_inReal0[j & sp->xMask] : pkVal0;
-         shiftY += ((j & sp->xMask) != pkSlot1) ? x_inReal1[j & sp->xMask] : pkVal1;
+         shiftY += ((j & sp->xMask) != pkSlot0) ? x_inReal1[j & sp->xMask] : pkVal1;
       }
       shiftX = tempReal * sp->invPeriod;
       shiftY = shiftY * sp->invPeriod;
@@ -1369,7 +1367,7 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
          x = (((j & sp->xMask) != pkSlot0) ? x_inReal0[j & sp->xMask] : pkVal0) - shiftX;
          sumX += x;
          sumX2 += x * x;
-         y = (((j & sp->xMask) != pkSlot1) ? x_inReal1[j & sp->xMask] : pkVal1) - shiftY;
+         y = (((j & sp->xMask) != pkSlot0) ? x_inReal1[j & sp->xMask] : pkVal1) - shiftY;
          sumXY += x * y;
          sumY += y;
          sumY2 += y * y;
@@ -1391,7 +1389,7 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
          }
          if( ssY < 0.000001 * sumY2 )
          {
-            shiftY = ((sp->today & sp->xMask) != pkSlot1) ? x_inReal1[sp->today & sp->xMask] : pkVal1;
+            shiftY = ((sp->today & sp->xMask) != pkSlot0) ? x_inReal1[sp->today & sp->xMask] : pkVal1;
          }
          sumY2 = 0.0;
          sumX2 = sumY2;
@@ -1403,7 +1401,7 @@ TA_LIB_API TA_RetCode TA_CORREL_Peek( const TA_CORREL_Stream *stream, double inR
             x = (((j & sp->xMask) != pkSlot0) ? x_inReal0[j & sp->xMask] : pkVal0) - shiftX;
             sumX += x;
             sumX2 += x * x;
-            y = (((j & sp->xMask) != pkSlot1) ? x_inReal1[j & sp->xMask] : pkVal1) - shiftY;
+            y = (((j & sp->xMask) != pkSlot0) ? x_inReal1[j & sp->xMask] : pkVal1) - shiftY;
             sumXY += x * y;
             sumY += y;
             sumY2 += y * y;

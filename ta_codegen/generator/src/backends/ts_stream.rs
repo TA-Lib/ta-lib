@@ -918,8 +918,10 @@ fn peek_frame_with(
         };
         let _ = writeln!(out, "{pad}let {name} = {init};");
     }
-    for sh in &pt.shadows {
-        let _ = writeln!(out, "{pad}let {} = -1;", sh.slot_var);
+    for (k, sh) in pt.shadows.iter().enumerate() {
+        if streaming::declares_slot(&pt.shadows, k) {
+            let _ = writeln!(out, "{pad}let {} = -1;", sh.slot_var);
+        }
         let _ = writeln!(out, "{pad}let {} = 0;", sh.val_var);
     }
     for t in &pt.slot_temps {

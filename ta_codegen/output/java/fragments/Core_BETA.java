@@ -954,12 +954,10 @@
          double trailing_last_price_y = sp.trailing_last_price_y;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
-         int pkSlot1 = -1;
          double pkVal1 = 0.0;
          int pkIdx0 = 0;
          pkSlot0 = i & sp.xMask;
          pkVal0 = inReal0;
-         pkSlot1 = i & sp.xMask;
          pkVal1 = inReal1;
          tmp_real = ((i & sp.xMask) != pkSlot0) ? sp.x_inReal0[i & sp.xMask] : pkVal0;
          if( last_price_x != 0.0 ) {
@@ -969,7 +967,7 @@
          }
          last_price_x = tmp_real;
          pkIdx0 = i++ & sp.xMask;
-         tmp_real = (pkIdx0 != pkSlot1) ? sp.x_inReal1[pkIdx0] : pkVal1;
+         tmp_real = (pkIdx0 != pkSlot0) ? sp.x_inReal1[pkIdx0] : pkVal1;
          if( last_price_y != 0.0 ) {
             y = (tmp_real - last_price_y) / last_price_y - shift_y;
          } else {
@@ -1049,9 +1047,9 @@
                }
                prev_x = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
                if( prev_y != 0.0 ) {
-                  shift_y += ((((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
+                  shift_y += ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y;
                }
-               prev_y = ((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+               prev_y = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
             }
             shift_x = tmp_real / sp.n;
             shift_y = shift_y / sp.n;
@@ -1070,11 +1068,11 @@
                }
                prev_x = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal0[j & sp.xMask] : pkVal0;
                if( prev_y != 0.0 ) {
-                  y = ((((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
+                  y = ((((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1) - prev_y) / prev_y - shift_y;
                } else {
                   y = -shift_y;
                }
-               prev_y = ((j & sp.xMask) != pkSlot1) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
+               prev_y = ((j & sp.xMask) != pkSlot0) ? sp.x_inReal1[j & sp.xMask] : pkVal1;
                S_xx += x * x;
                S_yy += y * y;
                S_xy += x * y;
@@ -1105,7 +1103,7 @@
             x = -shift_x;
          }
          trailing_last_price_x = tmp_real;
-         tmp_real = ((trailingIdx & sp.xMask) != pkSlot1) ? sp.x_inReal1[trailingIdx & sp.xMask] : pkVal1;
+         tmp_real = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal1[trailingIdx & sp.xMask] : pkVal1;
          trailingIdx += 1;
          if( trailing_last_price_y != 0.0 ) {
             y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;

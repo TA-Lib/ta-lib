@@ -764,18 +764,14 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	prevSignal := sp.prevSignal
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	pkSlot2 := int32(-1)
 	var pkVal2 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inLow
-	pkSlot2 = sp.today & sp.xMask
 	pkVal2 = inClose
 	var _T0 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T0 = sp.x_inLow[sp.today&sp.xMask]
 	} else {
 		_T0 = pkVal1
@@ -784,7 +780,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
 		var _T1 float64
-		if lowestIdx&sp.xMask != pkSlot1 {
+		if lowestIdx&sp.xMask != pkSlot0 {
 			_T1 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
 			_T1 = pkVal1
@@ -798,7 +794,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	scan0:
 		if i <= today {
 			var _T2 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T2 = x_inLow[i&xMask]
 			} else {
 				_T2 = pkVal1
@@ -862,7 +858,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	}
 	den = highest - lowest
 	var _T6 float64
-	if sp.today&sp.xMask != pkSlot2 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T6 = sp.x_inClose[sp.today&sp.xMask]
 	} else {
 		_T6 = pkVal2

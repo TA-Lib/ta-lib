@@ -751,15 +751,11 @@ export class VortexStream {
     let sVMP = sp.sVMP;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
-    let pkSlot2 = -1;
     let pkVal2 = 0;
     pkSlot0 = sp.ringPos_trailingIdx;
     pkVal0 = inHigh;
-    pkSlot1 = sp.ringPos_trailingIdx;
     pkVal1 = inLow;
-    pkSlot2 = sp.ringPos_trailingIdx;
     pkVal2 = inClose;
     /* Add on today's terms. */
     tempLT = inLow;
@@ -801,9 +797,9 @@ export class VortexStream {
     curTR = sTR;
     curVMP = sVMP;
     curVMM = sVMM;
-    tempLT = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot1) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1;
+    tempLT = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1;
     tempHT = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal0;
-    tempCY = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot2) ? sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal2;
+    tempCY = ((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inClose[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal2;
     trueRange = tempHT - tempLT;
     tempDouble = Math.abs(tempCY - tempHT);
     if (tempDouble > trueRange) {
@@ -814,8 +810,8 @@ export class VortexStream {
       trueRange = tempDouble;
     }
     sTR -= trueRange;
-    sVMP -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal0) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot1) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal1));
-    sVMM -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot1) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal0));
+    sVMP -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal0) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal1));
+    sVMM -= Math.abs((((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inLow[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx) % sp.ringCap_trailingIdx) | 0)] : pkVal1) - (((((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0) !== pkSlot0) ? sp.ring_trailingIdx_inHigh[(((sp.ringPos_trailingIdx + sp.ringCap_trailingIdx - sp.ringLag_trailingIdx - 1) % sp.ringCap_trailingIdx) | 0)] : pkVal0));
     /* Last operation is to write the outputs. Must be done after the
      * trailing bar has been fully consumed: the caller is allowed to pass
      * an output buffer aliasing any input, and the trailing reads above

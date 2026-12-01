@@ -560,11 +560,9 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	smoothed := sp.smoothed
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inHigh
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inLow
 	var _T0 float64
 	if sp.today&sp.xMask != pkSlot0 {
@@ -573,7 +571,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		_T0 = pkVal0
 	}
 	var _T1 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T1 = sp.x_inLow[sp.today&sp.xMask]
 	} else {
 		_T1 = pkVal1
@@ -589,7 +587,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		}
 		tempHigh = _T2
 		var _T3 float64
-		if highestIdx&sp.xMask != pkSlot1 {
+		if highestIdx&sp.xMask != pkSlot0 {
 			_T3 = sp.x_inLow[highestIdx&sp.xMask]
 		} else {
 			_T3 = pkVal1
@@ -612,7 +610,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 			}
 			tempHigh = _T4
 			var _T5 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T5 = x_inLow[i&xMask]
 			} else {
 				_T5 = pkVal1
@@ -642,7 +640,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		}
 		tempHigh = _T6
 		var _T7 float64
-		if lowestIdx&sp.xMask != pkSlot1 {
+		if lowestIdx&sp.xMask != pkSlot0 {
 			_T7 = sp.x_inLow[lowestIdx&sp.xMask]
 		} else {
 			_T7 = pkVal1
@@ -665,7 +663,7 @@ func (sp *FISHERStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 			}
 			tempHigh = _T8
 			var _T9 float64
-			if i&xMask != pkSlot1 {
+			if i&xMask != pkSlot0 {
 				_T9 = x_inLow[i&xMask]
 			} else {
 				_T9 = pkVal1

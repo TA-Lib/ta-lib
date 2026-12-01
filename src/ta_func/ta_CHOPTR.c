@@ -632,9 +632,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
    double *win_i_inLow;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
-   int pkSlot2 = -1;
    double pkVal2 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -644,9 +642,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
    win_i_inLow = sp->win_i_inLow;
    pkSlot0 = sp->winPos_i;
    pkVal0 = inHigh;
-   pkSlot1 = sp->winPos_i;
    pkVal1 = inLow;
-   pkSlot2 = sp->winPos_i;
    pkVal2 = inClose;
    /* Re-summed oldest to newest every bar, never a running total: a
     * running total leaves a residue on a window of zero true ranges, which
@@ -661,7 +657,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
       if( i < sp->optInTimePeriod )
       {
          tempHT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inHigh[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
-         tempLT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot1) ? win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1;
+         tempLT = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inLow[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal1;
          trueHigh = tempHT;
          if( prevClose > trueHigh )
          {
@@ -682,7 +678,7 @@ TA_LIB_API TA_RetCode TA_CHOPTR_Peek( const TA_CHOPTR_Stream *stream, double inH
             lowest = trueLow;
          }
       }
-      prevClose = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot2) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal2;
+      prevClose = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inClose[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal2;
    }
    /* The seeds are the raw extrema of today's bar, which its own true
     * high and low always enclose, so they never outrun the true box.

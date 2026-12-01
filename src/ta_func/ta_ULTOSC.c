@@ -1609,7 +1609,6 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Peek( const TA_ULTOSC_Stream *stream, double inH
    double *cb_term_trueRange;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
@@ -1646,7 +1645,6 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Peek( const TA_ULTOSC_Stream *stream, double inH
    }
    pkSlot0 = term_Idx;
    pkVal0 = closeMinusTrueLow;
-   pkSlot1 = term_Idx;
    pkVal1 = trueRange;
    live = (trueRange + fabs(closeMinusTrueLow) <= 0.0) ? 0 : 1;
    nullRun = (nullRun + 1) & (live - 1);
@@ -1704,11 +1702,11 @@ TA_LIB_API TA_RetCode TA_ULTOSC_Peek( const TA_ULTOSC_Stream *stream, double inH
          output += a3Total / b3Total;
       }
       a1Total -= (trailingPos1 != pkSlot0) ? cb_term_closeMinusTrueLow[trailingPos1] : pkVal0;
-      b1Total -= (trailingPos1 != pkSlot1) ? cb_term_trueRange[trailingPos1] : pkVal1;
+      b1Total -= (trailingPos1 != pkSlot0) ? cb_term_trueRange[trailingPos1] : pkVal1;
       a2Total -= (trailingPos2 != pkSlot0) ? cb_term_closeMinusTrueLow[trailingPos2] : pkVal0;
-      b2Total -= (trailingPos2 != pkSlot1) ? cb_term_trueRange[trailingPos2] : pkVal1;
+      b2Total -= (trailingPos2 != pkSlot0) ? cb_term_trueRange[trailingPos2] : pkVal1;
       a3Total -= (trailingPos3 != pkSlot0) ? cb_term_closeMinusTrueLow[trailingPos3] : pkVal0;
-      b3Total -= (trailingPos3 != pkSlot1) ? cb_term_trueRange[trailingPos3] : pkVal1;
+      b3Total -= (trailingPos3 != pkSlot0) ? cb_term_trueRange[trailingPos3] : pkVal1;
    }
    trailingPos1 += 1;
    if( trailingPos1 >= sp->optInTimePeriod3 )

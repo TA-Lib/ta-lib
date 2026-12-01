@@ -711,7 +711,6 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	trailingPos3 := sp.trailingPos3
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	tempLT = inLow
 	tempHT = inHigh
@@ -725,7 +724,6 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	trueRange = selF(tempDouble > trueRange, tempDouble, trueRange)
 	pkSlot0 = term_Idx
 	pkVal0 = closeMinusTrueLow
-	pkSlot1 = term_Idx
 	pkVal1 = trueRange
 	live = b2i(!(trueRange+math.Abs(closeMinusTrueLow) <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
@@ -771,7 +769,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a1Total -= _T0
 		var _T1 float64
-		if trailingPos1 != pkSlot1 {
+		if trailingPos1 != pkSlot0 {
 			_T1 = sp.cb_term_trueRange[trailingPos1]
 		} else {
 			_T1 = pkVal1
@@ -785,7 +783,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a2Total -= _T2
 		var _T3 float64
-		if trailingPos2 != pkSlot1 {
+		if trailingPos2 != pkSlot0 {
 			_T3 = sp.cb_term_trueRange[trailingPos2]
 		} else {
 			_T3 = pkVal1
@@ -799,7 +797,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		a3Total -= _T4
 		var _T5 float64
-		if trailingPos3 != pkSlot1 {
+		if trailingPos3 != pkSlot0 {
 			_T5 = sp.cb_term_trueRange[trailingPos3]
 		} else {
 			_T5 = pkVal1

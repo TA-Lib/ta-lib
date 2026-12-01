@@ -455,18 +455,16 @@ export class ImiStream {
     let cur_outReal = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
     let pkIdx0 = 0;
     pkSlot0 = sp.winPos_i;
     pkVal0 = inOpen;
-    pkSlot1 = sp.winPos_i;
     pkVal1 = inClose;
     upsum = 0.0;
     downsum = 0.0;
     for (i = sp.optInTimePeriod - 1; i >= 0; i -= 1) {
       pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
-      diff = ((pkIdx0 !== pkSlot1) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 !== pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
+      diff = ((pkIdx0 !== pkSlot0) ? sp.win_i_inClose[pkIdx0] : pkVal1) - ((pkIdx0 !== pkSlot0) ? sp.win_i_inOpen[pkIdx0] : pkVal0);
       /* max(diff, 0) spelled with fabs is branch-free in every backend. Java
        * compiles a ternary to a branch and gcc an if/else; either mispredicts
        * on random data, though the if/else retires fewer instructions.

@@ -1197,24 +1197,20 @@ export class SmiStream {
     let prevSignal = sp.prevSignal;
     let pkSlot0 = -1;
     let pkVal0 = 0;
-    let pkSlot1 = -1;
     let pkVal1 = 0;
-    let pkSlot2 = -1;
     let pkVal2 = 0;
     pkSlot0 = sp.today & sp.xMask;
     pkVal0 = inHigh;
-    pkSlot1 = sp.today & sp.xMask;
     pkVal1 = inLow;
-    pkSlot2 = sp.today & sp.xMask;
     pkVal2 = inClose;
     /* Set the lowest low */
-    tmp = ((sp.today & sp.xMask) !== pkSlot1) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
+    tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inLow[sp.today & sp.xMask] : pkVal1;
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
-      lowest = ((lowestIdx & sp.xMask) !== pkSlot1) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
+      lowest = ((lowestIdx & sp.xMask) !== pkSlot0) ? sp.x_inLow[lowestIdx & sp.xMask] : pkVal1;
       i = lowestIdx;
       while (++i <= sp.today) {
-        tmp = ((i & sp.xMask) !== pkSlot1) ? sp.x_inLow[i & sp.xMask] : pkVal1;
+        tmp = ((i & sp.xMask) !== pkSlot0) ? sp.x_inLow[i & sp.xMask] : pkVal1;
         if (tmp < lowest) {
           lowestIdx = i;
           lowest = tmp;
@@ -1242,7 +1238,7 @@ export class SmiStream {
       highest = tmp;
     }
     den = highest - lowest;
-    num = (((sp.today & sp.xMask) !== pkSlot2) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - (highest + lowest) * 0.5;
+    num = (((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inClose[sp.today & sp.xMask] : pkVal2) - (highest + lowest) * 0.5;
     {
       const _a: number = sp.betaSlow, _b: number = emaSlowNum, _c: number = sp.kSlow * num;
       const _p = _a * _b;

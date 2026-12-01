@@ -592,11 +592,9 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	sumY2 := sp.sumY2
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal0
-	pkSlot1 = sp.today & sp.xMask
 	pkVal1 = inReal1
 	var _T0 float64
 	if sp.today&sp.xMask != pkSlot0 {
@@ -608,7 +606,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	sumX += x
 	sumX2 += float64(x * x)
 	var _T1 float64
-	if sp.today&sp.xMask != pkSlot1 {
+	if sp.today&sp.xMask != pkSlot0 {
 		_T1 = sp.x_inReal1[sp.today&sp.xMask]
 	} else {
 		_T1 = pkVal1
@@ -641,7 +639,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			}
 			tempReal += _T2
 			var _T3 float64
-			if j&xMask != pkSlot1 {
+			if j&xMask != pkSlot0 {
 				_T3 = x_inReal1[j&xMask]
 			} else {
 				_T3 = pkVal1
@@ -670,7 +668,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			sumX += x
 			sumX2 += float64(x * x)
 			var _T5 float64
-			if j&xMask != pkSlot1 {
+			if j&xMask != pkSlot0 {
 				_T5 = x_inReal1[j&xMask]
 			} else {
 				_T5 = pkVal1
@@ -695,7 +693,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			}
 			if ssY < float64(1e-6*sumY2) {
 				var _T7 float64
-				if sp.today&sp.xMask != pkSlot1 {
+				if sp.today&sp.xMask != pkSlot0 {
 					_T7 = sp.x_inReal1[sp.today&sp.xMask]
 				} else {
 					_T7 = pkVal1
@@ -722,7 +720,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 				sumX += x
 				sumX2 += float64(x * x)
 				var _T9 float64
-				if j&xMask != pkSlot1 {
+				if j&xMask != pkSlot0 {
 					_T9 = x_inReal1[j&xMask]
 				} else {
 					_T9 = pkVal1

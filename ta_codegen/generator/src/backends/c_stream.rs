@@ -3973,10 +3973,12 @@ fn peek_shadow_decls(
 ) -> String {
     let pad = " ".repeat(indent);
     let mut s = String::new();
-    for sh in shadows {
+    for (k, sh) in shadows.iter().enumerate() {
         let ty = if sh.int_elem { "int" } else { "double" };
         let zero = if sh.int_elem { "0" } else { "0.0" };
-        let _ = writeln!(s, "{pad}int {} = -1;", sh.slot_var);
+        if streaming::declares_slot(shadows, k) {
+            let _ = writeln!(s, "{pad}int {} = -1;", sh.slot_var);
+        }
         let _ = writeln!(s, "{pad}{ty} {} = {zero};", sh.val_var);
     }
     for t in slot_temps {
@@ -4492,7 +4494,8 @@ fn peek_localized(
         shadows: pt
             .shadows
             .into_iter()
-            .filter(|sh| kept.contains(&sh.slot_var) || kept.contains(&sh.val_var))
+            // By the value: a slot local may be shared with a live shadow.
+            .filter(|sh| kept.contains(&sh.val_var))
             .collect(),
         slot_temps: pt.slot_temps.into_iter().filter(|t| kept.contains(t)).collect(),
     };

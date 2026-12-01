@@ -395,15 +395,11 @@ func (sp *CHOPStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	var cur_outReal float64
 	pkSlot0 := int32(-1)
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
 	var pkVal1 float64
-	pkSlot2 := int32(-1)
 	var pkVal2 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inHigh
-	pkSlot1 = sp.winPos_i
 	pkVal1 = inLow
-	pkSlot2 = sp.winPos_i
 	pkVal2 = inClose
 	highest = inHigh
 	lowest = inLow
@@ -443,7 +439,7 @@ func (sp *CHOPStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 				_T3 = winPos_i + winCap_i - i
 			}
 			var _T5 float64
-			if _T3 != pkSlot1 {
+			if _T3 != pkSlot0 {
 				var _T4 int32
 				if winPos_i+winCap_i-i >= winCap_i {
 					_T4 = winPos_i + winCap_i - i - winCap_i
@@ -478,7 +474,7 @@ func (sp *CHOPStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 			_T6 = winPos_i + winCap_i - i
 		}
 		var _T8 float64
-		if _T6 != pkSlot2 {
+		if _T6 != pkSlot0 {
 			var _T7 int32
 			if winPos_i+winCap_i-i >= winCap_i {
 				_T7 = winPos_i + winCap_i - i - winCap_i

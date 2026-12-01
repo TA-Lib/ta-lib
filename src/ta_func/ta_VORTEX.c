@@ -1168,9 +1168,7 @@ TA_LIB_API TA_RetCode TA_VORTEX_Peek( const TA_VORTEX_Stream *stream, double inH
    double *ring_trailingIdx_inLow;
    int pkSlot0 = -1;
    double pkVal0 = 0.0;
-   int pkSlot1 = -1;
    double pkVal1 = 0.0;
-   int pkSlot2 = -1;
    double pkVal2 = 0.0;
 
    if( !stream || !outPlusVI || !outMinusVI ) return TA_BAD_PARAM;
@@ -1184,9 +1182,7 @@ TA_LIB_API TA_RetCode TA_VORTEX_Peek( const TA_VORTEX_Stream *stream, double inH
    ring_trailingIdx_inLow = sp->ring_trailingIdx_inLow;
    pkSlot0 = sp->ringPos_trailingIdx;
    pkVal0 = inHigh;
-   pkSlot1 = sp->ringPos_trailingIdx;
    pkVal1 = inLow;
-   pkSlot2 = sp->ringPos_trailingIdx;
    pkVal2 = inClose;
    /* Add on today's terms. */
    tempLT = inLow;
@@ -1231,9 +1227,9 @@ TA_LIB_API TA_RetCode TA_VORTEX_Peek( const TA_VORTEX_Stream *stream, double inH
    curTR = sTR;
    curVMP = sVMP;
    curVMM = sVMM;
-   tempLT = ((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot1) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal1;
+   tempLT = ((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal1;
    tempHT = ((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inHigh[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal0;
-   tempCY = ((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot2) ? ring_trailingIdx_inClose[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal2;
+   tempCY = ((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inClose[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal2;
    trueRange = tempHT - tempLT;
    tempDouble = fabs(tempCY - tempHT);
    if( tempDouble > trueRange )
@@ -1246,8 +1242,8 @@ TA_LIB_API TA_RetCode TA_VORTEX_Peek( const TA_VORTEX_Stream *stream, double inH
       trueRange = tempDouble;
    }
    sTR -= trueRange;
-   sVMP -= fabs((((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inHigh[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal0) - (((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot1) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal1));
-   sVMM -= fabs((((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot1) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal1) - (((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inHigh[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal0));
+   sVMP -= fabs((((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inHigh[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal0) - (((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal1));
+   sVMM -= fabs((((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inLow[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx) % sp->ringCap_trailingIdx] : pkVal1) - (((sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx != pkSlot0) ? ring_trailingIdx_inHigh[(sp->ringPos_trailingIdx + sp->ringCap_trailingIdx - sp->ringLag_trailingIdx - 1) % sp->ringCap_trailingIdx] : pkVal0));
    /* Last operation is to write the outputs. Must be done after the
     * trailing bar has been fully consumed: the caller is allowed to pass
     * an output buffer aliasing any input, and the trailing reads above
