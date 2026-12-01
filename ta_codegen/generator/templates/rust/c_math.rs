@@ -37,12 +37,25 @@ macro_rules! fmadd {
 }
 pub(crate) use fmadd;
 
-/// The else arm of a divisor guard (`if( d > 0.0 ) x += a/d;`). Without a
-/// call on a cold path LLVM if-converts the guarded division into a blend,
-/// silently slower than the predicted branch gcc keeps.
+/// Opens the else of a divisor guard (`if( d > 0.0 ) x += a/d;`), which LLVM
+/// otherwise if-converts into a blend, silently slower than the predicted
+/// branch gcc keeps. Keep it `#[inline]`: under `#[inline(never)]` a build with
+/// several codegen units, cargo's default release profile, keeps a real call,
+/// and every float live across it spills.
 #[cold]
-#[inline(never)]
+#[inline]
 pub(crate) fn cold_arm() {}
+
+/// Opens a rare `TA_UNLIKELY` then-arm. Once inlined, `#[cold]` leaves no
+/// trace, and LLVM silently folds the arm's assignments into the hot path as
+/// selects and copies; the empty `black_box` keeps the arm a block of its own
+/// and emits no instruction. Keep it out of `cold_arm`: it stops a guarded loop
+/// unrolling.
+#[cold]
+#[inline]
+pub(crate) fn unlikely_arm() {
+    core::hint::black_box(());
+}
 
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]

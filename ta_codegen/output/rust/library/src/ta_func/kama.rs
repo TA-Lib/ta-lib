@@ -321,7 +321,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 tempReal = 1.0;
@@ -365,7 +365,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 tempReal = 1.0;
@@ -561,7 +561,7 @@ impl Core {
         live = if (tempReal - sp.lag1_inReal).abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sumROC1 = 0.0;
             tempReal = 1.0;
@@ -616,7 +616,7 @@ impl Core {
         live = if (tempReal - sp.lag1_inReal).abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sumROC1 = 0.0;
             tempReal = 1.0;
@@ -825,7 +825,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 tempReal = 1.0;
@@ -869,7 +869,7 @@ impl Core {
             live = if (tempReal - inReal[today - 1]).abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumROC1 = 0.0;
                 tempReal = 1.0;

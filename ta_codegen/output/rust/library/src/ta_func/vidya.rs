@@ -290,7 +290,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInCMOPeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
@@ -325,7 +325,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInCMOPeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
@@ -526,7 +526,7 @@ impl Core {
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInCMOPeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInCMOPeriod as usize;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
@@ -574,7 +574,7 @@ impl Core {
         live = if diff.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & live.wrapping_sub(1);
         if sp.nullRun >= (sp.optInCMOPeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInCMOPeriod as usize;
             sp.upSum = 0.0;
             sp.downSum = 0.0;
@@ -759,7 +759,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInCMOPeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;
@@ -794,7 +794,7 @@ impl Core {
             live = if diff.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & live.wrapping_sub(1);
             if nullRun >= (optInCMOPeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInCMOPeriod as usize;
                 upSum = 0.0;
                 downSum = 0.0;

@@ -3307,7 +3307,7 @@ impl RustStmt<'_, '_> {
         let pad = " ".repeat(indent);
         let mut out = String::new();
         if cold_then {
-            out.push_str(&format!("{pad}    cold_arm();\n"));
+            out.push_str(&format!("{pad}    unlikely_arm();\n"));
         }
         for s in then_body {
             out.push_str(&self.walk_stmt(s, indent + 4));

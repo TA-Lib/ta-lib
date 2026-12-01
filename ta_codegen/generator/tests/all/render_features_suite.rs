@@ -2769,8 +2769,8 @@ TA_RetCode sma( int startIdx, int endIdx,
     for cond in ["if run >= ", "if total > "] {
         let rust_if = out.rust.find(cond).unwrap_or_else(|| panic!("Rust renders `{cond}` as an if:\n{}", out.rust));
         assert!(
-            out.rust[rust_if..].lines().nth(1).is_some_and(|l| l.trim() == "cold_arm();"),
-            "Rust must open the rare arm of `{cond}` with cold_arm():\n{}",
+            out.rust[rust_if..].lines().nth(1).is_some_and(|l| l.trim() == "unlikely_arm();"),
+            "Rust must open the rare arm of `{cond}` with unlikely_arm():\n{}",
             out.rust
         );
     }

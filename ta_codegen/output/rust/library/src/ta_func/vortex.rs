@@ -265,7 +265,7 @@ impl Core {
             // ULTOSC can reseed all its totals because its predicate covers both
             // of its per-bar terms; VORTEX's covers only the denominator's.
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sTR = 0.0;
             }
@@ -325,7 +325,7 @@ impl Core {
             // may emit that select as a branch that mispredicts whenever they swap
             // order.
             if sVMP < 0.0 || sVMM < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 sTR = 0.0;
                 sVMP = 0.0;
                 sVMM = 0.0;
@@ -577,7 +577,7 @@ impl Core {
         // ULTOSC can reseed all its totals because its predicate covers both
         // of its per-bar terms; VORTEX's covers only the denominator's.
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sTR = 0.0;
         }
@@ -636,7 +636,7 @@ impl Core {
         // may emit that select as a branch that mispredicts whenever they swap
         // order.
         if sp.sVMP < 0.0 || sp.sVMM < 0.0 {
-            cold_arm();
+            unlikely_arm();
             sp.sTR = 0.0;
             sp.sVMP = 0.0;
             sp.sVMM = 0.0;
@@ -809,7 +809,7 @@ impl Core {
             // ULTOSC can reseed all its totals because its predicate covers both
             // of its per-bar terms; VORTEX's covers only the denominator's.
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sTR = 0.0;
             }
@@ -869,7 +869,7 @@ impl Core {
             // may emit that select as a branch that mispredicts whenever they swap
             // order.
             if sVMP < 0.0 || sVMM < 0.0 {
-                cold_arm();
+                unlikely_arm();
                 sTR = 0.0;
                 sVMP = 0.0;
                 sVMM = 0.0;

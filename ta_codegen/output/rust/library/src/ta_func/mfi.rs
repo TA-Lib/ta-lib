@@ -249,7 +249,7 @@ impl Core {
             // be exactly zero and the residue can be dropped.
             nullRun = if moneyFlow == 0.0 { nullRun + 1 } else { 0 };
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 posSumMF = 0.0;
                 negSumMF = 0.0;
@@ -304,7 +304,7 @@ impl Core {
             negSumMF += negFlow;
             nullRun = if moneyFlow == 0.0 { nullRun + 1 } else { 0 };
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 posSumMF = 0.0;
                 negSumMF = 0.0;
@@ -518,7 +518,7 @@ impl Core {
         sp.negSumMF += negFlow;
         sp.nullRun = if moneyFlow == 0.0 { sp.nullRun + 1 } else { 0 };
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.posSumMF = 0.0;
             sp.negSumMF = 0.0;
@@ -641,7 +641,7 @@ impl Core {
             // be exactly zero and the residue can be dropped.
             nullRun = if moneyFlow == 0.0 { nullRun + 1 } else { 0 };
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 posSumMF = 0.0;
                 negSumMF = 0.0;
@@ -694,7 +694,7 @@ impl Core {
             negSumMF += negFlow;
             nullRun = if moneyFlow == 0.0 { nullRun + 1 } else { 0 };
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 posSumMF = 0.0;
                 negSumMF = 0.0;

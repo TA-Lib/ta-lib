@@ -195,7 +195,7 @@ impl Core {
             liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 periodTotal = 0.0;
             }
         }
@@ -366,7 +366,7 @@ impl Core {
         liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & liveIn.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.periodTotal = 0.0;
         }
         sp.cur_outReal = *outReal;
@@ -459,7 +459,7 @@ impl Core {
             liveIn = if todayVolume.abs() <= 0.0 { 0 } else { 1 };
             nullRun = nullRun + 1 & liveIn.wrapping_sub(1);
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 periodTotal = 0.0;
             }
         }

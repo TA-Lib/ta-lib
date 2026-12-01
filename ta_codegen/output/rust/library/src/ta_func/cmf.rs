@@ -266,7 +266,7 @@ impl Core {
             nullRun = nullRun + 1 & liveVol.wrapping_sub(1);
             today += 1;
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumMFV = 0.0;
                 sumVol = 0.0;
@@ -490,7 +490,7 @@ impl Core {
         liveVol = if inVolume.abs() <= 0.0 { 0 } else { 1 };
         sp.nullRun = sp.nullRun + 1 & liveVol.wrapping_sub(1);
         if sp.nullRun >= (sp.optInTimePeriod as usize) {
-            cold_arm();
+            unlikely_arm();
             sp.nullRun = sp.optInTimePeriod as usize;
             sp.sumMFV = 0.0;
             sp.sumVol = 0.0;
@@ -642,7 +642,7 @@ impl Core {
             nullRun = nullRun + 1 & liveVol.wrapping_sub(1);
             today += 1;
             if nullRun >= (optInTimePeriod as usize) {
-                cold_arm();
+                unlikely_arm();
                 nullRun = optInTimePeriod as usize;
                 sumMFV = 0.0;
                 sumVol = 0.0;
