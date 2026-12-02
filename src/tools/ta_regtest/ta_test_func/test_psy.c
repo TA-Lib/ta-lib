@@ -36,12 +36,15 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  NL       Nimesh Lokhande
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  112926 NL     Initial Version (#625).
+ *  120226 MF,CC  External goldens on a series with flat runs (#625).
  */
 
 /* Description:
@@ -60,6 +63,8 @@
  *     E. Range invariance, bitwise, for every startIdx.
  *     F. Naive per-window definition check, bitwise.
  *     G. Cross-language routing (server_verify) on synthetic series.
+ *     H. EXTERNAL ORACLES on a hand series whose flat run fills whole windows
+ *        and whose repeats enter and leave the window, at zero tolerance.
  */
 
 /**** Headers ****/
@@ -110,6 +115,39 @@ static const PsyGolden psyOracle[] = {
 };
 #define NB_PSY_ORACLE ((int)(sizeof(psyOracle) / sizeof(psyOracle[0])))
 
+/* ta-lib-oracles capture_625_psy.py (43fbee6), whose PSY was written from the
+ * Rakuten, Nomura, Futu and MyTT statements alone, over its hand_series():
+ * trading-signals 8.3.0 (class PSL) and pandas-ta-classic 0.6.52 (`ta.psl`,
+ * from bar N on) give the same doubles. */
+#define PSY_HAND_NB 110
+static const double psyHand[PSY_HAND_NB] = {
+    50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,
+    50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,
+    50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,  50.0,
+    50.25, 50.5,  50.75, 51.0,  51.25, 51.5,  51.75, 52.0,  52.25, 52.5,
+    52.75, 53.0,  53.25, 53.5,  53.75, 54.0,  54.25, 54.5,  54.75, 55.0,
+    55.25, 55.5,  55.75, 56.0,  56.25, 56.5,  56.75, 57.0,  57.25, 57.5,
+    57.13, 56.76, 56.39, 56.02, 55.65, 55.28, 54.91, 54.54, 54.17, 53.8,
+    53.43, 53.06, 52.69, 52.32, 51.95, 51.58, 51.21, 50.84, 50.47, 50.1,
+    49.73, 49.36, 48.99, 48.62, 48.25, 47.88, 47.51, 47.14, 46.77, 46.4,
+    44.1,  44.1,  44.35, 44.35, 44.2,  44.2,  44.2,  44.6,  44.45, 44.45,
+    44.9,  44.9,  44.9,  44.9,  45.15, 45.05, 45.05, 45.3,  45.3,  45.31};
+static const PsyGolden psyHandOracle[] = {
+    {1, 30, 100.0},                {1, 60, 0.0},
+    {1, 91, 0.0},                  {3, 29, 0.0},
+    {3, 30, 33.333333333333336},   {3, 31, 66.666666666666671},
+    {3, 32, 100.0},                {3, 60, 66.666666666666671},
+    {3, 92, 33.333333333333336},   {3, 93, 33.333333333333336},
+    {3, 109, 66.666666666666671},  {12, 29, 0.0},
+    {12, 30, 8.3333333333333339},  {12, 41, 100.0},
+    {12, 60, 91.666666666666671},  {12, 72, 0.0},
+    {12, 100, 25.0},               {12, 109, 33.333333333333336},
+    {25, 29, 0.0},                 {25, 30, 4.0},
+    {25, 54, 100.0},               {25, 60, 96.0},
+    {25, 85, 0.0},                 {25, 109, 24.0},
+};
+#define NB_PSY_HAND_ORACLE ((int)(sizeof(psyHandOracle) / sizeof(psyHandOracle[0])))
+
 #define PSY_MIXED_NB 10
 static const double psyMixed[PSY_MIXED_NB] = {
     /* diffs: +1, 0, -1, +1, +1, 0, +1, -1, +1 */
@@ -126,6 +164,7 @@ static const double psyFlat[PSY_SYNTH_NB] = {50, 50, 50, 50, 50, 50, 50,
 
 /**** Local functions declarations. ****/
 static ErrorNumber test_psy_oracle(const TA_History *history, int *nbCompared);
+static ErrorNumber test_psy_hand_oracle(int *nbCompared);
 static ErrorNumber test_psy_range(const TA_History *history, int *nbCalls);
 static ErrorNumber test_psy_synthetic(int *nbCompared);
 static ErrorNumber test_psy_inplace(const TA_History *history, int *nbCompared);
@@ -142,8 +181,8 @@ ErrorNumber test_func_psy(TA_History *history) {
   static const int defPeriods[] = {1, 2, 3, 5, 12, 24, 50};
   PsySeries close, mixed, rising, falling, flat;
   ErrorNumber e;
-  int nbOracle = 0, nbRange = 0, nbSynth = 0, nbInplace = 0;
-  int nbInv = 0, nbDef = 0, nbRouted = 0;
+  int nbOracle = 0, nbHand = 0, nbRange = 0, nbSynth = 0, nbInplace = 0;
+  int nbInv = 0, nbInvMixed = 0, nbDef = 0, nbDefMixed = 0, nbRouted = 0;
   unsigned int p;
 
   TA_SetUnstablePeriod(TA_FUNC_UNST_ALL, 0);
@@ -173,6 +212,15 @@ ErrorNumber test_func_psy(TA_History *history) {
     return TA_TESTUTIL_TFRR_BAD_CALCULATION;
   }
 
+  e = test_psy_hand_oracle(&nbHand);
+  if (e != TA_TEST_PASS)
+    return e;
+  if (nbHand != NB_PSY_HAND_ORACLE) {
+    printf("PSY hand oracle Fail: compared %d values, expected %d\n", nbHand,
+           NB_PSY_HAND_ORACLE);
+    return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+  }
+
   e = test_psy_range(history, &nbRange);
   if (e != TA_TEST_PASS)
     return e;
@@ -190,7 +238,7 @@ ErrorNumber test_func_psy(TA_History *history) {
     if (e != TA_TEST_PASS)
       return e;
     if (invPeriods[p] < mixed.nb) {
-      e = test_psy_invariance(&mixed, invPeriods[p], &nbInv);
+      e = test_psy_invariance(&mixed, invPeriods[p], &nbInvMixed);
       if (e != TA_TEST_PASS)
         return e;
     }
@@ -201,17 +249,17 @@ ErrorNumber test_func_psy(TA_History *history) {
     if (e != TA_TEST_PASS)
       return e;
     if (defPeriods[p] < mixed.nb) {
-      e = test_psy_definition(&mixed, defPeriods[p], &nbDef);
+      e = test_psy_definition(&mixed, defPeriods[p], &nbDefMixed);
       if (e != TA_TEST_PASS)
         return e;
     }
   }
 
   if (nbRange == 0 || nbSynth == 0 || nbInplace == 0 || nbInv == 0 ||
-      nbDef == 0) {
+      nbInvMixed == 0 || nbDef == 0 || nbDefMixed == 0) {
     printf("PSY Fail: a leg compared nothing (range %d, synth %d, inplace %d, "
-           "inv %d, def %d)\n",
-           nbRange, nbSynth, nbInplace, nbInv, nbDef);
+           "inv %d, inv mixed %d, def %d, def mixed %d)\n",
+           nbRange, nbSynth, nbInplace, nbInv, nbInvMixed, nbDef, nbDefMixed);
     return TA_TESTUTIL_TFRR_BAD_CALCULATION;
   }
 
@@ -296,6 +344,35 @@ static ErrorNumber test_psy_oracle(const TA_History *history, int *nbCompared) {
       printf("PSY oracle Fail [trading-signals 8.3.0 N=%d] at bar %d: got "
              "%.17g expected %.17g\n",
              period, psyOracle[k].bar, got, want);
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+    }
+  }
+  return TA_TEST_PASS;
+}
+
+static ErrorNumber test_psy_hand_oracle(int *nbCompared) {
+  static double out[PSY_CAP];
+  int k, lastPeriod = -1;
+
+  for (k = 0; k < NB_PSY_HAND_ORACLE; k++) {
+    int period = psyHandOracle[k].period;
+    double got, want = psyHandOracle[k].want;
+
+    if (period != lastPeriod) {
+      ErrorNumber e;
+      lastPeriod = period;
+      e = psy_call("hand oracle", psyHand, 0, PSY_HAND_NB - 1, period, period,
+                   PSY_HAND_NB - period, out);
+      if (e != TA_TEST_PASS)
+        return e;
+    }
+
+    got = out[psyHandOracle[k].bar - period];
+    (*nbCompared)++;
+    if (!psy_bit_eq(got, want)) {
+      printf("PSY hand oracle Fail [N=%d] at bar %d: got %.17g expected "
+             "%.17g\n",
+             period, psyHandOracle[k].bar, got, want);
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
     }
   }
