@@ -962,13 +962,12 @@ fn rust_negative_capable_cast_gets_signed_local() {
     let out = generate_all(&func, &enums);
     for needle in [
         "let mut tempInt: i32",             // cast-fed local is signed
-        // The narrowing happens in the else arm of the real-domain clamp
-        // (35a35d4b4), on a value already inside [min, max]; the two clamp arms
-        // assign the bounds directly and never narrow.
-        "tempPeriod = inPeriods[startIdx + i];",
-        "if !(tempPeriod >= minPeriodReal) {",  // NaN-catching spelling
-        "tempInt = tempPeriod as i32;",       // narrowed only once in range
-        "if tempInt < 1 {",                     // clamps stay signed compares
+        // The clamp runs in the real domain, so the narrowing sees only values
+        // inside [min, max]; a NaN fails the first comparison and takes the minimum.
+        "tempPeriod = if tempPeriod > minPeriodReal { tempPeriod } else { minPeriodReal };",
+        "tempInt = tempPeriod as i32;",
+        // The running extremes compare signed and convert each arm.
+        "minUsed = if tempInt < (minUsed as i32) { tempInt as usize } else { minUsed };",
     ] {
         assert!(out.rust.contains(needle), "MAVP Rust missing `{needle}`:\n{}", out.rust);
     }

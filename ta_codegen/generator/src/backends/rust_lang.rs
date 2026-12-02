@@ -2981,8 +2981,8 @@ impl RustStmt<'_, '_> {
 
     /// `new_value` as `target` stores it, converted to the destination's type.
     /// A select converts each arm instead, since an arm does not see the
-    /// destination.
-    #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+    /// destination; so does a ternary when an arm needs a conversion the whole
+    /// value does not get.
     fn stored_value(&self, target: &Expr, new_value: &Expr) -> String {
         if let Expr::FuncCall(n, args) = new_value {
             if let Some(note) = super::eager_select::note_of(n) {
@@ -3007,6 +3007,23 @@ impl RustStmt<'_, '_> {
                 return super::eager_select::join(&parts, ", ");
             }
         }
+        let whole = self.stored_whole(target, new_value);
+        if let Expr::Ternary(c, t, e) = new_value {
+            let plain = |x: &Expr| render_expr(x, self.ctx, self.opt_real_params, self.registry, self.helpers);
+            if whole == plain(new_value) {
+                let (ts, es) = (self.stored_value(target, t), self.stored_value(target, e));
+                if ts != plain(t) || es != plain(e) {
+                    let c = render_ternary_condition(c, self.ctx, self.opt_real_params, self.registry, self.helpers);
+                    return format!("if {c} {{ {ts} }} else {{ {es} }}");
+                }
+            }
+        }
+        whole
+    }
+
+    /// `new_value` converted as one value.
+    #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
+    fn stored_whole(&self, target: &Expr, new_value: &Expr) -> String {
         // A signed destination, sentinel local or i32 slot, renders a whole
         // right-hand `(int)(float)` cast as `as i32`.
         let signed_dest = match target {
@@ -4907,12 +4924,9 @@ fn render_binop(
     format!("{left_str}{op_str}{right_str}")
 }
 
-/// Render an `Expr::Ternary` to a Rust `if`/`else` expression, choosing a boolean
-/// vs. value condition rendering. Delegated to by [`RustExpr::ternary`].
-fn render_ternary(
+/// A ternary's condition, as a boolean or as a value.
+fn render_ternary_condition(
     cond: &Expr,
-    then_expr: &Expr,
-    else_expr: &Expr,
     ctx: &RustRenderCtx,
     opt_real_params: &[String],
     registry: &Registry,
@@ -4938,11 +4952,25 @@ fn render_ternary(
         }
         _ => false,
     };
-    let cond_str = if cond_needs_bool {
+    if cond_needs_bool {
         render_condition(cond, ctx, opt_real_params, registry, helpers)
     } else {
         render_expr(cond, ctx, opt_real_params, registry, helpers)
-    };
+    }
+}
+
+/// Render an `Expr::Ternary` to a Rust `if`/`else` expression. Delegated to by
+/// [`RustExpr::ternary`].
+fn render_ternary(
+    cond: &Expr,
+    then_expr: &Expr,
+    else_expr: &Expr,
+    ctx: &RustRenderCtx,
+    opt_real_params: &[String],
+    registry: &Registry,
+    helpers: &HelperRegistry,
+) -> String {
+    let cond_str = render_ternary_condition(cond, ctx, opt_real_params, registry, helpers);
     let then_str = render_expr(then_expr, ctx, opt_real_params, registry, helpers);
     let else_str = render_expr(else_expr, ctx, opt_real_params, registry, helpers);
     format!(

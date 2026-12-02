@@ -164284,6 +164284,7 @@ class Core {
      *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
      *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
      *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
+     *  120226 MF,CC  Period clamp as selects, floor at 1 hoisted onto the bounds.
      */
 
        /**
@@ -164468,12 +164469,13 @@ class Core {
           }
           /* Read the caller array of period, truncate to min/max, and track the
            * range of periods actually used so all later work is sized by the data,
-           * not by optInMaxPeriod. The floor at 1 (and on minUsed's start value)
-           * keeps a period below 1 from indexing the occurrence tables out of range.
+           * not by optInMaxPeriod. The floor at 1 on both real bounds (and on
+           * minUsed's start value) keeps a period below 1 from indexing the
+           * occurrence tables out of range.
            * mavp.yaml's period range starts at 1, so it is inert through the API;
-           * it is kept because this file is the source of truth for four
-           * backends and it makes the shared source safe by construction rather than
-           * by trusting each backend's prologue to be identical.
+           * it is kept because this file is the source of truth for every backend
+           * and it makes the shared source safe by construction rather than by
+           * trusting each backend's prologue to be identical.
            */
           minUsed = optInMaxPeriod;
           if( minUsed < 1 ) {
@@ -164485,6 +164487,12 @@ class Core {
            */
           minPeriodReal = optInMinPeriod;
           maxPeriodReal = optInMaxPeriod;
+          if( minPeriodReal < 1.0 ) {
+             minPeriodReal = 1.0;
+          }
+          if( maxPeriodReal < 1.0 ) {
+             maxPeriodReal = 1.0;
+          }
           /* Equal bounds clamp every period to the same value, so the period array
            * is left unwritten: only the multi-period path may read it.
            */
@@ -164492,33 +164500,19 @@ class Core {
              maxUsed = minUsed;
           } else {
              for( i = 0; i < outputSize; i += 1 ) {
-                /* Clamp in the real domain, then narrow -- the order matters in the C
-                 * backend, and only there. C leaves an out-of-range narrowing undefined
-                 * and x86 lands EVERY such value on INT_MIN, so clamping afterwards pulls
-                 * a huge POSITIVE period down to the minimum. Java, C# and Rust saturate
-                 * to their maximum instead, so they were already right and this form
-                 * simply keeps them so.
-                 * `!(x >= min)` rather than `x < min`: both plain comparisons are false
-                 * for NaN, so only the inverted spelling catches it.
+                /* Clamp in the real domain, then narrow: C leaves an out-of-range
+                 * narrowing undefined. Each select keeps the input on the side where
+                 * its comparison is true, so a NaN takes the minimum.
+                 * Keep every statement a select: in Rust an if here keeps every
+                 * bounds check and mispredicts on a varying period series.
                  */
                 tempPeriod = inPeriods[startIdx + i];
-                if( !(tempPeriod >= minPeriodReal) ) {
-                   tempInt = optInMinPeriod;
-                } else if( tempPeriod > maxPeriodReal ) {
-                   tempInt = optInMaxPeriod;
-                } else {
-                   tempInt = (int)tempPeriod;
-                }
-                if( tempInt < 1 ) {
-                   tempInt = 1;
-                }
+                tempPeriod = (tempPeriod > minPeriodReal) ? tempPeriod : minPeriodReal;
+                tempPeriod = (tempPeriod < maxPeriodReal) ? tempPeriod : maxPeriodReal;
+                tempInt = (int)tempPeriod;
                 localPeriodArray[i] = tempInt;
-                if( tempInt < minUsed ) {
-                   minUsed = tempInt;
-                }
-                if( tempInt > maxUsed ) {
-                   maxUsed = tempInt;
-                }
+                minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+                maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
              }
           }
           /* Bound the bucket table before sizing it.
@@ -164715,28 +164709,23 @@ class Core {
           maxUsed = 1;
           minPeriodReal = optInMinPeriod;
           maxPeriodReal = optInMaxPeriod;
+          if( minPeriodReal < 1.0 ) {
+             minPeriodReal = 1.0;
+          }
+          if( maxPeriodReal < 1.0 ) {
+             maxPeriodReal = 1.0;
+          }
           if( optInMinPeriod == optInMaxPeriod ) {
              maxUsed = minUsed;
           } else {
              for( i = 0; i < outputSize; i += 1 ) {
                 tempPeriod = (double)inPeriods[startIdx + i];
-                if( !(tempPeriod >= minPeriodReal) ) {
-                   tempInt = optInMinPeriod;
-                } else if( tempPeriod > maxPeriodReal ) {
-                   tempInt = optInMaxPeriod;
-                } else {
-                   tempInt = (int)tempPeriod;
-                }
-                if( tempInt < 1 ) {
-                   tempInt = 1;
-                }
+                tempPeriod = (tempPeriod > minPeriodReal) ? tempPeriod : minPeriodReal;
+                tempPeriod = (tempPeriod < maxPeriodReal) ? tempPeriod : maxPeriodReal;
+                tempInt = (int)tempPeriod;
                 localPeriodArray[i] = tempInt;
-                if( tempInt < minUsed ) {
-                   minUsed = tempInt;
-                }
-                if( tempInt > maxUsed ) {
-                   maxUsed = tempInt;
-                }
+                minUsed = (tempInt < minUsed) ? tempInt : minUsed;
+                maxUsed = (tempInt > maxUsed) ? tempInt : maxUsed;
              }
           }
           if( maxUsed < minUsed || maxUsed - minUsed > 100000 ) {
@@ -254201,7 +254190,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "51ddd530cc5278ba";
+    static final String SPLICED_GENCODE_DIGEST = "bfe8a6a9274e2262";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

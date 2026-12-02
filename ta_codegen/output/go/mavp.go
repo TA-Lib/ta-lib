@@ -135,6 +135,12 @@ func (c *Core) mavpImpl(startIdx, endIdx int32, inReal, inPeriods []float64, opt
 	maxUsed = 1
 	minPeriodReal = float64(optInMinPeriod)
 	maxPeriodReal = float64(optInMaxPeriod)
+	if minPeriodReal < 1.0 {
+		minPeriodReal = 1.0
+	}
+	if maxPeriodReal < 1.0 {
+		maxPeriodReal = 1.0
+	}
 	if optInMinPeriod == optInMaxPeriod {
 		maxUsed = minUsed
 	} else {
@@ -143,23 +149,24 @@ func (c *Core) mavpImpl(startIdx, endIdx int32, inReal, inPeriods []float64, opt
 			_r2 := inPeriods[startIdx+i:][:_n0]
 			for _k1 := range _r2 {
 				tempPeriod = _r2[_k1]
-				if !(tempPeriod >= minPeriodReal) {
-					tempInt = optInMinPeriod
-				} else if tempPeriod > maxPeriodReal {
-					tempInt = optInMaxPeriod
-				} else {
-					tempInt = f2i(tempPeriod)
-				}
-				if tempInt < 1 {
-					tempInt = 1
-				}
+				tempPeriod = selF(tempPeriod > minPeriodReal, tempPeriod, minPeriodReal)
+				tempPeriod = selF(tempPeriod < maxPeriodReal, tempPeriod, maxPeriodReal)
+				tempInt = f2i(tempPeriod)
 				localPeriodArray[i+int32(_k1)] = tempInt
+				var _T3 int32
 				if tempInt < minUsed {
-					minUsed = tempInt
+					_T3 = tempInt
+				} else {
+					_T3 = minUsed
 				}
+				minUsed = _T3
+				var _T4 int32
 				if tempInt > maxUsed {
-					maxUsed = tempInt
+					_T4 = tempInt
+				} else {
+					_T4 = maxUsed
 				}
+				maxUsed = _T4
 			}
 		}
 	}
@@ -167,9 +174,9 @@ func (c *Core) mavpImpl(startIdx, endIdx int32, inReal, inPeriods []float64, opt
 		return BadParam
 	}
 	if minUsed == maxUsed {
-		_, _E3 := c.MA(int(startIdx), int(endIdx), inReal, int(minUsed), MAType(optInMAType), localFinalArray)
-		if _E3 != nil {
-			return _E3.(RetCode)
+		_, _E5 := c.MA(int(startIdx), int(endIdx), inReal, int(minUsed), MAType(optInMAType), localFinalArray)
+		if _E5 != nil {
+			return _E5.(RetCode)
 		}
 	} else {
 		localOutputArray = make([]float64, outputSize)
@@ -196,9 +203,9 @@ func (c *Core) mavpImpl(startIdx, endIdx int32, inReal, inPeriods []float64, opt
 			if bucketEnd > bucketStart {
 				firstOccurrence = sortedIdx[bucketStart]
 				lastOccurrence = sortedIdx[bucketEnd-1]
-				_, _E4 := c.MA(int(startIdx), int(startIdx+lastOccurrence), inReal, int(curPeriod), MAType(optInMAType), localOutputArray)
-				if _E4 != nil {
-					return _E4.(RetCode)
+				_, _E6 := c.MA(int(startIdx), int(startIdx+lastOccurrence), inReal, int(curPeriod), MAType(optInMAType), localOutputArray)
+				if _E6 != nil {
+					return _E6.(RetCode)
 				}
 				if lastOccurrence-firstOccurrence == bucketEnd-1-bucketStart {
 					copy(localFinalArray[firstOccurrence:], localOutputArray[firstOccurrence:firstOccurrence+(bucketEnd-bucketStart)])
