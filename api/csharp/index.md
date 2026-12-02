@@ -43,7 +43,7 @@ The **Core API** provides:
 * The [`Core`](#direct_call) type and the builder that configures it.
 * The settings each `Core` carries: [unstable period](/api/unstable-period/), [candlestick settings](/api/candle-settings/) and [EMA variation](/api/ema-variant-settings/). Multiple `Core` instances can safely co-exist (say for different settings).
 * Every TA function, each processing a whole array of data at once.
-* An optional [Abstract API](#abstract) for calling those functions dynamically.
+* An optional [Abstract API](#abstract) for querying function metadata and calling functions dynamically.
 
 To process a live feed one bar at a time instead, see the companion [C# Streaming API](/api/csharp/stream/).
 
@@ -133,7 +133,9 @@ Each TA method has a matching `<Name>Lookback` method, taking the same optional 
 
 ### 3.3 Display Shift {#display_shift}
 
-A few indicators are conventionally drawn at another bar than the one that computes them. The values are never moved: the matching `<Name>DisplayShift` method gives the number of bars to shift one output when charting it, positive ahead and negative behind. It is 0 for almost every function.
+This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
+
+A few indicators are conventionally drawn at another bar. The Detrended Price Oscillator, for example, is drawn half a period back, where it appears to use bars that came after it. TA-Lib leaves that move to the chart: the matching `<Name>DisplayShift` method gives the number of bars to shift one output when charting it, positive ahead and negative behind. It is 0 for almost every function.
 
 ```csharp
 int shift = core.DpoDisplayShift(20, 0);   // period 20, first output: -11

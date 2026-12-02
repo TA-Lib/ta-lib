@@ -64,7 +64,7 @@ and $p_{\text{up}}$, $p_{\text{dn}}$ the upper and lower percentages.
 
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
-| `optInTimePeriod` | integer | 20 | 1–100000 | Periods of the moving average |
+| `optInTimePeriod` | integer | 20 | 1–10000 | Periods of the moving average |
 | `optInPercentUp` | real | 10 | any real | Percent of the moving average added to form the upper band |
 | `optInPercentDn` | real | 10 | any real | Percent of the moving average subtracted to form the lower band |
 | `optInMAType` | MAType | SMA (0) | any MAType | Moving-average type for the middle band |

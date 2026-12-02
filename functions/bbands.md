@@ -66,7 +66,7 @@ and $k_{\text{up}}$, $k_{\text{dn}}$ the upper and lower deviation multipliers.
 
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
-| `optInTimePeriod` | integer | 20 | 2–100000 | Periods for the MA and standard deviation |
+| `optInTimePeriod` | integer | 20 | 2–10000 | Periods for the MA and standard deviation |
 | `optInNbDevUp` | real | 2 | any real | Standard-deviation multiplier for the upper band |
 | `optInNbDevDn` | real | 2 | any real | Standard-deviation multiplier for the lower band |
 | `optInMAType` | MAType | SMA (0) | any MAType | Moving-average type for the middle band |

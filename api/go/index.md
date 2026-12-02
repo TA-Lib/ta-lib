@@ -153,7 +153,9 @@ out := make([]float64, size)
 
 ### 3.3 Display Shift {#display_shift}
 
-A few indicators are conventionally drawn at another bar than the one that computes them. The values are never moved: the matching `<NAME>DisplayShift` method gives the number of bars to shift one output when charting it, positive ahead and negative behind. It is 0 for almost every function.
+This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.
+
+A few indicators are conventionally drawn at another bar. The Detrended Price Oscillator, for example, is drawn half a period back, where it appears to use bars that came after it. TA-Lib leaves that move to the chart: the matching `<NAME>DisplayShift` method gives the number of bars to shift one output when charting it, positive ahead and negative behind. It is 0 for almost every function.
 
 ```go
 shift, err := core.DPODisplayShift(20, 0) // period 20, first output: -11

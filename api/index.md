@@ -38,13 +38,15 @@ description: >-
   <li>The global settings (e.g. <a href="/api/unstable-period/">TA_SetUnstablePeriod</a>, <a href="/api/candle-settings/">TA_SetCandleSettings</a>, <a href="/api/ema-variant-settings/">TA_SetEMAVariation</a>).</li>
   <li>Every <a href="#ta_func">TA function</a> in batch form, processing a whole array of data at once.</li>
   <li>Every TA function in <a href="/api/stream/">streaming form</a>, processing a live feed one bar at a time without recomputing the history.</li>
-  <li>An optional <a href="#abstract">Abstract API</a> for calling those functions dynamically.</li>
+  <li>An optional <a href="#abstract">Abstract API</a> for querying function metadata and calling functions dynamically.</li>
 </ul>
 <p>You must first <a href="/install/c/">install the C/C++ library</a>, which will provide all the shared/static libraries and headers needed to compile and link your program.</p>
 
 ## 2.0 How to add TA-Lib to your app {#build}
 
 <p>In your source code, add <b>#include &quot;ta_libc.h&quot;</b> and link to the library named "ta-lib".</p>
+
+With CMake or pkg-config the paths are found for you; see [Use it from CMake](/install/c/#use-it-from-cmake).
 
 You may need to add TA-Lib to the compiler's and linker's search paths. For example, with gcc:
 
@@ -179,11 +181,12 @@ It is important that the output array is large enough. Here are three ways to de
 
 <p>Each TA function has a matching TA_XXXX_Lookback function. Example: for TA_SMA,
 it is TA_SMA_Lookback.</p>
-<p>The lookback is the number of input elements consumed before the first output can be calculated. Example: a simple moving average (SMA) of period 10 has a lookback of 9.</p>
+<p>The lookback is the number of input elements consumed before the first output is produced. Example: a simple moving average (SMA) of period 10 has a lookback of 9.</p>
 
 ### 3.4 Display Shift {#display_shift}
 
-<p>A few indicators are conventionally drawn at another bar than the one that computes them: the Detrended Price Oscillator, for example, is drawn half a period back. TA-Lib never moves the values. Each TA function has a matching TA_XXXX_DisplayShift function that tells a charting app where to draw one output:</p>
+<p>This section is about charting only. Every TA-Lib output is aligned with its input: the value at an index is computed from that bar and earlier ones, never from a later bar, so no output carries hindsight.</p>
+<p>A few indicators are conventionally drawn at another bar. The Detrended Price Oscillator, for example, is drawn half a period back, where it appears to use bars that came after it. TA-Lib leaves that move to the chart: each TA function has a matching TA_XXXX_DisplayShift function that tells a charting app where to draw one output:</p>
 
 ```c
 int shift = TA_DPO_DisplayShift( 20, 0 );   /* period 20, first output: -11 */

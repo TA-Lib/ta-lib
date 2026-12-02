@@ -57,7 +57,7 @@ where $\mathrm{upper}_t$, $\mathrm{middle}_t$ and $\mathrm{lower}_t$ are the [`B
 
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
-| `optInTimePeriod` | integer | 20 | 2–100000 | Periods for the MA and standard deviation |
+| `optInTimePeriod` | integer | 20 | 2–10000 | Periods for the MA and standard deviation |
 | `optInNbDevUp` | real | 2 | any real | Standard-deviation multiplier for the upper band |
 | `optInNbDevDn` | real | 2 | any real | Standard-deviation multiplier for the lower band |
 | `optInMAType` | MAType | SMA (0) | any MAType | Moving-average type for the middle band |

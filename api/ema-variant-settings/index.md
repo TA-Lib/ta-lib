@@ -42,7 +42,7 @@ let core = Core::builder()
     .ema_variation(EMAVariation::FirstBarSeed)
     .build()?;
 
-let v = core.ema_variation();   // EMAVariation::FirstBarSeed
+let v = core.get_ema_variation();   // EMAVariation::FirstBarSeed
 
 // Multithreading: the setting belongs to this Core and is fixed once the Core
 // is built, so the Core can be shared between threads. A stream reads it when
