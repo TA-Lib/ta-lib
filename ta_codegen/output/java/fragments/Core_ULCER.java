@@ -3,13 +3,18 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120226 KM     Initial Version (#627).
+ *  120226 MF,CC  One division per new peak; 4 bars per batch pass (#627).
  */
+
+/* Using ulcer_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
    /**
     * Number of leading input bars {@link Core#ulcer} consumes before it can
@@ -62,9 +67,29 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
+      double peak;
+      double scale;
+      double value;
+      double drawdown;
+      double sumSq;
+      double p0;
+      double p1;
+      double p2;
+      double p3;
+      double c0;
+      double c1;
+      double c2;
+      double c3;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
       int lookback;
       int today;
       int outIdx;
+      int i;
+      int j;
+      int b;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -88,23 +113,101 @@
       outBegIdx.value = startIdx;
       outIdx = 0;
       today = startIdx;
+      /* 4 bars per pass, each lane with its own peak, scale and sum, scanned in
+       * the base's order: the same bits, with 4 independent chains in flight.
+       * Every window of a pass is read before any of its outputs is written, and
+       * the next pass reads past them, so outReal may alias inReal.
+       */
+      while( today + 3 <= endIdx ) {
+         b = today - lookback;
+         p0 = inReal[b];
+         p1 = inReal[b + 1];
+         p2 = inReal[b + 2];
+         p3 = inReal[b + 3];
+         c0 = 0.0;
+         if( p0 != 0.0 ) {
+            c0 = 100.0 / p0;
+         }
+         c1 = 0.0;
+         if( p1 != 0.0 ) {
+            c1 = 100.0 / p1;
+         }
+         c2 = 0.0;
+         if( p2 != 0.0 ) {
+            c2 = 100.0 / p2;
+         }
+         c3 = 0.0;
+         if( p3 != 0.0 ) {
+            c3 = 100.0 / p3;
+         }
+         s0 = 0.0;
+         s1 = 0.0;
+         s2 = 0.0;
+         s3 = 0.0;
+         for( j = 1; j < optInTimePeriod; j += 1 ) {
+            value = inReal[b + j];
+            if( value > p0 ) {
+               p0 = value;
+               c0 = 0.0;
+               if( p0 != 0.0 ) {
+                  c0 = 100.0 / p0;
+               }
+            }
+            drawdown = (value - p0) * c0;
+            s0 += drawdown * drawdown;
+            value = inReal[b + j + 1];
+            if( value > p1 ) {
+               p1 = value;
+               c1 = 0.0;
+               if( p1 != 0.0 ) {
+                  c1 = 100.0 / p1;
+               }
+            }
+            drawdown = (value - p1) * c1;
+            s1 += drawdown * drawdown;
+            value = inReal[b + j + 2];
+            if( value > p2 ) {
+               p2 = value;
+               c2 = 0.0;
+               if( p2 != 0.0 ) {
+                  c2 = 100.0 / p2;
+               }
+            }
+            drawdown = (value - p2) * c2;
+            s2 += drawdown * drawdown;
+            value = inReal[b + j + 3];
+            if( value > p3 ) {
+               p3 = value;
+               c3 = 0.0;
+               if( p3 != 0.0 ) {
+                  c3 = 100.0 / p3;
+               }
+            }
+            drawdown = (value - p3) * c3;
+            s3 += drawdown * drawdown;
+         }
+         outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+         outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+         outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+         outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+         outIdx += 4;
+         today += 4;
+      }
       while( today <= endIdx ) {
-         double peak;
-         double value;
-         double drawdown;
-         double sumSq;
-         int i;
          peak = 0.0;
+         scale = 0.0;
          sumSq = 0.0;
          for( i = optInTimePeriod; i-- != 0;  ) {
             value = inReal[today - i];
             if( i == optInTimePeriod - 1 || value > peak ) {
                peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
             }
-            if( peak != 0.0 ) {
-               drawdown = 100.0 * (value - peak) / peak;
-               sumSq += drawdown * drawdown;
-            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
          }
          outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
          today += 1;
@@ -120,9 +223,29 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
+      double peak;
+      double scale;
+      double value;
+      double drawdown;
+      double sumSq;
+      double p0;
+      double p1;
+      double p2;
+      double p3;
+      double c0;
+      double c1;
+      double c2;
+      double c3;
+      double s0;
+      double s1;
+      double s2;
+      double s3;
       int lookback;
       int today;
       int outIdx;
+      int i;
+      int j;
+      int b;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -146,23 +269,96 @@
       outBegIdx.value = startIdx;
       outIdx = 0;
       today = startIdx;
+      while( today + 3 <= endIdx ) {
+         b = today - lookback;
+         p0 = (double)inReal[b];
+         p1 = (double)inReal[b + 1];
+         p2 = (double)inReal[b + 2];
+         p3 = (double)inReal[b + 3];
+         c0 = 0.0;
+         if( p0 != 0.0 ) {
+            c0 = 100.0 / p0;
+         }
+         c1 = 0.0;
+         if( p1 != 0.0 ) {
+            c1 = 100.0 / p1;
+         }
+         c2 = 0.0;
+         if( p2 != 0.0 ) {
+            c2 = 100.0 / p2;
+         }
+         c3 = 0.0;
+         if( p3 != 0.0 ) {
+            c3 = 100.0 / p3;
+         }
+         s0 = 0.0;
+         s1 = 0.0;
+         s2 = 0.0;
+         s3 = 0.0;
+         for( j = 1; j < optInTimePeriod; j += 1 ) {
+            value = (double)inReal[b + j];
+            if( value > p0 ) {
+               p0 = value;
+               c0 = 0.0;
+               if( p0 != 0.0 ) {
+                  c0 = 100.0 / p0;
+               }
+            }
+            drawdown = (value - p0) * c0;
+            s0 += drawdown * drawdown;
+            value = (double)inReal[b + j + 1];
+            if( value > p1 ) {
+               p1 = value;
+               c1 = 0.0;
+               if( p1 != 0.0 ) {
+                  c1 = 100.0 / p1;
+               }
+            }
+            drawdown = (value - p1) * c1;
+            s1 += drawdown * drawdown;
+            value = (double)inReal[b + j + 2];
+            if( value > p2 ) {
+               p2 = value;
+               c2 = 0.0;
+               if( p2 != 0.0 ) {
+                  c2 = 100.0 / p2;
+               }
+            }
+            drawdown = (value - p2) * c2;
+            s2 += drawdown * drawdown;
+            value = (double)inReal[b + j + 3];
+            if( value > p3 ) {
+               p3 = value;
+               c3 = 0.0;
+               if( p3 != 0.0 ) {
+                  c3 = 100.0 / p3;
+               }
+            }
+            drawdown = (value - p3) * c3;
+            s3 += drawdown * drawdown;
+         }
+         outReal[outIdx] = Math.sqrt(s0 / optInTimePeriod);
+         outReal[outIdx + 1] = Math.sqrt(s1 / optInTimePeriod);
+         outReal[outIdx + 2] = Math.sqrt(s2 / optInTimePeriod);
+         outReal[outIdx + 3] = Math.sqrt(s3 / optInTimePeriod);
+         outIdx += 4;
+         today += 4;
+      }
       while( today <= endIdx ) {
-         double peak;
-         double value;
-         double drawdown;
-         double sumSq;
-         int i;
          peak = 0.0;
+         scale = 0.0;
          sumSq = 0.0;
          for( i = optInTimePeriod; i-- != 0;  ) {
             value = (double)inReal[today - i];
             if( i == optInTimePeriod - 1 || value > peak ) {
                peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
             }
-            if( peak != 0.0 ) {
-               drawdown = 100.0 * (value - peak) / peak;
-               sumSq += drawdown * drawdown;
-            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
          }
          outReal[outIdx++] = Math.sqrt(sumSq / optInTimePeriod);
          today += 1;
@@ -411,6 +607,7 @@
             throw nonFiniteBar("ULCER peek", "inReal");
          UlcerStream sp = this;
          double peak;
+         double scale;
          double value;
          double drawdown;
          double sumSq;
@@ -422,17 +619,20 @@
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          peak = 0.0;
+         scale = 0.0;
          sumSq = 0.0;
          for( i = sp.optInTimePeriod; i-- != 0;  ) {
             pkIdx0 = (sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i;
             value = (pkIdx0 != pkSlot0) ? sp.win_i_inReal[pkIdx0] : pkVal0;
             if( i == sp.optInTimePeriod - 1 || value > peak ) {
                peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
             }
-            if( peak != 0.0 ) {
-               drawdown = 100.0 * (value - peak) / peak;
-               sumSq += drawdown * drawdown;
-            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
          }
          cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
          return cur_outReal;
@@ -467,22 +667,26 @@
    private void ulcerStepImpl( UlcerStream sp, double inReal )
    {
       double peak;
+      double scale;
       double value;
       double drawdown;
       double sumSq;
       int i;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       peak = 0.0;
+      scale = 0.0;
       sumSq = 0.0;
       for( i = sp.optInTimePeriod; i-- != 0;  ) {
          value = sp.win_i_inReal[(sp.winPos_i + sp.winCap_i - i >= sp.winCap_i) ? sp.winPos_i + sp.winCap_i - i - sp.winCap_i : sp.winPos_i + sp.winCap_i - i];
          if( i == sp.optInTimePeriod - 1 || value > peak ) {
             peak = value;
+            scale = 0.0;
+            if( peak != 0.0 ) {
+               scale = 100.0 / peak;
+            }
          }
-         if( peak != 0.0 ) {
-            drawdown = 100.0 * (value - peak) / peak;
-            sumSq += drawdown * drawdown;
-         }
+         drawdown = (value - peak) * scale;
+         sumSq += drawdown * drawdown;
       }
       sp.cur_outReal = Math.sqrt(sumSq / sp.optInTimePeriod);
       sp.winPos_i = sp.winPos_i + 1;
@@ -522,23 +726,32 @@
       outBegIdx.value = startIdx;
       outIdx = 0;
       today = startIdx;
+      /* Each window is summed afresh, oldest bar first, so a value does not
+       * depend on startIdx. Keep the term unconditional: at a new peak or a tie
+       * it is +0.0, a zero peak gives a zero scale, and a test around it is a
+       * second branch per bar.
+       */
       while( today <= endIdx ) {
          double peak;
+         double scale;
          double value;
          double drawdown;
          double sumSq;
          int i;
          peak = 0.0;
+         scale = 0.0;
          sumSq = 0.0;
          for( i = optInTimePeriod; i-- != 0;  ) {
             value = inReal[today - i];
             if( i == optInTimePeriod - 1 || value > peak ) {
                peak = value;
+               scale = 0.0;
+               if( peak != 0.0 ) {
+                  scale = 100.0 / peak;
+               }
             }
-            if( peak != 0.0 ) {
-               drawdown = 100.0 * (value - peak) / peak;
-               sumSq += drawdown * drawdown;
-            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
          }
          outReal[outIdx++ * outStride] = Math.sqrt(sumSq / optInTimePeriod);
          today += 1;

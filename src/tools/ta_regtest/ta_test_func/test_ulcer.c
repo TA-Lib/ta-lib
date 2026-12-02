@@ -157,7 +157,7 @@ static const UlGolden ulOracle[] =
 #define NB_UL_ORACLE ((int)(sizeof(ulOracle)/sizeof(ulOracle[0])))
 
 /* About three times the largest relative gap measured between the body and
- * the double-double definition over every case of leg E (5.6e-16). */
+ * the double-double definition over every case of leg E (5.8e-16). */
 #define UL_DEF_REL 1.7e-15
 
 /**** Local functions declarations. ****/

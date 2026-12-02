@@ -45,16 +45,21 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  KM       Kartik Maheshwari
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120226 KM     Initial Version (#627).
+ *  120226 MF,CC  One division per new peak; 4 bars per batch pass (#627).
  */
 
 // Import types from parent module
 use super::*;
+
+/* Using ulcer_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 impl Core {
     /// Lookback period for [`Core::ulcer`]: the number of leading input values consumed before the
@@ -132,9 +137,29 @@ impl Core {
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
         let mut startIdx = startIdx;
+        let mut peak: f64 = 0.0_f64;
+        let mut scale: f64 = 0.0_f64;
+        let mut value: f64 = 0.0_f64;
+        let mut drawdown: f64 = 0.0_f64;
+        let mut sumSq: f64 = 0.0_f64;
+        let mut p0: f64 = 0.0_f64;
+        let mut p1: f64 = 0.0_f64;
+        let mut p2: f64 = 0.0_f64;
+        let mut p3: f64 = 0.0_f64;
+        let mut c0: f64 = 0.0_f64;
+        let mut c1: f64 = 0.0_f64;
+        let mut c2: f64 = 0.0_f64;
+        let mut c3: f64 = 0.0_f64;
+        let mut s0: f64 = 0.0_f64;
+        let mut s1: f64 = 0.0_f64;
+        let mut s2: f64 = 0.0_f64;
+        let mut s3: f64 = 0.0_f64;
         let mut lookback: usize = 0_usize;
         let mut today: usize = 0_usize;
         let mut outIdx: usize = 0_usize;
+        let mut i: usize = 0_usize;
+        let mut j: usize = 0_usize;
+        let mut b: usize = 0_usize;
         lookback = (optInTimePeriod - 1) as usize;
         if startIdx < lookback {
             startIdx = lookback;
@@ -148,13 +173,107 @@ impl Core {
         *outBegIdx = startIdx;
         outIdx = 0;
         today = startIdx;
+        // 4 bars per pass, each lane with its own peak, scale and sum, scanned in
+        // the base's order: the same bits, with 4 independent chains in flight.
+        // Every window of a pass is read before any of its outputs is written, and
+        // the next pass reads past them, so outReal may alias inReal.
+        while today + 3 <= endIdx {
+            b = today - lookback;
+            p0 = inReal[b];
+            p1 = inReal[b + 1];
+            p2 = inReal[b + 2];
+            p3 = inReal[b + 3];
+            c0 = 0.0;
+            if p0 != 0.0 {
+                c0 = 100.0 / p0;
+            } else {
+                cold_arm();
+            }
+            c1 = 0.0;
+            if p1 != 0.0 {
+                c1 = 100.0 / p1;
+            } else {
+                cold_arm();
+            }
+            c2 = 0.0;
+            if p2 != 0.0 {
+                c2 = 100.0 / p2;
+            } else {
+                cold_arm();
+            }
+            c3 = 0.0;
+            if p3 != 0.0 {
+                c3 = 100.0 / p3;
+            } else {
+                cold_arm();
+            }
+            s0 = 0.0;
+            s1 = 0.0;
+            s2 = 0.0;
+            s3 = 0.0;
+            // for( j = 1; j < ((optInTimePeriod) as usize); j += 1 )
+            j = 1;
+            while j < (optInTimePeriod as usize) {
+                value = inReal[b + j];
+                if value > p0 {
+                    p0 = value;
+                    c0 = 0.0;
+                    if p0 != 0.0 {
+                        c0 = 100.0 / p0;
+                    } else {
+                        cold_arm();
+                    }
+                }
+                drawdown = (value - p0) * c0;
+                s0 += drawdown * drawdown;
+                value = inReal[b + j + 1];
+                if value > p1 {
+                    p1 = value;
+                    c1 = 0.0;
+                    if p1 != 0.0 {
+                        c1 = 100.0 / p1;
+                    } else {
+                        cold_arm();
+                    }
+                }
+                drawdown = (value - p1) * c1;
+                s1 += drawdown * drawdown;
+                value = inReal[b + j + 2];
+                if value > p2 {
+                    p2 = value;
+                    c2 = 0.0;
+                    if p2 != 0.0 {
+                        c2 = 100.0 / p2;
+                    } else {
+                        cold_arm();
+                    }
+                }
+                drawdown = (value - p2) * c2;
+                s2 += drawdown * drawdown;
+                value = inReal[b + j + 3];
+                if value > p3 {
+                    p3 = value;
+                    c3 = 0.0;
+                    if p3 != 0.0 {
+                        c3 = 100.0 / p3;
+                    } else {
+                        cold_arm();
+                    }
+                }
+                drawdown = (value - p3) * c3;
+                s3 += drawdown * drawdown;
+                j += 1;
+            }
+            outReal[outIdx] = (s0 / (optInTimePeriod as f64)).sqrt();
+            outReal[outIdx + 1] = (s1 / (optInTimePeriod as f64)).sqrt();
+            outReal[outIdx + 2] = (s2 / (optInTimePeriod as f64)).sqrt();
+            outReal[outIdx + 3] = (s3 / (optInTimePeriod as f64)).sqrt();
+            outIdx += 4;
+            today += 4;
+        }
         while today <= endIdx {
-            let mut peak: f64 = 0.0_f64;
-            let mut value: f64 = 0.0_f64;
-            let mut drawdown: f64 = 0.0_f64;
-            let mut sumSq: f64 = 0.0_f64;
-            let mut i: usize = 0_usize;
             peak = 0.0;
+            scale = 0.0;
             sumSq = 0.0;
             // for( i = (optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
             i = optInTimePeriod as usize;
@@ -162,13 +281,15 @@ impl Core {
                 value = inReal[today - i];
                 if i == ((optInTimePeriod - 1) as usize) || value > peak {
                     peak = value;
+                    scale = 0.0;
+                    if peak != 0.0 {
+                        scale = 100.0 / peak;
+                    } else {
+                        cold_arm();
+                    }
                 }
-                if peak != 0.0 {
-                    drawdown = 100.0 * (value - peak) / peak;
-                    sumSq += drawdown * drawdown;
-                } else {
-                    cold_arm();
-                }
+                drawdown = (value - peak) * scale;
+                sumSq += drawdown * drawdown;
             }
             outReal[outIdx] = (sumSq / (optInTimePeriod as f64)).sqrt();
             outIdx += 1;
@@ -314,12 +435,14 @@ struct UlcerStreamState {
 impl Core {
     fn ulcer_step_impl(sp: &mut UlcerStreamState, inReal: f64, outReal: &mut f64) {
         let mut peak: f64 = 0.0_f64;
+        let mut scale: f64 = 0.0_f64;
         let mut value: f64 = 0.0_f64;
         let mut drawdown: f64 = 0.0_f64;
         let mut sumSq: f64 = 0.0_f64;
         let mut i: usize = 0_usize;
         sp.win_i_inReal[sp.winPos_i] = inReal;
         peak = 0.0;
+        scale = 0.0;
         sumSq = 0.0;
         // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
         i = sp.optInTimePeriod as usize;
@@ -327,13 +450,15 @@ impl Core {
             value = sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize];
             if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                 peak = value;
+                scale = 0.0;
+                if peak != 0.0 {
+                    scale = 100.0 / peak;
+                } else {
+                    cold_arm();
+                }
             }
-            if peak != 0.0 {
-                drawdown = 100.0 * (value - peak) / peak;
-                sumSq += drawdown * drawdown;
-            } else {
-                cold_arm();
-            }
+            drawdown = (value - peak) * scale;
+            sumSq += drawdown * drawdown;
         }
         *outReal = (sumSq / (sp.optInTimePeriod as f64)).sqrt();
         sp.cur_outReal = *outReal;
@@ -379,13 +504,19 @@ impl Core {
         *outBegIdx = startIdx;
         outIdx = 0;
         today = startIdx;
+        // Each window is summed afresh, oldest bar first, so a value does not
+        // depend on startIdx. Keep the term unconditional: at a new peak or a tie
+        // it is +0.0, a zero peak gives a zero scale, and a test around it is a
+        // second branch per bar.
         while today <= endIdx {
             let mut peak: f64 = 0.0_f64;
+            let mut scale: f64 = 0.0_f64;
             let mut value: f64 = 0.0_f64;
             let mut drawdown: f64 = 0.0_f64;
             let mut sumSq: f64 = 0.0_f64;
             let mut i: usize = 0_usize;
             peak = 0.0;
+            scale = 0.0;
             sumSq = 0.0;
             // for( i = (optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
             i = optInTimePeriod as usize;
@@ -393,13 +524,15 @@ impl Core {
                 value = inReal[today - i];
                 if i == ((optInTimePeriod - 1) as usize) || value > peak {
                     peak = value;
+                    scale = 0.0;
+                    if peak != 0.0 {
+                        scale = 100.0 / peak;
+                    } else {
+                        cold_arm();
+                    }
                 }
-                if peak != 0.0 {
-                    drawdown = 100.0 * (value - peak) / peak;
-                    sumSq += drawdown * drawdown;
-                } else {
-                    cold_arm();
-                }
+                drawdown = (value - peak) * scale;
+                sumSq += drawdown * drawdown;
             }
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = (sumSq / (optInTimePeriod as f64)).sqrt();
             today += 1;
@@ -580,6 +713,7 @@ impl UlcerStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut peak: f64 = 0.0_f64;
+            let mut scale: f64 = 0.0_f64;
             let mut value: f64 = 0.0_f64;
             let mut drawdown: f64 = 0.0_f64;
             let mut sumSq: f64 = 0.0_f64;
@@ -589,6 +723,7 @@ impl UlcerStream {
             pkSlot0 = sp.winPos_i as usize;
             pkVal0 = inReal;
             peak = 0.0;
+            scale = 0.0;
             sumSq = 0.0;
             // for( i = (sp.optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
             i = sp.optInTimePeriod as usize;
@@ -596,13 +731,15 @@ impl UlcerStream {
                 value = if ((if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize) != pkSlot0 { sp.win_i_inReal[(if sp.winPos_i + sp.winCap_i - i >= sp.winCap_i { sp.winPos_i + sp.winCap_i - i - sp.winCap_i } else { sp.winPos_i + sp.winCap_i - i }) as usize] } else { pkVal0 };
                 if i == ((sp.optInTimePeriod - 1) as usize) || value > peak {
                     peak = value;
+                    scale = 0.0;
+                    if peak != 0.0 {
+                        scale = 100.0 / peak;
+                    } else {
+                        cold_arm();
+                    }
                 }
-                if peak != 0.0 {
-                    drawdown = 100.0 * (value - peak) / peak;
-                    sumSq += drawdown * drawdown;
-                } else {
-                    cold_arm();
-                }
+                drawdown = (value - peak) * scale;
+                sumSq += drawdown * drawdown;
             }
             *outReal = (sumSq / (sp.optInTimePeriod as f64)).sqrt();
         }
