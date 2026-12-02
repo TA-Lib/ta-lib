@@ -103,7 +103,7 @@ pub fn classify(funcs: &[FuncDef]) -> HashMap<String, Stability> {
 }
 
 /// Does this function expose an MAType parameter the caller can set?
-fn takes_matype(func: &FuncDef) -> bool {
+pub(crate) fn takes_matype(func: &FuncDef) -> bool {
     func.optional_inputs
         .iter()
         .any(|o| matches!(&o.param_type, ParamType::Enum(e) if e == "MAType"))

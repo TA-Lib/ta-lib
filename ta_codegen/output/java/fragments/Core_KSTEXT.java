@@ -1475,6 +1475,9 @@
       requireHistory("KSTEXT open", inReal.length);
       requireArgument("KSTEXT open", "optInROCMAType", optInROCMAType);
       requireArgument("KSTEXT open", "optInSignalMAType", optInSignalMAType);
+      if( kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType) < 0 ) {
+         throw streamFailure("KSTEXT open", RetCode.BAD_PARAM);
+      }
       return kstextOpenInternal(inReal, 0, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
    }
    /**

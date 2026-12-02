@@ -2829,8 +2829,21 @@ fn emit_public_open_guards(o: &mut String, func: &FuncDef, verb: &str, with_outp
         // on this frame for the same reason the fill's does: the core makes the
         // test, but answers it as a bare `BadParam` naming nothing, where the
         // same fault at `OpenAndFill` named the leg (issue #271 item 1).
+        o.push_str(&open_lookback_guard(func, &n, verb));
         o.push_str(&history_length_guards(func, &n, verb));
     }
+}
+
+/// An MA type can reject a period this function's own range accepts (SSF),
+/// and the opener it delegates to would then throw under its own name.
+fn open_lookback_guard(func: &FuncDef, n: &str, verb: &str) -> String {
+    if !crate::stability::takes_matype(func) {
+        return String::new();
+    }
+    format!(
+        "      if( {} < 0 ) {{\n         throw streamFailure(\"{n} {verb}\", RetCode.BAD_PARAM);\n      }}\n",
+        lookback_call(func)
+    )
 }
 
 /// Rule rS5's input half, the same at both openers: the history's own length IS

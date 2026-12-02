@@ -91,7 +91,11 @@ func (c *Core) ppoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	} else if optInMAType < MATypeMin || optInMAType > MATypeMax {
 		return BadParam
 	}
-	if c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx {
+	tempInteger = c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType)
+	if tempInteger < 0 {
+		return BadParam
+	}
+	if tempInteger > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
@@ -695,7 +699,11 @@ func (c *Core) ppoOpenImpl(sp *PPOStream, inReal []float64, startIdx, optInFastP
 	} else {
 		sc_outReal = make([]float64, historyLen)
 	}
-	if c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx {
+	tempInteger = c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType)
+	if tempInteger < 0 {
+		return BadParam
+	}
+	if tempInteger > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory

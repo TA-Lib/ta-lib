@@ -1254,6 +1254,9 @@
       requireArgument("BBANDS open", "inReal", inReal);
       requireHistory("BBANDS open", inReal.length);
       requireArgument("BBANDS open", "optInMAType", optInMAType);
+      if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("BBANDS open", RetCode.BAD_PARAM);
+      }
       return bbandsOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**

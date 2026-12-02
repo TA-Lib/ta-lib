@@ -48,6 +48,11 @@ fn an_empty_history_is_insufficient() {
         core.ma_open(&empty, 30, MAType::EMA).err(),
         Some(RetCode::InsufficientHistory)
     );
+    // MAMA's discarded FAMA scratch is sized by the history.
+    assert_eq!(
+        core.ma_open_and_fill(&empty, 30, MAType::MAMA, &mut out).err(),
+        Some(RetCode::InsufficientHistory)
+    );
     assert_eq!(
         core.mavp_open(&empty, &empty, 2, 30, MAType::SMA).err(),
         Some(RetCode::InsufficientHistory)

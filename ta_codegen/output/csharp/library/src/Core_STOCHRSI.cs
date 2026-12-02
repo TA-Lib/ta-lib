@@ -930,6 +930,7 @@ public partial class Core
    public StochrsiStream StochrsiOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "STOCHRSI open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( StochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) throw StreamFailure("STOCHRSI", "open", RetCode.BadParam);
       return StochrsiOpenInternal(inReal, 0, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
    }
 

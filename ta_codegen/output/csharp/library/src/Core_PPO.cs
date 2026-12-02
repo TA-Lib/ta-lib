@@ -64,6 +64,7 @@ public partial class Core
     *                Bit-identical.
     *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
     */
    /// <summary>
    /// Number of leading input bars <c>Ppo</c> consumes before it can produce its
@@ -193,7 +194,12 @@ public partial class Core
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BadParam ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
@@ -517,7 +523,11 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempBuffer = null;
-      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BadParam ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
@@ -1136,7 +1146,7 @@ public partial class Core
       outNBElement = 0;
       Span<double> tempBuffer;
       double tempReal = 0;
-      int tempInteger = 0;
+      int tempInteger;
       int fastBeg = 0;
       int fastNb = 0;
       int offset;
@@ -1185,7 +1195,12 @@ public partial class Core
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BadParam ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
@@ -1325,6 +1340,7 @@ public partial class Core
    public PpoStream PpoOpen( ReadOnlySpan<double> inReal, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "PPO open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( PpoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) throw StreamFailure("PPO", "open", RetCode.BadParam);
       return PpoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
 

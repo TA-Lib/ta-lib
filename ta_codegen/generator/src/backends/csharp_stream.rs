@@ -3117,6 +3117,17 @@ fn emit_open_wrappers(
     );
     let _ = writeln!(o, "   {{");
     o.push_str(&public_open_input_guards(&n, "open", &in_fwd));
+    // An MA type can reject a period this function's own range accepts (SSF),
+    // and the opener it delegates to would then throw under its own name.
+    if crate::stability::takes_matype(func) {
+        let lb_args: Vec<String> = func.optional_inputs.iter().map(|p| p.name.clone()).collect();
+        let _ = writeln!(
+            o,
+            "      if( {}Lookback({}) < 0 ) throw StreamFailure(\"{n}\", \"open\", RetCode.BadParam);",
+            pascal_words(&n),
+            lb_args.join(", ")
+        );
+    }
     o.push_str(&history_length_guards(func, &n, "open"));
     let _ = writeln!(
         o,

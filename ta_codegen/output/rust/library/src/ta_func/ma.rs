@@ -653,10 +653,10 @@ impl Core {
             optInMAType = MAType::SMA;
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
             if historyLen < fillLb + 1 {
@@ -830,10 +830,10 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let mut fillIdx: usize = 0;
             while fillIdx < historyLen - fillLb {
@@ -927,10 +927,10 @@ impl Core {
             optInMAType = MAType::SMA;
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
             if historyLen < fillLb + 1 {

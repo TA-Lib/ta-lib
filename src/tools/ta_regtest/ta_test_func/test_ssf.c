@@ -127,6 +127,7 @@
 #define SSF_EDGE_CMP      6
 #define SSF_MA_CMP        23
 #define SSF_TAKER_CMP     54
+#define SSF_TAKER_OPEN_CMP 12
 
 static double ssfIn[SSF_N_MAX];
 static double ssfOut[SSF_N_MAX];
@@ -143,6 +144,7 @@ static int g_ssfGoldenCmp;
 static int g_ssfEdgeCmp;
 static int g_ssfMaCmp;
 static int g_ssfTakerCmp;
+static int g_ssfTakerOpenCmp;
 
 static const int ssfPeriods[] = { 2, 3, 5, 10, 20, 100, 1000, 10000 };
 static const double ssfLevel[] = { 0.00777, 100.0, 30000.7 };
@@ -171,7 +173,7 @@ ErrorNumber test_func_ssf( TA_History *history )
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
    g_ssfDcCmp = g_ssfNyqCmp = g_ssfGainCmp = g_ssfLookbackCmp = 0;
    g_ssfInplaceCmp = g_ssfRouteCmp = g_ssfGoldenCmp = g_ssfEdgeCmp = g_ssfMaCmp = 0;
-   g_ssfTakerCmp = 0;
+   g_ssfTakerCmp = g_ssfTakerOpenCmp = 0;
 
    err = test_ssf_dc();
    if( err == TA_TEST_PASS )
@@ -203,16 +205,18 @@ ErrorNumber test_func_ssf( TA_History *history )
             || g_ssfGainCmp != SSF_GAIN_CMP || g_ssfLookbackCmp != SSF_LOOKBACK_CMP
             || g_ssfInplaceCmp != SSF_INPLACE_CMP || g_ssfGoldenCmp != SSF_GOLDEN_CMP
             || g_ssfEdgeCmp != SSF_EDGE_CMP || g_ssfMaCmp != SSF_MA_CMP
-            || g_ssfTakerCmp != SSF_TAKER_CMP
+            || g_ssfTakerCmp != SSF_TAKER_CMP || g_ssfTakerOpenCmp != SSF_TAKER_OPEN_CMP
             || ( server_verify_active() && g_ssfRouteCmp != SSF_ROUTE_CMP ) ) )
    {
       printf( "SSF Fail: coverage counters (dc %d, nyquist %d, gain %d, lookback %d, "
-              "inplace %d, routed %d, golden %d, edges %d, ma %d, takers %d) are not what "
-              "this file was written with (%d, %d, %d, %d, %d, %d, %d, %d, %d, %d)\n",
+              "inplace %d, routed %d, golden %d, edges %d, ma %d, takers %d, taker opens %d) "
+              "are not what this file was written with (%d, %d, %d, %d, %d, %d, %d, %d, %d, %d, %d)\n",
               g_ssfDcCmp, g_ssfNyqCmp, g_ssfGainCmp, g_ssfLookbackCmp, g_ssfInplaceCmp,
               g_ssfRouteCmp, g_ssfGoldenCmp, g_ssfEdgeCmp, g_ssfMaCmp, g_ssfTakerCmp,
+              g_ssfTakerOpenCmp,
               SSF_DC_CMP, SSF_NYQ_CMP, SSF_GAIN_CMP, SSF_LOOKBACK_CMP, SSF_INPLACE_CMP,
-              SSF_ROUTE_CMP, SSF_GOLDEN_CMP, SSF_EDGE_CMP, SSF_MA_CMP, SSF_TAKER_CMP );
+              SSF_ROUTE_CMP, SSF_GOLDEN_CMP, SSF_EDGE_CMP, SSF_MA_CMP, SSF_TAKER_CMP,
+              SSF_TAKER_OPEN_CMP );
       return TA_SSF_VACUOUS;
    }
 
@@ -907,6 +911,44 @@ static ErrorNumber test_ssf_takers( void )
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
       g_ssfTakerCmp++;
+   }
+
+   /* The streaming openers of the takers that early-exit on a short range: a
+    * history shorter than the slow period must still answer TA_BAD_PARAM, since
+    * no history could make the parameters acceptable. */
+   {
+      static const int hist[] = { 11, 12 };
+      int h;
+      for( h = 0; h < NB_OF(hist); h++ )
+      for( k = 0; k < 6; k++ )
+      {
+         static const char *opener[] = { "APO_Open", "APO_OpenAndFill", "PPO_Open",
+                                         "PPO_OpenAndFill", "PVO_Open", "PVO_OpenAndFill" };
+         TA_APO_Stream *a = NULL;
+         TA_PPO_Stream *p = NULL;
+         TA_PVO_Stream *v = NULL;
+         double last;
+         n = hist[h];
+         switch( k )
+         {
+         case 0: rc = TA_APO_Open( &a, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
+         case 1: rc = TA_APO_OpenAndFill( &a, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
+         case 2: rc = TA_PPO_Open( &p, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
+         case 3: rc = TA_PPO_OpenAndFill( &p, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
+         case 4: rc = TA_PVO_Open( &v, ssfIn, n, 12, 10001, TA_MAType_SSF, &last ); break;
+         default: rc = TA_PVO_OpenAndFill( &v, ssfIn, n, 12, 10001, TA_MAType_SSF, &begIdx, &nbElement, ssfOut ); break;
+         }
+         TA_APO_Close( a );
+         TA_PPO_Close( p );
+         TA_PVO_Close( v );
+         if( rc != TA_BAD_PARAM )
+         {
+            printf( "SSF taker Fail [TA_%s, history %d]: rc=%d one past SSF's cap, "
+                    "expected TA_BAD_PARAM\n", opener[k], n, (int)rc );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+         }
+         g_ssfTakerOpenCmp++;
+      }
    }
 
    /* Every language's lookback for the same parameters: one past the cap it

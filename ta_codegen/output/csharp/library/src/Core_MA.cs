@@ -1605,6 +1605,7 @@ public partial class Core
    public MaStream MaOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "MA open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( MaLookback(optInTimePeriod, optInMAType) < 0 ) throw StreamFailure("MA", "open", RetCode.BadParam);
       return MaOpenInternal(inReal, 0, optInTimePeriod, optInMAType);
    }
 

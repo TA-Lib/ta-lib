@@ -839,6 +839,9 @@
       requireArgument("STOCHRSI open", "inReal", inReal);
       requireHistory("STOCHRSI open", inReal.length);
       requireArgument("STOCHRSI open", "optInFastD_MAType", optInFastD_MAType);
+      if( stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
+         throw streamFailure("STOCHRSI open", RetCode.BAD_PARAM);
+      }
       return stochrsiOpenInternal(inReal, 0, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
    }
    /**

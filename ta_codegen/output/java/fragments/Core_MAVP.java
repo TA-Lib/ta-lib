@@ -1157,6 +1157,9 @@
       requireHistory("MAVP open", inReal.length);
       requireArgument("MAVP open", "optInMAType", optInMAType);
       requireArgument("MAVP open", "inPeriods", inPeriods);
+      if( mavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType) < 0 ) {
+         throw streamFailure("MAVP open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("MAVP open", "inPeriods", inPeriods.length, inReal.length);
       return mavpOpenInternal(inReal, inPeriods, 0, optInMinPeriod, optInMaxPeriod, optInMAType);
    }

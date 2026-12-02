@@ -829,6 +829,9 @@
       requireArgument("KDJ open", "optInSlowD_MAType", optInSlowD_MAType);
       requireArgument("KDJ open", "inLow", inLow);
       requireArgument("KDJ open", "inClose", inClose);
+      if( kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
+         throw streamFailure("KDJ open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("KDJ open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("KDJ open", "inClose", inClose.length, inHigh.length);
       return kdjOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);

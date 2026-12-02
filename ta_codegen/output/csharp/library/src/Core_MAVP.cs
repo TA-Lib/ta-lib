@@ -1369,6 +1369,7 @@ public partial class Core
       if( !inReal.IsEmpty ) {
          if( inPeriods.IsEmpty ) throw new TALibArgumentException("MAVP open: inPeriods is empty", nameof(inPeriods), RetCode.BadParam);
       }
+      if( MavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType) < 0 ) throw StreamFailure("MAVP", "open", RetCode.BadParam);
       RequireHistoryLength("MAVP", "open", "inPeriods", inPeriods.Length, inReal.Length);
       return MavpOpenInternal(inReal, inPeriods, 0, optInMinPeriod, optInMaxPeriod, optInMAType);
    }

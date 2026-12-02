@@ -1173,6 +1173,9 @@
       requireArgument("PERCENTB open", "inReal", inReal);
       requireHistory("PERCENTB open", inReal.length);
       requireArgument("PERCENTB open", "optInMAType", optInMAType);
+      if( percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("PERCENTB open", RetCode.BAD_PARAM);
+      }
       return percentbOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**

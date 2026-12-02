@@ -1277,6 +1277,7 @@ public partial class Core
    public PercentbStream PercentbOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "PERCENTB open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( PercentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) throw StreamFailure("PERCENTB", "open", RetCode.BadParam);
       return PercentbOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
 

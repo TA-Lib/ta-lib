@@ -1093,6 +1093,9 @@
       requireArgument("BBW open", "inReal", inReal);
       requireHistory("BBW open", inReal.length);
       requireArgument("BBW open", "optInMAType", optInMAType);
+      if( bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("BBW open", RetCode.BAD_PARAM);
+      }
       return bbwOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**

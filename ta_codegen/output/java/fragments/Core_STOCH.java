@@ -1432,6 +1432,9 @@
       requireArgument("STOCH open", "optInSlowD_MAType", optInSlowD_MAType);
       requireArgument("STOCH open", "inLow", inLow);
       requireArgument("STOCH open", "inClose", inClose);
+      if( stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
+         throw streamFailure("STOCH open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("STOCH open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("STOCH open", "inClose", inClose.length, inHigh.length);
       return stochOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);

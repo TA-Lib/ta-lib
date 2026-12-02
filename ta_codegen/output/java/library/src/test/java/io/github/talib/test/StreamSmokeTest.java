@@ -1714,6 +1714,24 @@ public class StreamSmokeTest {
                   && mn.outRange().count() == mnBefore.count(),
               "a rejected null sink must not advance the handle");
 
+        /* SSF caps its period below MA's range: the rejection names the opener
+         * the caller called, not the MA it delegates to. */
+        java.util.Map<String, Runnable> ssfPastCap = new java.util.LinkedHashMap<>();
+        ssfPastCap.put("MA open", () -> core.maOpen(close, 10001, MAType.SSF));
+        ssfPastCap.put("BBANDS open", () -> core.bbandsOpen(close, 10001, 2.0, 2.0, MAType.SSF));
+        ssfPastCap.put("APO open", () -> core.apoOpen(close, 12, 10001, MAType.SSF));
+        for (java.util.Map.Entry<String, Runnable> c : ssfPastCap.entrySet()) {
+            try {
+                c.getValue().run();
+                check(false, c.getKey() + ": SSF past its cap must be rejected");
+            } catch (IllegalArgumentException e) {
+                check(String.valueOf(e.getMessage()).startsWith(c.getKey() + ":"),
+                      c.getKey() + ": the rejection names the opener called, got " + e.getMessage());
+                check(e instanceof TALibFailure failure && failure.retCode() == RetCode.BAD_PARAM,
+                      c.getKey() + ": the rejection carries BAD_PARAM");
+            }
+        }
+
         /* Components are readable by name, in batch output order, and carry the
          * same bits the batch call produces. Nothing else pins the component
          * NAMES from a test: they are otherwise only checked by javac on the

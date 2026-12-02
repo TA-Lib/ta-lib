@@ -1344,6 +1344,7 @@ public partial class Core
    public BbandsStream BbandsOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "BBANDS open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( BbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) throw StreamFailure("BBANDS", "open", RetCode.BadParam);
       return BbandsOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
 

@@ -2723,6 +2723,17 @@ fn emit_dispatch_open(
         }
     }
     o.push_str(&emit_opt_param_validation(func, "TA_BAD_PARAM", enums));
+    if mode.fills() {
+        // Ahead of every allocation: an arm's discarded scratch outputs are
+        // sized `historyLen`, and malloc(0) may answer NULL.
+        let lookback_args: Vec<String> =
+            func.optional_inputs.iter().map(|p| p.name.clone()).collect();
+        let _ = writeln!(
+            o,
+            "   if( historyLen < TA_{n}_Lookback( {} ) + 1 ) {{ *outBegIdx = 0; *outNBElement = 0; return TA_INSUFFICIENT_HISTORY; }}",
+            lookback_args.join(", ")
+        );
+    }
     let _ = writeln!(o, "\n   sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
     let _ = writeln!(o, "   if( !sp ) return TA_ALLOC_ERR;");
     let _ = writeln!(o, "   memset( sp, 0, sizeof(*sp) );");

@@ -10997,6 +10997,7 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
    /**
@@ -11114,7 +11115,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -11363,7 +11369,11 @@ public final class Core {
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.EMA;
       }
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -11843,7 +11853,7 @@ public final class Core {
    {
       double[] tempBuffer;
       RetCode retCode;
-      int tempInteger = 0;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
       int offset;
@@ -11887,7 +11897,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -11983,6 +11998,9 @@ public final class Core {
       requireArgument("APO open", "inReal", inReal);
       requireHistory("APO open", inReal.length);
       requireArgument("APO open", "optInMAType", optInMAType);
+      if( apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
+         throw streamFailure("APO open", RetCode.BAD_PARAM);
+      }
       return apoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
    /**
@@ -18738,6 +18756,9 @@ public final class Core {
       requireArgument("BBANDS open", "inReal", inReal);
       requireHistory("BBANDS open", inReal.length);
       requireArgument("BBANDS open", "optInMAType", optInMAType);
+      if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("BBANDS open", RetCode.BAD_PARAM);
+      }
       return bbandsOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**
@@ -19862,6 +19883,9 @@ public final class Core {
       requireArgument("BBW open", "inReal", inReal);
       requireHistory("BBW open", inReal.length);
       requireArgument("BBW open", "optInMAType", optInMAType);
+      if( bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("BBW open", RetCode.BAD_PARAM);
+      }
       return bbwOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**
@@ -22245,6 +22269,8 @@ public final class Core {
  *  102626 MF,CC  The window average is a running sum, rebuilt every period
  *                and whenever it falls well below its peak or an
  *                identical-price window holds a changed sum (#560).
+ *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
+ *                no output after it leaves the window (#632).
  */
 
    /**
@@ -22404,7 +22430,8 @@ public final class Core {
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -22413,7 +22440,7 @@ public final class Core {
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -22563,7 +22590,7 @@ public final class Core {
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -22881,7 +22908,8 @@ public final class Core {
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
             periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -22889,7 +22917,7 @@ public final class Core {
          }
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
+         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
@@ -22990,7 +23018,8 @@ public final class Core {
        * of the largest it held since the last pass, keeps that rounding at the
        * scale of the current window. An identical-price window must still
        * average to its own value, so it takes the full pass too unless the
-       * sum took no change since its last one.
+       * sum took no change since its last one. Keep the peak test negated: a
+       * NaN sum must take the full pass too.
        */
       if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
          sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -22999,7 +23028,7 @@ public final class Core {
       sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
       tempReal = Math.abs(sp.periodTotal);
       sp.periodPeak = (tempReal > sp.periodPeak) ? tempReal : sp.periodPeak;
-      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || sp.periodPeak > 1.5 * tempReal || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
+      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
          tempReal = 0;
          for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
             tempReal += sp.cb_circBuffer[j];
@@ -23166,7 +23195,8 @@ public final class Core {
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -23175,7 +23205,7 @@ public final class Core {
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.abs(periodTotal);
          periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -141776,6 +141806,9 @@ public final class Core {
       requireArgument("KDJ open", "optInSlowD_MAType", optInSlowD_MAType);
       requireArgument("KDJ open", "inLow", inLow);
       requireArgument("KDJ open", "inClose", inClose);
+      if( kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
+         throw streamFailure("KDJ open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("KDJ open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("KDJ open", "inClose", inClose.length, inHigh.length);
       return kdjOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -145151,6 +145184,9 @@ public final class Core {
       requireHistory("KSTEXT open", inReal.length);
       requireArgument("KSTEXT open", "optInROCMAType", optInROCMAType);
       requireArgument("KSTEXT open", "optInSignalMAType", optInSignalMAType);
+      if( kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType) < 0 ) {
+         throw streamFailure("KSTEXT open", RetCode.BAD_PARAM);
+      }
       return kstextOpenInternal(inReal, 0, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
    }
    /**
@@ -154524,6 +154560,9 @@ public final class Core {
       requireArgument("MA open", "inReal", inReal);
       requireHistory("MA open", inReal.length);
       requireArgument("MA open", "optInMAType", optInMAType);
+      if( maLookback(optInTimePeriod, optInMAType) < 0 ) {
+         throw streamFailure("MA open", RetCode.BAD_PARAM);
+      }
       return maOpenInternal(inReal, 0, optInTimePeriod, optInMAType);
    }
    /**
@@ -157071,6 +157110,9 @@ public final class Core {
       requireArgument("MACDEXT open", "optInFastMAType", optInFastMAType);
       requireArgument("MACDEXT open", "optInSlowMAType", optInSlowMAType);
       requireArgument("MACDEXT open", "optInSignalMAType", optInSignalMAType);
+      if( macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) < 0 ) {
+         throw streamFailure("MACDEXT open", RetCode.BAD_PARAM);
+      }
       return macdextOpenInternal(inReal, 0, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
    }
    /**
@@ -160690,6 +160732,9 @@ public final class Core {
       requireArgument("MAENV open", "inReal", inReal);
       requireHistory("MAENV open", inReal.length);
       requireArgument("MAENV open", "optInMAType", optInMAType);
+      if( maenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType) < 0 ) {
+         throw streamFailure("MAENV open", RetCode.BAD_PARAM);
+      }
       return maenvOpenInternal(inReal, 0, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
    }
    /**
@@ -165930,6 +165975,9 @@ public final class Core {
       requireHistory("MAVP open", inReal.length);
       requireArgument("MAVP open", "optInMAType", optInMAType);
       requireArgument("MAVP open", "inPeriods", inPeriods);
+      if( mavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType) < 0 ) {
+         throw streamFailure("MAVP open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("MAVP open", "inPeriods", inPeriods.length, inReal.length);
       return mavpOpenInternal(inReal, inPeriods, 0, optInMinPeriod, optInMaxPeriod, optInMAType);
    }
@@ -184536,6 +184584,9 @@ public final class Core {
       requireArgument("PERCENTB open", "inReal", inReal);
       requireHistory("PERCENTB open", inReal.length);
       requireArgument("PERCENTB open", "optInMAType", optInMAType);
+      if( percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
+         throw streamFailure("PERCENTB open", RetCode.BAD_PARAM);
+      }
       return percentbOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
    /**
@@ -189120,6 +189171,7 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
    /**
@@ -189241,7 +189293,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -189559,7 +189616,11 @@ public final class Core {
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.EMA;
       }
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -190142,7 +190203,7 @@ public final class Core {
       double[] tempBuffer;
       RetCode retCode;
       double tempReal = 0;
-      int tempInteger = 0;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
       int offset;
@@ -190189,7 +190250,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -190321,6 +190387,9 @@ public final class Core {
       requireArgument("PPO open", "inReal", inReal);
       requireHistory("PPO open", inReal.length);
       requireArgument("PPO open", "optInMAType", optInMAType);
+      if( ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
+         throw streamFailure("PPO open", RetCode.BAD_PARAM);
+      }
       return ppoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
    /**
@@ -192924,6 +192993,7 @@ public final class Core {
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
    /**
@@ -193045,7 +193115,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -193363,7 +193438,11 @@ public final class Core {
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.EMA;
       }
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -193948,7 +194027,7 @@ public final class Core {
       double[] tempBuffer;
       RetCode retCode;
       double tempReal = 0;
-      int tempInteger = 0;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
       int offset;
@@ -193995,7 +194074,12 @@ public final class Core {
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
+      if( tempInteger < 0 ) {
+         return RetCode.BAD_PARAM ;
+      }
+      if( tempInteger > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -194127,6 +194211,9 @@ public final class Core {
       requireArgument("PVO open", "inVolume", inVolume);
       requireHistory("PVO open", inVolume.length);
       requireArgument("PVO open", "optInMAType", optInMAType);
+      if( pvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
+         throw streamFailure("PVO open", RetCode.BAD_PARAM);
+      }
       return pvoOpenInternal(inVolume, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
    /**
@@ -221747,6 +221834,9 @@ public final class Core {
       requireArgument("STOCH open", "optInSlowD_MAType", optInSlowD_MAType);
       requireArgument("STOCH open", "inLow", inLow);
       requireArgument("STOCH open", "inClose", inClose);
+      if( stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
+         throw streamFailure("STOCH open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("STOCH open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("STOCH open", "inClose", inClose.length, inHigh.length);
       return stochOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -223084,6 +223174,9 @@ public final class Core {
       requireArgument("STOCHF open", "optInFastD_MAType", optInFastD_MAType);
       requireArgument("STOCHF open", "inLow", inLow);
       requireArgument("STOCHF open", "inClose", inClose);
+      if( stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
+         throw streamFailure("STOCHF open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("STOCHF open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("STOCHF open", "inClose", inClose.length, inHigh.length);
       return stochfOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
@@ -223959,6 +224052,9 @@ public final class Core {
       requireArgument("STOCHRSI open", "inReal", inReal);
       requireHistory("STOCHRSI open", inReal.length);
       requireArgument("STOCHRSI open", "optInFastD_MAType", optInFastD_MAType);
+      if( stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
+         throw streamFailure("STOCHRSI open", RetCode.BAD_PARAM);
+      }
       return stochrsiOpenInternal(inReal, 0, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
    }
    /**

@@ -738,6 +738,9 @@
       requireArgument("MAENV open", "inReal", inReal);
       requireHistory("MAENV open", inReal.length);
       requireArgument("MAENV open", "optInMAType", optInMAType);
+      if( maenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType) < 0 ) {
+         throw streamFailure("MAENV open", RetCode.BAD_PARAM);
+      }
       return maenvOpenInternal(inReal, 0, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
    }
    /**

@@ -60,6 +60,7 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 TA_LIB_API int TA_PVO_Lookback( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType )
@@ -148,7 +149,13 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
     * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
     * probe over every guarded core.
     */
-   if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
+   /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+   tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
+   if( tempInteger < 0 )
+   {
+      return TA_BAD_PARAM;
+   }
+   if( tempInteger > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -526,7 +533,12 @@ TA_RetCode TA_S_PVO( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
+   tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
+   if( tempInteger < 0 )
+   {
+      return TA_BAD_PARAM;
+   }
+   if( tempInteger > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -913,7 +925,14 @@ static TA_OPEN_INLINE TA_RetCode TA_PVO_OpenBody( struct TA_PVO_Stream **stream,
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
+      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+      tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
+      if( tempInteger < 0 )
+      {
+         TA_MA_Close( sub0 ); TA_MA_Close( sub1 ); if( !outStride ) TA_Free( sc_outReal );
+         return TA_BAD_PARAM;
+      }
+      if( tempInteger > endIdx )
       {
          dummyBegIdx = 0;
          dummyNBElement = 0;

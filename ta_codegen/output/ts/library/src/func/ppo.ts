@@ -56,6 +56,7 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
@@ -165,7 +166,12 @@ export function ppoImpl(
    * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
    * probe over every guarded core.
    */
-  if (maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core) > endIdx) {
+  /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+  tempInteger = maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core);
+  if (tempInteger < 0) {
+    return RetCode.BAD_PARAM;
+  }
+  if (tempInteger > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
@@ -1009,7 +1015,12 @@ function ppoOpenImpl(
    * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
    * probe over every guarded core.
    */
-  if (maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core) > endIdx) {
+  /* Below 0 the MA type rejected the period (SSF's range is narrower). */
+  tempInteger = maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core);
+  if (tempInteger < 0) {
+    return RetCode.BAD_PARAM;
+  }
+  if (tempInteger > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;

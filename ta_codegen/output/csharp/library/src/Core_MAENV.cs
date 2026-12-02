@@ -821,6 +821,7 @@ public partial class Core
    public MaenvStream MaenvOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "MAENV open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( MaenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType) < 0 ) throw StreamFailure("MAENV", "open", RetCode.BadParam);
       return MaenvOpenInternal(inReal, 0, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
    }
 

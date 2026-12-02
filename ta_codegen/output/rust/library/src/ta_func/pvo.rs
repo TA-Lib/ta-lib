@@ -58,6 +58,7 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 // Import types from parent module
@@ -219,7 +220,9 @@ impl Core {
         // being false: with a caller-supplied inVolume that stops short of endIdx, that
         // discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
         // probe over every guarded core.
-        if self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType).unwrap_or(usize::MAX) > endIdx {
+        // Below 0 the MA type rejected the period (SSF's range is narrower).
+        tempInteger = self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType).unwrap_or(usize::MAX);
+        if tempInteger > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
@@ -763,7 +766,9 @@ impl Core {
         // being false: with a caller-supplied inVolume that stops short of endIdx, that
         // discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
         // probe over every guarded core.
-        if self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType)? > endIdx {
+        // Below 0 the MA type rejected the period (SSF's range is narrower).
+        tempInteger = self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType)?;
+        if tempInteger > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);

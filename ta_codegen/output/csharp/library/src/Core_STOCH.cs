@@ -1552,6 +1552,7 @@ public partial class Core
          if( inLow.IsEmpty ) throw new TALibArgumentException("STOCH open: inLow is empty", nameof(inLow), RetCode.BadParam);
          if( inClose.IsEmpty ) throw new TALibArgumentException("STOCH open: inClose is empty", nameof(inClose), RetCode.BadParam);
       }
+      if( StochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) throw StreamFailure("STOCH", "open", RetCode.BadParam);
       RequireHistoryLength("STOCH", "open", "inLow", inLow.Length, inHigh.Length);
       RequireHistoryLength("STOCH", "open", "inClose", inClose.Length, inHigh.Length);
       return StochOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);

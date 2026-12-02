@@ -1495,6 +1495,9 @@
       requireArgument("MA open", "inReal", inReal);
       requireHistory("MA open", inReal.length);
       requireArgument("MA open", "optInMAType", optInMAType);
+      if( maLookback(optInTimePeriod, optInMAType) < 0 ) {
+         throw streamFailure("MA open", RetCode.BAD_PARAM);
+      }
       return maOpenInternal(inReal, 0, optInTimePeriod, optInMAType);
    }
    /**

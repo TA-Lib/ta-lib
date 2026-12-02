@@ -1199,6 +1199,7 @@ public partial class Core
    public BbwStream BbwOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "BBW open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
+      if( BbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) throw StreamFailure("BBW", "open", RetCode.BadParam);
       return BbwOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
 

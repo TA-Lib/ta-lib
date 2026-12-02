@@ -928,6 +928,7 @@ public partial class Core
          if( inLow.IsEmpty ) throw new TALibArgumentException("KDJ open: inLow is empty", nameof(inLow), RetCode.BadParam);
          if( inClose.IsEmpty ) throw new TALibArgumentException("KDJ open: inClose is empty", nameof(inClose), RetCode.BadParam);
       }
+      if( KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) throw StreamFailure("KDJ", "open", RetCode.BadParam);
       RequireHistoryLength("KDJ", "open", "inLow", inLow.Length, inHigh.Length);
       RequireHistoryLength("KDJ", "open", "inClose", inClose.Length, inHigh.Length);
       return KdjOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);

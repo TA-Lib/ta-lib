@@ -1107,6 +1107,9 @@
       requireArgument("MACDEXT open", "optInFastMAType", optInFastMAType);
       requireArgument("MACDEXT open", "optInSlowMAType", optInSlowMAType);
       requireArgument("MACDEXT open", "optInSignalMAType", optInSignalMAType);
+      if( macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) < 0 ) {
+         throw streamFailure("MACDEXT open", RetCode.BAD_PARAM);
+      }
       return macdextOpenInternal(inReal, 0, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
    }
    /**
