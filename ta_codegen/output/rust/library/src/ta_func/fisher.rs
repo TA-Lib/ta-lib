@@ -333,6 +333,7 @@ impl Core {
                 }
             }
             m = 0;
+            carry!(let smoothed_c = smoothed);
             while m <= nAvail {
                 highest = sufHighest[m];
                 highest = c_max(preHighest[m], highest);
@@ -347,12 +348,14 @@ impl Core {
                 } else {
                     ratio = 0.5;
                 }
-                smoothed = fmadd!(0.67 as f64, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+                smoothed = fmadd!(0.67 as f64, smoothed @ smoothed_c, 0.33 * 2.0 * (ratio - 0.5));
                 if smoothed > 0.99 {
                     smoothed = 0.999;
+                    carry!(smoothed_c = smoothed);
                 }
                 if smoothed < -0.99 {
                     smoothed = -0.999;
+                    carry!(smoothed_c = smoothed);
                 }
                 fish = fmadd!(0.5 as f64, ((1.0 + smoothed) / (1.0 - smoothed)).ln(), 0.5 * prevFish);
                 if today + m >= startIdx {
@@ -724,6 +727,7 @@ impl Core {
         lowestIdx = -1;
         lowest = 0.0;
         outIdx = 0;
+        carry!(let smoothed_c = smoothed);
         while today <= endIdx {
             // The channel, over the midpoints rather than over the highs and the
             // lows separately: this indicator reads one series, which happens to be
@@ -783,15 +787,17 @@ impl Core {
                 ratio = 0.5;
             }
             // The listing's .33*2*(r-.5) + .67*Value1[1].
-            smoothed = fmadd!(0.67 as f64, smoothed, 0.33 * 2.0 * (ratio - 0.5));
+            smoothed = fmadd!(0.67 as f64, smoothed @ smoothed_c, 0.33 * 2.0 * (ratio - 0.5));
             // The clamp is what keeps atanh finite, and the CLAMPED smoothed is what
             // the next bar's smoothing reads -- the listing assigns it back to
             // Value1 rather than holding it for the transform alone.
             if smoothed > 0.99 {
                 smoothed = 0.999;
+                carry!(smoothed_c = smoothed);
             }
             if smoothed < -0.99 {
                 smoothed = -0.999;
+                carry!(smoothed_c = smoothed);
             }
             fish = fmadd!(0.5 as f64, ((1.0 + smoothed) / (1.0 - smoothed)).ln(), 0.5 * prevFish);
             if today >= startIdx {

@@ -18,7 +18,7 @@ optional_inputs:
     type: integer
     display_name: Fast-D Period
     hint: Smoothing for making the Fast-D line. Usually set to 3
-    range: [1, 100000]
+    range: [1, 10000]
     default: 3
     suggested: [1, 200, 1]
   - name: optInFastD_MAType

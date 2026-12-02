@@ -145,7 +145,7 @@ export function ceImpl(
   }
   if (optInMultiplier === Core.REAL_DEFAULT) {
     optInMultiplier = 3.0;
-  } else if (!(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX)) {
+  } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if ((outRealLong.buffer === outRealShort.buffer && outRealLong.byteOffset === outRealShort.byteOffset)) {

@@ -75,8 +75,8 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -91,12 +91,12 @@ impl Core {
     pub fn ppo_lookback(&self, mut optInFastPeriod: i32, mut optInSlowPeriod: i32, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -113,8 +113,8 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -190,12 +190,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInMAType == MAType::DEFAULT {
@@ -405,13 +405,15 @@ impl Core {
                 _eFast = inReal[0];
                 _eSlow = inReal[0];
                 _eToday = 1;
+                carry!(let _eFast_c = _eFast);
+                carry!(let _eSlow_c = _eSlow);
                 if _eToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eToday + 1;
                     let _w0 = &inReal[_eToday..][.._wn];
                     for _wk in 0.._wn {
                         _eX = _w0[_wk];
-                        _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                        _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                        _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                        _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                     }
                 }
             } else {
@@ -423,8 +425,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eFast = _eFast / (optInFastPeriod as f64);
+                carry!(let _eFast_c = _eFast);
                 while _eFastToday <= _eSlowStart {
-                    _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
+                    _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * inReal[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
                 }
                 _eSlow = 0.0;
                 // for( _eN = 0; _eN < ((optInSlowPeriod) as usize); _eN += 1 )
@@ -434,8 +437,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eSlow = _eSlow / (optInSlowPeriod as f64);
+                carry!(let _eSlow_c = _eSlow);
                 while _eSlowToday <= _eSlowStart {
-                    _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
+                    _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * inReal[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
                 }
             }
             _eOutIdx = 0;
@@ -446,10 +450,12 @@ impl Core {
             }
             _eOutIdx += 1;
             _eToday = _eSlowStart + 1;
+            carry!(let _eFast_c = _eFast);
+            carry!(let _eSlow_c = _eSlow);
             while _eToday <= endIdx {
                 _eX = inReal[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                 if !(_eSlow.abs() < 1e-14) {
                     outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
                 } else {
@@ -543,8 +549,8 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -722,12 +728,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {

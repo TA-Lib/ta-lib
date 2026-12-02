@@ -147,7 +147,7 @@ export function t3Impl(
   }
   if (optInVFactor === Core.REAL_DEFAULT) {
     optInVFactor = 0.7;
-  } else if (!(optInVFactor >= 0e0 && optInVFactor <= 1e0)) {
+  } else if ((optInVFactor = +optInVFactor, !(optInVFactor >= 0e0 && optInVFactor <= 1e0))) {
     return RetCode.BAD_PARAM;
   }
   /* For an explanation of this function, please read:

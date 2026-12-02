@@ -297,6 +297,7 @@ impl Core {
         prevATR = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -313,7 +314,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -338,6 +339,7 @@ impl Core {
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -349,7 +351,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             if optInTimePeriod <= 1 {
                 outReal[outIdx] = prevATR;
             } else {
@@ -696,6 +698,7 @@ impl Core {
         prevATR = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -707,7 +710,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -732,6 +735,7 @@ impl Core {
         }
         // Now do the number of requested NATR.
         nbATR = endIdx - startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while { nbATR = nbATR.wrapping_sub(1); nbATR } != 0 {
             // Find the greatest of the 3 values.
             tempLT = inLow[today];
@@ -743,7 +747,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             if optInTimePeriod <= 1 {
                 outReal[outIdx * outStride] = prevATR;
             } else {

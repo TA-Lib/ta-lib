@@ -133,6 +133,14 @@ history is reported (footnote [2]). A Go history is a slice, nil or empty,
 and a Go opener answers one condition ahead of rS2: an integer parameter
 outside `int32` (rB9).
 
+rS3 includes a combination whose every value is in range but that the
+lookback refuses: FRAMA's odd period, SQZMOM's factors out of order, MAVP's
+minimum above its maximum. Every opener asks the lookback ahead of the
+history, so that combination is `TA_BAD_PARAM` at any history, an empty or
+negative one included. A period forwarded to an MA type has no such case: its
+range ends at the smallest maximum any MA type accepts
+(`a_forwarded_parameter_accepts_nothing_its_callee_rejects`).
+
 [5] The bound is in each opener's own prologue (Java and C# answer it from the
 public frame, ahead of the other legs' presence checks). C takes `historyLen` as a bare `int`, so its
 probe needs no array. Rust probes it on a zeroed vector of `INDEX_MAX + 2` elements that is
@@ -431,7 +439,12 @@ member and for four values outside that walk.
 ### Stream opening conditions
 
 rS2, rS4, rS5 and rS7 are mapped below; rS3 is driven by the parameter
-leg of `test_open_contract.c` over the C openers; rS6 is mapped only for one buffer
+leg of `test_open_contract.c` over the C openers. Footnote [4]'s order is `--xlang-hash`'s
+opener-order leg: on each fuzz vector, every language's openers through its
+server and C's natively, at an empty history and at lookback and lookback + 1
+bars (C also at -1), requiring `TA_BAD_PARAM` where the lookback refuses the
+vector, in-range combinations counted apart, and rS7's code or success
+otherwise. rS6 is mapped only for one buffer
 passed as two outputs: `testBatchArgumentContract` passes one buffer as
 ACCBANDS's first two `OpenAndFill` outputs on a history of lookback bars
 (`TA_BAD_PARAM`), with a separate-outputs control answering rS7.

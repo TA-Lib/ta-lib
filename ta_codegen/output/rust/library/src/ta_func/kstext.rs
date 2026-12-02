@@ -53,7 +53,6 @@
  *  -------------------------------------------------------------------
  *  100126 MF,CC  First version (#491).
  *  101126 MF,CC  Each lookback is asked once per call (#522).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -74,11 +73,11 @@ impl Core {
     ///   1..=100000)
     /// * `optInROC4Period` — Rate-of-change period of leg 4 (weight 4) (default 30, range
     ///   1..=100000)
-    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=100000)
-    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=100000)
-    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=100000)
-    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=100000)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=10000)
+    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=10000)
+    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=10000)
+    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=10000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInROCMAType` — MA type smoothing the four legs (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -117,27 +116,27 @@ impl Core {
         }
         if optInMA1Period == i32::MIN {
             optInMA1Period = 10;
-        } else if optInMA1Period < 1 || optInMA1Period > 100000 {
+        } else if optInMA1Period < 1 || optInMA1Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA2Period == i32::MIN {
             optInMA2Period = 10;
-        } else if optInMA2Period < 1 || optInMA2Period > 100000 {
+        } else if optInMA2Period < 1 || optInMA2Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA3Period == i32::MIN {
             optInMA3Period = 10;
-        } else if optInMA3Period < 1 || optInMA3Period > 100000 {
+        } else if optInMA3Period < 1 || optInMA3Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA4Period == i32::MIN {
             optInMA4Period = 15;
-        } else if optInMA4Period < 1 || optInMA4Period > 100000 {
+        } else if optInMA4Period < 1 || optInMA4Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInROCMAType == MAType::DEFAULT {
@@ -148,28 +147,20 @@ impl Core {
         }
         let mut legMax: usize = 0_usize;
         let mut leg: usize = 0_usize;
-        let mut maLookback: usize = 0_usize;
-        // Below 0 a callee lookback rejected its parameters: an MA type whose period
-        // range is narrower than this function's (SSF).
-        maLookback = self.ma_lookback(optInMA1Period, optInROCMAType)?;
-        legMax = (optInROC1Period as usize) + maLookback;
-        maLookback = self.ma_lookback(optInMA2Period, optInROCMAType)?;
-        leg = (optInROC2Period as usize) + maLookback;
+        legMax = (optInROC1Period as usize) + self.ma_lookback(optInMA1Period, optInROCMAType)?;
+        leg = (optInROC2Period as usize) + self.ma_lookback(optInMA2Period, optInROCMAType)?;
         if leg > legMax {
             legMax = leg;
         }
-        maLookback = self.ma_lookback(optInMA3Period, optInROCMAType)?;
-        leg = (optInROC3Period as usize) + maLookback;
+        leg = (optInROC3Period as usize) + self.ma_lookback(optInMA3Period, optInROCMAType)?;
         if leg > legMax {
             legMax = leg;
         }
-        maLookback = self.ma_lookback(optInMA4Period, optInROCMAType)?;
-        leg = (optInROC4Period as usize) + maLookback;
+        leg = (optInROC4Period as usize) + self.ma_lookback(optInMA4Period, optInROCMAType)?;
         if leg > legMax {
             legMax = leg;
         }
-        maLookback = self.ma_lookback(optInSignalPeriod, optInSignalMAType)?;
-        return Ok(legMax + maLookback);
+        return Ok((legMax + self.ma_lookback(optInSignalPeriod, optInSignalMAType)?) as usize);
     }
     /// Display shift of one output of [`Core::kstext`]: how many bars ahead (positive) or behind
     /// (negative) of the bar that computed it a chart draws that output. The values are never
@@ -187,11 +178,11 @@ impl Core {
     ///   1..=100000)
     /// * `optInROC4Period` — Rate-of-change period of leg 4 (weight 4) (default 30, range
     ///   1..=100000)
-    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=100000)
-    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=100000)
-    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=100000)
-    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=100000)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=10000)
+    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=10000)
+    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=10000)
+    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=10000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInROCMAType` — MA type smoothing the four legs (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -318,27 +309,27 @@ impl Core {
         }
         if optInMA1Period == i32::MIN {
             optInMA1Period = 10;
-        } else if optInMA1Period < 1 || optInMA1Period > 100000 {
+        } else if optInMA1Period < 1 || optInMA1Period > 10000 {
             return RetCode::BadParam;
         }
         if optInMA2Period == i32::MIN {
             optInMA2Period = 10;
-        } else if optInMA2Period < 1 || optInMA2Period > 100000 {
+        } else if optInMA2Period < 1 || optInMA2Period > 10000 {
             return RetCode::BadParam;
         }
         if optInMA3Period == i32::MIN {
             optInMA3Period = 10;
-        } else if optInMA3Period < 1 || optInMA3Period > 100000 {
+        } else if optInMA3Period < 1 || optInMA3Period > 10000 {
             return RetCode::BadParam;
         }
         if optInMA4Period == i32::MIN {
             optInMA4Period = 15;
-        } else if optInMA4Period < 1 || optInMA4Period > 100000 {
+        } else if optInMA4Period < 1 || optInMA4Period > 10000 {
             return RetCode::BadParam;
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInROCMAType == MAType::DEFAULT {
@@ -378,14 +369,14 @@ impl Core {
         // With every type SMA this is bit-exact with kst(): each leg's average
         // starts on the first bar the signal consumes, and the line accumulates
         // its legs left to right. Changing either breaks the equality.
+        *outBegIdx = 0;
+        *outNBElement = 0;
         // lookbackTotal must stay kstext_lookback() of the same parameters.
         lookbackSignal = self.ma_lookback(optInSignalPeriod, optInSignalMAType).unwrap_or(usize::MAX);
         lookbackMA1 = self.ma_lookback(optInMA1Period, optInROCMAType).unwrap_or(usize::MAX);
         lookbackMA2 = self.ma_lookback(optInMA2Period, optInROCMAType).unwrap_or(usize::MAX);
         lookbackMA3 = self.ma_lookback(optInMA3Period, optInROCMAType).unwrap_or(usize::MAX);
         lookbackMA4 = self.ma_lookback(optInMA4Period, optInROCMAType).unwrap_or(usize::MAX);
-        *outBegIdx = 0;
-        *outNBElement = 0;
         lookbackTotal = (optInROC1Period as usize) + lookbackMA1;
         tempInteger = (optInROC2Period as usize) + lookbackMA2;
         if tempInteger > lookbackTotal {
@@ -511,11 +502,11 @@ impl Core {
     ///   1..=100000)
     /// * `optInROC4Period` — Rate-of-change period of leg 4 (weight 4) (default 30, range
     ///   1..=100000)
-    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=100000)
-    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=100000)
-    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=100000)
-    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=100000)
-    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=100000)
+    /// * `optInMA1Period` — Period of the MA smoothing leg 1 (default 10, range 1..=10000)
+    /// * `optInMA2Period` — Period of the MA smoothing leg 2 (default 10, range 1..=10000)
+    /// * `optInMA3Period` — Period of the MA smoothing leg 3 (default 10, range 1..=10000)
+    /// * `optInMA4Period` — Period of the MA smoothing leg 4 (default 15, range 1..=10000)
+    /// * `optInSignalPeriod` — Period of the signal-line MA (default 9, range 1..=10000)
     /// * `optInROCMAType` — MA type smoothing the four legs (default 0 = SMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -757,27 +748,27 @@ impl Core {
         }
         if optInMA1Period == i32::MIN {
             optInMA1Period = 10;
-        } else if optInMA1Period < 1 || optInMA1Period > 100000 {
+        } else if optInMA1Period < 1 || optInMA1Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA2Period == i32::MIN {
             optInMA2Period = 10;
-        } else if optInMA2Period < 1 || optInMA2Period > 100000 {
+        } else if optInMA2Period < 1 || optInMA2Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA3Period == i32::MIN {
             optInMA3Period = 10;
-        } else if optInMA3Period < 1 || optInMA3Period > 100000 {
+        } else if optInMA3Period < 1 || optInMA3Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMA4Period == i32::MIN {
             optInMA4Period = 15;
-        } else if optInMA4Period < 1 || optInMA4Period > 100000 {
+        } else if optInMA4Period < 1 || optInMA4Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSignalPeriod == i32::MIN {
             optInSignalPeriod = 9;
-        } else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+        } else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInROCMAType == MAType::DEFAULT {
@@ -831,14 +822,14 @@ impl Core {
         // With every type SMA this is bit-exact with kst(): each leg's average
         // starts on the first bar the signal consumes, and the line accumulates
         // its legs left to right. Changing either breaks the equality.
+        *outBegIdx = 0;
+        *outNBElement = 0;
         // lookbackTotal must stay kstext_lookback() of the same parameters.
         lookbackSignal = self.ma_lookback(optInSignalPeriod, optInSignalMAType)?;
         lookbackMA1 = self.ma_lookback(optInMA1Period, optInROCMAType)?;
         lookbackMA2 = self.ma_lookback(optInMA2Period, optInROCMAType)?;
         lookbackMA3 = self.ma_lookback(optInMA3Period, optInROCMAType)?;
         lookbackMA4 = self.ma_lookback(optInMA4Period, optInROCMAType)?;
-        *outBegIdx = 0;
-        *outNBElement = 0;
         lookbackTotal = (optInROC1Period as usize) + lookbackMA1;
         tempInteger = (optInROC2Period as usize) + lookbackMA2;
         if tempInteger > lookbackTotal {

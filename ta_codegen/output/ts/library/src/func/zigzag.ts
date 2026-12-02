@@ -128,7 +128,7 @@ export function zigzagImpl(
   }
   if (optInSensitivity === Core.REAL_DEFAULT) {
     optInSensitivity = 5.0;
-  } else if (!(optInSensitivity >= 0e0 && optInSensitivity <= 1e2)) {
+  } else if ((optInSensitivity = +optInSensitivity, !(optInSensitivity >= 0e0 && optInSensitivity <= 1e2))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMinTrendLength === Core.INTEGER_DEFAULT) {

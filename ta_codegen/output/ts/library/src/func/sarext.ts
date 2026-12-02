@@ -184,42 +184,42 @@ export function sarextImpl(
   }
   if (optInStartValue === Core.REAL_DEFAULT) {
     optInStartValue = 0.0;
-  } else if (!(optInStartValue >= Core.REAL_MIN && optInStartValue <= Core.REAL_MAX)) {
+  } else if ((optInStartValue = +optInStartValue, !(optInStartValue >= Core.REAL_MIN && optInStartValue <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInOffsetOnReverse === Core.REAL_DEFAULT) {
     optInOffsetOnReverse = 0.0;
-  } else if (!(optInOffsetOnReverse >= 0e0 && optInOffsetOnReverse <= Core.REAL_MAX)) {
+  } else if ((optInOffsetOnReverse = +optInOffsetOnReverse, !(optInOffsetOnReverse >= 0e0 && optInOffsetOnReverse <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationInitLong === Core.REAL_DEFAULT) {
     optInAccelerationInitLong = 0.02;
-  } else if (!(optInAccelerationInitLong >= 0e0 && optInAccelerationInitLong <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationInitLong = +optInAccelerationInitLong, !(optInAccelerationInitLong >= 0e0 && optInAccelerationInitLong <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationLong === Core.REAL_DEFAULT) {
     optInAccelerationLong = 0.02;
-  } else if (!(optInAccelerationLong >= 0e0 && optInAccelerationLong <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationLong = +optInAccelerationLong, !(optInAccelerationLong >= 0e0 && optInAccelerationLong <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationMaxLong === Core.REAL_DEFAULT) {
     optInAccelerationMaxLong = 0.2;
-  } else if (!(optInAccelerationMaxLong >= 0e0 && optInAccelerationMaxLong <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationMaxLong = +optInAccelerationMaxLong, !(optInAccelerationMaxLong >= 0e0 && optInAccelerationMaxLong <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationInitShort === Core.REAL_DEFAULT) {
     optInAccelerationInitShort = 0.02;
-  } else if (!(optInAccelerationInitShort >= 0e0 && optInAccelerationInitShort <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationInitShort = +optInAccelerationInitShort, !(optInAccelerationInitShort >= 0e0 && optInAccelerationInitShort <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationShort === Core.REAL_DEFAULT) {
     optInAccelerationShort = 0.02;
-  } else if (!(optInAccelerationShort >= 0e0 && optInAccelerationShort <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationShort = +optInAccelerationShort, !(optInAccelerationShort >= 0e0 && optInAccelerationShort <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAccelerationMaxShort === Core.REAL_DEFAULT) {
     optInAccelerationMaxShort = 0.2;
-  } else if (!(optInAccelerationMaxShort >= 0e0 && optInAccelerationMaxShort <= Core.REAL_MAX)) {
+  } else if ((optInAccelerationMaxShort = +optInAccelerationMaxShort, !(optInAccelerationMaxShort >= 0e0 && optInAccelerationMaxShort <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* > 0 indicates long. == 0 indicates short */

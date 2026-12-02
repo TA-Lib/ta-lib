@@ -129,6 +129,29 @@ public static class StreamApiTest
 
     /* ------------------------------------------------------------------ */
 
+    /* A combination only the lookback refuses outranks a short history, an
+       empty one included (docs/spec-conformance.md, footnote [4]). */
+    private static void ARefusedCombinationOutranksAShortHistory()
+    {
+        var core = new Core();
+        double[] c = Closes(300);
+        double[] periods = new double[c.Length];
+        Array.Fill(periods, 10.0);
+        double[] none = Array.Empty<double>();
+        foreach (var (what, body) in new (string, Action)[]
+        {
+            ("FRAMA open, odd period", () => core.FramaOpen(c, c, 17)),
+            ("FRAMA open, odd period, empty history", () => core.FramaOpen(none, none, 17)),
+            ("SQZMOM open, factors out of order", () => core.SqzmomOpen(c, c, c, 20, 2.0, 20, 1.0, 1.5, 1.0)),
+            ("SQZMOM open, factors out of order, empty history", () => core.SqzmomOpen(none, none, none, 20, 2.0, 20, 1.0, 1.5, 1.0)),
+            ("MAVP open, minimum above maximum", () => core.MavpOpen(c, periods, 30, 2, MAType.SMA)),
+            ("MAVP open, minimum above maximum, empty history", () => core.MavpOpen(none, none, 30, 2, MAType.SMA)),
+        })
+        {
+            ThrowsBadParam(what, body);
+        }
+    }
+
     /// <summary>A stream tracks the batch call bar for bar.</summary>
     private static void StreamMatchesBatch()
     {
@@ -2119,6 +2142,7 @@ public static class StreamApiTest
         AHistoryPastTheIndexDomainIsAnIndexFault();
         OpenersCheckTheirArguments();
         AnEmptyHistoryIsAShortHistory();
+        ARefusedCombinationOutranksAShortHistory();
         TheFillOutputBoundFromBothSides();
         TheFillOutputBoundHoldsOnEveryTier();
         // Literal floors, HERE and not inside the methods above: a floor that

@@ -396,6 +396,10 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let mama_c = mama);
+        carry!(let fama_c = fama);
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -529,17 +533,17 @@ impl Core {
                 tempReal = optInFastLimit;
             }
             // Calculate MAMA, FAMA
-            mama = fmadd!(1_f64 - tempReal, mama, tempReal * todayValue);
+            mama = fmadd!(1_f64 - tempReal, mama @ mama_c, tempReal * todayValue);
             tempReal *= 0.5;
-            fama = fmadd!(1_f64 - tempReal, fama, tempReal * mama);
+            fama = fmadd!(1_f64 - tempReal, fama @ fama_c, tempReal * mama);
             if today >= startIdx {
                 outFAMA[outIdx] = fama;
                 outMAMA[outIdx] = mama;
                 outIdx += 1;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -1355,6 +1359,10 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let mama_c = mama);
+        carry!(let fama_c = fama);
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -1488,16 +1496,16 @@ impl Core {
                 tempReal = optInFastLimit;
             }
             // Calculate MAMA, FAMA
-            mama = fmadd!(1_f64 - tempReal, mama, tempReal * todayValue);
+            mama = fmadd!(1_f64 - tempReal, mama @ mama_c, tempReal * todayValue);
             tempReal *= 0.5;
-            fama = fmadd!(1_f64 - tempReal, fama, tempReal * mama);
+            fama = fmadd!(1_f64 - tempReal, fama @ fama_c, tempReal * mama);
             if today >= startIdx {
                 outFAMA[outIdx * outStride] = fama;
                 outMAMA[{ let _v = outIdx; outIdx += 1; _v } * outStride] = mama;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;

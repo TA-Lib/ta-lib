@@ -115,7 +115,7 @@ export function asiImpl(
   }
   if (optInLimitMove === Core.REAL_DEFAULT) {
     optInLimitMove = 3.0;
-  } else if (!(optInLimitMove >= 1e-8 && optInLimitMove <= Core.REAL_MAX)) {
+  } else if ((optInLimitMove = +optInLimitMove, !(optInLimitMove >= 1e-8 && optInLimitMove <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* SI's per-bar statements, kept identical: the regression test holds this

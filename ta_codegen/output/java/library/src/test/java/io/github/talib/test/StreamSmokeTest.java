@@ -1714,6 +1714,32 @@ public class StreamSmokeTest {
                   && mn.outRange().count() == mnBefore.count(),
               "a rejected null sink must not advance the handle");
 
+        /* A combination only the lookback refuses outranks a short history,
+         * an empty one included, and the rejection names the opener called. */
+        double[] none = new double[0];
+        double[] periods = new double[close.length];
+        java.util.Arrays.fill(periods, 10.0);
+        java.util.Map<String, Runnable> refused = new java.util.LinkedHashMap<>();
+        refused.put("FRAMA open", () -> core.framaOpen(high, low, 17));
+        refused.put("FRAMA open ", () -> core.framaOpen(none, none, 17));
+        refused.put("SQZMOM open", () -> core.sqzmomOpen(high, low, close, 20, 2.0, 20, 1.0, 1.5, 1.0));
+        refused.put("SQZMOM open ", () -> core.sqzmomOpen(none, none, none, 20, 2.0, 20, 1.0, 1.5, 1.0));
+        refused.put("MAVP open", () -> core.mavpOpen(close, periods, 30, 2, MAType.SMA));
+        refused.put("MAVP open ", () -> core.mavpOpen(none, none, 30, 2, MAType.SMA));
+        for (java.util.Map.Entry<String, Runnable> c : refused.entrySet()) {
+            String opener = c.getKey().trim();
+            String which = opener + (c.getKey().endsWith(" ") ? " on an empty history" : "");
+            try {
+                c.getValue().run();
+                check(false, which + ": the refused combination must be rejected");
+            } catch (IllegalArgumentException e) {
+                check(String.valueOf(e.getMessage()).startsWith(opener + ":"),
+                      which + ": the rejection names the opener called, got " + e.getMessage());
+                check(e instanceof TALibFailure failure && failure.retCode() == RetCode.BAD_PARAM,
+                      which + ": the rejection carries BAD_PARAM");
+            }
+        }
+
         /* Components are readable by name, in batch output order, and carry the
          * same bits the batch call produces. Nothing else pins the component
          * NAMES from a test: they are otherwise only checked by javac on the

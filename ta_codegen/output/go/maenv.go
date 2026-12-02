@@ -42,7 +42,7 @@ package talib
 func (c *Core) maenvLookback(optInTimePeriod int32, optInPercentUp, optInPercentDn float64, optInMAType int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return -1
 	}
 	if optInPercentUp == RealDefault {
@@ -76,7 +76,7 @@ func (c *Core) maenvImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	}
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInPercentUp == RealDefault {
@@ -195,7 +195,7 @@ func (c *Core) MAENVDisplayShift(optInTimePeriod int, optInPercentUp, optInPerce
 //
 // Parameters:
 //   - optInTimePeriod: Periods of the moving average. Default 20; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInPercentUp: Percent of the moving average added to form the upper
 //     band. Default 10; RealDefault selects the default.
 //   - optInPercentDn: Percent of the moving average subtracted to form the
@@ -378,7 +378,7 @@ func (c *Core) maenvOpenImpl(sp *MAENVStream, inReal []float64, startIdx, optInT
 	endIdx := historyLen - 1
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInPercentUp == RealDefault {

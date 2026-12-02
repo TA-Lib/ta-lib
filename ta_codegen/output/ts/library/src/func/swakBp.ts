@@ -141,7 +141,7 @@ export function swakBpImpl(
   }
   if (optInDelta === Core.REAL_DEFAULT) {
     optInDelta = 0.1;
-  } else if (!(optInDelta >= 5e-2 && optInDelta <= 5e-1)) {
+  } else if ((optInDelta = +optInDelta, !(optInDelta >= 5e-2 && optInDelta <= 5e-1))) {
     return RetCode.BAD_PARAM;
   }
   outBegIdx.value = 0;

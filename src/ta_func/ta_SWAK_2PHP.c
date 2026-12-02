@@ -154,7 +154,7 @@ TA_LIB_API TA_RetCode TA_SWAK_2PHP( int    startIdx,
     */
    om = 1.0 - a2p;
    c0 = (1.0 - a2p / 2.0) * (1.0 - a2p / 2.0);
-   a1 = 2.0 * om;
+   a1 = TA_RELOAD(2.0 * om);
    a2 = -(om * om);
    today = startIdx - lookbackTotal;
    /* Start in the steady state of a constant input equal to the first bar: a
@@ -261,7 +261,7 @@ TA_RetCode TA_S_SWAK_2PHP( int    startIdx,
    a2p = -b2p + sqrt(fma(b2p, b2p, 2.0 * b2p));
    om = 1.0 - a2p;
    c0 = (1.0 - a2p / 2.0) * (1.0 - a2p / 2.0);
-   a1 = 2.0 * om;
+   a1 = TA_RELOAD(2.0 * om);
    a2 = -(om * om);
    today = startIdx - lookbackTotal;
    x1 = (double)inReal[today];
@@ -408,7 +408,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SWAK_2PHP_OpenImpl( struct TA_SWAK_2PHP_
        */
       om = 1.0 - a2p;
       c0 = (1.0 - a2p / 2.0) * (1.0 - a2p / 2.0);
-      a1 = 2.0 * om;
+      a1 = TA_RELOAD(2.0 * om);
       a2 = -(om * om);
       today = startIdx - lookbackTotal;
       /* Start in the steady state of a constant input equal to the first bar: a

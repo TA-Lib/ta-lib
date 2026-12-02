@@ -75,6 +75,8 @@ public partial class Core
     *  102626 MF,CC  The window average is a running sum, rebuilt every period
     *                and whenever it falls well below its peak or an
     *                identical-price window holds a changed sum (#560).
+    *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
+    *                no output after it leaves the window (#632).
     */
    /// <summary>
    /// Number of leading input bars <c>Cci</c> consumes before it can produce its
@@ -237,7 +239,8 @@ public partial class Core
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -246,7 +249,7 @@ public partial class Core
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -401,7 +404,7 @@ public partial class Core
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];
@@ -768,7 +771,8 @@ public partial class Core
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
             periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -776,7 +780,7 @@ public partial class Core
          }
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
-         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
+         if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= sp.optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
                tempReal += sp.cb_circBuffer[j];
@@ -868,7 +872,8 @@ public partial class Core
        * of the largest it held since the last pass, keeps that rounding at the
        * scale of the current window. An identical-price window must still
        * average to its own value, so it takes the full pass too unless the
-       * sum took no change since its last one.
+       * sum took no change since its last one. Keep the peak test negated: a
+       * NaN sum must take the full pass too.
        */
       if( sp.circBuffer_Idx != sp.optInTimePeriod - 1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] ) {
          sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
@@ -877,7 +882,7 @@ public partial class Core
       sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
       tempReal = Math.Abs(sp.periodTotal);
       sp.periodPeak = MaxGt(tempReal, sp.periodPeak);
-      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || sp.periodPeak > 1.5 * tempReal || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
+      if( sp.circBuffer_Idx == sp.optInTimePeriod - 1 || !(sp.periodPeak <= 1.5 * tempReal) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod - 1 ) {
          tempReal = 0;
          for( j = 0; j < sp.circBuffer_Idx; j += 1 ) {
             tempReal += sp.cb_circBuffer[j];
@@ -1047,7 +1052,8 @@ public partial class Core
           * of the largest it held since the last pass, keeps that rounding at the
           * scale of the current window. An identical-price window must still
           * average to its own value, so it takes the full pass too unless the
-          * sum took no change since its last one.
+          * sum took no change since its last one. Keep the peak test negated: a
+          * NaN sum must take the full pass too.
           */
          if( circBuffer_Idx != optInTimePeriod - 1 && lastValue != circBuffer[circBuffer_Idx] ) {
             periodTotal += lastValue - circBuffer[circBuffer_Idx];
@@ -1056,7 +1062,7 @@ public partial class Core
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = Math.Abs(periodTotal);
          periodPeak = MaxGt(tempReal, periodPeak);
-         if( circBuffer_Idx == optInTimePeriod - 1 || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
+         if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod - 1 ) {
             tempReal = 0;
             for( j = 0; j < circBuffer_Idx; j += 1 ) {
                tempReal += circBuffer[j];

@@ -48,6 +48,11 @@ fn an_empty_history_is_insufficient() {
         core.ma_open(&empty, 30, MAType::EMA).err(),
         Some(RetCode::InsufficientHistory)
     );
+    // MAMA's discarded FAMA scratch is sized by the history.
+    assert_eq!(
+        core.ma_open_and_fill(&empty, 30, MAType::MAMA, &mut out).err(),
+        Some(RetCode::InsufficientHistory)
+    );
     assert_eq!(
         core.mavp_open(&empty, &empty, 2, 30, MAType::SMA).err(),
         Some(RetCode::InsufficientHistory)
@@ -83,6 +88,12 @@ fn a_history_past_the_index_domain_is_an_index_fault() {
     );
     assert_eq!(
         core.mavp_open(&long, &long, 2, 30, MAType::SMA).err(),
+        Some(RetCode::OutOfRangeEndIndex)
+    );
+    // Ahead of a combination only the lookback refuses.
+    assert_eq!(core.frama_open(&long, &long, 17).err(), Some(RetCode::OutOfRangeEndIndex));
+    assert_eq!(
+        core.mavp_open(&long, &long, 30, 2, MAType::SMA).err(),
         Some(RetCode::OutOfRangeEndIndex)
     );
 }

@@ -52,9 +52,9 @@ SlowD = MA(SlowK, SlowD_Period, SlowD_MAType)
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
 | `optInFastK_Period` | integer | 5 | 1–100000 | Lookback window for the raw %K high-low range |
-| `optInSlowK_Period` | integer | 3 | 1–100000 | Smoothing period turning FastK into SlowK |
+| `optInSlowK_Period` | integer | 3 | 1–10000 | Smoothing period turning FastK into SlowK |
 | `optInSlowK_MAType` | MAType | SMA (0) | any MAType | MA type used to smooth into SlowK |
-| `optInSlowD_Period` | integer | 3 | 1–100000 | Smoothing period for the SlowD signal line |
+| `optInSlowD_Period` | integer | 3 | 1–10000 | Smoothing period for the SlowD signal line |
 | `optInSlowD_MAType` | MAType | SMA (0) | any MAType | MA type used for the SlowD line |
 
 *`MAType` values: 0 SMA · 1 EMA · 2 WMA · 3 DEMA · 4 TEMA · 5 TRIMA · 6 KAMA · 7 MAMA · 8 T3 · 9 HMA · 10 DISABLED · 11 DEFAULT · 12 ZLEMA · 13 RMA · 14 VIDYA · 15 ALMA · 16 SSF*

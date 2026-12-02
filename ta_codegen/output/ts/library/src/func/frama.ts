@@ -1131,6 +1131,9 @@ export function framaOpenPositional(
   requireArgument('FRAMA open', 'prices.high', inHigh);
   requireHistory('FRAMA open', 'prices.high', inHigh.length);
   requireArgument('FRAMA open', 'prices.low', inLow);
+  if (framaLookbackPositional(optInTimePeriod, core) < 0) {
+    throw rejectedParams('FRAMA open', PARAM_RANGES, optInTimePeriod);
+  }
   requireHistoryLength('FRAMA open', 'prices.low', inLow.length, inHigh.length);
   return framaOpenInternal(core, float64(inHigh), float64(inLow), 0, optInTimePeriod);
 }

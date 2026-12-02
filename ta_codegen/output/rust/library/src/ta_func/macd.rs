@@ -321,10 +321,12 @@ impl Core {
             prevFast = inReal[0];
             prevSlow = inReal[0];
             today = 1;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= startIdx - lookbackSignal {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             macdValue = prevFast - prevSlow;
             prevSignal = macdValue;
@@ -352,16 +354,19 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             // Advance both EMA through their unstable period, up to the
             // first MACD-line bar.
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= startIdx - lookbackSignal {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             macdValue = prevFast - prevSlow;
             // Seed the signal EMA with a simple average of the first
@@ -370,14 +375,16 @@ impl Core {
             prevSignal = 0.0;
             prevSignal += macdValue;
             i = (optInSignalPeriod - 1) as usize;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             if i > 0 {
                 let _wn: usize = i;
                 let _w0 = &inReal[today..][.._wn];
                 for _wk in 0.._wn {
                     tempReal = _w0[_wk];
                     today += 1;
-                    prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                    prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                    prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                    prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                     macdValue = prevFast - prevSlow;
                     prevSignal += macdValue;
                 }
@@ -386,15 +393,19 @@ impl Core {
         }
         // Advance everything in lockstep through the unstable period
         // of the signal EMA, up to the first output bar.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= startIdx {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
             if optInSignalPeriod == 1 {
                 prevSignal = macdValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * macdValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
             }
         }
         // Stable zone: keep advancing in lockstep and write the three
@@ -403,6 +414,9 @@ impl Core {
         outMACDSignal[0] = prevSignal;
         outMACDHist[0] = macdValue - prevSignal;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
@@ -411,13 +425,14 @@ impl Core {
             let _w3 = &mut outMACDSignal[outIdx..][.._wn];
             for _wk in 0.._wn {
                 tempReal = _w0[_wk];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                 macdValue = prevFast - prevSlow;
                 if optInSignalPeriod == 1 {
                     prevSignal = macdValue;
+                    carry!(prevSignal_c = prevSignal);
                 } else {
-                    prevSignal = fmadd!(signalBeta, prevSignal, signalK * macdValue);
+                    prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
                 }
                 _w1[_wk] = macdValue;
                 _w3[_wk] = prevSignal;
@@ -763,10 +778,12 @@ impl Core {
             prevFast = inReal[0];
             prevSlow = inReal[0];
             today = 1;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= startIdx - lookbackSignal {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             macdValue = prevFast - prevSlow;
             prevSignal = macdValue;
@@ -794,16 +811,19 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             // Advance both EMA through their unstable period, up to the
             // first MACD-line bar.
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while today <= startIdx - lookbackSignal {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
             macdValue = prevFast - prevSlow;
             // Seed the signal EMA with a simple average of the first
@@ -812,10 +832,12 @@ impl Core {
             prevSignal = 0.0;
             prevSignal += macdValue;
             i = (optInSignalPeriod - 1) as usize;
+            carry!(let prevFast_c = prevFast);
+            carry!(let prevSlow_c = prevSlow);
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
                 macdValue = prevFast - prevSlow;
                 prevSignal += macdValue;
             }
@@ -823,15 +845,19 @@ impl Core {
         }
         // Advance everything in lockstep through the unstable period
         // of the signal EMA, up to the first output bar.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= startIdx {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
             if optInSignalPeriod == 1 {
                 prevSignal = macdValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * macdValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
             }
         }
         // Stable zone: keep advancing in lockstep and write the three
@@ -840,15 +866,19 @@ impl Core {
         outMACDSignal[0] = prevSignal;
         outMACDHist[0] = macdValue - prevSignal;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
+        carry!(let prevSignal_c = prevSignal);
         while today <= endIdx {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             macdValue = prevFast - prevSlow;
             if optInSignalPeriod == 1 {
                 prevSignal = macdValue;
+                carry!(prevSignal_c = prevSignal);
             } else {
-                prevSignal = fmadd!(signalBeta, prevSignal, signalK * macdValue);
+                prevSignal = fmadd!(signalBeta, prevSignal @ prevSignal_c, signalK * macdValue);
             }
             outMACD[outIdx * outStride] = macdValue;
             outMACDSignal[outIdx * outStride] = prevSignal;

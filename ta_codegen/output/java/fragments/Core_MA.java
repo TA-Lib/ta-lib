@@ -33,7 +33,7 @@
     * output.
     *
     * @param optInTimePeriod Averaging window length (default 30; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -47,7 +47,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -118,7 +118,7 @@
     * 0.
     *
     * @param optInTimePeriod Averaging window length (default 30; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -159,7 +159,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -333,7 +333,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -462,7 +462,6 @@
     * <ul>
     * <li>A period of 1 performs no smoothing for every MAType: the output is a copy of the input.</li>
     * <li>{@code TA_MAType_DISABLED} bypasses smoothing explicitly, for any period: the output is a copy of the input with a lookback of 0. Every function that takes an MAType parameter accepts it.</li>
-    * <li>{@code TA_MAType_SSF} takes a period up to SSF's own maximum, which is below this function's; a longer one is rejected.</li>
     * <li>{@code TA_MAType_DEFAULT} selects the documented default of the parameter it is passed to — SMA here, EMA for APO, PPO and PVO. Every function that takes an MAType parameter accepts it.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -475,7 +474,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Series to average.
     * @param optInTimePeriod Averaging window length (default 30; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -544,7 +543,6 @@
     * <ul>
     * <li>A period of 1 performs no smoothing for every MAType: the output is a copy of the input.</li>
     * <li>{@code TA_MAType_DISABLED} bypasses smoothing explicitly, for any period: the output is a copy of the input with a lookback of 0. Every function that takes an MAType parameter accepts it.</li>
-    * <li>{@code TA_MAType_SSF} takes a period up to SSF's own maximum, which is below this function's; a longer one is rejected.</li>
     * <li>{@code TA_MAType_DEFAULT} selects the documented default of the parameter it is passed to — SMA here, EMA for APO, PPO and PVO. Every function that takes an MAType parameter accepts it.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -560,7 +558,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Series to average.
     * @param optInTimePeriod Averaging window length (default 30; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Which moving-average algorithm to dispatch to (default
     *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
     *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -962,7 +960,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -1141,7 +1139,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -1322,7 +1320,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 30;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {

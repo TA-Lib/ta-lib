@@ -39,6 +39,29 @@
 #include "ta_def_ui.h"
 
 /* MA BEGIN */
+static const TA_IntegerRange TA_DEF_MA_TimePeriod =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_MA_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_MA_TimePeriod,
+   30,
+   "Time period",
+
+   NULL
+};
+
 static const TA_InputParameterInfo    *TA_MA_Inputs[]    =
 {
   &TA_DEF_UI_Input_Real,
@@ -52,7 +75,7 @@ static const TA_OutputParameterInfo   *TA_MA_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_MA_OptInputs[] =
-{ &TA_DEF_UI_TimePeriod_30,
+{ &TA_DEF_UI_D_MA_TimePeriod,
   &TA_DEF_UI_MA_Method,
   NULL
 };
@@ -117,6 +140,29 @@ DEF_FUNCTION( MACD,
 /* MACD END */
 
 /* MACDEXT BEGIN */
+static const TA_IntegerRange TA_DEF_MACDEXT_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_MACDEXT_FastPeriod,
+   12,
+   "Period of the fast MA",
+
+   NULL
+};
+
 const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_FastMAType =
 {
    TA_OptInput_IntegerList,
@@ -127,6 +173,29 @@ const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_FastMAType =
    (const void *)&TA_MA_TypeList,
    0,
    "Type of Moving Average for fast MA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_MACDEXT_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_MACDEXT_SlowPeriod,
+   26,
+   "Period of the slow MA",
 
    NULL
 };
@@ -145,6 +214,15 @@ const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_SlowMAType =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_MACDEXT_SignalPeriod =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_SignalPeriod =
 {
    TA_OptInput_IntegerRange,
@@ -152,7 +230,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_MACDEXT_SignalPeriod =
    0,
 
    "Signal Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_MACDEXT_SignalPeriod,
    9,
    "Smoothing for the signal line (period length)",
 
@@ -197,9 +275,9 @@ static const TA_OutputParameterInfo   *TA_MACDEXT_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_MACDEXT_OptInputs[] =
-{ &TA_DEF_UI_Fast_Period,
+{ &TA_DEF_UI_D_MACDEXT_FastPeriod,
   &TA_DEF_UI_D_MACDEXT_FastMAType,
-  &TA_DEF_UI_Slow_Period,
+  &TA_DEF_UI_D_MACDEXT_SlowPeriod,
   &TA_DEF_UI_D_MACDEXT_SlowMAType,
   &TA_DEF_UI_D_MACDEXT_SignalPeriod,
   &TA_DEF_UI_D_MACDEXT_SignalMAType,
@@ -331,6 +409,15 @@ DEF_FUNCTION_ATTRIBUTES( MACDV,
 /* MACDV END */
 
 /* MAENV BEGIN */
+static const TA_IntegerRange TA_DEF_MAENV_TimePeriod =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_MAENV_TimePeriod =
 {
    TA_OptInput_IntegerRange,
@@ -338,7 +425,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_MAENV_TimePeriod =
    0,
 
    "Time Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_MAENV_TimePeriod,
    20,
    "Time period",
 

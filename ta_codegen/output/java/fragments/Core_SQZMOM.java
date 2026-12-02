@@ -1312,6 +1312,9 @@
       requireHistory("SQZMOM open", inHigh.length);
       requireArgument("SQZMOM open", "inLow", inLow);
       requireArgument("SQZMOM open", "inClose", inClose);
+      if( sqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 ) {
+         throw streamFailure("SQZMOM open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("SQZMOM open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("SQZMOM open", "inClose", inClose.length, inHigh.length);
       return sqzmomOpenInternal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);

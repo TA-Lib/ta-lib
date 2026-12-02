@@ -22,7 +22,7 @@
     * output.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -40,7 +40,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -66,7 +66,7 @@
     * 0.
     *
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -119,7 +119,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -360,7 +360,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {
@@ -596,7 +596,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -679,7 +679,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods for the MA and standard deviation (default
-    *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInNbDevUp Standard-deviation multiplier for the upper band
     *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -963,7 +963,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInNbDevUp == REAL_DEFAULT ) {

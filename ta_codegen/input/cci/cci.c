@@ -33,6 +33,8 @@
  *  102626 MF,CC  The window average is a running sum, rebuilt every period
  *                and whenever it falls well below its peak or an
  *                identical-price window holds a changed sum (#560).
+ *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
+ *                no output after it leaves the window (#632).
  */
 
 int cci_lookback(int optInTimePeriod)
@@ -136,7 +138,8 @@ TA_RetCode cci(int startIdx, int endIdx,
        * of the largest it held since the last pass, keeps that rounding at the
        * scale of the current window. An identical-price window must still
        * average to its own value, so it takes the full pass too unless the
-       * sum took no change since its last one.
+       * sum took no change since its last one. Keep the peak test negated: a
+       * NaN sum must take the full pass too.
        */
       if( circBuffer_Idx != optInTimePeriod-1 && lastValue != circBuffer[circBuffer_Idx] )
       {
@@ -146,7 +149,7 @@ TA_RetCode cci(int startIdx, int endIdx,
       circBuffer[circBuffer_Idx] = lastValue;
       tempReal = fabs(periodTotal);
       periodPeak = ( tempReal > periodPeak ) ? tempReal : periodPeak;
-      if( circBuffer_Idx == optInTimePeriod-1 || periodPeak > 1.5*tempReal
+      if( circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= 1.5*tempReal)
          || (sumDirty != 0 && flatRun >= optInTimePeriod-1) )
       {
          tempReal = 0;

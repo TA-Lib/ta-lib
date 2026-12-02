@@ -676,12 +676,12 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
@@ -831,7 +831,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
@@ -866,7 +866,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
@@ -2645,7 +2645,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSlowK_Period", 0x00000000,
                "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowK_MAType", 0x00000000,
                "Slow-K MA", "Type of Moving Average for Slow-K", 13.0,
@@ -2655,7 +2655,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSlowD_Period", 0x00000000,
                "Slow-D Period", "Smoothing for making the Slow-D line", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowD_MAType", 0x00000000,
                "Slow-D MA", "Type of Moving Average for Slow-D", 13.0,
@@ -2759,27 +2759,27 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInMA1Period", 0x00000000,
                "MA-1 Period", "Smoothing period of leg 1", 10.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA2Period", 0x00000000,
                "MA-2 Period", "Smoothing period of leg 2", 10.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA3Period", 0x00000000,
                "MA-3 Period", "Smoothing period of leg 3", 10.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA4Period", 0x00000000,
                "MA-4 Period", "Smoothing period of leg 4", 15.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing period of the signal line", 9.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInROCMAType", 0x00000000,
                "ROC MA", "Type of Moving Average smoothing the four legs", 0.0,
@@ -2951,7 +2951,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
@@ -3004,7 +3004,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastMAType", 0x00000000,
                "Fast MA", "Type of Moving Average for fast MA", 0.0,
@@ -3014,7 +3014,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowMAType", 0x00000000,
                "Slow MA", "Type of Moving Average for slow MA", 0.0,
@@ -3024,7 +3024,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSignalMAType", 0x00000000,
                "Signal MA", "Type of Moving Average for signal line", 0.0,
@@ -3099,7 +3099,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPercentUp", 0x00100000,
                "Percent up", "Percent of the moving average added to form the upper band", 10.0,
@@ -3544,7 +3544,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
@@ -3654,12 +3654,12 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
@@ -3717,12 +3717,12 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               2, 10000, 4, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
@@ -4344,7 +4344,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSlowK_Period", 0x00000000,
                "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowK_MAType", 0x00000000,
                "Slow-K MA", "Type of Moving Average for Slow-K", 0.0,
@@ -4354,7 +4354,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInSlowD_Period", 0x00000000,
                "Slow-D Period", "Smoothing for making the Slow-D line", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowD_MAType", 0x00000000,
                "Slow-D MA", "Type of Moving Average for Slow-D", 0.0,
@@ -4383,7 +4383,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastD_Period", 0x00000000,
                "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastD_MAType", 0x00000000,
                "Fast-D MA", "Type of Moving Average for Fast-D", 0.0,
@@ -4417,7 +4417,7 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInFastD_Period", 0x00000000,
                "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 3.0,
                0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               1, 10000, 1, 200, 1, null),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastD_MAType", 0x00000000,
                "Fast-D MA", "Type of Moving Average for Fast-D", 0.0,

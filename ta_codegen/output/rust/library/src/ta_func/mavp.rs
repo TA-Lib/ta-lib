@@ -63,7 +63,7 @@
  *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
  *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
  *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
+ *  120226 MF,CC  Period clamp as selects, floor at 1 hoisted onto the bounds.
  */
 
 // Import types from parent module
@@ -246,12 +246,13 @@ impl Core {
         // overlap, and neither can two `&mut [T]`. See issue #146.
         // Read the caller array of period, truncate to min/max, and track the
         // range of periods actually used so all later work is sized by the data,
-        // not by optInMaxPeriod. The floor at 1 (and on minUsed's start value)
-        // keeps a period below 1 from indexing the occurrence tables out of range.
+        // not by optInMaxPeriod. The floor at 1 on both real bounds (and on
+        // minUsed's start value) keeps a period below 1 from indexing the
+        // occurrence tables out of range.
         // mavp.yaml's period range starts at 1, so it is inert through the API;
-        // it is kept because this file is the source of truth for four
-        // backends and it makes the shared source safe by construction rather than
-        // by trusting each backend's prologue to be identical.
+        // it is kept because this file is the source of truth for every backend
+        // and it makes the shared source safe by construction rather than by
+        // trusting each backend's prologue to be identical.
         minUsed = optInMaxPeriod as usize;
         if minUsed < 1 {
             minUsed = 1;
@@ -261,41 +262,36 @@ impl Core {
         // compiler, only the first of the two is hoisted.
         minPeriodReal = optInMinPeriod as f64;
         maxPeriodReal = optInMaxPeriod as f64;
+        if minPeriodReal < 1.0 {
+            minPeriodReal = 1.0;
+        }
+        if maxPeriodReal < 1.0 {
+            maxPeriodReal = 1.0;
+        }
         // Equal bounds clamp every period to the same value, so the period array
         // is left unwritten: only the multi-period path may read it.
         if optInMinPeriod == optInMaxPeriod {
             maxUsed = minUsed;
         } else {
-            // for( i = 0; i < outputSize; i += 1 )
             i = 0;
-            while i < outputSize {
-                // Clamp in the real domain, then narrow -- the order matters in the C
-                // backend, and only there. C leaves an out-of-range narrowing undefined
-                // and x86 lands EVERY such value on INT_MIN, so clamping afterwards pulls
-                // a huge POSITIVE period down to the minimum. Java, C# and Rust saturate
-                // to their maximum instead, so they were already right and this form
-                // simply keeps them so.
-                // `!(x >= min)` rather than `x < min`: both plain comparisons are false
-                // for NaN, so only the inverted spelling catches it.
-                tempPeriod = inPeriods[startIdx + i];
-                if !(tempPeriod >= minPeriodReal) {
-                    tempInt = optInMinPeriod;
-                } else if tempPeriod > maxPeriodReal {
-                    tempInt = optInMaxPeriod;
-                } else {
+            if i < outputSize {
+                let _wn: usize = outputSize - i;
+                let _w0 = &inPeriods[startIdx + i..][.._wn];
+                let _w1 = &mut localPeriodArray[i..][.._wn];
+                for _wk in 0.._wn {
+                    // Clamp in the real domain, then narrow: C leaves an out-of-range
+                    // narrowing undefined. Each select keeps the input on the side where
+                    // its comparison is true, so a NaN takes the minimum.
+                    // Keep every statement a select: in Rust an if here keeps every
+                    // bounds check and mispredicts on a varying period series.
+                    tempPeriod = _w0[_wk];
+                    tempPeriod = if tempPeriod > minPeriodReal { tempPeriod } else { minPeriodReal };
+                    tempPeriod = if tempPeriod < maxPeriodReal { tempPeriod } else { maxPeriodReal };
                     tempInt = tempPeriod as i32;
+                    _w1[_wk] = tempInt as i32;
+                    minUsed = if tempInt < (minUsed as i32) { tempInt as usize } else { minUsed };
+                    maxUsed = if tempInt > (maxUsed as i32) { tempInt as usize } else { maxUsed };
                 }
-                if tempInt < 1 {
-                    tempInt = 1;
-                }
-                localPeriodArray[i] = tempInt as i32;
-                if tempInt < (minUsed as i32) {
-                    minUsed = tempInt as usize;
-                }
-                if tempInt > (maxUsed as i32) {
-                    maxUsed = tempInt as usize;
-                }
-                i += 1;
             }
         }
         // Bound the bucket table before sizing it.
@@ -756,6 +752,10 @@ impl Core {
     /// ```
     #[doc(alias = "TA_MAVP_Open")]
     pub fn mavp_open(&self, inReal: &[f64], inPeriods: &[f64], optInMinPeriod: i32, optInMaxPeriod: i32, optInMAType: MAType) -> Result<(MavpStream, f64), RetCode> {
+        if inReal.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        self.mavp_lookback(optInMinPeriod, optInMaxPeriod, optInMAType)?;
         self.mavp_open_internal(inReal, inPeriods, 0, optInMinPeriod, optInMaxPeriod, optInMAType)
     }
 

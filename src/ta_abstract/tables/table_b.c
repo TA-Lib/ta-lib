@@ -39,6 +39,29 @@
 #include "ta_def_ui.h"
 
 /* BBANDS BEGIN */
+static const TA_IntegerRange TA_DEF_BBANDS_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBANDS_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_BBANDS_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
 static const TA_RealRange TA_DEF_BBANDS_NbDevUp =
 {
    TA_REAL_MIN,
@@ -111,7 +134,7 @@ static const TA_OutputParameterInfo   *TA_BBANDS_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_BBANDS_OptInputs[] =
-{ &TA_DEF_UI_TimePeriod_20_MINIMUM2,
+{ &TA_DEF_UI_D_BBANDS_TimePeriod,
   &TA_DEF_UI_D_BBANDS_NbDevUp,
   &TA_DEF_UI_D_BBANDS_NbDevDn,
   &TA_DEF_UI_MA_Method,
@@ -126,6 +149,29 @@ DEF_FUNCTION( BBANDS,
 /* BBANDS END */
 
 /* BBW BEGIN */
+static const TA_IntegerRange TA_DEF_BBW_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_BBW_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_BBW_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
 static const TA_RealRange TA_DEF_BBW_NbDevUp =
 {
    TA_REAL_MIN,
@@ -190,7 +236,7 @@ static const TA_OutputParameterInfo   *TA_BBW_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_BBW_OptInputs[] =
-{ &TA_DEF_UI_TimePeriod_20_MINIMUM2,
+{ &TA_DEF_UI_D_BBW_TimePeriod,
   &TA_DEF_UI_D_BBW_NbDevUp,
   &TA_DEF_UI_D_BBW_NbDevDn,
   &TA_DEF_UI_MA_Method,

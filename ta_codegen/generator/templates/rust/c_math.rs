@@ -19,14 +19,47 @@ pub(crate) fn c_max(a: f64, b: f64) -> f64 {
 /// `relaxed-simd` must check for FMA at load, and must pass `-C no-vectorize-loops
 /// -C no-vectorize-slp`: with the feature on, LLVM turns vectorised float
 /// selects into relaxed min/max, whose NaN and signed-zero answers vary by engine.
+///
+/// A loop-carried `v` is written `fmadd!(a, v @ v_c, c)`, with `carry!(let v_c = v)`
+/// ahead of the loop and `carry!(v_c = v)` after its other writes: on WASM `v_c`
+/// keeps `v` splatted, which takes V8's re-splat off the recurrence's latency chain.
+/// Everywhere else `carry!` is empty and `@ v_c` is dropped, so the expansion is
+/// the unmarked one token for token; keep it so, or native code moves.
 #[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:expr) => {
+        ($v).mul_add($b, $c)
+    };
+    ($a:expr, $v:ident @ $vc:ident, $c:expr) => {
+        ($a).mul_add($v, $c)
+    };
     ($a:expr, $b:expr, $c:expr) => {
         ($a).mul_add($b, $c)
     };
 }
+#[cfg(not(all(target_arch = "wasm32", target_feature = "relaxed-simd")))]
+macro_rules! carry {
+    (let $vc:ident = $v:ident) => {};
+    ($vc:ident = $v:ident) => {};
+}
 #[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
 macro_rules! fmadd {
+    ($v:ident @ $vc:ident, $b:expr, $c:expr) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd(
+            $vc,
+            core::arch::wasm32::f64x2_splat($b),
+            core::arch::wasm32::f64x2_splat($c),
+        );
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
+    ($a:expr, $v:ident @ $vc:ident, $c:expr) => {{
+        $vc = core::arch::wasm32::f64x2_relaxed_madd(
+            core::arch::wasm32::f64x2_splat($a),
+            $vc,
+            core::arch::wasm32::f64x2_splat($c),
+        );
+        core::arch::wasm32::f64x2_extract_lane::<0>($vc)
+    }};
     ($a:expr, $b:expr, $c:expr) => {
         core::arch::wasm32::f64x2_extract_lane::<0>(core::arch::wasm32::f64x2_relaxed_madd(
             core::arch::wasm32::f64x2_splat($a),
@@ -35,6 +68,16 @@ macro_rules! fmadd {
         ))
     };
 }
+#[cfg(all(target_arch = "wasm32", target_feature = "relaxed-simd"))]
+macro_rules! carry {
+    (let $vc:ident = $v:ident) => {
+        let mut $vc = core::arch::wasm32::f64x2_splat($v);
+    };
+    ($vc:ident = $v:ident) => {
+        $vc = core::arch::wasm32::f64x2_splat($v);
+    };
+}
+pub(crate) use carry;
 pub(crate) use fmadd;
 
 /// Opens the else of a divisor guard (`if( d > 0.0 ) x += a/d;`), which LLVM
@@ -67,6 +110,18 @@ macro_rules! guard_arm {
     };
 }
 pub(crate) use guard_arm;
+
+/// `v` through memory on x86-64, so that a load last wrote its register.
+macro_rules! reload {
+    ($v:expr) => {{
+        #[cfg(target_arch = "x86_64")]
+        let v = core::hint::black_box($v);
+        #[cfg(not(target_arch = "x86_64"))]
+        let v = $v;
+        v
+    }};
+}
+pub(crate) use reload;
 
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]

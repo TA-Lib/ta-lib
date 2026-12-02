@@ -126,7 +126,7 @@ export function emvImpl(
   }
   if (optInVolumeDivisor === Core.REAL_DEFAULT) {
     optInVolumeDivisor = 10000.0;
-  } else if (!(optInVolumeDivisor >= 1e0 && optInVolumeDivisor <= Core.REAL_MAX)) {
+  } else if ((optInVolumeDivisor = +optInVolumeDivisor, !(optInVolumeDivisor >= 1e0 && optInVolumeDivisor <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* The one-bar values are kept in a ring rather than recomputed at the

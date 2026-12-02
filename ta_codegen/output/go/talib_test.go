@@ -73,7 +73,8 @@ func TestPublicTier(t *testing.T) {
 	_, err = c.SMA(0, n-1, in, 0, out)
 	check("period 0", err, BadParam)
 	if strconv.IntSize == 64 {
-		_, err = c.SMA(0, n-1, in, math.MaxInt32+1, out)
+		big := int64(math.MaxInt32) + 1
+		_, err = c.SMA(0, n-1, in, int(big), out)
 		check("period beyond int32", err, BadParam)
 	}
 	_, err = c.SMA(0, n-1, in, 10, out[:10])
@@ -121,7 +122,8 @@ func TestLookback(t *testing.T) {
 		t.Errorf("SMALookback(0): %d, %v", lb, err)
 	}
 	if strconv.IntSize == 64 {
-		if lb, err := c.SMALookback(math.MaxInt32 + 1); lb != 0 || !errors.Is(err, BadParam) {
+		big := int64(math.MaxInt32) + 1
+		if lb, err := c.SMALookback(int(big)); lb != 0 || !errors.Is(err, BadParam) {
 			t.Errorf("SMALookback(MaxInt32+1): %d, %v", lb, err)
 		}
 	}

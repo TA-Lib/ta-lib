@@ -1186,6 +1186,15 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_FastK_Period =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_STOCH_SlowK_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_SlowK_Period =
 {
    TA_OptInput_IntegerRange,
@@ -1193,7 +1202,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_SlowK_Period =
    0,
 
    "Slow-K Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_STOCH_SlowK_Period,
    3,
    "Smoothing for making the Slow-K line. Usually set to 3",
 
@@ -1214,6 +1223,15 @@ const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_SlowK_MAType =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_STOCH_SlowD_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_SlowD_Period =
 {
    TA_OptInput_IntegerRange,
@@ -1221,7 +1239,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCH_SlowD_Period =
    0,
 
    "Slow-D Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_STOCH_SlowD_Period,
    3,
    "Smoothing for making the Slow-D line",
 
@@ -1293,6 +1311,15 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHF_FastK_Period =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_STOCHF_FastD_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHF_FastD_Period =
 {
    TA_OptInput_IntegerRange,
@@ -1300,7 +1327,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHF_FastD_Period =
    0,
 
    "Fast-D Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_STOCHF_FastD_Period,
    3,
    "Smoothing for making the Fast-D line. Usually set to 3",
 
@@ -1370,6 +1397,15 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHRSI_FastK_Period =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_STOCHRSI_FastD_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHRSI_FastD_Period =
 {
    TA_OptInput_IntegerRange,
@@ -1377,7 +1413,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_STOCHRSI_FastD_Period =
    0,
 
    "Fast-D Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_STOCHRSI_FastD_Period,
    3,
    "Smoothing for making the Fast-D line. Usually set to 3",
 

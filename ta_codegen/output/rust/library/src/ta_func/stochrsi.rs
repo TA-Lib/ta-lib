@@ -56,7 +56,6 @@
  *  101103 PP   Initial creation of code.
  *  112603 MF   Add independent control to the RSI period.
  *  020605 AA   Fix #1117656. NULL pointer assignement.
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
@@ -71,7 +70,7 @@ impl Core {
     /// * `optInTimePeriod` — RSI period (default 14, range 2..=100000)
     /// * `optInFastK_Period` — Lookback window for the RSI min/max stochastic (default 5, range
     ///   1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — MA type used to smooth %D (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
@@ -95,18 +94,14 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastD_MAType == MAType::DEFAULT {
             optInFastD_MAType = MAType::SMA;
         }
         let mut retValue: usize = 0_usize;
-        let mut stochfLookback: usize = 0_usize;
-        // Below 0 a callee lookback rejected its parameters: an MA type whose period
-        // range is narrower than this function's (SSF).
-        stochfLookback = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)?;
-        retValue = self.rsi_lookback(optInTimePeriod)? + stochfLookback;
+        retValue = self.rsi_lookback(optInTimePeriod)? + self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)?;
         return Ok(retValue);
     }
     /// Display shift of one output of [`Core::stochrsi`]: how many bars ahead (positive) or behind
@@ -120,7 +115,7 @@ impl Core {
     /// * `optInTimePeriod` — RSI period (default 14, range 2..=100000)
     /// * `optInFastK_Period` — Lookback window for the RSI min/max stochastic (default 5, range
     ///   1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — MA type used to smooth %D (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
@@ -173,7 +168,7 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return RetCode::BadParam;
         }
         if optInFastD_MAType == MAType::DEFAULT {
@@ -217,10 +212,10 @@ impl Core {
         // version will be found in outFastD. The outFastK will still contain
         // the unsmoothed stoch RSI. If you do not care about the smoothing of
         // the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
-        // Adjust startIdx to account for the lookback period.
-        lookbackSTOCHF = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType).unwrap_or(usize::MAX);
         *outBegIdx = 0;
         *outNBElement = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackSTOCHF = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType).unwrap_or(usize::MAX);
         lookbackTotal = self.rsi_lookback(optInTimePeriod).unwrap_or(usize::MAX) + lookbackSTOCHF;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;
@@ -267,7 +262,7 @@ impl Core {
     /// * `optInTimePeriod` — RSI period (default 14, range 2..=100000)
     /// * `optInFastK_Period` — Lookback window for the RSI min/max stochastic (default 5, range
     ///   1..=100000)
-    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=100000)
+    /// * `optInFastD_Period` — Smoothing period for %D (default 3, range 1..=10000)
     /// * `optInFastD_MAType` — MA type used to smooth %D (default 0 = SMA, values: 0=SMA, 1=EMA,
     ///   2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT,
     ///   12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the default)
@@ -442,7 +437,7 @@ impl Core {
         }
         if optInFastD_Period == i32::MIN {
             optInFastD_Period = 3;
-        } else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+        } else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInFastD_MAType == MAType::DEFAULT {
@@ -494,10 +489,10 @@ impl Core {
         // version will be found in outFastD. The outFastK will still contain
         // the unsmoothed stoch RSI. If you do not care about the smoothing of
         // the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
-        // Adjust startIdx to account for the lookback period.
-        lookbackSTOCHF = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)?;
         *outBegIdx = 0;
         *outNBElement = 0;
+        // Adjust startIdx to account for the lookback period.
+        lookbackSTOCHF = self.stochf_lookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)?;
         lookbackTotal = self.rsi_lookback(optInTimePeriod)? + lookbackSTOCHF;
         if startIdx < lookbackTotal {
             startIdx = lookbackTotal;

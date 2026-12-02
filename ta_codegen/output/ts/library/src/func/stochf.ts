@@ -60,7 +60,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -90,7 +89,7 @@ export function stochfLookbackPositional(optInFastK_Period: number, optInFastD_P
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return -1;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -99,17 +98,10 @@ export function stochfLookbackPositional(optInFastK_Period: number, optInFastD_P
     return -1;
   }
   let retValue = 0;
-  let maLookback = 0;
   /* Account for the initial data needed for Fast-K. */
   retValue = optInFastK_Period - 1;
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
-  maLookback = maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  retValue += maLookback;
+  /* Add the smoothing being done for Fast-D */
+  retValue += maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
   return retValue;
 }
 
@@ -168,7 +160,7 @@ export function stochfImpl(
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -213,9 +205,6 @@ export function stochfImpl(
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackFastD = maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (lookbackFastD < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackK + lookbackFastD;
   /* Move up the start index if there is not
    * enough initial data.
@@ -361,7 +350,7 @@ export function stochfImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['fastDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function stochfPositional(
@@ -441,7 +430,7 @@ export interface StochfOptions {
    */
   fastKPeriod?: number | undefined;
   /**
-   * Smoothing period for the Fast-D line (default 3; range 1 to 100000;
+   * Smoothing period for the Fast-D line (default 3; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   fastDPeriod?: number | undefined;
@@ -1014,7 +1003,7 @@ function stochfOpenImpl(
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -1066,9 +1055,6 @@ function stochfOpenImpl(
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackFastD = maLookbackPositional(optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (lookbackFastD < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackK + lookbackFastD;
   /* Move up the start index if there is not
    * enough initial data.

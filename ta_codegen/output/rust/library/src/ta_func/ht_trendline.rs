@@ -352,6 +352,9 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
+        carry!(let smoothPeriod_c = smoothPeriod);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -460,8 +463,8 @@ impl Core {
                 I1ForEvenPrev2 = detrender;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -482,7 +485,7 @@ impl Core {
                 period = 50.0;
             }
             period = fmadd!(0.2 as f64, period, 0.8 * tempReal);
-            smoothPeriod = fmadd!(0.67 as f64, smoothPeriod, 0.33 * period);
+            smoothPeriod = fmadd!(0.67 as f64, smoothPeriod @ smoothPeriod_c, 0.33 * period);
             // Compute Trendline
             DCPeriod = smoothPeriod + 0.5;
             // A NaN period has no int value, and C leaves converting one undefined.
@@ -1132,6 +1135,9 @@ impl Core {
         // To understadn better, it is strongly suggested to look
         // first at the Excel implementation in "test_MAMA.xls" included
         // in this package.
+        carry!(let Re_c = Re);
+        carry!(let Im_c = Im);
+        carry!(let smoothPeriod_c = smoothPeriod);
         while today <= endIdx {
             adjustedPrevPeriod = fmadd!(0.075 as f64, period, 0.54);
             todayValue = inReal[today];
@@ -1240,8 +1246,8 @@ impl Core {
                 I1ForEvenPrev2 = detrender;
             }
             // Adjust the period for next price bar
-            Re = fmadd!(0.8 as f64, Re, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
-            Im = fmadd!(0.8 as f64, Im, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
+            Re = fmadd!(0.8 as f64, Re @ Re_c, 0.2 * fmadd!(I2, prevI2, Q2 * prevQ2));
+            Im = fmadd!(0.8 as f64, Im @ Im_c, 0.2 * (I2 * prevQ2 - Q2 * prevI2));
             prevQ2 = Q2;
             prevI2 = I2;
             tempReal = period;
@@ -1262,7 +1268,7 @@ impl Core {
                 period = 50.0;
             }
             period = fmadd!(0.2 as f64, period, 0.8 * tempReal);
-            smoothPeriod = fmadd!(0.67 as f64, smoothPeriod, 0.33 * period);
+            smoothPeriod = fmadd!(0.67 as f64, smoothPeriod @ smoothPeriod_c, 0.33 * period);
             // Compute Trendline
             DCPeriod = smoothPeriod + 0.5;
             // A NaN period has no int value, and C leaves converting one undefined.

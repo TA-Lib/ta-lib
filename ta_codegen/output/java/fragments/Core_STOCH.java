@@ -24,7 +24,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -39,14 +38,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -69,7 +68,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return -1;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -77,29 +76,19 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return -1;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
          optInSlowD_MAType = MAType.SMA;
       }
       int retValue;
-      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
-      maLookback = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for %K slow */
+      retValue += maLookback(optInSlowK_Period, optInSlowK_MAType);
+      /* Add the smoothing being done for %D slow. */
+      retValue += maLookback(optInSlowD_Period, optInSlowD_MAType);
       return retValue ;
 
    }
@@ -113,14 +102,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -185,7 +174,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -193,7 +182,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -236,13 +225,7 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       /* Move up the start index if there is not
        * enough initial data.
@@ -443,7 +426,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -451,7 +434,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -463,13 +446,7 @@
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -583,14 +560,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -680,14 +657,14 @@
     *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
     *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
     *        16=SSF; {@code MAType.DEFAULT} selects the default).
     * @param optInSlowD_Period Smoothing period for the SlowD signal line
-    *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+    *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
     *        default).
     * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -1115,7 +1092,7 @@
       }
       if( optInSlowK_Period == Integer.MIN_VALUE ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -1123,7 +1100,7 @@
       }
       if( optInSlowD_Period == Integer.MIN_VALUE ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -1173,13 +1150,7 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-      if( lookbackKSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackDSlow < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
       /* Move up the start index if there is not
        * enough initial data.

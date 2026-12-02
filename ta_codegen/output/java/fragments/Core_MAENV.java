@@ -20,7 +20,7 @@
     * output.
     *
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -38,7 +38,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -64,7 +64,7 @@
     * 0.
     *
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -113,7 +113,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -176,7 +176,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {
@@ -238,7 +238,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -332,7 +332,7 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Input data series.
     * @param optInTimePeriod Periods of the moving average (default 20; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInPercentUp Percent of the moving average added to form the
     *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
     * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -627,7 +627,7 @@
       }
       if( optInTimePeriod == Integer.MIN_VALUE ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInPercentUp == REAL_DEFAULT ) {

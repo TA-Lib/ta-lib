@@ -125,6 +125,18 @@
    #define TA_UNLIKELY(c) (c)
 #endif
 
+/* TA_RELOAD(v) - v, through memory on x86-64, so that a load last wrote the
+ * register holding it. Same bits. */
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+   static __inline__ double ta_reload( double v ) { volatile double t = v; return t; }
+   #define TA_RELOAD(v) ta_reload( (v) )
+#elif defined(_M_X64) && !defined(_M_ARM64EC) && defined(_MSC_VER)
+   static __inline double ta_reload( double v ) { volatile double t = v; return t; }
+   #define TA_RELOAD(v) ta_reload( (v) )
+#else
+   #define TA_RELOAD(v) (v)
+#endif
+
 /* TA_VMATH_MAP - the loop of a function that is one math-library call per element:
  *
  *    for( i = first, outIdx = 0; i <= last; i += 1, outIdx += 1 ) { OUT = fn(IN); }

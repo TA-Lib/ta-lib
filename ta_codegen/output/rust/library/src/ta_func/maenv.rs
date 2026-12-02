@@ -63,7 +63,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -83,7 +83,7 @@ impl Core {
     pub fn maenv_lookback(&self, mut optInTimePeriod: i32, optInPercentUp: f64, optInPercentDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInPercentUp != Self::REAL_DEFAULT && !((optInPercentUp >= Self::REAL_MIN) && (optInPercentUp <= Self::REAL_MAX)) {
@@ -105,7 +105,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -155,7 +155,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInPercentUp == Self::REAL_DEFAULT {
@@ -220,7 +220,7 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
-    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=100000)
+    /// * `optInTimePeriod` — Periods of the moving average (default 20, range 1..=10000)
     /// * `optInPercentUp` — Percent of the moving average added to form the upper band (default
     ///   10)
     /// * `optInPercentDn` — Percent of the moving average subtracted to form the lower band
@@ -410,7 +410,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInPercentUp == Self::REAL_DEFAULT {

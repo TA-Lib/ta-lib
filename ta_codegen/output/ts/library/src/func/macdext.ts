@@ -48,7 +48,6 @@
  *  070526 MF,CC  Speed optimization: delegate to the single-pass MACD
  *                when all three MA types are EMA (bit-exact).
  *  100226 MF,CC  #497. The consistency exit leaves the range untouched.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -82,7 +81,7 @@ export function macdextLookbackPositional(optInFastPeriod: number, optInFastMATy
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return -1;
   }
   if (optInFastMAType === Core.INTEGER_DEFAULT || optInFastMAType === MAType.DEFAULT) {
@@ -92,7 +91,7 @@ export function macdextLookbackPositional(optInFastPeriod: number, optInFastMATy
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return -1;
   }
   if (optInSlowMAType === Core.INTEGER_DEFAULT || optInSlowMAType === MAType.DEFAULT) {
@@ -102,7 +101,7 @@ export function macdextLookbackPositional(optInFastPeriod: number, optInFastMATy
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return -1;
   }
   if (optInSignalMAType === Core.INTEGER_DEFAULT || optInSignalMAType === MAType.DEFAULT) {
@@ -112,25 +111,14 @@ export function macdextLookbackPositional(optInFastPeriod: number, optInFastMATy
   }
   let tempInteger = 0;
   let lookbackLargest = 0;
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
+  /* Find the MA with the largest lookback */
   lookbackLargest = maLookbackPositional(optInFastPeriod, (optInFastMAType as MAType), core);
-  if (lookbackLargest < 0) {
-    return -1;
-  }
   tempInteger = maLookbackPositional(optInSlowPeriod, (optInSlowMAType as MAType), core);
-  if (tempInteger < 0) {
-    return -1;
-  }
   if (tempInteger > lookbackLargest) {
     lookbackLargest = tempInteger;
   }
-  tempInteger = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (tempInteger < 0) {
-    return -1;
-  }
-  return lookbackLargest + tempInteger;
+  /* Add to the largest MA lookback the signal line lookback */
+  return lookbackLargest + maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
 }
 
 /** @internal */
@@ -182,7 +170,7 @@ export function macdextImpl(
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastMAType === Core.INTEGER_DEFAULT || optInFastMAType === MAType.DEFAULT) {
@@ -192,7 +180,7 @@ export function macdextImpl(
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowMAType === Core.INTEGER_DEFAULT || optInSlowMAType === MAType.DEFAULT) {
@@ -202,7 +190,7 @@ export function macdextImpl(
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSignalMAType === Core.INTEGER_DEFAULT || optInSignalMAType === MAType.DEFAULT) {
@@ -246,21 +234,12 @@ export function macdextImpl(
   }
   /* Find the MA with the largest lookback */
   lookbackLargest = maLookbackPositional(optInFastPeriod, (optInFastMAType as MAType), core);
-  if (lookbackLargest < 0) {
-    return RetCode.BAD_PARAM;
-  }
   tempInteger = maLookbackPositional(optInSlowPeriod, (optInSlowMAType as MAType), core);
-  if (tempInteger < 0) {
-    return RetCode.BAD_PARAM;
-  }
   if (tempInteger > lookbackLargest) {
     lookbackLargest = tempInteger;
   }
   /* Add the lookback needed for the signal line */
   lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (lookbackSignal < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackSignal + lookbackLargest;
   /* Move up the start index if there is not
    * enough initial data.
@@ -320,7 +299,7 @@ export function macdextImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['fastPeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['fastMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['slowPeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['slowMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['signalPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['signalMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['fastPeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['fastMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['slowPeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['slowMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['signalPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['signalMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function macdextPositional(
@@ -395,7 +374,7 @@ export function macdextPositional(
  */
 export interface MacdextOptions {
   /**
-   * Period of the fast MA (default 12; range 2 to 100000; `Core.INTEGER_DEFAULT`
+   * Period of the fast MA (default 12; range 2 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   fastPeriod?: number | undefined;
@@ -407,7 +386,7 @@ export interface MacdextOptions {
    */
   fastMaType?: MAType | typeof Core.INTEGER_DEFAULT | undefined;
   /**
-   * Period of the slow MA (default 26; range 2 to 100000; `Core.INTEGER_DEFAULT`
+   * Period of the slow MA (default 26; range 2 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   slowPeriod?: number | undefined;
@@ -419,7 +398,7 @@ export interface MacdextOptions {
    */
   slowMaType?: MAType | typeof Core.INTEGER_DEFAULT | undefined;
   /**
-   * Period of the signal-line MA (default 9; range 1 to 100000;
+   * Period of the signal-line MA (default 9; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   signalPeriod?: number | undefined;
@@ -899,7 +878,7 @@ function macdextOpenImpl(
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastMAType === Core.INTEGER_DEFAULT || optInFastMAType === MAType.DEFAULT) {
@@ -909,7 +888,7 @@ function macdextOpenImpl(
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowMAType === Core.INTEGER_DEFAULT || optInSlowMAType === MAType.DEFAULT) {
@@ -919,7 +898,7 @@ function macdextOpenImpl(
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSignalMAType === Core.INTEGER_DEFAULT || optInSignalMAType === MAType.DEFAULT) {
@@ -956,21 +935,12 @@ function macdextOpenImpl(
   }
   /* Find the MA with the largest lookback */
   lookbackLargest = maLookbackPositional(optInFastPeriod, (optInFastMAType as MAType), core);
-  if (lookbackLargest < 0) {
-    return RetCode.BAD_PARAM;
-  }
   tempInteger = maLookbackPositional(optInSlowPeriod, (optInSlowMAType as MAType), core);
-  if (tempInteger < 0) {
-    return RetCode.BAD_PARAM;
-  }
   if (tempInteger > lookbackLargest) {
     lookbackLargest = tempInteger;
   }
   /* Add the lookback needed for the signal line */
   lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (lookbackSignal < 0) {
-    return RetCode.BAD_PARAM;
-  }
   lookbackTotal = lookbackSignal + lookbackLargest;
   /* Move up the start index if there is not
    * enough initial data.

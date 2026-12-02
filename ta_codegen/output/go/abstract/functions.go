@@ -222,8 +222,8 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
-			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 100000, 26, 4, 200, 1}},
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 1.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 1}},
 		},
 		[]OutputInfo{
@@ -318,7 +318,7 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
 			{OptRealRange, "optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptRealRange, "optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
@@ -334,7 +334,7 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
 			{OptRealRange, "optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptRealRange, "optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
@@ -1495,9 +1495,9 @@ var registry = [...]FuncInfo{
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
-			{OptIntegerRange, "optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInSlowK_MAType", "Slow-K MA", "Type of Moving Average for Slow-K", 0x00000000, 13.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 13}},
-			{OptIntegerRange, "optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInSlowD_MAType", "Slow-D MA", "Type of Moving Average for Slow-D", 0x00000000, 13.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 13}},
 		},
 		[]OutputInfo{
@@ -1535,11 +1535,11 @@ var registry = [...]FuncInfo{
 			{OptIntegerRange, "optInROC2Period", "ROC-2 Period", "Rate-of-change period of leg 2", 0x00000000, 15.0, IntegerRange{1, 100000, 15, 1, 200, 1}},
 			{OptIntegerRange, "optInROC3Period", "ROC-3 Period", "Rate-of-change period of leg 3", 0x00000000, 20.0, IntegerRange{1, 100000, 20, 1, 200, 1}},
 			{OptIntegerRange, "optInROC4Period", "ROC-4 Period", "Rate-of-change period of leg 4", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
-			{OptIntegerRange, "optInMA1Period", "MA-1 Period", "Smoothing period of leg 1", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
-			{OptIntegerRange, "optInMA2Period", "MA-2 Period", "Smoothing period of leg 2", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
-			{OptIntegerRange, "optInMA3Period", "MA-3 Period", "Smoothing period of leg 3", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
-			{OptIntegerRange, "optInMA4Period", "MA-4 Period", "Smoothing period of leg 4", 0x00000000, 15.0, IntegerRange{1, 100000, 15, 1, 200, 1}},
-			{OptIntegerRange, "optInSignalPeriod", "Signal Period", "Smoothing period of the signal line", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
+			{OptIntegerRange, "optInMA1Period", "MA-1 Period", "Smoothing period of leg 1", 0x00000000, 10.0, IntegerRange{1, 10000, 10, 1, 200, 1}},
+			{OptIntegerRange, "optInMA2Period", "MA-2 Period", "Smoothing period of leg 2", 0x00000000, 10.0, IntegerRange{1, 10000, 10, 1, 200, 1}},
+			{OptIntegerRange, "optInMA3Period", "MA-3 Period", "Smoothing period of leg 3", 0x00000000, 10.0, IntegerRange{1, 10000, 10, 1, 200, 1}},
+			{OptIntegerRange, "optInMA4Period", "MA-4 Period", "Smoothing period of leg 4", 0x00000000, 15.0, IntegerRange{1, 10000, 15, 1, 200, 1}},
+			{OptIntegerRange, "optInSignalPeriod", "Signal Period", "Smoothing period of the signal line", 0x00000000, 9.0, IntegerRange{1, 10000, 9, 1, 200, 1}},
 			{OptIntegerList, "optInROCMAType", "ROC MA", "Type of Moving Average smoothing the four legs", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 			{OptIntegerList, "optInSignalMAType", "Signal MA", "Type of Moving Average for signal line", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
@@ -1640,7 +1640,7 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 10000, 30, 1, 200, 1}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
 		[]OutputInfo{
@@ -1667,11 +1667,11 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
 			{OptIntegerList, "optInFastMAType", "Fast MA", "Type of Moving Average for fast MA", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
-			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 100000, 26, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
 			{OptIntegerList, "optInSlowMAType", "Slow MA", "Type of Moving Average for slow MA", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
-			{OptIntegerRange, "optInSignalPeriod", "Signal Period", "Smoothing for the signal line (period length)", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
+			{OptIntegerRange, "optInSignalPeriod", "Signal Period", "Smoothing for the signal line (period length)", 0x00000000, 9.0, IntegerRange{1, 10000, 9, 1, 200, 1}},
 			{OptIntegerList, "optInSignalMAType", "Signal MA", "Type of Moving Average for signal line", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
 		[]OutputInfo{
@@ -1713,7 +1713,7 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 100000, 20, 1, 200, 1}},
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 10000, 20, 1, 200, 1}},
 			{OptRealRange, "optInPercentUp", "Percent up", "Percent of the moving average added to form the upper band", 0x00100000, 10.0, RealRange{-3e37, 3e37, 2, 10.0, 0.5, 20.0, 0.5}},
 			{OptRealRange, "optInPercentDn", "Percent down", "Percent of the moving average subtracted to form the lower band", 0x00100000, 10.0, RealRange{-3e37, 3e37, 2, 10.0, 0.5, 20.0, 0.5}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
@@ -1982,7 +1982,7 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
 			{OptRealRange, "optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptRealRange, "optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", 0x00000000, 2.0, RealRange{-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
@@ -2041,8 +2041,8 @@ var registry = [...]FuncInfo{
 			{InputReal, "inReal", 0x00000000, nil},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
-			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 100000, 26, 4, 200, 1}},
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 1.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 1}},
 		},
 		[]OutputInfo{
@@ -2075,8 +2075,8 @@ var registry = [...]FuncInfo{
 			{InputPrice, "inPriceV", 0x00000010, []PriceComponents{PriceVolume}},
 		},
 		[]OptInputInfo{
-			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
-			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 100000, 26, 4, 200, 1}},
+			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
+			{OptIntegerRange, "optInSlowPeriod", "Slow Period", "Period of the slow MA", 0x00000000, 26.0, IntegerRange{2, 10000, 26, 4, 200, 1}},
 			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 1.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 1}},
 		},
 		[]OutputInfo{
@@ -2406,9 +2406,9 @@ var registry = [...]FuncInfo{
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
-			{OptIntegerRange, "optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInSlowK_MAType", "Slow-K MA", "Type of Moving Average for Slow-K", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
-			{OptIntegerRange, "optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInSlowD_MAType", "Slow-D MA", "Type of Moving Average for Slow-D", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
 		[]OutputInfo{
@@ -2422,7 +2422,7 @@ var registry = [...]FuncInfo{
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
-			{OptIntegerRange, "optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInFastD_MAType", "Fast-D MA", "Type of Moving Average for Fast-D", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
 		[]OutputInfo{
@@ -2437,7 +2437,7 @@ var registry = [...]FuncInfo{
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
-			{OptIntegerRange, "optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 100000, 3, 1, 200, 1}},
+			{OptIntegerRange, "optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 0x00000000, 3.0, IntegerRange{1, 10000, 3, 1, 200, 1}},
 			{OptIntegerList, "optInFastD_MAType", "Fast-D MA", "Type of Moving Average for Fast-D", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
 		},
 		[]OutputInfo{

@@ -193,7 +193,7 @@ TA_LIB_API TA_RetCode TA_T3( int    startIdx,
    *outBegIdx= startIdx;
    today = startIdx - lookbackTotal;
    k = 2.0 / (optInTimePeriod + 1.0);
-   one_minus_k = 1.0 - k;
+   one_minus_k = TA_RELOAD(1.0 - k);
    /* Initialize e1 */
    tempReal = inReal[today++];
    for( i = optInTimePeriod - 1; i > 0; i -= 1 )
@@ -363,7 +363,7 @@ TA_RetCode TA_S_T3( int    startIdx,
    *outBegIdx= startIdx;
    today = startIdx - lookbackTotal;
    k = 2.0 / (optInTimePeriod + 1.0);
-   one_minus_k = 1.0 - k;
+   one_minus_k = TA_RELOAD(1.0 - k);
    tempReal = (double)inReal[today++];
    for( i = optInTimePeriod - 1; i > 0; i -= 1 )
    {
@@ -603,7 +603,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_T3_OpenImpl( struct TA_T3_Stream **strea
       *outBegIdx= startIdx;
       today = startIdx - lookbackTotal;
       k = 2.0 / (optInTimePeriod + 1.0);
-      one_minus_k = 1.0 - k;
+      one_minus_k = TA_RELOAD(1.0 - k);
       /* Initialize e1 */
       tempReal = inReal[today++];
       for( i = optInTimePeriod - 1; i > 0; i -= 1 )

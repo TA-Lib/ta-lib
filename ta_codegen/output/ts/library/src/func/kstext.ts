@@ -45,7 +45,6 @@
  *  -------------------------------------------------------------------
  *  100126 MF,CC  First version (#491).
  *  101126 MF,CC  Each lookback is asked once per call (#522).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -116,27 +115,27 @@ export function kstextLookbackPositional(optInROC1Period: number, optInROC2Perio
   }
   if (optInMA1Period === Core.INTEGER_DEFAULT) {
     optInMA1Period = 10;
-  } else if (optInMA1Period < 1 || optInMA1Period > 100000) {
+  } else if (optInMA1Period < 1 || optInMA1Period > 10000) {
     return -1;
   }
   if (optInMA2Period === Core.INTEGER_DEFAULT) {
     optInMA2Period = 10;
-  } else if (optInMA2Period < 1 || optInMA2Period > 100000) {
+  } else if (optInMA2Period < 1 || optInMA2Period > 10000) {
     return -1;
   }
   if (optInMA3Period === Core.INTEGER_DEFAULT) {
     optInMA3Period = 10;
-  } else if (optInMA3Period < 1 || optInMA3Period > 100000) {
+  } else if (optInMA3Period < 1 || optInMA3Period > 10000) {
     return -1;
   }
   if (optInMA4Period === Core.INTEGER_DEFAULT) {
     optInMA4Period = 15;
-  } else if (optInMA4Period < 1 || optInMA4Period > 100000) {
+  } else if (optInMA4Period < 1 || optInMA4Period > 10000) {
     return -1;
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return -1;
   }
   if (optInROCMAType === Core.INTEGER_DEFAULT || optInROCMAType === MAType.DEFAULT) {
@@ -151,44 +150,20 @@ export function kstextLookbackPositional(optInROC1Period: number, optInROC2Perio
   }
   let legMax = 0;
   let leg = 0;
-  let maLookback = 0;
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
-  maLookback = maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  legMax = optInROC1Period + maLookback;
-  maLookback = maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  leg = optInROC2Period + maLookback;
+  legMax = optInROC1Period + maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
+  leg = optInROC2Period + maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
   if (leg > legMax) {
     legMax = leg;
   }
-  maLookback = maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  leg = optInROC3Period + maLookback;
+  leg = optInROC3Period + maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
   if (leg > legMax) {
     legMax = leg;
   }
-  maLookback = maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  leg = optInROC4Period + maLookback;
+  leg = optInROC4Period + maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
   if (leg > legMax) {
     legMax = leg;
   }
-  maLookback = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
-  return legMax + maLookback;
+  return legMax + maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
 }
 
 /** @internal */
@@ -273,27 +248,27 @@ export function kstextImpl(
   }
   if (optInMA1Period === Core.INTEGER_DEFAULT) {
     optInMA1Period = 10;
-  } else if (optInMA1Period < 1 || optInMA1Period > 100000) {
+  } else if (optInMA1Period < 1 || optInMA1Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA2Period === Core.INTEGER_DEFAULT) {
     optInMA2Period = 10;
-  } else if (optInMA2Period < 1 || optInMA2Period > 100000) {
+  } else if (optInMA2Period < 1 || optInMA2Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA3Period === Core.INTEGER_DEFAULT) {
     optInMA3Period = 10;
-  } else if (optInMA3Period < 1 || optInMA3Period > 100000) {
+  } else if (optInMA3Period < 1 || optInMA3Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA4Period === Core.INTEGER_DEFAULT) {
     optInMA4Period = 15;
-  } else if (optInMA4Period < 1 || optInMA4Period > 100000) {
+  } else if (optInMA4Period < 1 || optInMA4Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInROCMAType === Core.INTEGER_DEFAULT || optInROCMAType === MAType.DEFAULT) {
@@ -313,29 +288,14 @@ export function kstextImpl(
    * starts on the first bar the signal consumes, and the line accumulates
    * its legs left to right. Changing either breaks the equality.
    */
-  /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-  lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (lookbackSignal < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA1 = maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
-  if (lookbackMA1 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA2 = maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
-  if (lookbackMA2 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA3 = maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
-  if (lookbackMA3 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA4 = maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
-  if (lookbackMA4 < 0) {
-    return RetCode.BAD_PARAM;
-  }
   outBegIdx.value = 0;
   outNBElement.value = 0;
+  /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+  lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
+  lookbackMA1 = maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
+  lookbackMA2 = maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
+  lookbackMA3 = maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
+  lookbackMA4 = maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
   lookbackTotal = optInROC1Period + lookbackMA1;
   tempInteger = optInROC2Period + lookbackMA2;
   if (tempInteger > lookbackTotal) {
@@ -445,7 +405,7 @@ export function kstextImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['roc1Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc2Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc3Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc4Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['ma1Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['ma2Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['ma3Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['ma4Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['signalPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['rocMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['signalMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['roc1Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc2Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc3Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['roc4Period', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['ma1Period', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['ma2Period', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['ma3Period', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['ma4Period', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['signalPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['rocMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType'], ['signalMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function kstextPositional(
@@ -538,27 +498,27 @@ export interface KstextOptions {
    */
   roc4Period?: number | undefined;
   /**
-   * Period of the MA smoothing leg 1 (default 10; range 1 to 100000;
+   * Period of the MA smoothing leg 1 (default 10; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   ma1Period?: number | undefined;
   /**
-   * Period of the MA smoothing leg 2 (default 10; range 1 to 100000;
+   * Period of the MA smoothing leg 2 (default 10; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   ma2Period?: number | undefined;
   /**
-   * Period of the MA smoothing leg 3 (default 10; range 1 to 100000;
+   * Period of the MA smoothing leg 3 (default 10; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   ma3Period?: number | undefined;
   /**
-   * Period of the MA smoothing leg 4 (default 15; range 1 to 100000;
+   * Period of the MA smoothing leg 4 (default 15; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   ma4Period?: number | undefined;
   /**
-   * Period of the signal-line MA (default 9; range 1 to 100000;
+   * Period of the signal-line MA (default 9; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   signalPeriod?: number | undefined;
@@ -1138,27 +1098,27 @@ function kstextOpenImpl(
   }
   if (optInMA1Period === Core.INTEGER_DEFAULT) {
     optInMA1Period = 10;
-  } else if (optInMA1Period < 1 || optInMA1Period > 100000) {
+  } else if (optInMA1Period < 1 || optInMA1Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA2Period === Core.INTEGER_DEFAULT) {
     optInMA2Period = 10;
-  } else if (optInMA2Period < 1 || optInMA2Period > 100000) {
+  } else if (optInMA2Period < 1 || optInMA2Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA3Period === Core.INTEGER_DEFAULT) {
     optInMA3Period = 10;
-  } else if (optInMA3Period < 1 || optInMA3Period > 100000) {
+  } else if (optInMA3Period < 1 || optInMA3Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMA4Period === Core.INTEGER_DEFAULT) {
     optInMA4Period = 15;
-  } else if (optInMA4Period < 1 || optInMA4Period > 100000) {
+  } else if (optInMA4Period < 1 || optInMA4Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSignalPeriod === Core.INTEGER_DEFAULT) {
     optInSignalPeriod = 9;
-  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 100000) {
+  } else if (optInSignalPeriod < 1 || optInSignalPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInROCMAType === Core.INTEGER_DEFAULT || optInROCMAType === MAType.DEFAULT) {
@@ -1190,29 +1150,14 @@ function kstextOpenImpl(
    * starts on the first bar the signal consumes, and the line accumulates
    * its legs left to right. Changing either breaks the equality.
    */
-  /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-  lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
-  if (lookbackSignal < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA1 = maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
-  if (lookbackMA1 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA2 = maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
-  if (lookbackMA2 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA3 = maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
-  if (lookbackMA3 < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  lookbackMA4 = maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
-  if (lookbackMA4 < 0) {
-    return RetCode.BAD_PARAM;
-  }
   outBegIdx.value = 0;
   outNBElement.value = 0;
+  /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+  lookbackSignal = maLookbackPositional(optInSignalPeriod, (optInSignalMAType as MAType), core);
+  lookbackMA1 = maLookbackPositional(optInMA1Period, (optInROCMAType as MAType), core);
+  lookbackMA2 = maLookbackPositional(optInMA2Period, (optInROCMAType as MAType), core);
+  lookbackMA3 = maLookbackPositional(optInMA3Period, (optInROCMAType as MAType), core);
+  lookbackMA4 = maLookbackPositional(optInMA4Period, (optInROCMAType as MAType), core);
   lookbackTotal = optInROC1Period + lookbackMA1;
   tempInteger = optInROC2Period + lookbackMA2;
   if (tempInteger > lookbackTotal) {

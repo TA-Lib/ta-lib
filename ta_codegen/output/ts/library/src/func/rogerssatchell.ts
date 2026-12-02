@@ -135,7 +135,7 @@ export function rogerssatchellImpl(
   }
   if (optInAnnualization === Core.REAL_DEFAULT) {
     optInAnnualization = 252.0;
-  } else if (!(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX)) {
+  } else if ((optInAnnualization = +optInAnnualization, !(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* Each bar's term costs four logarithms, so it is computed once and kept

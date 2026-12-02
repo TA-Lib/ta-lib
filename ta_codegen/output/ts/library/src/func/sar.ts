@@ -126,12 +126,12 @@ export function sarImpl(
   }
   if (optInAcceleration === Core.REAL_DEFAULT) {
     optInAcceleration = 0.02;
-  } else if (!(optInAcceleration >= 0e0 && optInAcceleration <= Core.REAL_MAX)) {
+  } else if ((optInAcceleration = +optInAcceleration, !(optInAcceleration >= 0e0 && optInAcceleration <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMaximum === Core.REAL_DEFAULT) {
     optInMaximum = 0.2;
-  } else if (!(optInMaximum >= 0e0 && optInMaximum <= Core.REAL_MAX)) {
+  } else if ((optInMaximum = +optInMaximum, !(optInMaximum >= 0e0 && optInMaximum <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* > 0 indicates long. == 0 indicates short */

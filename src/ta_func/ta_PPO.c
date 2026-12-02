@@ -72,11 +72,11 @@ TA_LIB_API int TA_PPO_Lookback( int optInFastPeriod, int optInSlowPeriod, TA_MAT
 {
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return -1;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return -1;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -125,11 +125,11 @@ TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -515,11 +515,11 @@ TA_RetCode TA_S_PPO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -1085,11 +1085,11 @@ static TA_RetCode TA_PPO_OpenImpl( struct TA_PPO_Stream **stream, const double i
    if( !inReal || !outReal ) return TA_BAD_PARAM;
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;

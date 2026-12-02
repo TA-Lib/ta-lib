@@ -48,7 +48,6 @@
  *  101103 PP   Initial creation of code.
  *  112603 MF   Add independent control to the RSI period.
  *  020605 AA   Fix #1117656. NULL pointer assignement.
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -86,7 +85,7 @@ export function stochrsiLookbackPositional(optInTimePeriod: number, optInFastK_P
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return -1;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -95,15 +94,7 @@ export function stochrsiLookbackPositional(optInTimePeriod: number, optInFastK_P
     return -1;
   }
   let retValue = 0;
-  let stochfLookback = 0;
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
-  stochfLookback = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (stochfLookback < 0) {
-    return -1;
-  }
-  retValue = rsiLookbackPositional(optInTimePeriod, core) + stochfLookback;
+  retValue = rsiLookbackPositional(optInTimePeriod, core) + stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
   return retValue;
 }
 
@@ -159,7 +150,7 @@ export function stochrsiImpl(
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -194,13 +185,10 @@ export function stochrsiImpl(
    * the unsmoothed stoch RSI. If you do not care about the smoothing of
    * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
    */
-  /* Adjust startIdx to account for the lookback period. */
-  lookbackSTOCHF = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (lookbackSTOCHF < 0) {
-    return RetCode.BAD_PARAM;
-  }
   outBegIdx.value = 0;
   outNBElement.value = 0;
+  /* Adjust startIdx to account for the lookback period. */
+  lookbackSTOCHF = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
   lookbackTotal = rsiLookbackPositional(optInTimePeriod, core) + lookbackSTOCHF;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;
@@ -235,7 +223,7 @@ export function stochrsiImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['fastKPeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['fastDPeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['fastDMaType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function stochrsiPositional(
@@ -305,7 +293,7 @@ export interface StochrsiOptions {
    */
   fastKPeriod?: number | undefined;
   /**
-   * Smoothing period for %D (default 3; range 1 to 100000; `Core.INTEGER_DEFAULT`
+   * Smoothing period for %D (default 3; range 1 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   fastDPeriod?: number | undefined;
@@ -738,7 +726,7 @@ function stochrsiOpenImpl(
   }
   if (optInFastD_Period === Core.INTEGER_DEFAULT) {
     optInFastD_Period = 3;
-  } else if (optInFastD_Period < 1 || optInFastD_Period > 100000) {
+  } else if (optInFastD_Period < 1 || optInFastD_Period > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInFastD_MAType === Core.INTEGER_DEFAULT || optInFastD_MAType === MAType.DEFAULT) {
@@ -780,13 +768,10 @@ function stochrsiOpenImpl(
    * the unsmoothed stoch RSI. If you do not care about the smoothing of
    * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
    */
-  /* Adjust startIdx to account for the lookback period. */
-  lookbackSTOCHF = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
-  if (lookbackSTOCHF < 0) {
-    return RetCode.BAD_PARAM;
-  }
   outBegIdx.value = 0;
   outNBElement.value = 0;
+  /* Adjust startIdx to account for the lookback period. */
+  lookbackSTOCHF = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, (optInFastD_MAType as MAType), core);
   lookbackTotal = rsiLookbackPositional(optInTimePeriod, core) + lookbackSTOCHF;
   if (startIdx < lookbackTotal) {
     startIdx = lookbackTotal;

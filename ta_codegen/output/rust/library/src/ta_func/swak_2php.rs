@@ -213,7 +213,7 @@ impl Core {
         // second pole.
         om = 1.0 - a2p;
         c0 = (1.0 - a2p / 2.0) * (1.0 - a2p / 2.0);
-        a1 = 2.0 * om;
+        a1 = reload!(2.0 * om);
         a2 = -(om * om);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
@@ -504,7 +504,7 @@ impl Core {
         // second pole.
         om = 1.0 - a2p;
         c0 = (1.0 - a2p / 2.0) * (1.0 - a2p / 2.0);
-        a1 = 2.0 * om;
+        a1 = reload!(2.0 * om);
         a2 = -(om * om);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a

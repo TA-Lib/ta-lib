@@ -54,11 +54,11 @@ Hist = MACD - Signal
 
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
-| `optInFastPeriod` | integer | 12 | 2–100000 | Period of the fast MA |
+| `optInFastPeriod` | integer | 12 | 2–10000 | Period of the fast MA |
 | `optInFastMAType` | MAType | SMA (0) | any MAType | MA type for the fast MA |
-| `optInSlowPeriod` | integer | 26 | 2–100000 | Period of the slow MA |
+| `optInSlowPeriod` | integer | 26 | 2–10000 | Period of the slow MA |
 | `optInSlowMAType` | MAType | SMA (0) | any MAType | MA type for the slow MA |
-| `optInSignalPeriod` | integer | 9 | 1–100000 | Period of the signal-line MA |
+| `optInSignalPeriod` | integer | 9 | 1–10000 | Period of the signal-line MA |
 | `optInSignalMAType` | MAType | SMA (0) | any MAType | MA type for the signal line |
 
 *`MAType` values: 0 SMA · 1 EMA · 2 WMA · 3 DEMA · 4 TEMA · 5 TRIMA · 6 KAMA · 7 MAMA · 8 T3 · 9 HMA · 10 DISABLED · 11 DEFAULT · 12 ZLEMA · 13 RMA · 14 VIDYA · 15 ALMA · 16 SSF*

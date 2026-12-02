@@ -53,7 +53,6 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  100126 MF,CC  First version (#491).
     *  101126 MF,CC  Each lookback is asked once per call (#522).
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
@@ -73,15 +72,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -118,27 +117,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return -1;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return -1;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return -1;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return -1;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -153,44 +152,20 @@ public partial class Core
       }
       int legMax;
       int leg;
-      int maLookback;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = MaLookback(optInMA1Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      legMax = optInROC1Period + maLookback;
-      maLookback = MaLookback(optInMA2Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC2Period + maLookback;
+      legMax = optInROC1Period + MaLookback(optInMA1Period, optInROCMAType);
+      leg = optInROC2Period + MaLookback(optInMA2Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInMA3Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC3Period + maLookback;
+      leg = optInROC3Period + MaLookback(optInMA3Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInMA4Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC4Period + maLookback;
+      leg = optInROC4Period + MaLookback(optInMA4Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      return legMax + maLookback ;
+      return legMax + MaLookback(optInSignalPeriod, optInSignalMAType) ;
 
    }
    /// <summary>
@@ -208,15 +183,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -309,27 +284,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -354,29 +329,14 @@ public partial class Core
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -573,27 +533,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -614,28 +574,13 @@ public partial class Core
       }
       double[]? _rent_kstBuffer = null;
       double[]? _rent_tempBuffer = null;
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -805,15 +750,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -943,15 +888,15 @@ public partial class Core
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROC4Period">Rate-of-change period of leg 4 (weight 4) (default 30; range 1..100000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..100000;
+   /// <param name="optInMA1Period">Period of the MA smoothing leg 1 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..100000;
+   /// <param name="optInMA2Period">Period of the MA smoothing leg 2 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..100000;
+   /// <param name="optInMA3Period">Period of the MA smoothing leg 3 (default 10; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..100000;
+   /// <param name="optInMA4Period">Period of the MA smoothing leg 4 (default 15; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInROCMAType">MA type smoothing the four legs (default 0 = SMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -1314,27 +1259,27 @@ public partial class Core
       }
       if( optInMA1Period == int.MinValue ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA2Period == int.MinValue ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA3Period == int.MinValue ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInMA4Period == int.MinValue ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInROCMAType == int.MinValue || optInROCMAType == MAType.DEFAULT ) {
@@ -1366,29 +1311,14 @@ public partial class Core
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BadParam ;
-      }
-      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BadParam ;
-      }
       outBegIdx = 0;
       outNBElement = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = MaLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = MaLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = MaLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = MaLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {

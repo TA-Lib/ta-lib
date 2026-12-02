@@ -38,7 +38,7 @@ package talib
 func (c *Core) macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return -1
 	}
 	if optInFastMAType == IntegerDefault || optInFastMAType == int32(MATypeDEFAULT) {
@@ -48,7 +48,7 @@ func (c *Core) macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return -1
 	}
 	if optInSlowMAType == IntegerDefault || optInSlowMAType == int32(MATypeDEFAULT) {
@@ -58,7 +58,7 @@ func (c *Core) macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return -1
 	}
 	if optInSignalMAType == IntegerDefault || optInSignalMAType == int32(MATypeDEFAULT) {
@@ -69,21 +69,11 @@ func (c *Core) macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod
 	var tempInteger int32
 	var lookbackLargest int32
 	lookbackLargest = c.maLookback(optInFastPeriod, optInFastMAType)
-	if lookbackLargest < 0 {
-		return -1
-	}
 	tempInteger = c.maLookback(optInSlowPeriod, optInSlowMAType)
-	if tempInteger < 0 {
-		return -1
-	}
 	if tempInteger > lookbackLargest {
 		lookbackLargest = tempInteger
 	}
-	tempInteger = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if tempInteger < 0 {
-		return -1
-	}
-	return lookbackLargest + tempInteger
+	return lookbackLargest + c.maLookback(optInSignalPeriod, optInSignalMAType)
 }
 
 func (c *Core) macdextImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType int32, outBegIdx, outNBElement *int32, outMACD, outMACDSignal, outMACDHist []float64) RetCode {
@@ -107,7 +97,7 @@ func (c *Core) macdextImpl(startIdx, endIdx int32, inReal []float64, optInFastPe
 	}
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInFastMAType == IntegerDefault || optInFastMAType == int32(MATypeDEFAULT) {
@@ -117,7 +107,7 @@ func (c *Core) macdextImpl(startIdx, endIdx int32, inReal []float64, optInFastPe
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowMAType == IntegerDefault || optInSlowMAType == int32(MATypeDEFAULT) {
@@ -127,7 +117,7 @@ func (c *Core) macdextImpl(startIdx, endIdx int32, inReal []float64, optInFastPe
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return BadParam
 	}
 	if optInSignalMAType == IntegerDefault || optInSignalMAType == int32(MATypeDEFAULT) {
@@ -156,20 +146,11 @@ func (c *Core) macdextImpl(startIdx, endIdx int32, inReal []float64, optInFastPe
 		optInFastMAType = tempMAType
 	}
 	lookbackLargest = c.maLookback(optInFastPeriod, optInFastMAType)
-	if lookbackLargest < 0 {
-		return BadParam
-	}
 	tempInteger = c.maLookback(optInSlowPeriod, optInSlowMAType)
-	if tempInteger < 0 {
-		return BadParam
-	}
 	if tempInteger > lookbackLargest {
 		lookbackLargest = tempInteger
 	}
 	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if lookbackSignal < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackSignal + lookbackLargest
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
@@ -276,16 +257,16 @@ func (c *Core) MACDEXTDisplayShift(optInFastPeriod int, optInFastMAType MAType, 
 //   - inReal: Source series.
 //
 // Parameters:
-//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 100000;
+//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 10000;
 //     IntegerDefault selects the default.
 //   - optInFastMAType: MA type for the fast MA. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
-//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 100000;
+//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 10000;
 //     IntegerDefault selects the default.
 //   - optInSlowMAType: MA type for the slow MA. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
 //   - optInSignalPeriod: Period of the signal-line MA. Default 9; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInSignalMAType: MA type for the signal line. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
 //
@@ -495,7 +476,7 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 	endIdx := historyLen - 1
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInFastMAType == IntegerDefault || optInFastMAType == int32(MATypeDEFAULT) {
@@ -505,7 +486,7 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowMAType == IntegerDefault || optInSlowMAType == int32(MATypeDEFAULT) {
@@ -515,7 +496,7 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return BadParam
 	}
 	if optInSignalMAType == IntegerDefault || optInSignalMAType == int32(MATypeDEFAULT) {
@@ -561,20 +542,11 @@ func (c *Core) macdextOpenImpl(sp *MACDEXTStream, inReal []float64, startIdx, op
 		optInFastMAType = tempMAType
 	}
 	lookbackLargest = c.maLookback(optInFastPeriod, optInFastMAType)
-	if lookbackLargest < 0 {
-		return BadParam
-	}
 	tempInteger = c.maLookback(optInSlowPeriod, optInSlowMAType)
-	if tempInteger < 0 {
-		return BadParam
-	}
 	if tempInteger > lookbackLargest {
 		lookbackLargest = tempInteger
 	}
 	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if lookbackSignal < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackSignal + lookbackLargest
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal

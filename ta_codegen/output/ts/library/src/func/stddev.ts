@@ -116,7 +116,7 @@ export function stddevImpl(
   }
   if (optInNbDev === Core.REAL_DEFAULT) {
     optInNbDev = 1.0;
-  } else if (!(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX)) {
+  } else if ((optInNbDev = +optInNbDev, !(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* Nothing to produce: the range ends before the lookback. Return before

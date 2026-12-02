@@ -172,8 +172,8 @@ const ROWS: Row[] = [
     name: 'APO', fn: 'apo', pos: 'apoPositional', lookback: 'apoLookback', stem: 'apo', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 100000.0, members: [] },
-      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'maType', kind: 'enum', dflt: 1.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -276,7 +276,7 @@ const ROWS: Row[] = [
     name: 'BBANDS', fn: 'bbands', pos: 'bbandsPositional', lookback: 'bbandsLookback', stem: 'bbands', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f', 'f', 'f'],
     bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], frame: [8, 24],
     params: [
-      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'nbDevUp', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'nbDevDn', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'maType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
@@ -318,7 +318,7 @@ const ROWS: Row[] = [
     name: 'BBW', fn: 'bbw', pos: 'bbwPositional', lookback: 'bbwLookback', stem: 'bbw', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'nbDevUp', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'nbDevDn', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'maType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
@@ -1297,9 +1297,9 @@ const ROWS: Row[] = [
     bufs: ['outK', 'outD', 'outJ'], frame: [24, 24],
     params: [
       { key: 'fastKPeriod', kind: 'int', dflt: 9.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'slowKPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'slowKPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'slowKMaType', kind: 'enum', dflt: 13.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
-      { key: 'slowDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'slowDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'slowDMaType', kind: 'enum', dflt: 13.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -1390,11 +1390,11 @@ const ROWS: Row[] = [
       { key: 'roc2Period', kind: 'int', dflt: 15.0, min: 1.0, max: 100000.0, members: [] },
       { key: 'roc3Period', kind: 'int', dflt: 20.0, min: 1.0, max: 100000.0, members: [] },
       { key: 'roc4Period', kind: 'int', dflt: 30.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'ma1Period', kind: 'int', dflt: 10.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'ma2Period', kind: 'int', dflt: 10.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'ma3Period', kind: 'int', dflt: 10.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'ma4Period', kind: 'int', dflt: 15.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'signalPeriod', kind: 'int', dflt: 9.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'ma1Period', kind: 'int', dflt: 10.0, min: 1.0, max: 10000.0, members: [] },
+      { key: 'ma2Period', kind: 'int', dflt: 10.0, min: 1.0, max: 10000.0, members: [] },
+      { key: 'ma3Period', kind: 'int', dflt: 10.0, min: 1.0, max: 10000.0, members: [] },
+      { key: 'ma4Period', kind: 'int', dflt: 15.0, min: 1.0, max: 10000.0, members: [] },
+      { key: 'signalPeriod', kind: 'int', dflt: 9.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'rocMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
       { key: 'signalMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
@@ -1520,7 +1520,7 @@ const ROWS: Row[] = [
     name: 'MA', fn: 'ma', pos: 'maPositional', lookback: 'maLookback', stem: 'ma', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'timePeriod', kind: 'int', dflt: 30.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'timePeriod', kind: 'int', dflt: 30.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'maType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -1573,11 +1573,11 @@ const ROWS: Row[] = [
     name: 'MACDEXT', fn: 'macdext', pos: 'macdextPositional', lookback: 'macdextLookback', stem: 'macdext', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f', 'f', 'f'],
     bufs: ['outMacd', 'outMacdSignal', 'outMacdHist'], frame: [8, 24],
     params: [
-      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'fastMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
-      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'slowMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
-      { key: 'signalPeriod', kind: 'int', dflt: 9.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'signalPeriod', kind: 'int', dflt: 9.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'signalMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -1697,7 +1697,7 @@ const ROWS: Row[] = [
     name: 'MAENV', fn: 'maenv', pos: 'maenvPositional', lookback: 'maenvLookback', stem: 'maenv', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f', 'f', 'f'],
     bufs: ['outUpperBand', 'outMiddleBand', 'outLowerBand'], frame: [8, 24],
     params: [
-      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'percentUp', kind: 'real', dflt: 10.0, min: -3e37, max: 3e37, members: [] },
       { key: 'percentDn', kind: 'real', dflt: 10.0, min: -3e37, max: 3e37, members: [] },
       { key: 'maType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
@@ -1997,7 +1997,7 @@ const ROWS: Row[] = [
     name: 'PERCENTB', fn: 'percentb', pos: 'percentbPositional', lookback: 'percentbLookback', stem: 'percentb', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'nbDevUp', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'nbDevDn', kind: 'real', dflt: 2.0, min: -3e37, max: 3e37, members: [] },
       { key: 'maType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
@@ -2084,8 +2084,8 @@ const ROWS: Row[] = [
     name: 'PPO', fn: 'ppo', pos: 'ppoPositional', lookback: 'ppoLookback', stem: 'ppo', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 100000.0, members: [] },
-      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'maType', kind: 'enum', dflt: 1.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -2133,8 +2133,8 @@ const ROWS: Row[] = [
     name: 'PVO', fn: 'pvo', pos: 'pvoPositional', lookback: 'pvoLookback', stem: 'pvo', args: (d) => [{ volume: d.volume }], legs: (d) => [d.volume], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [
-      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 100000.0, members: [] },
-      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 100000.0, members: [] },
+      { key: 'fastPeriod', kind: 'int', dflt: 12.0, min: 2.0, max: 10000.0, members: [] },
+      { key: 'slowPeriod', kind: 'int', dflt: 26.0, min: 2.0, max: 10000.0, members: [] },
       { key: 'maType', kind: 'enum', dflt: 1.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -2447,9 +2447,9 @@ const ROWS: Row[] = [
     bufs: ['outSlowK', 'outSlowD'], frame: [24, 16],
     params: [
       { key: 'fastKPeriod', kind: 'int', dflt: 5.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'slowKPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'slowKPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'slowKMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
-      { key: 'slowDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'slowDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'slowDMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -2518,7 +2518,7 @@ const ROWS: Row[] = [
     bufs: ['outFastK', 'outFastD'], frame: [24, 16],
     params: [
       { key: 'fastKPeriod', kind: 'int', dflt: 5.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'fastDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'fastDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'fastDMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [
@@ -2560,7 +2560,7 @@ const ROWS: Row[] = [
     params: [
       { key: 'timePeriod', kind: 'int', dflt: 14.0, min: 2.0, max: 100000.0, members: [] },
       { key: 'fastKPeriod', kind: 'int', dflt: 5.0, min: 1.0, max: 100000.0, members: [] },
-      { key: 'fastDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 100000.0, members: [] },
+      { key: 'fastDPeriod', kind: 'int', dflt: 3.0, min: 1.0, max: 10000.0, members: [] },
       { key: 'fastDMaType', kind: 'enum', dflt: 0.0, min: 0, max: 0, members: [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14] },
     ],
     vectors: [

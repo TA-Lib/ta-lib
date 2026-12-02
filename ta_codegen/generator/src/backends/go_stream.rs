@@ -2031,6 +2031,11 @@ fn emit_public_open_guards(b: &mut B, em: &Em, with_outputs: bool, fail: &str) {
         b.guard(format!("!fitsInt32({})", go_ident(&p.name)), format!("return {fail}, BadParam"));
     }
     if !with_outputs {
+        // A rejected parameter outranks a short history, but not rS2.
+        if super::common::lookback_can_reject(func) {
+            b.guard(format!("len({}) > IndexMax+1", history(em)), format!("return {fail}, OutOfRangeEndIndex"));
+            b.guard(format!("{}({}) < 0", em.lookback_impl(), impl_args(func).join(", ")), format!("return {fail}, BadParam"));
+        }
         return;
     }
     let h = history(em);

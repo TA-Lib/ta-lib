@@ -325,12 +325,16 @@ impl Core {
         // from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
+            carry!(let esa_c = esa);
+            carry!(let d_c = d);
+            carry!(let wt1_c = wt1);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 if nAp == 0 {
                     esa = ap;
+                    carry!(esa_c = esa);
                 } else {
-                    esa = fmadd!(beta1, esa, k1 * ap);
+                    esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
                 }
                 if nAp >= startIdx - lookbackTotal + lookbackChannel {
                     num = ap - esa;
@@ -340,8 +344,9 @@ impl Core {
                     dev = num.abs();
                     if nAp == startIdx - lookbackTotal + lookbackChannel {
                         d = dev;
+                        carry!(d_c = d);
                     } else {
-                        d = fmadd!(beta1, d, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, k1 * dev);
                     }
                     if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
                         scaledDev = 0.015 * d;
@@ -352,8 +357,9 @@ impl Core {
                         }
                         if nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
                             wt1 = ci;
+                            carry!(wt1_c = wt1);
                         } else {
-                            wt1 = fmadd!(beta2, wt1, k2 * ci);
+                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
                         }
                         if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -372,6 +378,9 @@ impl Core {
             today = startIdx - lookbackTotal;
             // Warm-up. Runs through startIdx inclusive: the last pass is the one that
             // completes the signal window, so it leaves the first output in the state.
+            carry!(let esa_c = esa);
+            carry!(let d_c = d);
+            carry!(let wt1_c = wt1);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 // Stage 1: the exponential average of the typical price.
@@ -379,9 +388,10 @@ impl Core {
                     sumEsa = sumEsa + ap;
                     if nAp == ((optInChannelPeriod - 1) as usize) {
                         esa = sumEsa / (optInChannelPeriod as f64);
+                        carry!(esa_c = esa);
                     }
                 } else {
-                    esa = fmadd!(beta1, esa, k1 * ap);
+                    esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
                 }
                 // Stage 2: the exponential average of the absolute distance, over what
                 // stage 1 publishes. The counter is compared before it is subtracted,
@@ -410,9 +420,10 @@ impl Core {
                         sumD = sumD + dev;
                         if nDev == ((optInChannelPeriod - 1) as usize) {
                             d = sumD / (optInChannelPeriod as f64);
+                            carry!(d_c = d);
                         }
                     } else {
-                        d = fmadd!(beta1, d, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, k1 * dev);
                     }
                     // Stage 3: the oscillator, then its own smoothing.
                     if nDev >= lookbackChannel {
@@ -432,9 +443,10 @@ impl Core {
                             sumCi = sumCi + ci;
                             if nCi == ((optInAveragePeriod - 1) as usize) {
                                 wt1 = sumCi / (optInAveragePeriod as f64);
+                                carry!(wt1_c = wt1);
                             }
                         } else {
-                            wt1 = fmadd!(beta2, wt1, k2 * ci);
+                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
                         }
                         if nCi >= lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -462,22 +474,25 @@ impl Core {
         // into their recursions. So nothing here branches on a counter, and the
         // stores always run -- which is what keeps the managed backends' peek
         // frames from carrying a seeded output local.
+        carry!(let esa_c = esa);
+        carry!(let d_c = d);
+        carry!(let wt1_c = wt1);
         while today <= endIdx {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            esa = fmadd!(beta1, esa, k1 * ap);
+            esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
             num = ap - esa;
             if ap == prevAp && esa == prevEsa {
                 num = 0.0;
             }
             dev = num.abs();
-            d = fmadd!(beta1, d, k1 * dev);
+            d = fmadd!(beta1, d @ d_c, k1 * dev);
             scaledDev = 0.015 * d;
             if scaledDev > 0.0 {
                 ci = num / scaledDev;
             } else {
                 ci = 0.0;
             }
-            wt1 = fmadd!(beta2, wt1, k2 * ci);
+            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
             wtBuffer[wtBuffer_Idx] = wt1;
             sumSignal = sumSignal + wt1;
             outWT1[outIdx] = wt1;
@@ -869,12 +884,16 @@ impl Core {
         // from bar 1 on prevEsa is an average, so the fixpoint test needs no count.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = 0;
+            carry!(let esa_c = esa);
+            carry!(let d_c = d);
+            carry!(let wt1_c = wt1);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 if nAp == 0 {
                     esa = ap;
+                    carry!(esa_c = esa);
                 } else {
-                    esa = fmadd!(beta1, esa, k1 * ap);
+                    esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
                 }
                 if nAp >= startIdx - lookbackTotal + lookbackChannel {
                     num = ap - esa;
@@ -884,8 +903,9 @@ impl Core {
                     dev = num.abs();
                     if nAp == startIdx - lookbackTotal + lookbackChannel {
                         d = dev;
+                        carry!(d_c = d);
                     } else {
-                        d = fmadd!(beta1, d, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, k1 * dev);
                     }
                     if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
                         scaledDev = 0.015 * d;
@@ -896,8 +916,9 @@ impl Core {
                         }
                         if nAp == startIdx - lookbackTotal + lookbackChannel + lookbackChannel {
                             wt1 = ci;
+                            carry!(wt1_c = wt1);
                         } else {
-                            wt1 = fmadd!(beta2, wt1, k2 * ci);
+                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
                         }
                         if nAp >= startIdx - lookbackTotal + lookbackChannel + lookbackChannel + lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -916,6 +937,9 @@ impl Core {
             today = startIdx - lookbackTotal;
             // Warm-up. Runs through startIdx inclusive: the last pass is the one that
             // completes the signal window, so it leaves the first output in the state.
+            carry!(let esa_c = esa);
+            carry!(let d_c = d);
+            carry!(let wt1_c = wt1);
             while today <= startIdx {
                 ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
                 // Stage 1: the exponential average of the typical price.
@@ -923,9 +947,10 @@ impl Core {
                     sumEsa = sumEsa + ap;
                     if nAp == ((optInChannelPeriod - 1) as usize) {
                         esa = sumEsa / (optInChannelPeriod as f64);
+                        carry!(esa_c = esa);
                     }
                 } else {
-                    esa = fmadd!(beta1, esa, k1 * ap);
+                    esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
                 }
                 // Stage 2: the exponential average of the absolute distance, over what
                 // stage 1 publishes. The counter is compared before it is subtracted,
@@ -954,9 +979,10 @@ impl Core {
                         sumD = sumD + dev;
                         if nDev == ((optInChannelPeriod - 1) as usize) {
                             d = sumD / (optInChannelPeriod as f64);
+                            carry!(d_c = d);
                         }
                     } else {
-                        d = fmadd!(beta1, d, k1 * dev);
+                        d = fmadd!(beta1, d @ d_c, k1 * dev);
                     }
                     // Stage 3: the oscillator, then its own smoothing.
                     if nDev >= lookbackChannel {
@@ -976,9 +1002,10 @@ impl Core {
                             sumCi = sumCi + ci;
                             if nCi == ((optInAveragePeriod - 1) as usize) {
                                 wt1 = sumCi / (optInAveragePeriod as f64);
+                                carry!(wt1_c = wt1);
                             }
                         } else {
-                            wt1 = fmadd!(beta2, wt1, k2 * ci);
+                            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
                         }
                         if nCi >= lookbackAverage {
                             wtBuffer[wtBuffer_Idx] = wt1;
@@ -1006,22 +1033,25 @@ impl Core {
         // into their recursions. So nothing here branches on a counter, and the
         // stores always run -- which is what keeps the managed backends' peek
         // frames from carrying a seeded output local.
+        carry!(let esa_c = esa);
+        carry!(let d_c = d);
+        carry!(let wt1_c = wt1);
         while today <= endIdx {
             ap = (inHigh[today] + inLow[today] + inClose[today]) / 3.0;
-            esa = fmadd!(beta1, esa, k1 * ap);
+            esa = fmadd!(beta1, esa @ esa_c, k1 * ap);
             num = ap - esa;
             if ap == prevAp && esa == prevEsa {
                 num = 0.0;
             }
             dev = num.abs();
-            d = fmadd!(beta1, d, k1 * dev);
+            d = fmadd!(beta1, d @ d_c, k1 * dev);
             scaledDev = 0.015 * d;
             if scaledDev > 0.0 {
                 ci = num / scaledDev;
             } else {
                 ci = 0.0;
             }
-            wt1 = fmadd!(beta2, wt1, k2 * ci);
+            wt1 = fmadd!(beta2, wt1 @ wt1_c, k2 * ci);
             wtBuffer[wtBuffer_Idx] = wt1;
             sumSignal = sumSignal + wt1;
             outWT1[outIdx * outStride] = wt1;

@@ -45,6 +45,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (#449).
+ *  120126 MF,CC  Maximum period 10000 for every MA type (#632).
  */
 
 /* Description:
@@ -122,7 +123,7 @@
 /**** Local declarations. ****/
 #define PCTB_CAP         3100
 #define PCTB_WALK_N      3000
-#define PCTB_LONG_N      100500
+#define PCTB_LONG_N      10500
 #define PCTB_ULP         ( DBL_EPSILON / 2.0 )
 #define PCTB_NB_MATYPE   ( TA_MATYPE_MAX + 1 )
 
@@ -149,7 +150,7 @@ static const double pctbHd[20] = { 60.25, 60.0, 60.4063, 59.125, 57.625, 58.625,
                                    58.0, 58.4063, 60.5, 61.5, 60.5313, 59.75 };
 
 /* Leg 1. Captured by ta-lib-oracles/capture_449_percentb.py at commit
- * 395a0b6067644e01688691e23e8e3550f1813f49, which regenerates these rows
+ * 2297b3c43d0ce9a07d21dd2a0fc18b7ad87f98e4, which regenerates these rows
  * (its goldens.md) and never runs TA-Lib. `bar` is the ABSOLUTE bar index.
  *
  *   q     : kDn/K + ((x - M)/K) / sqrt(V), K = kUp + kDn and V the window's
@@ -182,7 +183,7 @@ static const double pctbHd[20] = { 60.25, 60.0, 60.4063, 59.125, 57.625, 58.625,
  * kind 1: V = 0 or K = 0, so the exact bands coincide. kind 2: V > 0, but
  * k*sigma is under half an ulp of M, so the ROUNDED bands coincide (the exact
  * %B is in the row's comment). Both are 0.5, bitwise.
- * Worst measured: 0.74 of tol, on long-sma-n100000.
+ * Worst measured: 0.66 of tol, on dema-n20.
  */
 typedef struct { int bar, kind; double q, M, sigma, own, ts, ta4j, lean; } PctbRow;
 
@@ -1054,29 +1055,26 @@ static const PctbRow pctb_subulp_ema_n20[] =
    {     99, 1,                      0.5,              100000000.0,                      0.0,     0.0,                      NAN,                      NAN,                      NAN },
 };
 
-static const PctbRow pctb_long_sma_n100000[] =
+static const PctbRow pctb_long_sma_n10000[] =
 {
-   {  99999, 0,      0.26042858870746688,       100.00235505943299,       11.555512259078105, 6.6e-15,      0.26042858870746599,      0.26042858870746599,      0.26042858870746688 },
-   { 100000, 0,      0.86765817141172219,       100.00270559339523,       11.555496101772844, 9.5e-15,      0.86765817141171975,      0.86765817141171975,      0.86765817141172374 },
-   { 100001, 0,      0.75007706813238995,       100.00269479494095,       11.555484795449328, 8.9e-15,      0.75007706813238884,      0.75007706813238884,      0.75007706813239061 },
-   { 100057, 0,      0.14692671720293649,       100.00205549933911,       11.555061910439923, 6.1e-15,      0.14692671720293232,      0.14692671720293232,      0.14692671720293587 },
-   { 100276, 0,      0.13557700929526695,       100.00002269001007,        11.55617727142655, 6.0e-15,      0.13557700929526514,      0.13557700929526514,      0.13557700929526537 },
-   { 100336, 0,     0.067802890429229393,       100.00112377867698,       11.556313727674031, 5.7e-15,     0.067802890429231544,     0.067802890429231544,     0.067802890429228185 },
-   { 100362, 0,     0.099530221527881005,       99.999616103315347,        11.55628831218397, 5.8e-15,     0.099530221527879811,     0.099530221527879811,     0.099530221527882184 },
-   { 100477, 0,      0.93220105207318926,       99.999266808581353,       11.555410058228178, 9.8e-15,      0.93220105207318871,      0.93220105207318871,      0.93220105207318849 },
-   { 100499, 0,      0.86330865268602752,       99.999108736228948,       11.555230880296529, 9.5e-15,      0.86330865268603107,      0.86330865268603107,      0.86330865268602841 },
+   {   9999, 0,      0.66880743013470345,       100.13558169269562,       11.615964033403058, 8.5e-15,      0.66880743013470356,      0.66880743013470356,       0.6688074301347029 },
+   {  10000, 0,      0.67529075453826248,       100.13821558284759,       11.614824742086082, 8.5e-15,      0.67529075453826271,      0.67529075453826271,      0.67529075453826215 },
+   {  10001, 0,      0.75167758998075918,       100.13813450551034,        11.61474029145651, 8.9e-15,      0.75167758998075906,      0.75167758998075906,       0.7516775899807594 },
+   {  10115, 0,      0.08373130428651826,       100.15742350769042,        11.60526446283286, 5.8e-15,     0.083731304286520064,     0.083731304286520064,     0.083731304286519689 },
+   {  10382, 0,     0.070462761590363729,        100.1242868487835,       11.598891837211857, 5.7e-15,     0.070462761590363174,     0.070462761590363174,     0.070462761590365339 },
+   {  10416, 0,       0.9284114290358948,       100.11557082200051,       11.598927074070538, 9.7e-15,      0.92841142903589446,      0.92841142903589446,      0.92841142903589624 },
+   {  10499, 0,      0.24226094055633629,       100.10094709587098,       11.593858644139621, 6.5e-15,      0.24226094055633571,      0.24226094055633571,      0.24226094055633587 },
 };
 
-static const PctbRow pctb_long_ema_n100000[] =
+static const PctbRow pctb_long_ema_n10000[] =
 {
-   {  99999, 0,      0.26042858870746688,       100.00235505943299,       11.555512259078105, 6.6e-15,                      NAN,                      NAN,      0.26042858870746688 },
-   { 100000, 0,      0.86765840187662324,       100.00269494085018,       11.555496101772844, 9.5e-15,                      NAN,                      NAN,       0.8676584018766248 },
-   { 100001, 0,      0.75007206348439603,       100.00292611947614,       11.555484795449328, 8.9e-15,                      NAN,                      NAN,       0.7500720634843967 },
-   { 100095, 0,     0.071073614695532153,        100.0034084819428,       11.555764801948829, 5.7e-15,                      NAN,                      NAN,     0.071073614695531043 },
-   { 100278, 0,      0.92955396866051765,       100.00153113608246,        11.55615886744615, 9.8e-15,                      NAN,                      NAN,      0.92955396866051576 },
-   { 100336, 0,     0.067770436605573428,       100.00262396494831,       11.556313727674031, 5.7e-15,                      NAN,                      NAN,     0.067770436605572235 },
-   { 100477, 0,      0.93212625295707741,       100.00272414641601,       11.555410058228178, 9.8e-15,                      NAN,                      NAN,      0.93212625295707663 },
-   { 100499, 0,      0.86320400140736864,       100.00394581497623,       11.555230880296529, 9.5e-15,                      NAN,                      NAN,      0.86320400140736953 },
+   {   9999, 0,      0.66880743013470345,       100.13558169269562,       11.615964033403058, 8.5e-15,                      NAN,                      NAN,       0.6688074301347029 },
+   {  10000, 0,      0.67531238097680246,       100.13721083367385,       11.614824742086082, 8.5e-15,                      NAN,                      NAN,      0.67531238097680213 },
+   {  10001, 0,      0.75164713697687036,       100.13954932043538,        11.61474029145651, 8.9e-15,                      NAN,                      NAN,      0.75164713697687058 },
+   {  10382, 0,     0.069816794338900673,        100.1542568659039,       11.598891837211857, 5.7e-15,                      NAN,                      NAN,     0.069816794338902297 },
+   {  10394, 0,      0.15928857901092444,       100.14794442283629,       11.596994550569224, 6.1e-15,                      NAN,                      NAN,      0.15928857901092372 },
+   {  10416, 0,      0.92749213575528733,        100.1582220848863,       11.598927074070538, 9.7e-15,                      NAN,                      NAN,      0.92749213575528877 },
+   {  10499, 0,      0.24160553412034569,        100.1313418541643,       11.593858644139621, 6.5e-15,                      NAN,                      NAN,      0.24160553412034527 },
 };
 
 static const PctbRow pctb_bollinger_hd[] =
@@ -1150,8 +1148,8 @@ static const PctbGolden pctbGoldens[] =
    { "neg-n20",            PCTB_NEGCORPUS,      0,    251,     20,         2.0,         2.0, TA_MAType_SMA,     0,     19,   233, PCTB_ROWS(pctb_neg_n20) },
    { "subulp-n20",         PCTB_SUBULP,         0,     99,     20,         2.0,         2.0, TA_MAType_SMA,     0,     19,    81, PCTB_ROWS(pctb_subulp_n20) },
    { "subulp-ema-n20",     PCTB_SUBULP,         0,     99,     20,         2.0,         2.0, TA_MAType_EMA,     0,     19,    81, PCTB_ROWS(pctb_subulp_ema_n20) },
-   { "long-sma-n100000",   PCTB_LONG,           0, 100499, 100000,         2.0,         2.0, TA_MAType_SMA,     0,  99999,   501, PCTB_ROWS(pctb_long_sma_n100000) },
-   { "long-ema-n100000",   PCTB_LONG,           0, 100499, 100000,         2.0,         2.0, TA_MAType_EMA,     0,  99999,   501, PCTB_ROWS(pctb_long_ema_n100000) },
+   { "long-sma-n10000",    PCTB_LONG,           0,  10499,  10000,         2.0,         2.0, TA_MAType_SMA,     0,   9999,   501, PCTB_ROWS(pctb_long_sma_n10000) },
+   { "long-ema-n10000",    PCTB_LONG,           0,  10499,  10000,         2.0,         2.0, TA_MAType_EMA,     0,   9999,   501, PCTB_ROWS(pctb_long_ema_n10000) },
    { "bollinger-hd",       PCTB_HD,             0,     19,     20,         2.0,         2.0, TA_MAType_SMA,     0,     19,     1, PCTB_ROWS(pctb_bollinger_hd) },
 };
 
@@ -1243,14 +1241,14 @@ ErrorNumber test_func_percentb( TA_History *history )
 static ErrorNumber test_pctb_all( void )
 {
    static const struct { const char *leg; int want; const int *got; } cov[] = {
-      { "golden exact",            616, &g_pctbGoldenCmp   },
+      { "golden exact",            613, &g_pctbGoldenCmp   },
       { "composition",        69838253, &g_pctbDiffCmp     },
       { "zero width",         10344898, &g_pctbDiffZero    },
       { "NaN and Inf input",     90620, &g_pctbNanCmp      },
       { "float tier",            31672, &g_pctbFloatCmp    },
       { "author's identity",    1138026, &g_pctbIdentCmp    },
       { "band crossing",           502, &g_pctbCrossCmp    },
-      { "lookback",               3070, &g_pctbLookbackCmp },
+      { "lookback",               3410, &g_pctbLookbackCmp },
       { "in-place",             1205686, &g_pctbAliasCmp    },
       { "anchor",               802360, &g_pctbAnchorCmp   },
       { "parameters",             1194, &g_pctbParamCmp    },
@@ -1734,13 +1732,13 @@ static ErrorNumber test_pctb_composition( void )
    s = &pctbSeries[PCTB_LONG];
    for( t = 0; t < 3; t++ )
    {
-      static const int longStarts[] = { 0, 99999, 100250 };
+      static const int longStarts[] = { 0, 9999, 10250 };
 
-      err = pctb_vs_bbands( "n=100000", s, longStarts[t], PCTB_LONG_N-1, 100000, 2.0, 2.0,
+      err = pctb_vs_bbands( "n=10000", s, longStarts[t], PCTB_LONG_N-1, 10000, 2.0, 2.0,
                             TA_MAType_SMA );
       if( err != TA_TEST_PASS )
          return err;
-      err = pctb_vs_bbands( "n=100000", s, longStarts[t], PCTB_LONG_N-1, 100000, 2.5, 1.5,
+      err = pctb_vs_bbands( "n=10000", s, longStarts[t], PCTB_LONG_N-1, 10000, 2.5, 1.5,
                             TA_MAType_EMA );
       if( err != TA_TEST_PASS )
          return err;
@@ -1960,13 +1958,13 @@ static ErrorNumber test_pctb_identity( void )
  * only in the count a caller sizes its buffer by. */
 static ErrorNumber test_pctb_lookback( void )
 {
-   static const int ns[] = { 2, 20, 33, 34, 100, 100000 };
+   static const int ns[] = { 2, 20, 33, 34, 100, 10000, 10001 };
    static const unsigned int us[] = { 0, 1, 7, 40 };
    static const TA_FuncUnstId ids[] = { TA_FUNC_UNST_EMA, TA_FUNC_UNST_KAMA, TA_FUNC_UNST_MAMA,
                                         TA_FUNC_UNST_T3, TA_FUNC_UNST_RMA };
    static const struct { int n; TA_MAType maType; unsigned int unstEma; int want; } known[] = {
       {      2, TA_MAType_SMA,       0,     1 }, {     20, TA_MAType_SMA,       0,    19 },
-      { 100000, TA_MAType_SMA,       0, 99999 }, {     20, TA_MAType_EMA,      15,    34 },
+      {  10000, TA_MAType_SMA,       0,  9999 }, {     20, TA_MAType_EMA,      15,    34 },
       {     20, TA_MAType_EMA,     100,   119 }, {     20, TA_MAType_DEMA,      0,    38 },
       {     33, TA_MAType_MAMA,      0,    32 }, {     34, TA_MAType_MAMA,      0,    33 },
       {     20, TA_MAType_DISABLED,  0,    19 }, {     20, TA_MAType_DEFAULT,   0,    19 },
@@ -2003,8 +2001,7 @@ static ErrorNumber test_pctb_lookback( void )
             lb  = TA_PERCENTB_Lookback( ns[p], 2.5, 1.5, (TA_MAType)mt );
             lbB = TA_BBANDS_Lookback( ns[p], 2.5, 1.5, (TA_MAType)mt );
             g_pctbLookbackCmp++;
-            /* SSF refuses a period past its own cap, through MA. */
-            if( lb != lbB || (lb < 0) != (mt == TA_MAType_SSF && ns[p] > 10000) )
+            if( lb != lbB || (lb < 0) != (ns[p] > 10000) )
             {
                printf( "PERCENTB lookback Fail [n=%d matype=%d unstable id %d = %u]: %d, "
                        "TA_BBANDS_Lookback %d\n", ns[p], mt, (int)ids[d], us[j], lb, lbB );
@@ -2204,7 +2201,7 @@ static ErrorNumber test_pctb_params( void )
    const double kUnder = nextafter( TA_REAL_MIN, -INFINITY );
    const struct { int n; double kUp, kDn; int maType; int ok; } v[] = {
       {     -1,      2.0,      2.0,   0, 0 }, {      0,      2.0,      2.0,   0, 0 },
-      {      1,      2.0,      2.0,   0, 0 }, { 100001,      2.0,      2.0,   0, 0 },
+      {      1,      2.0,      2.0,   0, 0 }, {  10001,      2.0,      2.0,   0, 0 },
       {     20,    kOver,      2.0,   0, 0 }, {     20,      2.0,    kOver,   0, 0 },
       {     20,   kUnder,      2.0,   0, 0 }, {     20,      2.0,   kUnder,   0, 0 },
       {     20, INFINITY,      2.0,   0, 0 }, {     20,      2.0, INFINITY,   0, 0 },
@@ -2212,7 +2209,7 @@ static ErrorNumber test_pctb_params( void )
       {     20,      NAN,      2.0,   0, 0 }, {     20,      2.0,      NAN,   0, 0 },
       {     20,      2.0,      2.0,  -1, 0 }, {     20,  2.0,  2.0, TA_MATYPE_MAX + 1, 0 },
       {     20,      2.0,      2.0, 100, 0 },
-      {      2,      2.0,      2.0,   0, 1 }, { 100000,      2.0,      2.0,   0, 1 },
+      {      2,      2.0,      2.0,   0, 1 }, {  10000,      2.0,      2.0,   0, 1 },
       {     20, TA_REAL_MAX, TA_REAL_MIN, 1, 1 }, {     20, TA_REAL_MIN, TA_REAL_MAX, 1, 1 },
       {     20,      2.0,      2.0, TA_MATYPE_MAX, 1 },
    };

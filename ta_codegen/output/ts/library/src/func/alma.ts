@@ -142,12 +142,12 @@ export function almaImpl(
   }
   if (optInSigma === Core.REAL_DEFAULT) {
     optInSigma = 6.0;
-  } else if (!(optInSigma >= 1e-2 && optInSigma <= Core.REAL_MAX)) {
+  } else if ((optInSigma = +optInSigma, !(optInSigma >= 1e-2 && optInSigma <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInOffset === Core.REAL_DEFAULT) {
     optInOffset = 0.85;
-  } else if (!(optInOffset >= 0e0 && optInOffset <= 1e0)) {
+  } else if ((optInOffset = +optInOffset, !(optInOffset >= 0e0 && optInOffset <= 1e0))) {
     return RetCode.BAD_PARAM;
   }
   /* Filled once and read as a plain array. */

@@ -547,6 +547,46 @@ fn presence_guard(func: &FuncDef, frame: Frame) -> String {
     format!("   if( {} ) return TA_BAD_PARAM;\n", nulls.join(" || "))
 }
 
+/// The dispatch fill's aliasing rejection: every output distinct from every
+/// input and from each other.
+fn dispatch_alias_guard(inputs: &[String], outputs: &[String]) -> String {
+    let mut alias: Vec<String> = Vec::new();
+    for outp in outputs {
+        for inp in inputs {
+            alias.push(alias_term(outp, inp));
+        }
+    }
+    for (i, a) in outputs.iter().enumerate() {
+        for b in &outputs[i + 1..] {
+            alias.push(alias_term(a, b));
+        }
+    }
+    if alias.is_empty() {
+        return String::new();
+    }
+    format!("   if( {} ) return TA_BAD_PARAM;\n", alias.join(" || "))
+}
+
+/// The dispatch fill's short-history answer, ahead of its allocation.
+fn dispatch_fill_history_guard(func: &FuncDef) -> String {
+    let opts: Vec<&str> = func.optional_inputs.iter().map(|p| p.name.as_str()).collect();
+    format!(
+        "   if( historyLen < TA_{}_Lookback( {} ) + 1 ) {{ *outBegIdx = 0; *outNBElement = 0; return TA_INSUFFICIENT_HISTORY; }}\n",
+        uname(func),
+        opts.join(", ")
+    )
+}
+
+/// A lookback that can refuse in-range parameters is asked before anything
+/// judges the history: a rejected parameter outranks a short history.
+fn lookback_rejection_guard(func: &FuncDef) -> String {
+    if !super::common::lookback_can_reject(func) {
+        return String::new();
+    }
+    let opts: Vec<&str> = func.optional_inputs.iter().map(|p| p.name.as_str()).collect();
+    format!("   if( TA_{}_Lookback( {} ) < 0 ) return TA_BAD_PARAM;\n", uname(func), opts.join(", "))
+}
+
 /// Emit the public `Open` as a thin wrapper delegating to `OpenInternal` with
 /// startIdx = 0 (the standalone/public default).
 fn emit_open_wrapper(o: &mut String, func: &FuncDef) {
@@ -573,6 +613,7 @@ fn emit_open_wrapper(o: &mut String, func: &FuncDef) {
     let _ = writeln!(o, "   *stream = NULL;");
     o.push_str(index_pair_guards());
     o.push_str(&presence_guard(func, Frame::Open));
+    o.push_str(&lookback_rejection_guard(func));
     let _ = writeln!(o, "   return TA_{n}_OpenInternal( stream, {hist}0, historyLen, {opts}{outputs} );");
     let _ = writeln!(o, "}}\n");
 }
@@ -653,6 +694,7 @@ fn emit_open_and_fill_wrapper(o: &mut String, func: &FuncDef) {
     if !alias.is_empty() {
         let _ = writeln!(o, "   if( {} ) return TA_BAD_PARAM;", alias.join(" || "));
     }
+    o.push_str(&lookback_rejection_guard(func));
     // Straight to the anchored seam at 0, not to `_OpenImpl`, so the seam has a
     // caller for every function instead of only the sixteen something composes
     // over. The guard above is the difference between the two frames.
@@ -2056,9 +2098,10 @@ fn emit_composed_open_body(
     let alias_fill = cp.fill_scratch_may_alias_output(outputs);
     let _ = writeln!(o, "\n   {{");
     let (region_stmts, tail_stmts) = build_composed_open_bodies(cp, outputs, cleanup);
+    let reload = super::common::reload_coefficient_assigns(&[region_stmts.as_slice(), tail_stmts.as_slice()].concat());
     let mut region_c = String::new();
     for s in &region_stmts {
-        region_c.push_str(&render_statement(s, 6, false, enums, registry, helpers, counter));
+        region_c.push_str(&super::c::render_open_statement(s, 6, &reload, enums, registry, helpers, counter));
     }
     let open_settings = crate::candle_settings::detect_candle_settings(&cp.region);
     if !open_settings.is_empty() {
@@ -2097,7 +2140,7 @@ fn emit_composed_open_body(
                 );
             }
         } else {
-            o.push_str(&render_statement(stmt, 6, false, enums, registry, helpers, counter));
+            o.push_str(&super::c::render_open_statement(stmt, 6, &reload, enums, registry, helpers, counter));
         }
         lag.emit_at(o, streaming::OpenAt::AfterStmt(i), Some(i + 1));
     }
@@ -2707,22 +2750,14 @@ fn emit_dispatch_open(
         // from every input and from each other (the callee OpenAndFill also
         // guards, but the identity path below fills directly). The internal
         // variant deliberately carries no such guard — see [`DispatchOpen`].
-        let mut alias: Vec<String> = Vec::new();
-        for outp in &outputs {
-            for inp in &inputs {
-                alias.push(alias_term(outp, inp));
-            }
-        }
-        for (i, a) in outputs.iter().enumerate() {
-            for b in &outputs[i + 1..] {
-                alias.push(alias_term(a, b));
-            }
-        }
-        if !alias.is_empty() {
-            let _ = writeln!(o, "   if( {} ) return TA_BAD_PARAM;", alias.join(" || "));
-        }
+        o.push_str(&dispatch_alias_guard(&inputs, &outputs));
     }
     o.push_str(&emit_opt_param_validation(func, "TA_BAD_PARAM", enums));
+    if mode.fills() {
+        // Ahead of every allocation: an arm's discarded scratch outputs are
+        // sized `historyLen`, and malloc(0) may answer NULL.
+        o.push_str(&dispatch_fill_history_guard(func));
+    }
     let _ = writeln!(o, "\n   sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
     let _ = writeln!(o, "   if( !sp ) return TA_ALLOC_ERR;");
     let _ = writeln!(o, "   memset( sp, 0, sizeof(*sp) );");
@@ -5418,10 +5453,11 @@ fn emit_open_arm(
     let _ = writeln!(o, "\n   {{");
     let selected = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
     let open_body = build_open_body_from(model, &selected);
+    let reload = super::common::reload_coefficient_assigns(&open_body);
     let render = |stmts: &[Statement]| {
         let mut c = String::new();
         for s in stmts {
-            c.push_str(&render_statement(s, 6, false, enums, registry, helpers, counter));
+            c.push_str(&super::c::render_open_statement(s, 6, &reload, enums, registry, helpers, counter));
         }
         c
     };

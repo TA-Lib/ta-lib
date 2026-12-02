@@ -1216,10 +1216,10 @@ TA_LIB_API TA_RetCode TA_AO_Clone( const TA_AO_Stream *stream, TA_AO_Stream **cl
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -1230,8 +1230,8 @@ TA_LIB_API TA_RetCode TA_AO_Clone( const TA_AO_Stream *stream, TA_AO_Stream **cl
 TA_LIB_API TA_RetCode TA_APO( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -1240,15 +1240,15 @@ TA_LIB_API TA_RetCode TA_APO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_APO( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_APO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_APO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_APO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -2008,7 +2008,7 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Clone( const TA_AVGPRICE_Stream *stream, TA_AV
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -2025,7 +2025,7 @@ TA_LIB_API TA_RetCode TA_AVGPRICE_Clone( const TA_AVGPRICE_Stream *stream, TA_AV
 TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
                                  int    endIdx,
                                             const double inReal[],
-                                            int           optInTimePeriod, /* From 2 to 100000 */
+                                            int           optInTimePeriod, /* From 2 to 10000 */
                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             TA_MAType     optInMAType,
@@ -2038,7 +2038,7 @@ TA_LIB_API TA_RetCode TA_BBANDS( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_BBANDS( int    startIdx,
                                    int    endIdx,
                                               const float  inReal[],
-                                              int           optInTimePeriod, /* From 2 to 100000 */
+                                              int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType,
@@ -2048,7 +2048,7 @@ TA_LIB_API TA_RetCode TA_S_BBANDS( int    startIdx,
                                               double        outRealMiddleBand[],
                                               double        outRealLowerBand[] );
 
-TA_LIB_API int TA_BBANDS_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_BBANDS_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                             double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                             TA_MAType     optInMAType );
@@ -2116,7 +2116,7 @@ TA_LIB_API TA_RetCode TA_BBANDS_Clone( const TA_BBANDS_Stream *stream, TA_BBANDS
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -2133,7 +2133,7 @@ TA_LIB_API TA_RetCode TA_BBANDS_Clone( const TA_BBANDS_Stream *stream, TA_BBANDS
 TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInTimePeriod, /* From 2 to 100000 */
+                                         int           optInTimePeriod, /* From 2 to 10000 */
                                          double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          TA_MAType     optInMAType,
@@ -2144,7 +2144,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_BBW( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInTimePeriod, /* From 2 to 100000 */
+                                           int           optInTimePeriod, /* From 2 to 10000 */
                                            double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            TA_MAType     optInMAType,
@@ -2152,7 +2152,7 @@ TA_LIB_API TA_RetCode TA_S_BBW( int    startIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_BBW_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_BBW_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                          double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                          TA_MAType     optInMAType );
@@ -12110,13 +12110,13 @@ TA_LIB_API TA_RetCode TA_KC_Clone( const TA_KC_Stream *stream, TA_KC_Stream **cl
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInSlowK_Period:(From 1 to 100000)
+ * optInSlowK_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-K line. Usually set to 3
  * 
  * optInSlowK_MAType:
  *    Type of Moving Average for Slow-K
  * 
- * optInSlowD_Period:(From 1 to 100000)
+ * optInSlowD_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-D line
  * 
  * optInSlowD_MAType:
@@ -12130,9 +12130,9 @@ TA_LIB_API TA_RetCode TA_KDJ( int    startIdx,
                                          const double inLow[],
                                          const double inClose[],
                                          int           optInFastK_Period, /* From 1 to 100000 */
-                                         int           optInSlowK_Period, /* From 1 to 100000 */
+                                         int           optInSlowK_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowK_MAType,
-                                         int           optInSlowD_Period, /* From 1 to 100000 */
+                                         int           optInSlowD_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowD_MAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -12146,9 +12146,9 @@ TA_LIB_API TA_RetCode TA_S_KDJ( int    startIdx,
                                            const float  inLow[],
                                            const float  inClose[],
                                            int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
@@ -12157,9 +12157,9 @@ TA_LIB_API TA_RetCode TA_S_KDJ( int    startIdx,
                                            double        outJ[] );
 
 TA_LIB_API int TA_KDJ_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                         int           optInSlowK_Period, /* From 1 to 100000 */
+                                         int           optInSlowK_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowK_MAType,
-                                         int           optInSlowD_Period, /* From 1 to 100000 */
+                                         int           optInSlowD_Period, /* From 1 to 10000 */
                                          TA_MAType     optInSlowD_MAType );
 TA_LIB_API int TA_KDJ_DisplayShift( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType, int outputIdx );
 
@@ -12374,19 +12374,19 @@ TA_LIB_API TA_RetCode TA_KST_Clone( const TA_KST_Stream *stream, TA_KST_Stream *
  * optInROC4Period:(From 1 to 100000)
  *    Rate-of-change period of leg 4
  * 
- * optInMA1Period:(From 1 to 100000)
+ * optInMA1Period:(From 1 to 10000)
  *    Smoothing period of leg 1
  * 
- * optInMA2Period:(From 1 to 100000)
+ * optInMA2Period:(From 1 to 10000)
  *    Smoothing period of leg 2
  * 
- * optInMA3Period:(From 1 to 100000)
+ * optInMA3Period:(From 1 to 10000)
  *    Smoothing period of leg 3
  * 
- * optInMA4Period:(From 1 to 100000)
+ * optInMA4Period:(From 1 to 10000)
  *    Smoothing period of leg 4
  * 
- * optInSignalPeriod:(From 1 to 100000)
+ * optInSignalPeriod:(From 1 to 10000)
  *    Smoothing period of the signal line
  * 
  * optInROCMAType:
@@ -12404,11 +12404,11 @@ TA_LIB_API TA_RetCode TA_KSTEXT( int    startIdx,
                                             int           optInROC2Period, /* From 1 to 100000 */
                                             int           optInROC3Period, /* From 1 to 100000 */
                                             int           optInROC4Period, /* From 1 to 100000 */
-                                            int           optInMA1Period, /* From 1 to 100000 */
-                                            int           optInMA2Period, /* From 1 to 100000 */
-                                            int           optInMA3Period, /* From 1 to 100000 */
-                                            int           optInMA4Period, /* From 1 to 100000 */
-                                            int           optInSignalPeriod, /* From 1 to 100000 */
+                                            int           optInMA1Period, /* From 1 to 10000 */
+                                            int           optInMA2Period, /* From 1 to 10000 */
+                                            int           optInMA3Period, /* From 1 to 10000 */
+                                            int           optInMA4Period, /* From 1 to 10000 */
+                                            int           optInSignalPeriod, /* From 1 to 10000 */
                                             TA_MAType     optInROCMAType,
                                             TA_MAType     optInSignalMAType,
                                             int          *outBegIdx,
@@ -12423,11 +12423,11 @@ TA_LIB_API TA_RetCode TA_S_KSTEXT( int    startIdx,
                                               int           optInROC2Period, /* From 1 to 100000 */
                                               int           optInROC3Period, /* From 1 to 100000 */
                                               int           optInROC4Period, /* From 1 to 100000 */
-                                              int           optInMA1Period, /* From 1 to 100000 */
-                                              int           optInMA2Period, /* From 1 to 100000 */
-                                              int           optInMA3Period, /* From 1 to 100000 */
-                                              int           optInMA4Period, /* From 1 to 100000 */
-                                              int           optInSignalPeriod, /* From 1 to 100000 */
+                                              int           optInMA1Period, /* From 1 to 10000 */
+                                              int           optInMA2Period, /* From 1 to 10000 */
+                                              int           optInMA3Period, /* From 1 to 10000 */
+                                              int           optInMA4Period, /* From 1 to 10000 */
+                                              int           optInSignalPeriod, /* From 1 to 10000 */
                                               TA_MAType     optInROCMAType,
                                               TA_MAType     optInSignalMAType,
                                               int          *outBegIdx,
@@ -12439,11 +12439,11 @@ TA_LIB_API int TA_KSTEXT_Lookback( int           optInROC1Period, /* From 1 to 1
                                             int           optInROC2Period, /* From 1 to 100000 */
                                             int           optInROC3Period, /* From 1 to 100000 */
                                             int           optInROC4Period, /* From 1 to 100000 */
-                                            int           optInMA1Period, /* From 1 to 100000 */
-                                            int           optInMA2Period, /* From 1 to 100000 */
-                                            int           optInMA3Period, /* From 1 to 100000 */
-                                            int           optInMA4Period, /* From 1 to 100000 */
-                                            int           optInSignalPeriod, /* From 1 to 100000 */
+                                            int           optInMA1Period, /* From 1 to 10000 */
+                                            int           optInMA2Period, /* From 1 to 10000 */
+                                            int           optInMA3Period, /* From 1 to 10000 */
+                                            int           optInMA4Period, /* From 1 to 10000 */
+                                            int           optInSignalPeriod, /* From 1 to 10000 */
                                             TA_MAType     optInROCMAType,
                                             TA_MAType     optInSignalMAType );
 TA_LIB_API int TA_KSTEXT_DisplayShift( int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, TA_MAType optInROCMAType, TA_MAType optInSignalMAType, int outputIdx );
@@ -13210,7 +13210,7 @@ TA_LIB_API TA_RetCode TA_LOG10_Clone( const TA_LOG10_Stream *stream, TA_LOG10_St
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 1 to 100000)
+ * optInTimePeriod:(From 1 to 10000)
  *    Time period
  * 
  * optInMAType:
@@ -13221,7 +13221,7 @@ TA_LIB_API TA_RetCode TA_LOG10_Clone( const TA_LOG10_Stream *stream, TA_LOG10_St
 TA_LIB_API TA_RetCode TA_MA( int    startIdx,
                              int    endIdx,
                                         const double inReal[],
-                                        int           optInTimePeriod, /* From 1 to 100000 */
+                                        int           optInTimePeriod, /* From 1 to 10000 */
                                         TA_MAType     optInMAType,
                                         int          *outBegIdx,
                                         int          *outNBElement,
@@ -13230,13 +13230,13 @@ TA_LIB_API TA_RetCode TA_MA( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_MA( int    startIdx,
                                int    endIdx,
                                           const float  inReal[],
-                                          int           optInTimePeriod, /* From 1 to 100000 */
+                                          int           optInTimePeriod, /* From 1 to 10000 */
                                           TA_MAType     optInMAType,
                                           int          *outBegIdx,
                                           int          *outNBElement,
                                           double        outReal[] );
 
-TA_LIB_API int TA_MA_Lookback( int           optInTimePeriod, /* From 1 to 100000 */
+TA_LIB_API int TA_MA_Lookback( int           optInTimePeriod, /* From 1 to 10000 */
                                         TA_MAType     optInMAType );
 TA_LIB_API int TA_MA_DisplayShift( int optInTimePeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -13405,19 +13405,19 @@ TA_LIB_API TA_RetCode TA_MACD_Clone( const TA_MACD_Stream *stream, TA_MACD_Strea
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
  * optInFastMAType:
  *    Type of Moving Average for fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInSlowMAType:
  *    Type of Moving Average for slow MA
  * 
- * optInSignalPeriod:(From 1 to 100000)
+ * optInSignalPeriod:(From 1 to 10000)
  *    Smoothing for the signal line (period length)
  * 
  * optInSignalMAType:
@@ -13428,11 +13428,11 @@ TA_LIB_API TA_RetCode TA_MACD_Clone( const TA_MACD_Stream *stream, TA_MACD_Strea
 TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
                                   int    endIdx,
                                              const double inReal[],
-                                             int           optInFastPeriod, /* From 2 to 100000 */
+                                             int           optInFastPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInFastMAType,
-                                             int           optInSlowPeriod, /* From 2 to 100000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInSlowMAType,
-                                             int           optInSignalPeriod, /* From 1 to 100000 */
+                                             int           optInSignalPeriod, /* From 1 to 10000 */
                                              TA_MAType     optInSignalMAType,
                                              int          *outBegIdx,
                                              int          *outNBElement,
@@ -13443,11 +13443,11 @@ TA_LIB_API TA_RetCode TA_MACDEXT( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_MACDEXT( int    startIdx,
                                     int    endIdx,
                                                const float  inReal[],
-                                               int           optInFastPeriod, /* From 2 to 100000 */
+                                               int           optInFastPeriod, /* From 2 to 10000 */
                                                TA_MAType     optInFastMAType,
-                                               int           optInSlowPeriod, /* From 2 to 100000 */
+                                               int           optInSlowPeriod, /* From 2 to 10000 */
                                                TA_MAType     optInSlowMAType,
-                                               int           optInSignalPeriod, /* From 1 to 100000 */
+                                               int           optInSignalPeriod, /* From 1 to 10000 */
                                                TA_MAType     optInSignalMAType,
                                                int          *outBegIdx,
                                                int          *outNBElement,
@@ -13455,11 +13455,11 @@ TA_LIB_API TA_RetCode TA_S_MACDEXT( int    startIdx,
                                                double        outMACDSignal[],
                                                double        outMACDHist[] );
 
-TA_LIB_API int TA_MACDEXT_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_MACDEXT_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInFastMAType,
-                                             int           optInSlowPeriod, /* From 2 to 100000 */
+                                             int           optInSlowPeriod, /* From 2 to 10000 */
                                              TA_MAType     optInSlowMAType,
-                                             int           optInSignalPeriod, /* From 1 to 100000 */
+                                             int           optInSignalPeriod, /* From 1 to 10000 */
                                              TA_MAType     optInSignalMAType );
 TA_LIB_API int TA_MACDEXT_DisplayShift( int optInFastPeriod, TA_MAType optInFastMAType, int optInSlowPeriod, TA_MAType optInSlowMAType, int optInSignalPeriod, TA_MAType optInSignalMAType, int outputIdx );
 
@@ -13723,7 +13723,7 @@ TA_LIB_API TA_RetCode TA_MACDV_Clone( const TA_MACDV_Stream *stream, TA_MACDV_St
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 1 to 100000)
+ * optInTimePeriod:(From 1 to 10000)
  *    Time period
  * 
  * optInPercentUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -13740,7 +13740,7 @@ TA_LIB_API TA_RetCode TA_MACDV_Clone( const TA_MACDV_Stream *stream, TA_MACDV_St
 TA_LIB_API TA_RetCode TA_MAENV( int    startIdx,
                                 int    endIdx,
                                            const double inReal[],
-                                           int           optInTimePeriod, /* From 1 to 100000 */
+                                           int           optInTimePeriod, /* From 1 to 10000 */
                                            double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            TA_MAType     optInMAType,
@@ -13753,7 +13753,7 @@ TA_LIB_API TA_RetCode TA_MAENV( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_MAENV( int    startIdx,
                                   int    endIdx,
                                              const float  inReal[],
-                                             int           optInTimePeriod, /* From 1 to 100000 */
+                                             int           optInTimePeriod, /* From 1 to 10000 */
                                              double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                              double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                              TA_MAType     optInMAType,
@@ -13763,7 +13763,7 @@ TA_LIB_API TA_RetCode TA_S_MAENV( int    startIdx,
                                              double        outRealMiddleBand[],
                                              double        outRealLowerBand[] );
 
-TA_LIB_API int TA_MAENV_Lookback( int           optInTimePeriod, /* From 1 to 100000 */
+TA_LIB_API int TA_MAENV_Lookback( int           optInTimePeriod, /* From 1 to 10000 */
                                            double        optInPercentUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            double        optInPercentDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                            TA_MAType     optInMAType );
@@ -15855,7 +15855,7 @@ TA_LIB_API TA_RetCode TA_OBV_Clone( const TA_OBV_Stream *stream, TA_OBV_Stream *
  * 
  * Optional Parameters
  * -------------------
- * optInTimePeriod:(From 2 to 100000)
+ * optInTimePeriod:(From 2 to 10000)
  *    Time period
  * 
  * optInNbDevUp:(From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000)
@@ -15872,7 +15872,7 @@ TA_LIB_API TA_RetCode TA_OBV_Clone( const TA_OBV_Stream *stream, TA_OBV_Stream *
 TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
                                    int    endIdx,
                                               const double inReal[],
-                                              int           optInTimePeriod, /* From 2 to 100000 */
+                                              int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType,
@@ -15883,7 +15883,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PERCENTB( int    startIdx,
                                      int    endIdx,
                                                 const float  inReal[],
-                                                int           optInTimePeriod, /* From 2 to 100000 */
+                                                int           optInTimePeriod, /* From 2 to 10000 */
                                                 double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                                 double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                                 TA_MAType     optInMAType,
@@ -15891,7 +15891,7 @@ TA_LIB_API TA_RetCode TA_S_PERCENTB( int    startIdx,
                                                 int          *outNBElement,
                                                 double        outReal[] );
 
-TA_LIB_API int TA_PERCENTB_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PERCENTB_Lookback( int           optInTimePeriod, /* From 2 to 10000 */
                                               double        optInNbDevUp, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               double        optInNbDevDn, /* From -30000000000000000000000000000000000000 to 30000000000000000000000000000000000000 */
                                               TA_MAType     optInMAType );
@@ -16319,10 +16319,10 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Clone( const TA_PLUS_DM_Stream *stream, TA_PLUS
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -16333,8 +16333,8 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Clone( const TA_PLUS_DM_Stream *stream, TA_PLUS
 TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
                               int    endIdx,
                                          const double inReal[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -16343,15 +16343,15 @@ TA_LIB_API TA_RetCode TA_PPO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PPO( int    startIdx,
                                 int    endIdx,
                                            const float  inReal[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_PPO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PPO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_PPO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -16595,10 +16595,10 @@ TA_LIB_API TA_RetCode TA_PVI_Clone( const TA_PVI_Stream *stream, TA_PVI_Stream *
  * 
  * Optional Parameters
  * -------------------
- * optInFastPeriod:(From 2 to 100000)
+ * optInFastPeriod:(From 2 to 10000)
  *    Period of the fast MA
  * 
- * optInSlowPeriod:(From 2 to 100000)
+ * optInSlowPeriod:(From 2 to 10000)
  *    Period of the slow MA
  * 
  * optInMAType:
@@ -16609,8 +16609,8 @@ TA_LIB_API TA_RetCode TA_PVI_Clone( const TA_PVI_Stream *stream, TA_PVI_Stream *
 TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
                               int    endIdx,
                                          const double inVolume[],
-                                         int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+                                         int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType,
                                          int          *outBegIdx,
                                          int          *outNBElement,
@@ -16619,15 +16619,15 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
 TA_LIB_API TA_RetCode TA_S_PVO( int    startIdx,
                                 int    endIdx,
                                            const float  inVolume[],
-                                           int           optInFastPeriod, /* From 2 to 100000 */
-                                           int           optInSlowPeriod, /* From 2 to 100000 */
+                                           int           optInFastPeriod, /* From 2 to 10000 */
+                                           int           optInSlowPeriod, /* From 2 to 10000 */
                                            TA_MAType     optInMAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
                                            double        outReal[] );
 
-TA_LIB_API int TA_PVO_Lookback( int           optInFastPeriod, /* From 2 to 100000 */
-                                         int           optInSlowPeriod, /* From 2 to 100000 */
+TA_LIB_API int TA_PVO_Lookback( int           optInFastPeriod, /* From 2 to 10000 */
+                                         int           optInSlowPeriod, /* From 2 to 10000 */
                                          TA_MAType     optInMAType );
 TA_LIB_API int TA_PVO_DisplayShift( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType, int outputIdx );
 
@@ -19203,13 +19203,13 @@ TA_LIB_API TA_RetCode TA_STDDEV_Clone( const TA_STDDEV_Stream *stream, TA_STDDEV
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInSlowK_Period:(From 1 to 100000)
+ * optInSlowK_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-K line. Usually set to 3
  * 
  * optInSlowK_MAType:
  *    Type of Moving Average for Slow-K
  * 
- * optInSlowD_Period:(From 1 to 100000)
+ * optInSlowD_Period:(From 1 to 10000)
  *    Smoothing for making the Slow-D line
  * 
  * optInSlowD_MAType:
@@ -19223,9 +19223,9 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
                                            const double inLow[],
                                            const double inClose[],
                                            int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType,
                                            int          *outBegIdx,
                                            int          *outNBElement,
@@ -19238,9 +19238,9 @@ TA_LIB_API TA_RetCode TA_S_STOCH( int    startIdx,
                                              const float  inLow[],
                                              const float  inClose[],
                                              int           optInFastK_Period, /* From 1 to 100000 */
-                                             int           optInSlowK_Period, /* From 1 to 100000 */
+                                             int           optInSlowK_Period, /* From 1 to 10000 */
                                              TA_MAType     optInSlowK_MAType,
-                                             int           optInSlowD_Period, /* From 1 to 100000 */
+                                             int           optInSlowD_Period, /* From 1 to 10000 */
                                              TA_MAType     optInSlowD_MAType,
                                              int          *outBegIdx,
                                              int          *outNBElement,
@@ -19248,9 +19248,9 @@ TA_LIB_API TA_RetCode TA_S_STOCH( int    startIdx,
                                              double        outSlowD[] );
 
 TA_LIB_API int TA_STOCH_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                           int           optInSlowK_Period, /* From 1 to 100000 */
+                                           int           optInSlowK_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowK_MAType,
-                                           int           optInSlowD_Period, /* From 1 to 100000 */
+                                           int           optInSlowD_Period, /* From 1 to 10000 */
                                            TA_MAType     optInSlowD_MAType );
 TA_LIB_API int TA_STOCH_DisplayShift( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType, int outputIdx );
 
@@ -19319,7 +19319,7 @@ TA_LIB_API TA_RetCode TA_STOCH_Clone( const TA_STOCH_Stream *stream, TA_STOCH_St
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInFastD_Period:(From 1 to 100000)
+ * optInFastD_Period:(From 1 to 10000)
  *    Smoothing for making the Fast-D line. Usually set to 3
  * 
  * optInFastD_MAType:
@@ -19333,7 +19333,7 @@ TA_LIB_API TA_RetCode TA_STOCHF( int    startIdx,
                                             const double inLow[],
                                             const double inClose[],
                                             int           optInFastK_Period, /* From 1 to 100000 */
-                                            int           optInFastD_Period, /* From 1 to 100000 */
+                                            int           optInFastD_Period, /* From 1 to 10000 */
                                             TA_MAType     optInFastD_MAType,
                                             int          *outBegIdx,
                                             int          *outNBElement,
@@ -19346,7 +19346,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHF( int    startIdx,
                                               const float  inLow[],
                                               const float  inClose[],
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType,
                                               int          *outBegIdx,
                                               int          *outNBElement,
@@ -19354,7 +19354,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHF( int    startIdx,
                                               double        outFastD[] );
 
 TA_LIB_API int TA_STOCHF_Lookback( int           optInFastK_Period, /* From 1 to 100000 */
-                                            int           optInFastD_Period, /* From 1 to 100000 */
+                                            int           optInFastD_Period, /* From 1 to 10000 */
                                             TA_MAType     optInFastD_MAType );
 TA_LIB_API int TA_STOCHF_DisplayShift( int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType, int outputIdx );
 
@@ -19426,7 +19426,7 @@ TA_LIB_API TA_RetCode TA_STOCHF_Clone( const TA_STOCHF_Stream *stream, TA_STOCHF
  * optInFastK_Period:(From 1 to 100000)
  *    Time period for building the Fast-K line
  * 
- * optInFastD_Period:(From 1 to 100000)
+ * optInFastD_Period:(From 1 to 10000)
  *    Smoothing for making the Fast-D line. Usually set to 3
  * 
  * optInFastD_MAType:
@@ -19439,7 +19439,7 @@ TA_LIB_API TA_RetCode TA_STOCHRSI( int    startIdx,
                                               const double inReal[],
                                               int           optInTimePeriod, /* From 2 to 100000 */
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType,
                                               int          *outBegIdx,
                                               int          *outNBElement,
@@ -19451,7 +19451,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHRSI( int    startIdx,
                                                 const float  inReal[],
                                                 int           optInTimePeriod, /* From 2 to 100000 */
                                                 int           optInFastK_Period, /* From 1 to 100000 */
-                                                int           optInFastD_Period, /* From 1 to 100000 */
+                                                int           optInFastD_Period, /* From 1 to 10000 */
                                                 TA_MAType     optInFastD_MAType,
                                                 int          *outBegIdx,
                                                 int          *outNBElement,
@@ -19460,7 +19460,7 @@ TA_LIB_API TA_RetCode TA_S_STOCHRSI( int    startIdx,
 
 TA_LIB_API int TA_STOCHRSI_Lookback( int           optInTimePeriod, /* From 2 to 100000 */
                                               int           optInFastK_Period, /* From 1 to 100000 */
-                                              int           optInFastD_Period, /* From 1 to 100000 */
+                                              int           optInFastD_Period, /* From 1 to 10000 */
                                               TA_MAType     optInFastD_MAType );
 TA_LIB_API int TA_STOCHRSI_DisplayShift( int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, TA_MAType optInFastD_MAType, int outputIdx );
 

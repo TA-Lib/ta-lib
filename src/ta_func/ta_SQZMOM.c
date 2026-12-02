@@ -1440,6 +1440,7 @@ TA_LIB_API TA_RetCode TA_SQZMOM_Open( TA_SQZMOM_Stream **stream, const double in
    *stream = NULL;
    if( historyLen > TA_INDEX_MAX + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
    if( !inHigh || !inLow || !inClose || !outMomentum || !outSqueeze ) return TA_BAD_PARAM;
+   if( TA_SQZMOM_Lookback( optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow ) < 0 ) return TA_BAD_PARAM;
    return TA_SQZMOM_OpenInternal( stream, inHigh, inLow, inClose, 0, historyLen, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outMomentum, outSqueeze );
 }
 
@@ -1450,6 +1451,7 @@ TA_LIB_API TA_RetCode TA_SQZMOM_OpenAndFill( TA_SQZMOM_Stream **stream, const do
    if( historyLen > TA_INDEX_MAX + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
    if( !inHigh || !inLow || !inClose || !outBegIdx || !outNBElement || !outMomentum || !outSqueeze ) return TA_BAD_PARAM;
    if( (const void *)outMomentum == (const void *)inHigh || (const void *)outMomentum == (const void *)inLow || (const void *)outMomentum == (const void *)inClose || (const void *)outSqueeze == (const void *)inHigh || (const void *)outSqueeze == (const void *)inLow || (const void *)outSqueeze == (const void *)inClose || (const void *)outMomentum == (const void *)outSqueeze ) return TA_BAD_PARAM;
+   if( TA_SQZMOM_Lookback( optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow ) < 0 ) return TA_BAD_PARAM;
    return TA_SQZMOM_OpenAndFillInternal( stream, inHigh, inLow, inClose, 0, historyLen, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outMomentum, outSqueeze );
 }
 

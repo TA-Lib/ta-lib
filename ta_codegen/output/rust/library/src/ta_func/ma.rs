@@ -76,7 +76,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=100000)
+    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -91,7 +91,7 @@ impl Core {
     pub fn ma_lookback(&self, mut optInTimePeriod: i32, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 30;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -161,7 +161,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=100000)
+    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -202,7 +202,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 30;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInMAType == MAType::DEFAULT {
@@ -376,7 +376,7 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Series to average.
-    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=100000)
+    /// * `optInTimePeriod` — Averaging window length (default 30, range 1..=10000)
     /// * `optInMAType` — Which moving-average algorithm to dispatch to (default 0 = SMA, values:
     ///   0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -646,17 +646,17 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 30;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
             optInMAType = MAType::SMA;
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
             if historyLen < fillLb + 1 {
@@ -818,7 +818,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 30;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -830,10 +830,10 @@ impl Core {
             return Err(RetCode::BadParam);
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let mut fillIdx: usize = 0;
             while fillIdx < historyLen - fillLb {
@@ -920,17 +920,17 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 30;
-        } else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
             optInMAType = MAType::SMA;
         }
         let historyLen: usize = inReal.len();
+        if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
+            return Err(RetCode::InsufficientHistory);
+        }
         if optInTimePeriod == 1 || optInMAType == MAType::DISABLED {
-            if historyLen < self.ma_lookback(optInTimePeriod, optInMAType)? + 1 {
-                return Err(RetCode::InsufficientHistory);
-            }
             let fillLb: usize = self.ma_lookback(optInTimePeriod, optInMAType)?;
             let fillLb = if startIdx > fillLb { startIdx } else { fillLb };
             if historyLen < fillLb + 1 {

@@ -69,11 +69,11 @@ MA_roc uses optInROCMAType, MA_signal uses optInSignalMAType
 | `optInROC2Period` | integer | 15 | 1–100000 | Rate-of-change period of leg 2 (weight 2) |
 | `optInROC3Period` | integer | 20 | 1–100000 | Rate-of-change period of leg 3 (weight 3) |
 | `optInROC4Period` | integer | 30 | 1–100000 | Rate-of-change period of leg 4 (weight 4) |
-| `optInMA1Period` | integer | 10 | 1–100000 | Period of the MA smoothing leg 1 |
-| `optInMA2Period` | integer | 10 | 1–100000 | Period of the MA smoothing leg 2 |
-| `optInMA3Period` | integer | 10 | 1–100000 | Period of the MA smoothing leg 3 |
-| `optInMA4Period` | integer | 15 | 1–100000 | Period of the MA smoothing leg 4 |
-| `optInSignalPeriod` | integer | 9 | 1–100000 | Period of the signal-line MA |
+| `optInMA1Period` | integer | 10 | 1–10000 | Period of the MA smoothing leg 1 |
+| `optInMA2Period` | integer | 10 | 1–10000 | Period of the MA smoothing leg 2 |
+| `optInMA3Period` | integer | 10 | 1–10000 | Period of the MA smoothing leg 3 |
+| `optInMA4Period` | integer | 15 | 1–10000 | Period of the MA smoothing leg 4 |
+| `optInSignalPeriod` | integer | 9 | 1–10000 | Period of the signal-line MA |
 | `optInROCMAType` | MAType | SMA (0) | any MAType | MA type smoothing the four legs |
 | `optInSignalMAType` | MAType | SMA (0) | any MAType | MA type for the signal line |
 

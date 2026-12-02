@@ -246,25 +246,27 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         if today <= startIdx {
             let _wn: usize = startIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &inReal[trailingIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
                 today += 1;
                 trailingIdx += 1;
             }
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &inReal[trailingIdx..][.._wn];
             let _w2 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * _w0[_wk] - _w1[_wk]));
                 _w2[_wk] = prevMA;
                 outIdx += 1;
             }
@@ -577,15 +579,17 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
             today += 1;
             trailingIdx += 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * (2.0 * inReal[today] - inReal[trailingIdx]));
             today += 1;
             trailingIdx += 1;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;

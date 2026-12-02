@@ -667,6 +667,52 @@ DEF_FUNCTION( AO,
 /* AO END */
 
 /* APO BEGIN */
+static const TA_IntegerRange TA_DEF_APO_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_APO_FastPeriod,
+   12,
+   "Period of the fast MA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_APO_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_APO_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_APO_SlowPeriod,
+   26,
+   "Period of the slow MA",
+
+   NULL
+};
+
 const TA_OptInputParameterInfo TA_DEF_UI_D_APO_MAType =
 {
    TA_OptInput_IntegerList,
@@ -697,8 +743,8 @@ static const TA_OutputParameterInfo   *TA_APO_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_APO_OptInputs[] =
-{ &TA_DEF_UI_Fast_Period,
-  &TA_DEF_UI_Slow_Period,
+{ &TA_DEF_UI_D_APO_FastPeriod,
+  &TA_DEF_UI_D_APO_SlowPeriod,
   &TA_DEF_UI_D_APO_MAType,
   NULL
 };

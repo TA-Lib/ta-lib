@@ -352,20 +352,24 @@ impl Core {
         // The first-bar seed: each EMA starts on its feeder's first value where
         // the default seeds it. The RSI keeps its own seed and window.
         if self.ema_variation == EMAVariation::FirstBarSeed {
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;
                     if n1 == 0 {
                         ema1 = rsiValue;
+                        carry!(ema1_c = ema1);
                     } else {
-                        ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
+                        ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
                     }
                     if n1 >= lookbackEMA1 {
                         n2 = n1 - lookbackEMA1;
                         if n2 == 0 {
                             ema2 = ema1;
+                            carry!(ema2_c = ema2);
                         } else {
-                            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+                            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
                         }
                         if n2 >= lookbackEMA2 {
                             dsBuffer[dsBuffer_Idx] = ema2;
@@ -400,6 +404,8 @@ impl Core {
             // leaves rsiValue holding startIdx's own. Nothing is emitted here: the
             // first bar whose signal window is full is startIdx, by construction of
             // the lookback.
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;
@@ -407,9 +413,10 @@ impl Core {
                         sum1 = sum1 + rsiValue;
                         if n1 == ((optInFirstPeriod - 1) as usize) {
                             ema1 = sum1 / (optInFirstPeriod as f64);
+                            carry!(ema1_c = ema1);
                         }
                     } else {
-                        ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
+                        ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
                     }
                     if n1 >= lookbackEMA1 {
                         n2 = n1 - lookbackEMA1;
@@ -417,9 +424,10 @@ impl Core {
                             sum2 = sum2 + ema1;
                             if n2 == ((optInSecondPeriod - 1) as usize) {
                                 ema2 = sum2 / (optInSecondPeriod as f64);
+                                carry!(ema2_c = ema2);
                             }
                         } else {
-                            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+                            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
                         }
                         if n2 >= lookbackEMA2 {
                             dsBuffer[dsBuffer_Idx] = ema2;
@@ -464,6 +472,8 @@ impl Core {
         if dsBuffer_Idx >= dsBuffer.len() { dsBuffer_Idx = 0; }
         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
         // Stable zone.
+        carry!(let ema1_c = ema1);
+        carry!(let ema2_c = ema2);
         while today <= endIdx {
             tempValue1 = inReal[today];
             today = today + 1;
@@ -482,8 +492,8 @@ impl Core {
             } else {
                 rsiValue = 50.0;
             }
-            ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
-            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+            ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
+            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
             dsBuffer[dsBuffer_Idx] = ema2;
             sumSignal = sumSignal + ema2;
             outReal[outIdx] = ema2 - sumSignal / (optInSignalPeriod as f64);
@@ -870,20 +880,24 @@ impl Core {
         // The first-bar seed: each EMA starts on its feeder's first value where
         // the default seeds it. The RSI keeps its own seed and window.
         if self.ema_variation == EMAVariation::FirstBarSeed {
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;
                     if n1 == 0 {
                         ema1 = rsiValue;
+                        carry!(ema1_c = ema1);
                     } else {
-                        ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
+                        ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
                     }
                     if n1 >= lookbackEMA1 {
                         n2 = n1 - lookbackEMA1;
                         if n2 == 0 {
                             ema2 = ema1;
+                            carry!(ema2_c = ema2);
                         } else {
-                            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+                            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
                         }
                         if n2 >= lookbackEMA2 {
                             dsBuffer[dsBuffer_Idx] = ema2;
@@ -918,6 +932,8 @@ impl Core {
             // leaves rsiValue holding startIdx's own. Nothing is emitted here: the
             // first bar whose signal window is full is startIdx, by construction of
             // the lookback.
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while rsiBar < startIdx {
                 if nRsi >= skipRSI {
                     n1 = nRsi - skipRSI;
@@ -925,9 +941,10 @@ impl Core {
                         sum1 = sum1 + rsiValue;
                         if n1 == ((optInFirstPeriod - 1) as usize) {
                             ema1 = sum1 / (optInFirstPeriod as f64);
+                            carry!(ema1_c = ema1);
                         }
                     } else {
-                        ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
+                        ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
                     }
                     if n1 >= lookbackEMA1 {
                         n2 = n1 - lookbackEMA1;
@@ -935,9 +952,10 @@ impl Core {
                             sum2 = sum2 + ema1;
                             if n2 == ((optInSecondPeriod - 1) as usize) {
                                 ema2 = sum2 / (optInSecondPeriod as f64);
+                                carry!(ema2_c = ema2);
                             }
                         } else {
-                            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+                            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
                         }
                         if n2 >= lookbackEMA2 {
                             dsBuffer[dsBuffer_Idx] = ema2;
@@ -982,6 +1000,8 @@ impl Core {
         if dsBuffer_Idx > maxIdx_dsBuffer { dsBuffer_Idx = 0; }
         sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
         // Stable zone.
+        carry!(let ema1_c = ema1);
+        carry!(let ema2_c = ema2);
         while today <= endIdx {
             tempValue1 = inReal[today];
             today = today + 1;
@@ -1000,8 +1020,8 @@ impl Core {
             } else {
                 rsiValue = 50.0;
             }
-            ema1 = fmadd!(beta1, ema1, k1 * rsiValue);
-            ema2 = fmadd!(beta2, ema2, k2 * ema1);
+            ema1 = fmadd!(beta1, ema1 @ ema1_c, k1 * rsiValue);
+            ema2 = fmadd!(beta2, ema2 @ ema2_c, k2 * ema1);
             dsBuffer[dsBuffer_Idx] = ema2;
             sumSignal = sumSignal + ema2;
             outReal[outIdx * outStride] = ema2 - sumSignal / (optInSignalPeriod as f64);

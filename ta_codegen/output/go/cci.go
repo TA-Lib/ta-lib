@@ -144,7 +144,7 @@ func (c *Core) cciImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		circBuffer[circBuffer_Idx] = lastValue
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-		if circBuffer_Idx == optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
+		if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
 			tempReal = 0.0
 			for j = 0; j < circBuffer_Idx; j += 1 {
 				tempReal += circBuffer[j]
@@ -371,7 +371,7 @@ func (sp *CCIStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue
 	tempReal = math.Abs(sp.periodTotal)
 	sp.periodPeak = selF(tempReal > sp.periodPeak, tempReal, sp.periodPeak)
-	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || sp.periodPeak > float64(1.5*tempReal) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod-1 {
+	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(sp.periodPeak <= float64(1.5*tempReal)) || sp.sumDirty != 0 && sp.flatRun >= sp.optInTimePeriod-1 {
 		tempReal = 0.0
 		cb_circBuffer = sp.cb_circBuffer
 		circBuffer_Idx = sp.circBuffer_Idx
@@ -454,7 +454,7 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	}
 	tempReal = math.Abs(periodTotal)
 	periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= sp.optInTimePeriod-1 {
+	if sp.circBuffer_Idx == sp.optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= sp.optInTimePeriod-1 {
 		tempReal = 0.0
 		cb_circBuffer = sp.cb_circBuffer
 		circBuffer_Idx = sp.circBuffer_Idx
@@ -600,7 +600,7 @@ func (c *Core) cciOpenImpl(sp *CCIStream, inHigh, inLow, inClose []float64, star
 		circBuffer[circBuffer_Idx] = lastValue
 		tempReal = math.Abs(periodTotal)
 		periodPeak = selF(tempReal > periodPeak, tempReal, periodPeak)
-		if circBuffer_Idx == optInTimePeriod-1 || periodPeak > float64(1.5*tempReal) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
+		if circBuffer_Idx == optInTimePeriod-1 || !(periodPeak <= float64(1.5*tempReal)) || sumDirty != 0 && flatRun >= optInTimePeriod-1 {
 			tempReal = 0.0
 			for j = 0; j < circBuffer_Idx; j += 1 {
 				tempReal += circBuffer[j]

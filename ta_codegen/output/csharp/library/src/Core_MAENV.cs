@@ -62,7 +62,7 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -78,7 +78,7 @@ public partial class Core
    {
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInPercentUp == RealDefault ) {
@@ -106,7 +106,7 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -157,7 +157,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {
@@ -225,7 +225,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {
@@ -300,7 +300,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -413,7 +413,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..100000;
+   /// <param name="optInTimePeriod">Periods of the moving average (default 20; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInPercentUp">Percent of the moving average added to form the upper band (default 10;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -698,7 +698,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInPercentUp == RealDefault ) {

@@ -119,7 +119,7 @@ export function cdlmorningstarImpl(
   }
   if (optInPenetration === Core.REAL_DEFAULT) {
     optInPenetration = 0.3;
-  } else if (!(optInPenetration >= 0e0 && optInPenetration <= Core.REAL_MAX)) {
+  } else if ((optInPenetration = +optInPenetration, !(optInPenetration >= 0e0 && optInPenetration <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   /* Identify the minimum number of price bar needed

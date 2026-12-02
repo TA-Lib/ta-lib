@@ -74,7 +74,6 @@ public partial class Core
     *                by var.c's scale-relative reseed floor; the square root is
     *                unconditional. Bands no longer collapse on a fine tick.
     *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     */
    /// <summary>
    /// Number of leading input bars <c>Bbands</c> consumes before it can produce
@@ -85,7 +84,7 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -101,7 +100,7 @@ public partial class Core
    {
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -133,13 +132,7 @@ public partial class Core
        * Open is tied to lookback+1. The middle band still begins at the MA's earlier
        * begIdx internally and is realigned to this later bar in bbands() below.
        */
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
       maLookback = MaLookback(optInTimePeriod, optInMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
       stddevLookback = StddevLookback(optInTimePeriod, 1.0);
       return (maLookback > stddevLookback) ? maLookback : stddevLookback ;
 
@@ -151,7 +144,7 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -206,7 +199,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -525,7 +518,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -751,7 +744,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -855,7 +848,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -1158,7 +1151,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {

@@ -364,15 +364,18 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         }
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= lineStart {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
         }
         // A zero range holds the previous fraction (0.0 before any), and the test
         // is exact: in a sustained trend PF saturates at 100 and the second
@@ -393,10 +396,12 @@ impl Core {
         nLine = 1;
         // Warm-up, through startIdx inclusive. Each stage starts once its
         // window is full, and each smoother is seeded on its first input.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= startIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             nLine = nLine + 1;
             lineRing[lineRing_Idx] = lineValue;
@@ -508,10 +513,12 @@ impl Core {
         }
         outReal[0] = pff;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= endIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             lineRing[lineRing_Idx] = lineValue;
             if lineRing_Idx == 0 {
@@ -1059,15 +1066,18 @@ impl Core {
                 prevFast += inReal[{ let _v = fastToday; fastToday += 1; _v }];
             }
             prevFast = prevFast / (optInFastPeriod as f64);
+            carry!(let prevSlow_c = prevSlow);
             while today < fastToday {
                 tempReal = inReal[{ let _v = today; today += 1; _v }];
-                prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+                prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             }
         }
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= lineStart {
             tempReal = inReal[{ let _v = today; today += 1; _v }];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
         }
         // A zero range holds the previous fraction (0.0 before any), and the test
         // is exact: in a sustained trend PF saturates at 100 and the second
@@ -1088,10 +1098,12 @@ impl Core {
         nLine = 1;
         // Warm-up, through startIdx inclusive. Each stage starts once its
         // window is full, and each smoother is seeded on its first input.
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= startIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             nLine = nLine + 1;
             lineRing[lineRing_Idx] = lineValue;
@@ -1191,10 +1203,12 @@ impl Core {
         }
         outReal[0] = pff;
         outIdx = 1;
+        carry!(let prevFast_c = prevFast);
+        carry!(let prevSlow_c = prevSlow);
         while today <= endIdx {
             tempReal = inReal[today];
-            prevFast = fmadd!(fastBeta, prevFast, fastK * tempReal);
-            prevSlow = fmadd!(slowBeta, prevSlow, slowK * tempReal);
+            prevFast = fmadd!(fastBeta, prevFast @ prevFast_c, fastK * tempReal);
+            prevSlow = fmadd!(slowBeta, prevSlow @ prevSlow_c, slowK * tempReal);
             lineValue = prevFast - prevSlow;
             lineRing[lineRing_Idx] = lineValue;
             if lineRing_Idx == 0 {

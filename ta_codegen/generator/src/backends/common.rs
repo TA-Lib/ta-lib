@@ -408,6 +408,273 @@ pub fn circbuf_bound_is_static(body: &[Statement], id: &str) -> bool {
     })
 }
 
+/// The plain, unconditional `x = value` assignments that are the only write to
+/// `x` outside every loop (a literal initialiser aside), whose `x` a later loop
+/// that never writes it multiplies into a value on that loop's def-use cycle:
+/// `x` a float local, `value` an add, subtract or doubling (compiled as an add)
+/// that is not a compile-time constant. On Intel P-cores a multiply or FMA chain
+/// reading a register last written by an add or sub runs a cycle slower per op,
+/// even when the value was computed before the loop; through memory, a load
+/// writes it.
+pub(crate) fn reload_coefficient_assigns(body: &[Statement]) -> Vec<(String, Expr)> {
+    let mut floats = BTreeSet::new();
+    real_locals(body, &mut floats);
+    let mut events = Vec::new();
+    scope_events(body, false, &mut events);
+    let mut writers: HashMap<&str, usize> = HashMap::new();
+    for ev in &events {
+        if let ScopeEvent::Assign(x, _, _) | ScopeEvent::Write(x) = ev {
+            *writers.entry(*x).or_default() += 1;
+        }
+    }
+    let consts = constant_locals(body);
+    let mut hits: Vec<(String, Expr)> = Vec::new();
+    let mut misses: Vec<(String, Expr)> = Vec::new();
+    for (i, ev) in events.iter().enumerate() {
+        let ScopeEvent::Assign(x, value, conditional) = ev else { continue };
+        let qualifies = !conditional
+            && floats.contains(*x)
+            && writers[*x] == 1
+            && widens_chain_latency(value)
+            && !constant_expr(value, &consts)
+            && events[i + 1..].iter().any(|e| matches!(e, ScopeEvent::Loop(l) if multiplies_recurrence(l, x)));
+        let pair = ((*x).to_string(), (*value).clone());
+        let list = if qualifies { &mut hits } else { &mut misses };
+        if !list.contains(&pair) {
+            list.push(pair);
+        }
+    }
+    hits.retain(|p| !misses.contains(p));
+    hits
+}
+
+enum ScopeEvent<'a> {
+    Assign(&'a str, &'a Expr, bool),
+    Write(&'a str),
+    Loop(&'a Statement),
+}
+
+fn scope_events<'a>(body: &'a [Statement], conditional: bool, out: &mut Vec<ScopeEvent<'a>>) {
+    for s in body {
+        match s {
+            Statement::Assign { target: Expr::Var(x), value, compound: false } => out.push(ScopeEvent::Assign(x, value, conditional)),
+            Statement::Assign { target: Expr::Var(x), compound: true, .. } => out.push(ScopeEvent::Write(x)),
+            Statement::VarDecl { name, init: Some(init), .. } if !literal_only(init) => out.push(ScopeEvent::Write(name)),
+            Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } | Statement::ForC { .. } => {
+                out.push(ScopeEvent::Loop(s));
+            }
+            Statement::If { then_body, else_body, .. } => {
+                scope_events(then_body, true, out);
+                scope_events(else_body, true, out);
+            }
+            Statement::Block { body } => scope_events(body, conditional, out),
+            Statement::Switch { cases, default, .. } => {
+                for (_, b) in cases {
+                    scope_events(b, true, out);
+                }
+                scope_events(default, true, out);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn real_locals(body: &[Statement], out: &mut BTreeSet<String>) {
+    for s in body {
+        if let Statement::VarDecl { var_type: crate::ir::VarType::Real, name, .. } = s {
+            out.insert(name.clone());
+        }
+        for b in child_bodies(s) {
+            real_locals(b, out);
+        }
+    }
+}
+
+fn child_bodies(s: &Statement) -> Vec<&[Statement]> {
+    match s {
+        Statement::While { body, .. }
+        | Statement::DoWhile { body, .. }
+        | Statement::For { body, .. }
+        | Statement::Block { body } => vec![body],
+        Statement::ForC { init, update, body, .. } => {
+            vec![std::slice::from_ref(init.as_ref()), std::slice::from_ref(update.as_ref()), body]
+        }
+        Statement::If { then_body, else_body, .. } => vec![then_body, else_body],
+        Statement::Switch { cases, default, .. } => {
+            cases.iter().map(|(_, b)| b.as_slice()).chain(std::iter::once(default.as_slice())).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+fn widens_chain_latency(value: &Expr) -> bool {
+    let two = |e: &Expr| matches!(e, Expr::IntLiteral(2)) || matches!(e, Expr::Literal(v) if v.to_bits() == 2.0_f64.to_bits());
+    match value {
+        Expr::BinOp(_, BinOp::Add | BinOp::Sub, _) => true,
+        Expr::BinOp(l, BinOp::Mul, r) => two(l) || two(r),
+        _ => false,
+    }
+}
+
+/// Locals every write of which sits outside loops and is built from literals
+/// and such locals alone, so the compiler folds them.
+fn constant_locals(body: &[Statement]) -> BTreeSet<String> {
+    fn walk<'a>(body: &'a [Statement], in_loop: bool, out: &mut Vec<(&'a str, Option<&'a Expr>)>) {
+        for s in body {
+            let looping = in_loop
+                || matches!(s, Statement::While { .. } | Statement::DoWhile { .. } | Statement::For { .. } | Statement::ForC { .. });
+            match s {
+                Statement::Assign { target: Expr::Var(x), value, compound } => {
+                    out.push((x, (!in_loop && !compound).then_some(value)));
+                }
+                Statement::VarDecl { name, init: Some(init), .. } => out.push((name, (!in_loop).then_some(init))),
+                _ => {}
+            }
+            for b in child_bodies(s) {
+                walk(b, looping, out);
+            }
+        }
+    }
+    let mut writes = Vec::new();
+    walk(body, false, &mut writes);
+    let mut consts: BTreeSet<String> = writes.iter().map(|(x, _)| (*x).to_string()).collect();
+    loop {
+        let before = consts.len();
+        for (x, value) in &writes {
+            if !value.is_some_and(|v| constant_expr(v, &consts)) {
+                consts.remove(*x);
+            }
+        }
+        if consts.len() == before {
+            return consts;
+        }
+    }
+}
+
+fn constant_expr(e: &Expr, consts: &BTreeSet<String>) -> bool {
+    match e {
+        Expr::Literal(_) | Expr::IntLiteral(_) => true,
+        Expr::Var(v) => consts.contains(v),
+        Expr::BinOp(l, _, r) => constant_expr(l, consts) && constant_expr(r, consts),
+        Expr::Neg(x) | Expr::Cast(_, x) => constant_expr(x, consts),
+        Expr::FuncCall(_, args) => args.iter().all(|a| constant_expr(a, consts)),
+        _ => false,
+    }
+}
+
+fn literal_only(e: &Expr) -> bool {
+    match e {
+        Expr::Literal(_) | Expr::IntLiteral(_) => true,
+        Expr::BinOp(l, _, r) => literal_only(l) && literal_only(r),
+        Expr::Neg(x) | Expr::Cast(_, x) => literal_only(x),
+        Expr::FuncCall(_, args) => args.iter().all(literal_only),
+        _ => false,
+    }
+}
+
+/// Every assignment in `body` and below, as (target, value); a target that is
+/// not a plain variable is `None`.
+fn loop_assigns<'a>(body: &'a [Statement], out: &mut Vec<(Option<&'a str>, &'a Expr)>) {
+    for s in body {
+        match s {
+            Statement::Assign { target, value, .. } => {
+                out.push((if let Expr::Var(t) = target { Some(t.as_str()) } else { None }, value));
+            }
+            Statement::VarDecl { name, init: Some(init), .. } => out.push((Some(name.as_str()), init)),
+            _ => {}
+        }
+        for b in child_bodies(s) {
+            loop_assigns(b, out);
+        }
+    }
+}
+
+fn multiplies_recurrence(loop_stmt: &Statement, x: &str) -> bool {
+    let mut assigns = Vec::new();
+    for b in child_bodies(loop_stmt) {
+        loop_assigns(b, &mut assigns);
+    }
+    let reads_of: Vec<BTreeSet<String>> = assigns
+        .iter()
+        .map(|(_, v)| {
+            let mut reads = BTreeSet::new();
+            crate::stability::collect_vars(v, &mut reads);
+            reads
+        })
+        .collect();
+    let mut edges: HashMap<&str, BTreeSet<&str>> = HashMap::new();
+    for ((t, _), reads) in assigns.iter().zip(&reads_of) {
+        let Some(t) = t else { continue };
+        for r in reads {
+            edges.entry(r.as_str()).or_default().insert(t);
+        }
+    }
+    let reach = |from: &str| {
+        let mut seen: BTreeSet<&str> = BTreeSet::new();
+        let mut stack: Vec<&str> = edges.get(from).into_iter().flatten().copied().collect();
+        while let Some(n) = stack.pop() {
+            if seen.insert(n) {
+                stack.extend(edges.get(n).into_iter().flatten().copied());
+            }
+        }
+        seen
+    };
+    let on_chain = |t: &str, operand: &Expr| {
+        let mut reads = BTreeSet::new();
+        crate::stability::collect_vars(operand, &mut reads);
+        let from_t = reach(t);
+        reads.iter().any(|r| from_t.contains(r.as_str()) && reach(r).contains(t))
+    };
+    assigns.iter().all(|(t, _)| *t != Some(x))
+        && assigns.iter().any(|(t, v)| {
+            t.is_some_and(|t| {
+                let mut others = Vec::new();
+                multiplicands_of(v, x, &mut others);
+                others.iter().any(|o| on_chain(t, o))
+            })
+        })
+}
+
+/// The other operand of every `*` in `e` that has `x` as a direct operand.
+fn multiplicands_of<'a>(e: &'a Expr, x: &str, out: &mut Vec<&'a Expr>) {
+    let is_x = |o: &Expr| matches!(o, Expr::Var(v) if v == x);
+    match e {
+        Expr::BinOp(lhs, op, rhs) => {
+            if *op == BinOp::Mul {
+                if is_x(lhs) {
+                    out.push(rhs);
+                }
+                if is_x(rhs) {
+                    out.push(lhs);
+                }
+            }
+            multiplicands_of(lhs, x, out);
+            multiplicands_of(rhs, x, out);
+        }
+        Expr::Ternary(cond, then, other) => {
+            multiplicands_of(cond, x, out);
+            multiplicands_of(then, x, out);
+            multiplicands_of(other, x, out);
+        }
+        Expr::FuncCall(_, args) => {
+            for arg in args {
+                multiplicands_of(arg, x, out);
+            }
+        }
+        Expr::ArrayAccess(_, i)
+        | Expr::Cast(_, i)
+        | Expr::Not(i)
+        | Expr::Neg(i)
+        | Expr::BitwiseNot(i)
+        | Expr::AddressOf(i)
+        | Expr::PostIncrement(i)
+        | Expr::PostDecrement(i)
+        | Expr::PreIncrement(i)
+        | Expr::PreDecrement(i) => multiplicands_of(i, x, out),
+        Expr::Var(_) | Expr::Literal(_) | Expr::IntLiteral(_) | Expr::PointerDeref(_) => {}
+    }
+}
+
 /// True if any statement is `return ALLOC_ERR;`.
 pub fn contains_alloc_err_return(stmts: &[Statement]) -> bool {
     // "Err(RetCode::AllocErr)" is the Rust stream tier's pre-mapped form of the
@@ -587,6 +854,36 @@ pub(crate) fn emphasis_open(chars: &[char], i: usize) -> Option<usize> {
     let flanks_text = chars.get(i + len).is_some_and(|n| !n.is_whitespace());
     (!splits_word && !continues_run && flanks_text && emphasis_closes(chars, i + len, len))
         .then_some(len)
+}
+
+/// Whether the lookback body can answer -1 for parameters every declared range
+/// accepts (an odd period where the range cannot demand an even one, factors out
+/// of order). An opener then has to ask the lookback before it judges the
+/// history, since a rejected parameter outranks a short history.
+#[must_use]
+pub fn lookback_can_reject(func: &FuncDef) -> bool {
+    fn rejects(st: &Statement) -> bool {
+        match st {
+            Statement::Return { value: Some(e) } => {
+                matches!(e, Expr::IntLiteral(v) if *v < 0)
+                    || matches!(e, Expr::Neg(inner) if matches!(**inner, Expr::IntLiteral(v) if v > 0))
+            }
+            Statement::If { then_body, else_body, .. } => then_body.iter().chain(else_body).any(rejects),
+            Statement::Block { body }
+            | Statement::While { body, .. }
+            | Statement::DoWhile { body, .. }
+            | Statement::For { body, .. }
+            | Statement::ForC { body, .. } => body.iter().any(rejects),
+            Statement::Switch { cases, default, .. } => {
+                cases.iter().flat_map(|(_, b)| b).chain(default).any(rejects)
+            }
+            _ => false,
+        }
+    }
+    match &func.lookback {
+        Some(crate::ir::LookbackExpr::Code(code)) => code.iter().any(rejects),
+        _ => false,
+    }
 }
 
 #[cfg(test)]

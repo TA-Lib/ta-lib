@@ -2829,8 +2829,21 @@ fn emit_public_open_guards(o: &mut String, func: &FuncDef, verb: &str, with_outp
         // on this frame for the same reason the fill's does: the core makes the
         // test, but answers it as a bare `BadParam` naming nothing, where the
         // same fault at `OpenAndFill` named the leg (issue #271 item 1).
+        o.push_str(&open_lookback_guard(func, &n, verb));
         o.push_str(&history_length_guards(func, &n, verb));
     }
+}
+
+/// A lookback that can refuse in-range parameters is asked before the core
+/// judges the history: a rejected parameter outranks a short history.
+fn open_lookback_guard(func: &FuncDef, n: &str, verb: &str) -> String {
+    if !super::common::lookback_can_reject(func) {
+        return String::new();
+    }
+    format!(
+        "      if( {} < 0 ) {{\n         throw streamFailure(\"{n} {verb}\", RetCode.BAD_PARAM);\n      }}\n",
+        lookback_call(func)
+    )
 }
 
 /// Rule rS5's input half, the same at both openers: the history's own length IS

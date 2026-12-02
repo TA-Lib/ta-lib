@@ -374,6 +374,10 @@ fn build_typing_from(
             stream_step: false,
             one_path_open: false,
             function_scope: false,
+            reload_assigns: Vec::new(),
+            carried: Vec::new(),
+            carry_loop: 0,
+            carry_site: None,
         },
         extrema_i32,
         stride: Stride::Param,
@@ -2625,7 +2629,11 @@ fn render_open_region(
     inserts: &[(usize, String)],
     tail: &mut dyn FnMut(&mut String),
 ) {
-    let ctx = &RustRenderCtx { function_scope: true, ..typing.ctx.clone() };
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func
@@ -3135,6 +3143,15 @@ fn emit_open_wrapper(o: &mut String, func: &FuncDef, enums: &HashMap<String, Enu
         "    pub fn {sn}_open(&self, {sig_inputs}{}) -> Result<({handle}, {vt}), RetCode> {{",
         sig_opts.trim_start_matches(", ")
     );
+    // A rejected parameter outranks a short history, but not rS2.
+    if common::lookback_can_reject(func) {
+        let _ = writeln!(
+            o,
+            "        if {}.len() > Self::INDEX_MAX + 1 {{\n            return Err(RetCode::OutOfRangeEndIndex);\n        }}",
+            inputs[0]
+        );
+        let _ = writeln!(o, "        self.{}_lookback({})?;", common::snake_words(&func.name), fwd_opts.trim_start_matches(", "));
+    }
     let _ = writeln!(
         o,
         "        self.{sn}_open_internal({fwd_inputs}0{fwd_opts})"
@@ -4113,6 +4130,10 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
         stream_step: false,
         one_path_open: false,
         function_scope: false,
+        reload_assigns: Vec::new(),
+        carried: Vec::new(),
+        carry_loop: 0,
+        carry_site: None,
     }
 }
 
@@ -4311,14 +4332,16 @@ fn emit_dispatch(
         emit_open_sig(o, func, mode, enums);
         emit_open_validation_head(o, func, mode, enums);
         let _ = writeln!(o, "        let historyLen: usize = {}.len();", inputs[0]);
+        // Ahead of the dispatch: an arm's discarded scratch outputs are sized
+        // `historyLen`, so on an empty history the callee would reject them first.
+        let _ = writeln!(
+            o,
+            "        if historyLen < {lb_call} + 1 {{\n            return Err(RetCode::InsufficientHistory);\n        }}"
+        );
         if let Some(idp) = &dp.identity {
             // The identity path FIRST (batch order — it applies to every arm).
             let cond = render_expr(&idp.condition, &ctx, &[], registry, helpers);
             let _ = writeln!(o, "        if {cond} {{");
-            let _ = writeln!(
-                o,
-                "            if historyLen < {lb_call} + 1 {{\n                return Err(RetCode::InsufficientHistory);\n            }}"
-            );
             // The identity arm produces its whole range in every mode — only the
             // fills go on to write the caller's arrays with it — so `fillLb` is
             // emitted unconditionally.
@@ -5881,7 +5904,11 @@ fn emit_composed_region(
     let folded = super::ir_cleanup::drop_deallocation(&folded);
     let folded = respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers);
     let body: &[Statement] = &folded;
-    let ctx = &RustRenderCtx { function_scope: true, ..typing.ctx.clone() };
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func

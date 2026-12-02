@@ -38,7 +38,7 @@ package talib
 func (c *Core) maLookback(optInTimePeriod, optInMAType int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return -1
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -101,7 +101,7 @@ func (c *Core) maImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod,
 	}
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -319,7 +319,7 @@ func (c *Core) MADisplayShift(optInTimePeriod int, optInMAType MAType, outputIdx
 //   - inReal: Series to average.
 //
 // Parameters:
-//   - optInTimePeriod: Averaging window length. Default 30; range 1 to 100000;
+//   - optInTimePeriod: Averaging window length. Default 30; range 1 to 10000;
 //     IntegerDefault selects the default.
 //   - optInMAType: Which moving-average algorithm to dispatch to. Default
 //     MATypeSMA; MATypeDEFAULT selects the default.
@@ -608,7 +608,7 @@ func (c *Core) maOpenImpl(sp *MAStream, inReal []float64, startIdx, optInTimePer
 	historyLen := int32(len(inReal))
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -802,7 +802,7 @@ func (c *Core) maOpenAndFillImpl(sp *MAStream, inReal []float64, optInTimePeriod
 	historyLen := int32(len(inReal))
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -999,7 +999,7 @@ func (c *Core) maOpenAndFillInternalImpl(sp *MAStream, inReal []float64, startId
 	historyLen := int32(len(inReal))
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 30
-	} else if optInTimePeriod < 1 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 1 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {

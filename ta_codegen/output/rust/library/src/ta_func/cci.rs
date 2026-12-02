@@ -75,6 +75,8 @@
  *  102626 MF,CC  The window average is a running sum, rebuilt every period
  *                and whenever it falls well below its peak or an
  *                identical-price window holds a changed sum (#560).
+ *  120126 MF,CC  A non-finite sum is rebuilt at once, so a NaN or Inf bar spoils
+ *                no output after it leaves the window (#632).
  */
 
 // Import types from parent module
@@ -252,7 +254,8 @@ impl Core {
             // of the largest it held since the last pass, keeps that rounding at the
             // scale of the current window. An identical-price window must still
             // average to its own value, so it takes the full pass too unless the
-            // sum took no change since its last one.
+            // sum took no change since its last one. Keep the peak test negated: a
+            // NaN sum must take the full pass too.
             if circBuffer_Idx != ((optInTimePeriod - 1) as usize) && lastValue != circBuffer[circBuffer_Idx] {
                 periodTotal += lastValue - circBuffer[circBuffer_Idx];
                 sumDirty = 1;
@@ -260,7 +263,7 @@ impl Core {
             circBuffer[circBuffer_Idx] = lastValue;
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
-            if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= ((optInTimePeriod - 1) as usize) {
+            if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= ((optInTimePeriod - 1) as usize) {
                 tempReal = 0.0;
                 j = 0;
                 if j < circBuffer_Idx {
@@ -521,7 +524,8 @@ impl Core {
         // of the largest it held since the last pass, keeps that rounding at the
         // scale of the current window. An identical-price window must still
         // average to its own value, so it takes the full pass too unless the
-        // sum took no change since its last one.
+        // sum took no change since its last one. Keep the peak test negated: a
+        // NaN sum must take the full pass too.
         if sp.circBuffer_Idx != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
             sp.periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
             sp.sumDirty = 1;
@@ -529,7 +533,7 @@ impl Core {
         sp.cb_circBuffer[sp.circBuffer_Idx] = lastValue;
         tempReal = sp.periodTotal.abs();
         sp.periodPeak = if tempReal > sp.periodPeak { tempReal } else { sp.periodPeak };
-        if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || sp.periodPeak > 1.5 * tempReal || sp.sumDirty != 0 && sp.flatRun >= ((sp.optInTimePeriod - 1) as usize) {
+        if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(sp.periodPeak <= 1.5 * tempReal) || sp.sumDirty != 0 && sp.flatRun >= ((sp.optInTimePeriod - 1) as usize) {
             tempReal = 0.0;
             // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
             j = 0;
@@ -705,7 +709,8 @@ impl Core {
             // of the largest it held since the last pass, keeps that rounding at the
             // scale of the current window. An identical-price window must still
             // average to its own value, so it takes the full pass too unless the
-            // sum took no change since its last one.
+            // sum took no change since its last one. Keep the peak test negated: a
+            // NaN sum must take the full pass too.
             if circBuffer_Idx != ((optInTimePeriod - 1) as usize) && lastValue != circBuffer[circBuffer_Idx] {
                 periodTotal += lastValue - circBuffer[circBuffer_Idx];
                 sumDirty = 1;
@@ -713,7 +718,7 @@ impl Core {
             circBuffer[circBuffer_Idx] = lastValue;
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
-            if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= ((optInTimePeriod - 1) as usize) {
+            if circBuffer_Idx == ((optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= ((optInTimePeriod - 1) as usize) {
                 tempReal = 0.0;
                 // for( j = 0; j < circBuffer_Idx; j += 1 )
                 j = 0;
@@ -1000,14 +1005,15 @@ impl CciStream {
             // of the largest it held since the last pass, keeps that rounding at the
             // scale of the current window. An identical-price window must still
             // average to its own value, so it takes the full pass too unless the
-            // sum took no change since its last one.
+            // sum took no change since its last one. Keep the peak test negated: a
+            // NaN sum must take the full pass too.
             if sp.circBuffer_Idx != ((sp.optInTimePeriod - 1) as usize) && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
                 periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx];
                 sumDirty = 1;
             }
             tempReal = periodTotal.abs();
             periodPeak = if tempReal > periodPeak { tempReal } else { periodPeak };
-            if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || periodPeak > 1.5 * tempReal || sumDirty != 0 && flatRun >= ((sp.optInTimePeriod - 1) as usize) {
+            if sp.circBuffer_Idx == ((sp.optInTimePeriod - 1) as usize) || !(periodPeak <= 1.5 * tempReal) || sumDirty != 0 && flatRun >= ((sp.optInTimePeriod - 1) as usize) {
                 tempReal = 0.0;
                 // for( j = 0; j < sp.circBuffer_Idx; j += 1 )
                 j = 0;

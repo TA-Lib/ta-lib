@@ -7784,6 +7784,7 @@ typedef struct {
     int                open;      /* 1 once the subprocess is up              */
     long long          cases;     /* cases compared against the golden        */
     long long          mism;      /* real bitwise/tolerance mismatches        */
+    long long          ordInRangeFunc; /* this function's in-range order rejects */
     long long          tolCases;  /* of cases, those compared at tolTranscendental
                                    * instead of bitwise: floored and capped below */
     long long          laneEligible; /* cases the lane could have taken: accepted
@@ -7895,6 +7896,16 @@ typedef struct {
     long long    tierOAFCases;       /* ... vs OpenAndFill retCode (ditto)         */
     long long    tierDataCases;      /* batch vs OpenAndFill output DATA compared
                                       * (both tiers accepted the same vector)      */
+    /* Opener order (docs/spec-conformance.md, footnote [4]): the exact code of
+     * Open and OpenAndFill at a short history, empty included, against the
+     * lookback's verdict. A rejected parameter outranks the short history. */
+    long long    ordRejectShort;     /* lookback-rejected vector, short history   */
+    long long    ordInRangeReject;   /* ... of which every parameter in its range */
+    long long    ordInsufficient;    /* accepted vector, one bar short or empty   */
+    long long    ordAtBoundary;      /* accepted vector, exactly lookback + 1     */
+    long long    ordMism;
+    long long    ordInRangeNativeFunc; /* C's in-range rejects, this function   */
+    int          ordInRangeFuncs;      /* functions C saw one for              */
     long long    tierBenign;         /* of tierDataCases, elements that differed
                                       * only in the sign of zero (issue #147) or
                                       * carried a differing NaN payload (#258)     */
@@ -8506,11 +8517,12 @@ static const TA_Real *xlang_tier_real_buf(int realIndex)
  * handler already answers — see server_gen.rs's emit_c/java/rust/csharp
  * warmup arms). Mirrors xlang_build_hex_request's input serialization. */
 static void xlang_build_tier_request(char *buf, const TA_FuncInfo *fi,
-                                     const double *optVals, int benchMode)
+                                     const double *optVals, int benchMode, int histLen)
 {
+    int nArr = histLen < 0 ? 0 : histLen;
     int pos = codegen_appendf(buf, JSON_BUF_SIZE, 0,
         "{\"method\":\"TA_%s\",\"params\":{\"startIdx\":0,\"endIdx\":%d",
-        fi->name, LB_TIER_N - 1);
+        fi->name, histLen - 1);
 
     int totalRealInputs = 0;
     for( unsigned int i = 0; i < fi->nbInput; i++ )
@@ -8539,7 +8551,7 @@ static void xlang_build_tier_request(char *buf, const TA_FuncInfo *fi,
                 {
                     pos = codegen_appendf(buf, JSON_BUF_SIZE, pos, ",\"%s\":", comp[c].key);
                     pos = codegen_write_hexbits_array(buf, JSON_BUF_SIZE, pos,
-                                                       xlang_tier_price_buf(comp[c].flag), LB_TIER_N);
+                                                       xlang_tier_price_buf(comp[c].flag), nArr);
                 }
         }
         else if( ii->type == TA_Input_Real )
@@ -8549,7 +8561,7 @@ static void xlang_build_tier_request(char *buf, const TA_FuncInfo *fi,
             else
                 pos = codegen_appendf(buf, JSON_BUF_SIZE, pos, ",\"inReal%d\":", realCount);
             pos = codegen_write_hexbits_array(buf, JSON_BUF_SIZE, pos,
-                                              xlang_tier_real_buf(realCount), LB_TIER_N);
+                                              xlang_tier_real_buf(realCount), nArr);
             realCount++;
         }
     }
@@ -8739,7 +8751,7 @@ static void xlang_tier_self_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
      * cannot cover is therefore an EXPECTED streaming reject, not a divergence. */
     int streamRejected = rejected || (lookbackVerdict >= LB_TIER_N);
 
-    xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 0);
+    xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 0, LB_TIER_N);
     int called = xlang_call(sv, ctx->tierReqBuf, ctx->tierRespBuf);
     if( called && xlang_tier_reply_ok(ctx, funcInfo, optVals, sv, "BATCH") )
     {
@@ -8771,7 +8783,7 @@ static void xlang_tier_self_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
      * declared flag (streaming: true), not a library-wide constant. */
     if( funcInfo->flags & TA_FUNC_FLG_STREAM )
     {
-        xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 1);
+        xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 1, LB_TIER_N);
         called = xlang_call(sv, ctx->tierReqBuf, ctx->tierRespBuf);
         if( called && xlang_tier_reply_ok(ctx, funcInfo, optVals, sv, "OPEN") )
         {
@@ -8803,7 +8815,7 @@ static void xlang_tier_self_check(XlangCtx *ctx, const TA_FuncInfo *funcInfo,
         }
         else if( !called && ctx->error == TA_TEST_PASS ) ctx->error = TA_CODEGEN_PIPE_READ_FAILED;
 
-        xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 2);
+        xlang_build_tier_request(ctx->tierReqBuf, funcInfo, optVals, 2, LB_TIER_N);
         called = xlang_call(sv, ctx->tierReqBuf, ctx->tierRespBuf);
         if( called && xlang_tier_reply_ok(ctx, funcInfo, optVals, sv, "OPENANDFILL") )
         {
@@ -8904,6 +8916,89 @@ static int xlang_native_tier_inputs(const TA_FuncInfo *fi, const double *in[], i
     return n;
 }
 
+/* The streaming functions whose lookback refuses a combination of in-range
+ * values: FRAMA, SQZMOM and MAVP. */
+#define XLANG_ORDER_INRANGE_FUNCS 3
+
+/* Opener order (docs/spec-conformance.md, footnote [4]): a vector the lookback
+ * rejects is TA_BAD_PARAM at every history, an empty or negative one included;
+ * an accepted one is TA_INSUFFICIENT_HISTORY below lookback + 1 bars and a
+ * success at exactly lookback + 1. The 256-bar tier check above sees only
+ * accept/reject at a history long enough for most vectors. */
+static int xlang_order_histories(long long verdict, int withNegative, int hist[4])
+{
+    int n = 0;
+    if( withNegative ) hist[n++] = -1;
+    hist[n++] = 0;
+    if( verdict >= 1 && verdict < LB_TIER_N ) hist[n++] = (int)verdict;
+    if( verdict >= 0 && verdict < LB_TIER_N ) hist[n++] = (int)verdict + 1;
+    return n;
+}
+
+static void xlang_order_judge(XlangCtx *ctx, const TA_FuncInfo *fi, const double *optVals,
+                              const char *where, const char *entry, long long verdict,
+                              int inRange, int h, int rc, long long *mism,
+                              long long *armInRange)
+{
+    int want = verdict < 0 ? TA_BAD_PARAM
+             : h < verdict + 1 ? TA_INSUFFICIENT_HISTORY : TA_SUCCESS;
+    if( rc != want )
+    {
+        (*mism)++;
+        ctx->ordMism++;
+        if( ctx->reportedThisFunc < 3 )
+        {
+            ctx->reportedThisFunc++;
+            printf("  XLANG OPENER ORDER TA_%s %s on %s: history %d, lookback %lld, "
+                   "retCode=%d, expected %d  params:",
+                   fi->name, entry, where, h, verdict, rc, want);
+            xlang_print_params(fi, optVals);
+            printf("\n");
+        }
+        return;
+    }
+    if( verdict < 0 )
+    {
+        ctx->ordRejectShort++;
+        if( inRange )
+        {
+            ctx->ordInRangeReject++;
+            (*armInRange)++;
+        }
+    }
+    else if( h < verdict + 1 )
+        ctx->ordInsufficient++;
+    else
+        ctx->ordAtBoundary++;
+}
+
+static void xlang_order_server(XlangCtx *ctx, const TA_FuncInfo *fi, const double *optVals,
+                               XlangServer *sv, long long verdict, int inRange)
+{
+    int hist[4];
+    int nh;
+    if( !(fi->flags & TA_FUNC_FLG_STREAM) ) return;
+    nh = xlang_order_histories(verdict, 0, hist);
+    for( int i = 0; i < nh; i++ )
+    for( int mode = 1; mode <= 2; mode++ )
+    {
+        xlang_build_tier_request(ctx->tierReqBuf, fi, optVals, mode, hist[i]);
+        int called = xlang_call(sv, ctx->tierReqBuf, ctx->tierRespBuf);
+        if( !called )
+        {
+            if( ctx->error == TA_TEST_PASS ) ctx->error = TA_CODEGEN_PIPE_READ_FAILED;
+            return;
+        }
+        if( !xlang_tier_reply_ok(ctx, fi, optVals, sv, mode == 1 ? "OPEN" : "OPENANDFILL") )
+            continue;
+        sv->cases++;
+        xlang_order_judge(ctx, fi, optVals, sv->display, mode == 1 ? "Open" : "OpenAndFill",
+                          verdict, inRange, hist[i],
+                          json_get_int(ctx->tierRespBuf, "retCode"), &sv->mism,
+                          &sv->ordInRangeFunc);
+    }
+}
+
 /* Linear scan of the generated TA_StreamTable (176 entries today) by name.
  * Called at most once per (function, vector) pair here — utterly negligible
  * next to the pipe round-trips the same loop already makes for every real
@@ -8916,6 +9011,51 @@ static const TA_StreamEntry *xlang_stream_entry(const char *name)
         if( strcmp(TA_StreamTable[i].name, name) == 0 )
             return &TA_StreamTable[i];
     return NULL;
+}
+
+static void xlang_order_native(XlangCtx *ctx, const TA_FuncInfo *fi, const double *optVals,
+                               long long verdict, int inRange)
+{
+    static double fillReal[LB_TIER_MAX_OUT][LB_TIER_N];
+    static TA_Integer fillInt[LB_TIER_MAX_OUT][LB_TIER_N];
+    const double *in[NATIVE_TIER_MAX_IN];
+    double optArr[FUZZ_MAX_OPT];
+    double scalarReal[LB_TIER_MAX_OUT];
+    TA_Integer scalarInt[LB_TIER_MAX_OUT];
+    double *openReal[LB_TIER_MAX_OUT], *fillRealP[LB_TIER_MAX_OUT];
+    TA_Integer *openInt[LB_TIER_MAX_OUT], *fillIntP[LB_TIER_MAX_OUT];
+    int hist[4];
+    int nh;
+
+    if( !(fi->flags & TA_FUNC_FLG_STREAM) ) return;
+    const TA_StreamEntry *entry = xlang_stream_entry(fi->name);
+    if( !entry ) return;
+    if( xlang_native_tier_inputs(fi, in, NATIVE_TIER_MAX_IN) < 0 ) return;
+    for( unsigned int i = 0; i < fi->nbOptInput && i < FUZZ_MAX_OPT; i++ )
+        optArr[i] = optVals[i];
+    for( int o = 0; o < LB_TIER_MAX_OUT; o++ )
+    {
+        openReal[o] = &scalarReal[o]; openInt[o] = &scalarInt[o];
+        fillRealP[o] = fillReal[o];   fillIntP[o] = fillInt[o];
+    }
+
+    nh = xlang_order_histories(verdict, 1, hist);
+    for( int i = 0; i < nh; i++ )
+    {
+        void *stream = NULL;
+        TA_Integer beg = 0, nb = 0;
+        TA_RetCode rc = entry->open(&stream, in, hist[i], optArr, openReal, openInt);
+        if( stream ) entry->close(stream);
+        ctx->cNativeCases++;
+        xlang_order_judge(ctx, fi, optVals, "C (native)", "Open", verdict, inRange,
+                          hist[i], rc, &ctx->cNativeMism, &ctx->ordInRangeNativeFunc);
+        stream = NULL;
+        rc = entry->openAndFill(&stream, in, hist[i], optArr, &beg, &nb, fillRealP, fillIntP);
+        if( stream ) entry->close(stream);
+        ctx->cNativeCases++;
+        xlang_order_judge(ctx, fi, optVals, "C (native)", "OpenAndFill", verdict, inRange,
+                          hist[i], rc, &ctx->cNativeMism, &ctx->ordInRangeNativeFunc);
+    }
 }
 
 /* Native, in-process equivalent of xlang_tier_self_check, for C itself
@@ -9506,6 +9646,9 @@ static void xlang_lookback_leg(const TA_FuncInfo *funcInfo, XlangCtx *ctx,
     if( TA_GetLookback(paramHolder, &defRaw) != TA_SUCCESS ) defRaw = -1;
     long long defLb = (defRaw < 0) ? -1 : (long long)defRaw;
 
+    ctx->ordInRangeNativeFunc = 0;
+    for( int s = 0; s < ctx->nsv; s++ ) ctx->sv[s].ordInRangeFunc = 0;
+
     for( int k = 0; k < nvec; k++ )
     {
         xlang_set_opt_params(paramHolder, funcInfo, vec[k]);
@@ -9563,6 +9706,7 @@ static void xlang_lookback_leg(const TA_FuncInfo *funcInfo, XlangCtx *ctx,
          * available (no spawn, so no failure mode to gate on). */
         XlangTierResults goldResults;
         xlang_tier_native_check(ctx, funcInfo, paramHolder, vec[k], gold, &goldResults);
+        xlang_order_native(ctx, funcInfo, vec[k], gold, kind[k] != FUZZ_VEC_REJECT);
 
         for( int sIdx = 0; sIdx < ctx->nsv; sIdx++ )
         {
@@ -9621,9 +9765,26 @@ static void xlang_lookback_leg(const TA_FuncInfo *funcInfo, XlangCtx *ctx,
              * (server_verify.c), not this one. */
             XlangTierResults r;
             xlang_tier_self_check(ctx, funcInfo, vec[k], sv, srv, &r);
+            xlang_order_server(ctx, funcInfo, vec[k], sv, srv, kind[k] != FUZZ_VEC_REJECT);
 
             /* ---- Cross-language Golden Check (issue #256's L3) ---- */
             xlang_tier_gold_check(ctx, funcInfo, vec[k], sv, &goldResults, &r);
+        }
+    }
+
+    /* A vector C's lookback refuses with every value in range must reach
+     * every streaming server's openers too. */
+    if( ctx->ordInRangeNativeFunc > 0 && (funcInfo->flags & TA_FUNC_FLG_STREAM) )
+    {
+        ctx->ordInRangeFuncs++;
+        for( int s = 0; s < ctx->nsv; s++ )
+        {
+            if( !ctx->sv[s].open || ctx->sv[s].ordInRangeFunc > 0 ) continue;
+            ctx->sv[s].mism++;
+            ctx->ordMism++;
+            printf("  XLANG OPENER ORDER TA_%s on %s: none of C's %lld in-range refusals "
+                   "reached its openers\n", funcInfo->name, ctx->sv[s].display,
+                   ctx->ordInRangeNativeFunc);
         }
     }
 }
@@ -10672,6 +10833,25 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
                "data-compare %lld — same-server lookback/batch/Open/OpenAndFill agreement "
                "(#256) is not being gated at all.\n",
                ctx.tierBatchCases, ctx.tierOpenCases, ctx.tierOAFCases, ctx.tierDataCases);
+        return TA_CODEGEN_OUTPUT_MISMATCH;
+    }
+    /* Opener order: a vector the lookback rejects at a short history, one
+     * whose every parameter is in range (a combination only the lookback
+     * refuses), and an accepted one short and at its boundary. */
+    if( !functionFilter && ctx.comparisons > 0 &&
+        (ctx.ordRejectShort == 0 || ctx.ordInRangeFuncs < XLANG_ORDER_INRANGE_FUNCS ||
+         ctx.ordInsufficient == 0 || ctx.ordAtBoundary == 0) )
+    {
+        printf("FAIL — VACUOUS OPENER ORDER LEG: rejected %lld (in range %lld, over %d of %d "
+               "functions) / short %lld / boundary %lld\n", ctx.ordRejectShort,
+               ctx.ordInRangeReject, ctx.ordInRangeFuncs, XLANG_ORDER_INRANGE_FUNCS,
+               ctx.ordInsufficient, ctx.ordAtBoundary);
+        return TA_CODEGEN_OUTPUT_MISMATCH;
+    }
+    if( ctx.ordMism > 0 )
+    {
+        printf("FAIL — OPENER ORDER: %lld call(s) answered another code than the order "
+               "docs/spec-conformance.md fixes\n", ctx.ordMism);
         return TA_CODEGEN_OUTPUT_MISMATCH;
     }
     /* The cross-language Golden Check (#256's L3) needs its own floor for the

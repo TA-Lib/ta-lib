@@ -44,7 +44,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -74,7 +73,7 @@ export function percentbLookbackPositional(optInTimePeriod: number, optInNbDevUp
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return -1;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
@@ -143,17 +142,17 @@ export function percentbImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
     optInNbDevUp = 2.0;
-  } else if (!(optInNbDevUp >= Core.REAL_MIN && optInNbDevUp <= Core.REAL_MAX)) {
+  } else if ((optInNbDevUp = +optInNbDevUp, !(optInNbDevUp >= Core.REAL_MIN && optInNbDevUp <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevDn === Core.REAL_DEFAULT) {
     optInNbDevDn = 2.0;
-  } else if (!(optInNbDevDn >= Core.REAL_MIN && optInNbDevDn <= Core.REAL_MAX)) {
+  } else if ((optInNbDevDn = +optInNbDevDn, !(optInNbDevDn >= Core.REAL_MIN && optInNbDevDn <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -374,7 +373,7 @@ export function percentbImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['nbDevUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['nbDevDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['nbDevUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['nbDevDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function percentbPositional(
@@ -426,7 +425,7 @@ export function percentbPositional(
  */
 export interface PercentbOptions {
   /**
-   * Periods for the MA and standard deviation (default 20; range 2 to 100000;
+   * Periods for the MA and standard deviation (default 20; range 2 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   timePeriod?: number | undefined;
@@ -847,7 +846,7 @@ function percentbOpenImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
@@ -876,9 +875,6 @@ function percentbOpenImpl(
   const sc_outReal = outStride === 1 ? outReal : new Float64Array(historyLen);
   let lagNb0 = 0;
   lookbackTotal = percentbLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, (optInMAType as MAType), core);
-  if (lookbackTotal < 0) {
-    return RetCode.BAD_PARAM;
-  }
   firstIdx = startIdx;
   if (firstIdx < lookbackTotal) {
     firstIdx = lookbackTotal;
