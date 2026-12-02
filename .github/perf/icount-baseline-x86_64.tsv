@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	b863725ecca83cf592312b075a5aca292ef09683
-#generated	2026-11-29T13:54:33Z
+#commit	ee29c20fbe07d5e5cc5af515b0f839cc13ae2f68
+#generated	2026-12-02T17:39:49Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -688,9 +688,9 @@ KC	open	0	548145
 KC	openfill	0	546612
 KC	peek	0	178194
 KC	update	0	223247
-KDJ	batch	0	1729824
-KDJ	open	0	1944781
-KDJ	openfill	0	1943615
+KDJ	batch	0	1717236
+KDJ	open	0	1940612
+KDJ	openfill	0	1939446
 KDJ	peek	0	260114
 KDJ	update	0	408778
 KST	batch	0	2055737
@@ -788,7 +788,7 @@ MASSI	open	0	461351
 MASSI	openfill	0	501287
 MASSI	peek	0	49167
 MASSI	update	0	73784
-MAVP	batch	0	4636847
+MAVP	batch	0	4604369
 MAVP	open	0	2917770
 MAVP	openfill	0	33214690
 MAVP	peek	0	85007
@@ -1068,9 +1068,9 @@ STDDEV	open	0	597700
 STDDEV	openfill	0	597302
 STDDEV	peek	0	91152
 STDDEV	update	0	138242
-STOCH	batch	0	1563399
-STOCH	open	0	1792944
-STOCH	openfill	0	1780493
+STOCH	batch	0	1545745
+STOCH	open	0	1781631
+STOCH	openfill	0	1774857
 STOCH	peek	0	198669
 STOCH	update	0	350773
 STOCHF	batch	0	1445934
@@ -1124,7 +1124,7 @@ SWAK_HP	openfill	0	200336
 SWAK_HP	peek	0	33808
 SWAK_HP	update	0	47118
 T3	batch	0	419933
-T3	open	0	300165
+T3	open	0	300163
 T3	openfill	0	420054
 T3	peek	0	50192
 T3	update	0	66578
