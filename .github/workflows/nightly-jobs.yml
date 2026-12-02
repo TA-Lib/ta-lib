@@ -929,6 +929,18 @@ jobs:
             exit 1
           fi
 
+      # The module builds for 32-bit targets, where `int` is 32 bits: only a
+      # 386 vet sees an untyped constant that overflows it, test files included.
+      - name: Vet the module for a 32-bit target
+        shell: bash
+        working-directory: ta_codegen/output/go
+        run: |
+          PATH="$(python3 ../../../scripts/go_toolchain.py 1.22):$PATH"
+          if ! GOARCH=386 go vet ./...; then
+            echo "::error::The Go module does not vet for GOARCH=386; an int constant likely overflows 32 bits. Reproduce with GOARCH=386 go vet ./... in ta_codegen/output/go."
+            exit 1
+          fi
+
   # Debug-profile Rust codegen gate. The release cross-language job above wraps a
   # usize overflow silently (the wrapped value is dead), so it cannot see the
   # IMI/APO/PPO-class arithmetic-overflow bugs: those only manifest as a debug
