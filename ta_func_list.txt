@@ -231,6 +231,7 @@ TRIX                1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
 TSF                 Time Series Forecast
 TSI                 True Strength Index
 TYPPRICE            Typical Price
+ULCER               Ulcer Index
 ULCER_ROLL          Ulcer Index, rolling high
 ULTOSC              Ultimate Oscillator
 VAR                 Variance

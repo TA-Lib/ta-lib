@@ -3819,6 +3819,19 @@ public static class ExamplesTest
         Check("TYPPRICE", AllFinite(outReal, r.Count));
     }
 
+    private static void Ulcer()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Ulcer(0, series.Length - 1, series, 14, outReal);
+        if (!Check("ULCER", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("ULCER", AllFinite(outReal, r.Count));
+    }
+
     private static void UlcerRoll()
     {
         var series = new double[252]; // your data, oldest first
@@ -4294,6 +4307,7 @@ public static class ExamplesTest
         Tsf();
         Tsi();
         Typprice();
+        Ulcer();
         UlcerRoll();
         Ultosc();
         Var();

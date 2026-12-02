@@ -1151,6 +1151,7 @@ static ErrorNumber testTAFunction_ALL( void )
    DO_TEST( test_func_massi,     "MASSI" );
    DO_TEST( test_func_rvol,      "RVOL" );
    DO_TEST( test_func_ulcer_roll, "ULCER_ROLL" );
+   DO_TEST( test_func_ulcer,      "ULCER" );
    DO_TEST_LBL( test_func_ema_variation,
             "EMAVARIATION,FIRST_BAR_SEED,EMA,DEMA,TEMA,TRIX,MACD,MACDFIX,MACDEXT,MACDV,"
             "APO,PPO,PVO,TSI,DOSC,CVI,SMI,EFI,ERI,MASSI,STC,WAVETREND,PSO,ZLEMA,KC,KSTEXT,"

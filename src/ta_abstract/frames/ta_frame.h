@@ -2610,6 +2610,17 @@ unsigned int TA_TYPPRICE_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_TYPPRICE_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_ULCER_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_ULCER_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_ULCER_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_ULCER_ROLL_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

@@ -125,6 +125,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_adr.c \
 	ta_test_func/test_rvol.c \
 	ta_test_func/test_ulcer_roll.c \
+	ta_test_func/test_ulcer.c \
 	ta_test_func/test_variants.c \
 	ta_test_legacy.c \
 	test_internals.c

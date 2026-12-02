@@ -9449,6 +9449,42 @@ static TA_RetCode TA_TYPPRICE_SFrameClose( void *stream )
    return TA_TYPPRICE_Close( (TA_TYPPRICE_Stream *)stream );
 }
 
+static TA_RetCode TA_ULCER_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_Open(
+               (TA_ULCER_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER_OpenAndFill(
+               (TA_ULCER_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_SFrameClose( void *stream )
+{
+   return TA_ULCER_Close( (TA_ULCER_Stream *)stream );
+}
+
 static TA_RetCode TA_ULCER_ROLL_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10510,6 +10546,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_TSI, 2, TA_VOpt_TSI, 1, TA_VOutIsInt_TSI, 0, { -1, -1, -1 } },
    { "TYPPRICE", TA_TYPPRICE_SFrameOpen, TA_TYPPRICE_SFrameFill, TA_TYPPRICE_SFrameClose,
      3, TA_VIn_TYPPRICE, 0, NULL, 1, TA_VOutIsInt_TYPPRICE, 0, { -1, -1, -1 } },
+   { "ULCER", TA_ULCER_SFrameOpen, TA_ULCER_SFrameFill, TA_ULCER_SFrameClose,
+     1, TA_VIn_ULCER, 1, TA_VOpt_ULCER, 1, TA_VOutIsInt_ULCER, 0, { -1, -1, -1 } },
    { "ULCER_ROLL", TA_ULCER_ROLL_SFrameOpen, TA_ULCER_ROLL_SFrameFill, TA_ULCER_ROLL_SFrameClose,
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0, { -1, -1, -1 } },
    { "ULTOSC", TA_ULTOSC_SFrameOpen, TA_ULTOSC_SFrameFill, TA_ULTOSC_SFrameClose,
@@ -10542,6 +10580,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 248
+#define TA_STREAM_TABLE_SIZE 249
 
 #endif /* TA_STREAM_FRAME_H */
