@@ -10,6 +10,7 @@ mod arg_order_suite;
 mod attributes_suite;
 mod c_hygiene_suite;
 mod c_render_statement_suite;
+mod carry_suite;
 mod candle_range_suite;
 mod circbuf_suite;
 mod cond_comment_suite;

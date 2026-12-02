@@ -260,9 +260,10 @@ impl Core {
         emaRing[emaRing_Idx] = prevEMA;
         emaRing_Idx += 1;
         if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
+        carry!(let prevEMA_c = prevEMA);
         while today < startIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
@@ -271,9 +272,10 @@ impl Core {
         // Read the expiring slot before overwriting it: that is what makes the lag
         // exactly optInROCPeriod rather than one less.
         outIdx = 0;
+        carry!(let prevEMA_c = prevEMA);
         while today <= endIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             laggedEMA = emaRing[emaRing_Idx];
             emaRing[emaRing_Idx] = prevEMA;
@@ -583,9 +585,10 @@ impl Core {
         emaRing[emaRing_Idx] = prevEMA;
         emaRing_Idx += 1;
         if emaRing_Idx > maxIdx_emaRing { emaRing_Idx = 0; }
+        carry!(let prevEMA_c = prevEMA);
         while today < startIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
@@ -594,9 +597,10 @@ impl Core {
         // Read the expiring slot before overwriting it: that is what makes the lag
         // exactly optInROCPeriod rather than one less.
         outIdx = 0;
+        carry!(let prevEMA_c = prevEMA);
         while today <= endIdx {
             tempReal = inHigh[today] - inLow[today];
-            prevEMA = fmadd!(emaBeta, prevEMA, (optInK_1 as f64) * tempReal);
+            prevEMA = fmadd!(emaBeta, prevEMA @ prevEMA_c, (optInK_1 as f64) * tempReal);
             today += 1;
             laggedEMA = emaRing[emaRing_Idx];
             emaRing[emaRing_Idx] = prevEMA;

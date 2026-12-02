@@ -360,6 +360,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - lastQ - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -375,7 +376,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
                 today += 1;
             }
         }
@@ -418,6 +419,7 @@ impl Core {
         hsBuf_Idx += 1;
         if hsBuf_Idx >= hsBuf.len() { hsBuf_Idx = 0; }
         // Fill the first stop window, through startIdx inclusive.
+        carry!(let prevATR_c = prevATR);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -428,7 +430,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -506,6 +508,7 @@ impl Core {
         outHighStop[0] = hsPre;
         outLowStop[0] = lsPre;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -516,7 +519,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             highest = hhPre;
             lowest = llPre;
             highest = c_max(tempHT, highest);
@@ -1080,6 +1083,7 @@ impl Core {
         // from the lookback rather than naming the setting keeps the two from
         // disagreeing.
         i = lookbackTotal - lastQ - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1090,7 +1094,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -1126,6 +1130,7 @@ impl Core {
         hsBuf_Idx += 1;
         if hsBuf_Idx > maxIdx_hsBuf { hsBuf_Idx = 0; }
         // Fill the first stop window, through startIdx inclusive.
+        carry!(let prevATR_c = prevATR);
         while today <= startIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1136,7 +1141,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             // Keep this shape: the prefix extreme selected in a local, the
             // block-start override after it, one store. A store made only when the
             // bar sets a new extreme, or the override ahead of the select, compiles
@@ -1204,6 +1209,7 @@ impl Core {
         outHighStop[0] = hsPre;
         outLowStop[0] = lsPre;
         outIdx = 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -1214,7 +1220,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             highest = hhPre;
             lowest = llPre;
             highest = c_max(tempHT, highest);

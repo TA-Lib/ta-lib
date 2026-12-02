@@ -279,14 +279,16 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
             force = (inClose[today] - prevClose) * inVolume[today];
             prevClose = inClose[today];
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
             today = today + 1;
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         if today <= endIdx {
             let _wn: usize = endIdx - today + 1;
             let _w0 = &inClose[today..][.._wn];
@@ -295,7 +297,7 @@ impl Core {
             for _wk in 0.._wn {
                 force = (_w0[_wk] - prevClose) * _w1[_wk];
                 prevClose = _w0[_wk];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 _w2[_wk] = prevMA;
                 outIdx = outIdx + 1;
             }
@@ -684,18 +686,20 @@ impl Core {
                 }
                 prevMA = tempReal / (optInTimePeriod as f64);
             }
+            carry!(let prevMA_c = prevMA);
             while today <= startIdx {
                 force = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 today = today + 1;
             }
             outReal[0] = prevMA;
             outIdx = 1;
+            carry!(let prevMA_c = prevMA);
             while today <= endIdx {
                 force = (inClose[today] - prevClose) * inVolume[today];
                 prevClose = inClose[today];
-                prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * force);
+                prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * force);
                 outReal[outIdx * outStride] = prevMA;
                 outIdx = outIdx + 1;
                 today = today + 1;

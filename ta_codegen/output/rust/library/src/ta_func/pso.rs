@@ -304,6 +304,8 @@ impl Core {
         // as pso_ALT1 runs them, and the scan below enters on its recursion.
         if self.ema_variation == EMAVariation::FirstBarSeed {
             today = (optInFastK_Period - 1) as usize;
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today < startIdx {
                 i = today - ((optInFastK_Period - 1) as usize);
                 highest = inHigh[i];
@@ -329,14 +331,16 @@ impl Core {
                 nsk = 0.1 * (fastK - 50.0);
                 if today == ((optInFastK_Period - 1) as usize) {
                     ema1 = nsk;
+                    carry!(ema1_c = ema1);
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
                 }
                 if today >= startIdx - lookbackEMA {
                     if today == startIdx - lookbackEMA {
                         ema2 = ema1;
+                        carry!(ema2_c = ema2);
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
                     }
                 }
                 today = today + 1;
@@ -404,6 +408,8 @@ impl Core {
             // saved and restored around it on each bar.
             nOut = 0;
             m = 0;
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while m <= nAvail {
                 highest = sufHighest[m];
                 highest = c_max(preHighest[m], highest);
@@ -417,8 +423,8 @@ impl Core {
                 }
                 nsk = 0.1 * (fastK - 50.0);
                 if nBar > warmBars {
-                    ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
-                    ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
+                    ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
                     outReal[outIdx + nOut] = 0.5 * ema2;
                     nOut = nOut + 1;
                 } else {
@@ -427,9 +433,10 @@ impl Core {
                         sum1 = sum1 + nsk;
                         if nBar == ((optInEMAPeriod - 1) as usize) {
                             ema1 = sum1 / (optInEMAPeriod as f64);
+                            carry!(ema1_c = ema1);
                         }
                     } else {
-                        ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
+                        ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
                     }
                     if nBar >= lookbackEMA {
                         n2 = nBar - lookbackEMA;
@@ -437,9 +444,10 @@ impl Core {
                             sum2 = sum2 + ema1;
                             if n2 == ((optInEMAPeriod - 1) as usize) {
                                 ema2 = sum2 / (optInEMAPeriod as f64);
+                                carry!(ema2_c = ema2);
                             }
                         } else {
-                            ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+                            ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
                         }
                     }
                     if nBar == warmBars {
@@ -818,6 +826,8 @@ impl Core {
             trailingIdx = 0;
             today = (optInFastK_Period - 1) as usize;
             nBar = 0;
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -861,14 +871,16 @@ impl Core {
                 nsk = 0.1 * (fastK - 50.0);
                 if nBar == 0 {
                     ema1 = nsk;
+                    carry!(ema1_c = ema1);
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
                 }
                 if nBar >= startIdx - lookbackTotal + lookbackEMA {
                     if nBar == startIdx - lookbackTotal + lookbackEMA {
                         ema2 = ema1;
+                        carry!(ema2_c = ema2);
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
                     }
                 }
                 nBar = nBar + 1;
@@ -882,6 +894,8 @@ impl Core {
             nBar = 0;
             // Warm-up. Runs through startIdx inclusive: its last pass produces the
             // first output.
+            carry!(let ema1_c = ema1);
+            carry!(let ema2_c = ema2);
             while today <= startIdx {
                 // Set the lowest low
                 tmp = inLow[today];
@@ -937,9 +951,10 @@ impl Core {
                     sum1 = sum1 + nsk;
                     if nBar == ((optInEMAPeriod - 1) as usize) {
                         ema1 = sum1 / (optInEMAPeriod as f64);
+                        carry!(ema1_c = ema1);
                     }
                 } else {
-                    ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
+                    ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
                 }
                 // Pass 2, over what pass 1 publishes. Keep the comparison ahead of
                 // the subtraction: the counters are unsigned in Rust.
@@ -949,9 +964,10 @@ impl Core {
                         sum2 = sum2 + ema1;
                         if n2 == ((optInEMAPeriod - 1) as usize) {
                             ema2 = sum2 / (optInEMAPeriod as f64);
+                            carry!(ema2_c = ema2);
                         }
                     } else {
-                        ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+                        ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
                     }
                 }
                 nBar = nBar + 1;
@@ -968,6 +984,8 @@ impl Core {
         outReal[0] = (0.5 * ema2).tanh();
         outIdx = 1;
         // Stable zone. Both passes are pure recursions from here on.
+        carry!(let ema1_c = ema1);
+        carry!(let ema2_c = ema2);
         while today <= endIdx {
             // Set the lowest low
             tmp = inLow[today];
@@ -1009,8 +1027,8 @@ impl Core {
                 fastK = 50.0;
             }
             nsk = 0.1 * (fastK - 50.0);
-            ema1 = fmadd!(emaBeta, ema1, emaK * nsk);
-            ema2 = fmadd!(emaBeta, ema2, emaK * ema1);
+            ema1 = fmadd!(emaBeta, ema1 @ ema1_c, emaK * nsk);
+            ema2 = fmadd!(emaBeta, ema2 @ ema2_c, emaK * ema1);
             outReal[outIdx * outStride] = (0.5 * ema2).tanh();
             outIdx = outIdx + 1;
             trailingIdx = trailingIdx + 1;

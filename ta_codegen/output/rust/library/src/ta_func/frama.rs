@@ -319,6 +319,7 @@ impl Core {
         }
         prevFRAMA = (inHigh[seedIdx] + inLow[seedIdx]) / 2.0;
         outIdx = 0;
+        carry!(let prevFRAMA_c = prevFRAMA);
         while today <= endIdx {
             tmpHigh = inHigh[today];
             tmpLow = inLow[today];
@@ -350,9 +351,10 @@ impl Core {
             // returns the price exactly too.
             if r1 > 0.0 && r2 > 0.0 && r1 + r2 > r {
                 alpha = (expScale * ((r1 + r2) / r).ln()).exp();
-                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA, alpha * price);
+                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA @ prevFRAMA_c, alpha * price);
             } else {
                 prevFRAMA = price;
+                carry!(prevFRAMA_c = prevFRAMA);
             }
             if today >= startIdx {
                 outReal[outIdx] = prevFRAMA;
@@ -762,6 +764,7 @@ impl Core {
         }
         prevFRAMA = (inHigh[seedIdx] + inLow[seedIdx]) / 2.0;
         outIdx = 0;
+        carry!(let prevFRAMA_c = prevFRAMA);
         while today <= endIdx {
             tmpHigh = inHigh[today];
             tmpLow = inLow[today];
@@ -793,9 +796,10 @@ impl Core {
             // returns the price exactly too.
             if r1 > 0.0 && r2 > 0.0 && r1 + r2 > r {
                 alpha = (expScale * ((r1 + r2) / r).ln()).exp();
-                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA, alpha * price);
+                prevFRAMA = fmadd!(1.0 - alpha, prevFRAMA @ prevFRAMA_c, alpha * price);
             } else {
                 prevFRAMA = price;
+                carry!(prevFRAMA_c = prevFRAMA);
             }
             if today >= startIdx {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevFRAMA;

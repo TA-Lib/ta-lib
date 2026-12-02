@@ -238,13 +238,15 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             outReal[outIdx] = prevMA;
             outIdx += 1;
         }
@@ -511,13 +513,15 @@ impl Core {
             }
             prevMA = tempReal / (optInTimePeriod as f64);
         }
+        carry!(let prevMA_c = prevMA);
         while today <= startIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
         }
         outReal[0] = prevMA;
         outIdx = 1;
+        carry!(let prevMA_c = prevMA);
         while today <= endIdx {
-            prevMA = fmadd!(emaBeta, prevMA, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevMA = fmadd!(emaBeta, prevMA @ prevMA_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevMA;
         }
         *outNBElement = outIdx;

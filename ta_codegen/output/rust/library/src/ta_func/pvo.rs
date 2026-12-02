@@ -399,13 +399,15 @@ impl Core {
                 _eFast = inVolume[0];
                 _eSlow = inVolume[0];
                 _eToday = 1;
+                carry!(let _eFast_c = _eFast);
+                carry!(let _eSlow_c = _eSlow);
                 if _eToday <= _eSlowStart {
                     let _wn: usize = _eSlowStart - _eToday + 1;
                     let _w0 = &inVolume[_eToday..][.._wn];
                     for _wk in 0.._wn {
                         _eX = _w0[_wk];
-                        _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                        _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                        _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                        _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                     }
                 }
             } else {
@@ -417,8 +419,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eFast = _eFast / (optInFastPeriod as f64);
+                carry!(let _eFast_c = _eFast);
                 while _eFastToday <= _eSlowStart {
-                    _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * inVolume[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
+                    _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * inVolume[{ let _v = _eFastToday; _eFastToday += 1; _v }]);
                 }
                 _eSlow = 0.0;
                 // for( _eN = 0; _eN < ((optInSlowPeriod) as usize); _eN += 1 )
@@ -428,8 +431,9 @@ impl Core {
                     _eN += 1;
                 }
                 _eSlow = _eSlow / (optInSlowPeriod as f64);
+                carry!(let _eSlow_c = _eSlow);
                 while _eSlowToday <= _eSlowStart {
-                    _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * inVolume[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
+                    _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * inVolume[{ let _v = _eSlowToday; _eSlowToday += 1; _v }]);
                 }
             }
             _eOutIdx = 0;
@@ -440,10 +444,12 @@ impl Core {
             }
             _eOutIdx += 1;
             _eToday = _eSlowStart + 1;
+            carry!(let _eFast_c = _eFast);
+            carry!(let _eSlow_c = _eSlow);
             while _eToday <= endIdx {
                 _eX = inVolume[{ let _v = _eToday; _eToday += 1; _v }];
-                _eFast = fmadd!(_eFastBeta, _eFast, _eFastK * _eX);
-                _eSlow = fmadd!(_eSlowBeta, _eSlow, _eSlowK * _eX);
+                _eFast = fmadd!(_eFastBeta, _eFast @ _eFast_c, _eFastK * _eX);
+                _eSlow = fmadd!(_eSlowBeta, _eSlow @ _eSlow_c, _eSlowK * _eX);
                 if !(_eSlow.abs() < 1e-14) {
                     outReal[_eOutIdx] = (_eFast - _eSlow) / _eSlow * 100.0;
                 } else {

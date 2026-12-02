@@ -257,8 +257,9 @@ impl Core {
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
+            carry!(let prevEMA1_c = prevEMA1);
             while today <= startIdx - lookbackEMA {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             }
             prevEMA2 = prevEMA1;
         } else {
@@ -273,33 +274,39 @@ impl Core {
             prevEMA1 = tempReal / (optInTimePeriod as f64);
             // Advance EMA1 alone through its unstable period, up to
             // the bar where EMA2 seeding begins.
+            carry!(let prevEMA1_c = prevEMA1);
             while today <= startIdx - lookbackEMA {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             }
             // Seed EMA2 with a simple average of the first 'period'
             // EMA1 values, accumulated as EMA1 produces them.
             tempReal = 0.0;
             tempReal += prevEMA1;
             i = (optInTimePeriod - 1) as usize;
+            carry!(let prevEMA1_c = prevEMA1);
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
                 tempReal += prevEMA1;
             }
             prevEMA2 = tempReal / (optInTimePeriod as f64);
         }
         // Advance both EMA in lockstep through the unstable period
         // of EMA2, up to the first output bar.
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
         while today <= startIdx {
-            prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
-            prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
+            prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevEMA2 = fmadd!(emaBeta, prevEMA2 @ prevEMA2_c, (optInK_1 as f64) * prevEMA1);
         }
         // Stable zone: keep advancing both EMA in lockstep and
         // write the DEMA into the output.
         outReal[0] = 2.0 * prevEMA1 - prevEMA2;
         outIdx = 1;
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
         while today <= endIdx {
-            prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
-            prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
+            prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevEMA2 = fmadd!(emaBeta, prevEMA2 @ prevEMA2_c, (optInK_1 as f64) * prevEMA1);
             outReal[outIdx] = 2.0 * prevEMA1 - prevEMA2;
             outIdx += 1;
         }
@@ -587,8 +594,9 @@ impl Core {
         if self.ema_variation == EMAVariation::FirstBarSeed {
             prevEMA1 = inReal[0];
             today = 1;
+            carry!(let prevEMA1_c = prevEMA1);
             while today <= startIdx - lookbackEMA {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             }
             prevEMA2 = prevEMA1;
         } else {
@@ -603,33 +611,39 @@ impl Core {
             prevEMA1 = tempReal / (optInTimePeriod as f64);
             // Advance EMA1 alone through its unstable period, up to
             // the bar where EMA2 seeding begins.
+            carry!(let prevEMA1_c = prevEMA1);
             while today <= startIdx - lookbackEMA {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
             }
             // Seed EMA2 with a simple average of the first 'period'
             // EMA1 values, accumulated as EMA1 produces them.
             tempReal = 0.0;
             tempReal += prevEMA1;
             i = (optInTimePeriod - 1) as usize;
+            carry!(let prevEMA1_c = prevEMA1);
             while { let _v = i; i = i.wrapping_sub(1); _v } > 0 {
-                prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+                prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
                 tempReal += prevEMA1;
             }
             prevEMA2 = tempReal / (optInTimePeriod as f64);
         }
         // Advance both EMA in lockstep through the unstable period
         // of EMA2, up to the first output bar.
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
         while today <= startIdx {
-            prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
-            prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
+            prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevEMA2 = fmadd!(emaBeta, prevEMA2 @ prevEMA2_c, (optInK_1 as f64) * prevEMA1);
         }
         // Stable zone: keep advancing both EMA in lockstep and
         // write the DEMA into the output.
         outReal[0] = 2.0 * prevEMA1 - prevEMA2;
         outIdx = 1;
+        carry!(let prevEMA1_c = prevEMA1);
+        carry!(let prevEMA2_c = prevEMA2);
         while today <= endIdx {
-            prevEMA1 = fmadd!(emaBeta, prevEMA1, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
-            prevEMA2 = fmadd!(emaBeta, prevEMA2, (optInK_1 as f64) * prevEMA1);
+            prevEMA1 = fmadd!(emaBeta, prevEMA1 @ prevEMA1_c, (optInK_1 as f64) * inReal[{ let _v = today; today += 1; _v }]);
+            prevEMA2 = fmadd!(emaBeta, prevEMA2 @ prevEMA2_c, (optInK_1 as f64) * prevEMA1);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 2.0 * prevEMA1 - prevEMA2;
         }
         // Succeed. Indicate where the output starts relative to

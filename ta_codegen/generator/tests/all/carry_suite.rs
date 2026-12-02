@@ -1,0 +1,99 @@
+//! The WASM loop carry (`c_math.rs`'s `carry!` and `fmadd!(.., v @ v_c, ..)`).
+//! Natively both must vanish: anything else they leave behind moves native code
+//! with every value gate still green.
+
+use crate::common::{discover_indicators, load_indicator, make_helpers, make_registry, sweep_filtered};
+use std::path::Path;
+use ta_codegen_lib::backends::rust_lang;
+
+/// `src` with every `carry!(..);` statement and every ` @ <twin>` mark removed.
+fn uncarried(src: &str) -> String {
+    let mut out = String::with_capacity(src.len());
+    for line in src.split_inclusive('\n') {
+        let t = line.trim();
+        if t.starts_with("carry!(") && t.ends_with(");") {
+            continue;
+        }
+        let mut rest = line;
+        while let Some(i) = rest.find(" @ ") {
+            out.push_str(&rest[..i]);
+            let tail = &rest[i + 3..];
+            let n = tail.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).unwrap_or(tail.len());
+            assert!(n > 0, "a mark names no twin: {line}");
+            rest = &tail[n..];
+        }
+        out.push_str(rest);
+    }
+    out
+}
+
+#[test]
+fn carry_marks_are_the_only_difference_from_the_uncarried_rust() {
+    let registry = make_registry();
+    let helpers = make_helpers();
+    let (mut lets, mut marks, mut syncs) = (0, 0, 0);
+    let mut fired = Vec::new();
+    for name in discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let on = rust_lang::generate(&func, &enums, registry, helpers);
+        let off = rust_lang::without_carry(|| rust_lang::generate(&func, &enums, registry, helpers));
+        assert!(!off.contains("carry!(") && !off.contains(" @ "), "{name}: the rule is not off");
+        assert!(uncarried(&on) == off, "{name}: carrying changes more than its marks");
+        let l = on.matches("carry!(let ").count();
+        let m = on.matches(" @ ").count();
+        lets += l;
+        marks += m;
+        syncs += on.matches("carry!(").count() - l;
+        if m > 0 {
+            fired.push(name);
+        }
+    }
+    if !sweep_filtered() {
+        for name in ["ema", "t3", "macd"] {
+            assert!(fired.iter().any(|f| f == name), "{name} carries nothing");
+        }
+        assert!(lets > 0 && marks > 0 && syncs > 0, "lets {lets}, marks {marks}, syncs {syncs}");
+        let (macd, enums) = load_indicator("macd");
+        let src = rust_lang::generate(&macd, &enums, registry, helpers);
+        assert!(
+            src.contains("prevSignal = macdValue;\n") && src.contains("carry!(prevSignal_c = prevSignal);"),
+            "MACD's seeded signal is not re-synced"
+        );
+    }
+}
+
+/// One `macro_rules!` arm: its comma-split pattern and its body, whitespace dropped.
+fn arms(src: &str, cfg: &str, name: &str) -> Vec<(Vec<String>, String)> {
+    let head = format!("{cfg}\nmacro_rules! {name} {{\n");
+    let start = src.find(&head).unwrap_or_else(|| panic!("no `{name}!` under {cfg}")) + head.len();
+    let block: String = src[start..start + src[start..].find("\n}\n").unwrap()].split_whitespace().collect();
+    block
+        .split("};")
+        .filter(|a| !a.is_empty())
+        .map(|a| {
+            let (pat, body) = a.split_once("=>").unwrap();
+            let pat = pat.trim_start_matches('(').trim_end_matches(')');
+            (pat.split(',').map(str::to_string).collect(), body.trim_start_matches('{').to_string())
+        })
+        .collect()
+}
+
+#[test]
+fn native_carry_expands_to_the_unmarked_tokens() {
+    let src = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("templates/rust/c_math.rs")).unwrap();
+    let native = "#[cfg(not(all(target_arch = \"wasm32\", target_feature = \"relaxed-simd\")))]";
+    let fmadd = arms(&src, native, "fmadd");
+    let (plain_pat, plain_body) = fmadd.last().unwrap().clone();
+    assert_eq!(plain_pat, ["$a:expr", "$b:expr", "$c:expr"]);
+    let mut marked = 0;
+    for (pat, body) in &fmadd[..fmadd.len() - 1] {
+        let at = pat.iter().position(|p| p == "$v:ident@$vc:ident").expect("an arm before the plain one marks an operand");
+        let stand_in = plain_pat[at].trim_end_matches(":expr");
+        assert_eq!(body.replace("$v", stand_in), plain_body, "the arm marking operand {at} expands differently");
+        marked += 1;
+    }
+    assert_eq!(marked, 2);
+    let carry = arms(&src, native, "carry");
+    assert_eq!(carry.len(), 2);
+    assert!(carry.iter().all(|(_, body)| body.is_empty()), "native carry! expands to something");
+}

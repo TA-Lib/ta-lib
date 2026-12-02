@@ -214,11 +214,12 @@ impl Core {
         prevRMA = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        carry!(let prevRMA_c = prevRMA);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inReal[today..][.._wn];
             for _wk in 0.._wn {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * _w0[_wk]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 today += 1;
             }
         }
@@ -228,18 +229,19 @@ impl Core {
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
         nbRMA = endIdx - startIdx + 1;
+        carry!(let prevRMA_c = prevRMA);
         if nbRMA > 1 {
             let _wn: usize = nbRMA - 1;
             let _w0 = &inReal[today..][.._wn];
             let _w1 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * _w0[_wk]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * _w0[_wk]);
                 _w1[_wk] = prevRMA;
                 outIdx += 1;
             }
         } else {
             while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
-                prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+                prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
                 outReal[outIdx] = prevRMA;
                 outIdx += 1;
                 today += 1;
@@ -499,8 +501,9 @@ impl Core {
         prevRMA = periodTotal / (optInTimePeriod as f64);
         // Skip the unstable period.
         i = lookbackTotal - ((optInTimePeriod - 1) as usize);
+        carry!(let prevRMA_c = prevRMA);
         while i != 0 {
-            prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+            prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
             today += 1;
             i -= 1;
         }
@@ -510,8 +513,9 @@ impl Core {
         outReal[0] = prevRMA;
         // Now do the number of requested RMA.
         nbRMA = endIdx - startIdx + 1;
+        carry!(let prevRMA_c = prevRMA);
         while { nbRMA = nbRMA.wrapping_sub(1); nbRMA } != 0 {
-            prevRMA = fmadd!(wBeta, prevRMA, wAlpha * inReal[today]);
+            prevRMA = fmadd!(wBeta, prevRMA @ prevRMA_c, wAlpha * inReal[today]);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevRMA;
             today += 1;
         }

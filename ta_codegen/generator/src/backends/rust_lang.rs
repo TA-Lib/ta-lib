@@ -172,6 +172,12 @@ pub struct RustRenderCtx {
     pub function_scope: bool,
     /// The assignments rendered through `reload!`, in function scope only.
     pub reload_assigns: Vec<(String, Expr)>,
+    /// The float locals the loop being rendered carries for `fmadd!`'s WASM arm.
+    pub carried: Vec<String>,
+    /// That loop's body, by address.
+    pub carry_loop: usize,
+    /// Set only while rendering a carried local's fused assignment: the local.
+    pub carry_site: Option<String>,
 }
 
 /// Locals that carry an enum value, mapped to their Rust type.
@@ -291,6 +297,9 @@ impl RustRenderCtx {
             one_path_open: false,
             function_scope: false,
             reload_assigns: Vec::new(),
+            carried: Vec::new(),
+            carry_loop: 0,
+            carry_site: None,
         }
     }
 
@@ -503,6 +512,106 @@ fn gen_imports() -> String {
 /// Every fused site, and only a fused site, invokes the crate's `c_math::fmadd!`.
 pub const FMA_CALL: &str = "fmadd!(";
 
+/// A carried local `v`'s twin is `v` + this.
+const CARRY_SUFFIX: &str = "_c";
+
+thread_local! {
+    static CARRY_OFF: Cell<bool> = const { Cell::new(false) };
+}
+
+/// `f` with no local carried: the output the carry gate strips the marks back to.
+#[doc(hidden)]
+pub fn without_carry<R>(f: impl FnOnce() -> R) -> R {
+    struct Restore(bool);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            CARRY_OFF.with(|c| c.set(self.0));
+        }
+    }
+    let _restore = Restore(CARRY_OFF.with(|c| c.replace(true)));
+    f()
+}
+
+/// Whether `v = value` steps a carried local: `value` fuses as [`render_binop`]
+/// fuses it, with `v` exactly one multiplicand and nowhere else in the three operands.
+fn fuses_carried(local: &str, value: &Expr, ctx: &RustRenderCtx) -> bool {
+    if !fma::EMIT_FMA || ctx.is_lookback {
+        return false;
+    }
+    let value = fma::canonicalize_accumulator_add(&Expr::Var(local.to_string()), value);
+    let Expr::BinOp(left, op, right) = &value else { return false };
+    let fuse = if ctx.stream_step || ctx.one_path_open { fma::fuse_inexact_operands } else { fma::fuse_operands };
+    let Some((x, y, addend)) = fuse(left, op, right, &ctx.fma_view()) else { return false };
+    let is_local = |e: &Expr| matches!(e, Expr::Var(n) if n == local);
+    let mut uses = 0;
+    for operand in [x, y, addend] {
+        crate::streaming::walk_expr(operand, &mut |e| uses += usize::from(is_local(e)));
+    }
+    (is_local(x) || is_local(y)) && uses == 1
+}
+
+/// Every assignment in `body` outside nested loops and switches, with its
+/// position: one `(index, arm)` per enclosing statement list.
+fn own_assigns<'s>(body: &'s [Statement], path: &mut Vec<(usize, usize)>, out: &mut Vec<(Vec<(usize, usize)>, &'s Statement)>) {
+    for (i, s) in body.iter().enumerate() {
+        match s {
+            Statement::Assign { .. } => {
+                path.push((i, 0));
+                out.push((path.clone(), s));
+                path.pop();
+            }
+            Statement::If { then_body, else_body, .. } => {
+                for (arm, b) in [then_body, else_body].into_iter().enumerate() {
+                    path.push((i, arm));
+                    own_assigns(b, path, out);
+                    path.pop();
+                }
+            }
+            Statement::Block { body } => {
+                path.push((i, 0));
+                own_assigns(body, path, out);
+                path.pop();
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Whether the statement at `w` can run before the one at `s` in one pass:
+/// it comes first in their lowest common list, and not in another arm of one `if`.
+fn may_run_before(w: &[(usize, usize)], s: &[(usize, usize)]) -> bool {
+    w.iter().zip(s).find(|(x, y)| x != y).is_some_and(|(x, y)| x.0 < y.0)
+}
+
+/// Every statement in `body`, nested ones included.
+fn each_statement<'s>(body: &'s [Statement], f: &mut dyn FnMut(&'s Statement)) {
+    for s in body {
+        f(s);
+        match s {
+            Statement::While { body, .. }
+            | Statement::DoWhile { body, .. }
+            | Statement::For { body, .. }
+            | Statement::Block { body } => each_statement(body, f),
+            Statement::ForC { init, update, body, .. } => {
+                each_statement(std::slice::from_ref(init), f);
+                each_statement(std::slice::from_ref(update), f);
+                each_statement(body, f);
+            }
+            Statement::If { then_body, else_body, .. } => {
+                each_statement(then_body, f);
+                each_statement(else_body, f);
+            }
+            Statement::Switch { cases, default, .. } => {
+                for (_, b) in cases {
+                    each_statement(b, f);
+                }
+                each_statement(default, f);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// Runtime FMA dispatch (issue #156). When a rendered batch variant contains
 /// fused multiply-adds, restructure it into the Rust analogue of the C
 /// backend's `TA_FMA_MULTIVERSION` (`target_clones("default","fma")`): the
@@ -702,6 +811,9 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         one_path_open: false,
         function_scope: true,
         reload_assigns: super::common::reload_coefficient_assigns(&body_func.body),
+        carried: Vec::new(),
+        carry_loop: 0,
+        carry_site: None,
     };
 
     // `_private` holds the algorithm for the functions that declare one (Rust has
@@ -1139,6 +1251,9 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            carried: Vec::new(),
+            carry_loop: 0,
+            carry_site: None,
         };
         let g_for_loop_vars = collect_for_loop_vars(&func.body);
         let g_var_inits: std::collections::HashMap<String, &Expr> = func
@@ -1248,6 +1363,9 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            carried: Vec::new(),
+            carry_loop: 0,
+            carry_site: None,
         };
 
         // Use the same full rendering as the `_private` body
@@ -2956,6 +3074,119 @@ impl RustStmt<'_, '_> {
         self.ctx.function_scope && !compound && self.ctx.reload_assigns.iter().any(|(n, v)| n == x && v == value)
     }
 
+    /// The float locals loop L carries in a WASM `v128` (`c_math.rs`'s `fmadd!`). `v` is
+    /// carried when a statement in L's own body (any `if` arm, no nested loop) is `v = e`,
+    /// `e` fusing with `v` exactly one multiplicand and nowhere else among the operands.
+    /// Values stay correct because every other write to `v` in L is a plain assignment in L's
+    /// own body, which re-syncs the twin, and nothing writes `v` unseen (a step operator, a
+    /// pointer, a nested loop). Requiring that no such write runs before a fused site in the same pass only
+    /// avoids needless re-syncs. Stream steps carry nothing. A nested loop has its own set.
+    fn carried_locals(&self, head: &[&Expr], ends: &[&Statement], body: &[Statement]) -> Vec<String> {
+        let ctx = self.ctx;
+        if CARRY_OFF.with(Cell::get) || ctx.stream_step || ctx.is_lookback {
+            return Vec::new();
+        }
+        let mut own = Vec::new();
+        own_assigns(body, &mut Vec::new(), &mut own);
+        let mut sites: Vec<(&str, &[(usize, usize)])> = Vec::new();
+        for (path, s) in &own {
+            if let Statement::Assign { target: Expr::Var(v), value, compound: false } = s {
+                if fuses_carried(v, value, ctx) {
+                    sites.push((v, path));
+                }
+            }
+        }
+        let mut names = std::collections::BTreeSet::new();
+        for &e in head {
+            crate::streaming::expr_var_names(e, &mut names);
+        }
+        let mut stmts = Vec::new();
+        each_statement(body, &mut |s| stmts.push(s));
+        for &s in ends {
+            each_statement(std::slice::from_ref(s), &mut |s| stmts.push(s));
+        }
+        for s in &stmts {
+            crate::streaming::walk_stmt_exprs(s, &mut |e| crate::streaming::expr_var_names(e, &mut names));
+        }
+        let mut carried: Vec<String> = Vec::new();
+        for &(v, _) in &sites {
+            if carried.iter().any(|c| c == v) {
+                continue;
+            }
+            let twin = format!("{v}{CARRY_SUFFIX}");
+            let ident = render_expr(&Expr::Var(v.to_string()), ctx, self.opt_real_params, self.registry, self.helpers) == v
+                && v.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+            let taken = names.contains(&twin)
+                || [&ctx.real_vars, &ctx.index_vars, &ctx.vec_vars, &ctx.real_array_vars, &ctx.int_vec_vars, &ctx.sentinel_vars]
+                    .iter()
+                    .any(|set| set.contains(&twin));
+            let is_v = |e: &Expr| matches!(e, Expr::Var(n) if n == v);
+            let mut hidden_write = false;
+            let mut writes = 0;
+            for s in &stmts {
+                match s {
+                    Statement::Assign { target, .. } if is_v(target) => writes += 1,
+                    Statement::VarDecl { name, .. } | Statement::For { var: name, .. } if name == v => hidden_write = true,
+                    Statement::Expr(e) => crate::streaming::walk_expr(e, &mut |x| hidden_write |= is_v(x)),
+                    _ => {}
+                }
+            }
+            let mut steps = |e: &Expr| {
+                crate::streaming::walk_expr(e, &mut |x| match x {
+                    Expr::PostIncrement(i) | Expr::PostDecrement(i) | Expr::PreIncrement(i) | Expr::PreDecrement(i) => {
+                        hidden_write |= is_v(i);
+                    }
+                    Expr::AddressOf(i) => crate::streaming::walk_expr(i, &mut |y| hidden_write |= is_v(y)),
+                    _ => {}
+                });
+            };
+            for &e in head {
+                steps(e);
+            }
+            for s in &stmts {
+                crate::streaming::walk_stmt_exprs(s, &mut steps);
+            }
+            let others: Vec<_> = own
+                .iter()
+                .filter(|(_, s)| matches!(s, Statement::Assign { target, .. } if is_v(target)))
+                .filter(|(p, _)| !sites.iter().any(|&(n, sp)| n == v && sp == p.as_slice()))
+                .collect();
+            let plain = others.iter().all(|(_, s)| matches!(s, Statement::Assign { compound: false, .. }));
+            let ordered = others
+                .iter()
+                .all(|(w, _)| sites.iter().all(|&(n, sp)| n != v || !may_run_before(w, sp)));
+            let own_count = own.iter().filter(|(_, s)| matches!(s, Statement::Assign { target, .. } if is_v(target))).count();
+            if ident && !taken && !hidden_write && writes == own_count && plain && ordered {
+                carried.push(v.to_string());
+            }
+        }
+        carried
+    }
+
+    /// `render` with this loop's carried locals declared ahead of it, or `None`
+    /// when this loop is the one already declared.
+    fn carrying(
+        &self,
+        head: &[&Expr],
+        ends: &[&Statement],
+        body: &[Statement],
+        indent: usize,
+        render: impl FnOnce(&RustStmt) -> String,
+    ) -> Option<String> {
+        let key = body.as_ptr() as usize;
+        (self.ctx.carry_loop != key).then(|| {
+            let carried = self.carried_locals(head, ends, body);
+            let ctx = RustRenderCtx { carried, carry_loop: key, carry_site: None, ..self.ctx.clone() };
+            let pad = " ".repeat(indent);
+            let mut out = String::new();
+            for v in &ctx.carried {
+                out.push_str(&format!("{pad}carry!(let {v}{CARRY_SUFFIX} = {v});\n"));
+            }
+            out.push_str(&render(&RustStmt { ctx: &ctx, ..*self }));
+            out
+        })
+    }
+
     /// `if( v < e ) v = x;` on a float `v`, run once per call, `x` not `e`.
     /// If-converted, `v` comes out of a blend, and on Intel P-cores every FMA
     /// reading a register last written by one takes a cycle more. Never in a
@@ -3283,6 +3514,10 @@ impl RustStmt<'_, '_> {
             let mut as_is = ctx.clone();
             as_is.window_loops = false;
             as_is.for_range_lowering = false;
+            // The same loop: its carried locals are already declared.
+            if let Statement::While { body, .. } | Statement::DoWhile { body, .. } = as_written {
+                as_is.carry_loop = body.as_ptr() as usize;
+            }
             RustStmt { ctx: &as_is, ..*self }.walk_stmt(as_written, indent)
         };
 
@@ -3768,13 +4003,25 @@ impl StatementEmitter for RustStmt<'_, '_> {
             }
         }
         let target_str = render_assign_target(target, self.ctx, self.opt_real_params, self.registry, self.helpers);
-        let stored = self.stored_value(target, &new_value);
-        let stored = if self.is_reload_assign(target, value, compound) {
-            format!("reload!({stored})")
-        } else {
-            stored
+        let reload = self.is_reload_assign(target, value, compound);
+        let carried = match target {
+            Expr::Var(v) if self.ctx.carried.contains(v) => Some(v),
+            _ => None,
         };
-        out.push_str(&format!("{pad}{target_str} = {stored};\n"));
+        let site = carried.filter(|v| !compound && fuses_carried(v, &new_value, self.ctx));
+        let value = match site {
+            Some(v) => {
+                let ctx = RustRenderCtx { carry_site: Some(v.clone()), ..self.ctx.clone() };
+                RustStmt { ctx: &ctx, ..*self }.stored_value(target, &new_value)
+            }
+            None => self.stored_value(target, &new_value),
+        };
+        let value = if reload { format!("reload!({value})") } else { value };
+        out.push_str(&format!("{pad}{target_str} = {value};\n"));
+        // Any write to a carried local but its marked step re-splats the twin.
+        if let (Some(v), None) = (carried, site) {
+            out.push_str(&format!("{pad}carry!({v}{CARRY_SUFFIX} = {v});\n"));
+        }
         out
     }
 
@@ -3808,6 +4055,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
 
     fn while_loop(&self, condition: &Expr, while_body: &[Statement], indent: usize) -> String {
         if let Some(out) = self.in_loop(|s| s.while_loop(condition, while_body, indent)) {
+            return out;
+        }
+        if let Some(out) = self.carrying(&[condition], &[], while_body, indent, |s| s.while_loop(condition, while_body, indent)) {
             return out;
         }
         let pad = " ".repeat(indent);
@@ -3853,6 +4103,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
 
     fn do_while(&self, condition: &Expr, while_body: &[Statement], indent: usize) -> String {
         if let Some(out) = self.in_loop(|s| s.do_while(condition, while_body, indent)) {
+            return out;
+        }
+        if let Some(out) = self.carrying(&[condition], &[], while_body, indent, |s| s.do_while(condition, while_body, indent)) {
             return out;
         }
         let as_written = Statement::DoWhile { condition: condition.clone(), body: while_body.to_vec() };
@@ -4012,6 +4265,9 @@ impl StatementEmitter for RustStmt<'_, '_> {
         if let Some(out) = self.in_loop(|s| s.for_loop(var, count, for_body, indent)) {
             return out;
         }
+        if let Some(out) = self.carrying(&[count], &[], for_body, indent, |s| s.for_loop(var, count, for_body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         let mut out = format!(
             "{}for {} in (1..={}).rev() {{\n",
@@ -4029,6 +4285,11 @@ impl StatementEmitter for RustStmt<'_, '_> {
     #[allow(clippy::too_many_lines, clippy::cognitive_complexity)]
     fn for_c(&self, init: &Statement, condition: &Expr, update: &Statement, for_body: &[Statement], indent: usize) -> String {
         if let Some(out) = self.in_loop(|s| s.for_c(init, condition, update, for_body, indent)) {
+            return out;
+        }
+        if let Some(out) =
+            self.carrying(&[condition], &[init, update], for_body, indent, |s| s.for_c(init, condition, update, for_body, indent))
+        {
             return out;
         }
         let pad = " ".repeat(indent);
@@ -4690,6 +4951,15 @@ fn render_binop(
     registry: &Registry,
     helpers: &HelperRegistry,
 ) -> String {
+    // Only the outermost operation can be a carried step.
+    let plain;
+    let (ctx, site) = match ctx.carry_site.as_deref() {
+        Some(v) => {
+            plain = RustRenderCtx { carry_site: None, ..ctx.clone() };
+            (&plain, Some(v))
+        }
+        None => (ctx, None),
+    };
     // Fused multiply-add: (a * b) + c → fmadd!(a as f64, b, c). Emits ARM
     // fmadd (1 FP op) vs fmul+fadd (2 FP ops).
     // Never in a lookback body: C, Java and C# all pass `fma: None` there
@@ -4709,6 +4979,11 @@ fn render_binop(
             let mut named = false;
             crate::streaming::walk_expr(a, &mut |x| named |= matches!(x, Expr::Var(_) | Expr::ArrayAccess(..)));
             let a_str = if named && expr_is_float_typed_ctx(a, Some(ctx)) { a_str } else { format!("{a_str} as f64") };
+            let mark = |s: String| match site {
+                Some(v) if s == v => format!("{s} @ {v}{CARRY_SUFFIX}"),
+                _ => s,
+            };
+            let (a_str, b_str) = if site.is_some_and(|v| a_str == v) { (mark(a_str), b_str) } else { (a_str, mark(b_str)) };
             return format!("{FMA_CALL}{a_str}, {b_str}, {c_str})");
         }
     }

@@ -325,6 +325,8 @@ impl Core {
         prevDn = dnTotal / (optInTimePeriod as f64);
         // Skip the unstable period. Same step, smoothed but not stored.
         i = lookbackTotal - ((optInStdDevPeriod - 1 + (optInTimePeriod - 1)) as usize);
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while i != 0 {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -388,8 +390,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             today += 1;
             i -= 1;
         }
@@ -400,6 +402,8 @@ impl Core {
         total = prevUp + prevDn;
         outReal[0] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
         outIdx = 1;
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while today <= endIdx {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -463,8 +467,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             total = prevUp + prevDn;
             outReal[outIdx] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
             outIdx += 1;
@@ -915,6 +919,8 @@ impl Core {
         prevDn = dnTotal / (optInTimePeriod as f64);
         // Skip the unstable period. Same step, smoothed but not stored.
         i = lookbackTotal - ((optInStdDevPeriod - 1 + (optInTimePeriod - 1)) as usize);
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while i != 0 {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -980,8 +986,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             today += 1;
             i -= 1;
         }
@@ -992,6 +998,8 @@ impl Core {
         total = prevUp + prevDn;
         outReal[0] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
         outIdx = 1;
+        carry!(let prevUp_c = prevUp);
+        carry!(let prevDn_c = prevDn);
         while today <= endIdx {
             tempReal = inReal[today] - shift;
             periodTotal1 += tempReal;
@@ -1057,8 +1065,8 @@ impl Core {
             } else if delta < 0.0 {
                 dnValue = sigma;
             }
-            prevUp = fmadd!(wBeta, prevUp, wAlpha * upValue);
-            prevDn = fmadd!(wBeta, prevDn, wAlpha * dnValue);
+            prevUp = fmadd!(wBeta, prevUp @ prevUp_c, wAlpha * upValue);
+            prevDn = fmadd!(wBeta, prevDn @ prevDn_c, wAlpha * dnValue);
             total = prevUp + prevDn;
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if total == 0.0 { 50.0 } else { 100.0 * (prevUp / total) };
             today += 1;

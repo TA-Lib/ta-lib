@@ -333,6 +333,9 @@ impl Core {
         prevDm = dmToday;
         prevTrend = trend;
         today = today + 1;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today < startIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -356,16 +359,19 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             prevHlc = hlc;
             prevDm = dmToday;
             prevTrend = trend;
             today = today + 1;
         }
         outIdx = 0;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today <= endIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -386,10 +392,10 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             outKVO[outIdx] = kvoValue;
             outKVOSignal[outIdx] = signalValue;
             outIdx = outIdx + 1;
@@ -790,6 +796,9 @@ impl Core {
         prevDm = dmToday;
         prevTrend = trend;
         today = today + 1;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today < startIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -813,16 +822,19 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             prevHlc = hlc;
             prevDm = dmToday;
             prevTrend = trend;
             today = today + 1;
         }
         outIdx = 0;
+        carry!(let emaFast_c = emaFast);
+        carry!(let emaSlow_c = emaSlow);
+        carry!(let signalValue_c = signalValue);
         while today <= endIdx {
             hlc = inHigh[today] + inLow[today] + inClose[today];
             dmToday = inHigh[today] - inLow[today];
@@ -843,10 +855,10 @@ impl Core {
             } else {
                 vf = inVolume[today] * (2.0 * (dmToday / cm) - 1.0).abs() * 100.0 * trend;
             }
-            emaFast = fmadd!(betaFast, emaFast, kFast * vf);
-            emaSlow = fmadd!(betaSlow, emaSlow, kSlow * vf);
+            emaFast = fmadd!(betaFast, emaFast @ emaFast_c, kFast * vf);
+            emaSlow = fmadd!(betaSlow, emaSlow @ emaSlow_c, kSlow * vf);
             kvoValue = emaFast - emaSlow;
-            signalValue = fmadd!(betaSignal, signalValue, kSignal * kvoValue);
+            signalValue = fmadd!(betaSignal, signalValue @ signalValue_c, kSignal * kvoValue);
             outKVO[outIdx * outStride] = kvoValue;
             outKVOSignal[outIdx * outStride] = signalValue;
             outIdx = outIdx + 1;

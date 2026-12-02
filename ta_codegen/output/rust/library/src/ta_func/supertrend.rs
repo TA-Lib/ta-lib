@@ -269,6 +269,7 @@ impl Core {
         // Skip the Average True Range's unstable period. Taking the count from the
         // lookback rather than naming the setting keeps the two from disagreeing.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         if i != 0 {
             let _wn: usize = i;
             let _w0 = &inClose[today - 1..][.._wn];
@@ -284,7 +285,7 @@ impl Core {
                 greatest = c_max(val2, greatest);
                 val3 = (tempCY - tempLT).abs();
                 greatest = c_max(val3, greatest);
-                prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+                prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             }
         }
         // The first bar has no band to ratchet against and no trend to carry, so
@@ -303,6 +304,7 @@ impl Core {
         outTrend[0] = 1;
         outIdx = 1;
         today = startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -313,7 +315,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             medianPrice = (tempHT + tempLT) / 2.0;
             band = (optInMultiplier as f64) * prevATR;
             basicUpper = medianPrice + band;
@@ -720,6 +722,7 @@ impl Core {
         // Skip the Average True Range's unstable period. Taking the count from the
         // lookback rather than naming the setting keeps the two from disagreeing.
         i = lookbackTotal - (optInTimePeriod as usize);
+        carry!(let prevATR_c = prevATR);
         while i != 0 {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -730,7 +733,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             today += 1;
             i -= 1;
         }
@@ -750,6 +753,7 @@ impl Core {
         outTrend[0] = 1;
         outIdx = 1;
         today = startIdx + 1;
+        carry!(let prevATR_c = prevATR);
         while today <= endIdx {
             tempLT = inLow[today];
             tempHT = inHigh[today];
@@ -760,7 +764,7 @@ impl Core {
             greatest = c_max(val2, greatest);
             val3 = (tempCY - tempLT).abs();
             greatest = c_max(val3, greatest);
-            prevATR = fmadd!(wBeta, prevATR, wAlpha * greatest);
+            prevATR = fmadd!(wBeta, prevATR @ prevATR_c, wAlpha * greatest);
             medianPrice = (tempHT + tempLT) / 2.0;
             band = (optInMultiplier as f64) * prevATR;
             basicUpper = medianPrice + band;

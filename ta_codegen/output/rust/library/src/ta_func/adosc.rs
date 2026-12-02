@@ -288,6 +288,8 @@ impl Core {
         fastEMA = ad;
         slowEMA = ad;
         // Initialize the EMA and skip the unstable period.
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today < startIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -299,11 +301,13 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
         }
         // Perform the calculation for the requested range
         outIdx = 0;
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today <= endIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -315,8 +319,8 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
             outReal[outIdx] = fastEMA - slowEMA;
             outIdx += 1;
         }
@@ -641,6 +645,8 @@ impl Core {
         fastEMA = ad;
         slowEMA = ad;
         // Initialize the EMA and skip the unstable period.
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today < startIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -652,11 +658,13 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
         }
         // Perform the calculation for the requested range
         outIdx = 0;
+        carry!(let fastEMA_c = fastEMA);
+        carry!(let slowEMA_c = slowEMA);
         while today <= endIdx {
             high = inHigh[today];
             low = inLow[today];
@@ -668,8 +676,8 @@ impl Core {
                 cold_arm();
             }
             today += 1;
-            fastEMA = fmadd!(one_minus_fastk, fastEMA, fastk * ad);
-            slowEMA = fmadd!(one_minus_slowk, slowEMA, slowk * ad);
+            fastEMA = fmadd!(one_minus_fastk, fastEMA @ fastEMA_c, fastk * ad);
+            slowEMA = fmadd!(one_minus_slowk, slowEMA @ slowEMA_c, slowk * ad);
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = fastEMA - slowEMA;
         }
         *outNBElement = outIdx;
