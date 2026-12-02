@@ -660,15 +660,15 @@ of a pair on Auto.
 At `PREC_8`, the larger level: every rule but VIDYA's is a multiple of one period, of its square
 root, or a constant, except SWAK_BP (`P/delta`, about 133000 bars at its bounds) and MAMA (4280
 at its smallest limits). At the period cap of 100000 the largest is MCGD's, 4.0 million bars (ADX
-2.5 million, T3 1.95 million), and the deepest lookback, STOCH, KDJ or KSTEXT with TEMA in both
-MA slots, is 6.4 million: a sixteenth of `TA_INDEX_MAX`, so a long enough legal series always
-meets it.
+2.5 million, T3 1.95 million), and the deepest lookback without VIDYA, DOSC's, is 4.2 million: a
+twenty-fourth of `TA_INDEX_MAX`, so a long enough legal series always meets it.
 
 VIDYA's rule multiplies one period by the square root of another. It passes `TA_INDEX_MAX` only
 near the caps: from a time period of about 19800 with the CMO period at its cap, and from about
 34000 when the two are equal. It saturates there, computed so the product cannot overflow, and a
-call at the ceiling reports nothing, as with a fixed count at the ceiling today. Two saturated
-terms in one lookback (VIDYA in both MA slots of STOCH) sum to 2e8, inside `int`.
+call at the ceiling reports nothing, as with a fixed count at the ceiling today. An MA slot's
+period ends at 10000, where VIDYA's count is 13.8 million, so two VIDYA slots (STOCH, KDJ,
+KSTEXT, MACDEXT) reach 27.6 million at most and never saturate.
 
 No guard is needed beyond the one at the setter.
 

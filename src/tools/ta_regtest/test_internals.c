@@ -452,12 +452,14 @@ static ErrorNumber testStreamShortHistory( void )
       TA_MA_Stream      *mst = NULL;
       TA_MAVP_Stream    *pst = NULL;
       TA_CDLDOJI_Stream *cst = NULL;
+      TA_FRAMA_Stream   *fst = NULL;
+      TA_SQZMOM_Stream  *qst = NULL;
       static double out[512];
       double v = 0.0;
       int iv = 0;
       int beg = 0, nb = 0;
       TA_RetCode rc;
-      struct { const char *name; TA_RetCode rc; } cases[11];
+      struct { const char *name; TA_RetCode rc; } cases[16];
 
       cases[0].name = "TA_SMA_Open(historyLen=0)";
       cases[0].rc   = TA_SMA_Open( &sst, bars, 0, 30, &v );
@@ -483,13 +485,24 @@ static ErrorNumber testStreamShortHistory( void )
       cases[9].name = "TA_MA_OpenAndFill(MAMA, historyLen=-1)";
       cases[9].rc   = TA_MA_OpenAndFill( &mst, bars, -1, 30, TA_MAType_MAMA, &beg, &nb, out );
 
-      /* A parameter the MA type rejects still outranks the history. */
-      cases[10].name = "TA_MA_OpenAndFill(SSF 10001, historyLen=-1)";
+      /* A rejected parameter outranks the history, a combination only the
+       * lookback refuses included (docs/spec-conformance.md, footnote [4]). */
+      cases[10].name = "TA_MA_OpenAndFill(period 10001, historyLen=-1)";
       cases[10].rc   = TA_MA_OpenAndFill( &mst, bars, -1, 10001, TA_MAType_SSF, &beg, &nb, out );
+      cases[11].name = "TA_FRAMA_Open(odd period, historyLen=0)";
+      cases[11].rc   = TA_FRAMA_Open( &fst, bars, bars, 0, 17, &v );
+      cases[12].name = "TA_FRAMA_OpenAndFill(odd period, historyLen=-1)";
+      cases[12].rc   = TA_FRAMA_OpenAndFill( &fst, bars, bars, -1, 17, &beg, &nb, out );
+      cases[13].name = "TA_SQZMOM_Open(factors out of order, historyLen=0)";
+      cases[13].rc   = TA_SQZMOM_Open( &qst, bars, bars, bars, 0, 20, 2.0, 20, 1.0, 1.5, 1.0, &v, &iv );
+      cases[14].name = "TA_MAVP_Open(minimum above maximum, historyLen=0)";
+      cases[14].rc   = TA_MAVP_Open( &pst, bars, periods, 0, 30, 2, TA_MAType_SMA, &v );
+      cases[15].name = "TA_MAVP_OpenAndFill(minimum above maximum, historyLen=-1)";
+      cases[15].rc   = TA_MAVP_OpenAndFill( &pst, bars, periods, -1, 30, 2, TA_MAType_SMA, &beg, &nb, out );
 
-      for( i = 0; i < 11; i++ )
+      for( i = 0; i < 16; i++ )
       {
-         TA_RetCode want = ((i >= 3 && i <= 5) || i == 10) ? TA_BAD_PARAM : TA_INSUFFICIENT_HISTORY;
+         TA_RetCode want = ((i >= 3 && i <= 5) || i >= 10) ? TA_BAD_PARAM : TA_INSUFFICIENT_HISTORY;
          rc = cases[i].rc;
          if( rc != want )
          {
@@ -572,7 +585,7 @@ static ErrorNumber testStreamShortHistory( void )
               "was written with\n" );
       return TA_STREAM_SHORT_HISTORY_VACUOUS;
    }
-   if( shEmpty < 12 )
+   if( shEmpty < 17 )
    {
       printf( "\nFailed: the empty-history gate ran fewer checks than it was "
               "written with\n" );

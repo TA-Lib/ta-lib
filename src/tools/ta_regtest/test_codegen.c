@@ -7784,6 +7784,7 @@ typedef struct {
     int                open;      /* 1 once the subprocess is up              */
     long long          cases;     /* cases compared against the golden        */
     long long          mism;      /* real bitwise/tolerance mismatches        */
+    long long          ordInRangeFunc; /* this function's in-range order rejects */
     long long          tolCases;  /* of cases, those compared at tolTranscendental
                                    * instead of bitwise: floored and capped below */
     long long          laneEligible; /* cases the lane could have taken: accepted
@@ -7903,6 +7904,8 @@ typedef struct {
     long long    ordInsufficient;    /* accepted vector, one bar short or empty   */
     long long    ordAtBoundary;      /* accepted vector, exactly lookback + 1     */
     long long    ordMism;
+    long long    ordInRangeNativeFunc; /* C's in-range rejects, this function   */
+    int          ordInRangeFuncs;      /* functions C saw one for              */
     long long    tierBenign;         /* of tierDataCases, elements that differed
                                       * only in the sign of zero (issue #147) or
                                       * carried a differing NaN payload (#258)     */
@@ -8913,6 +8916,10 @@ static int xlang_native_tier_inputs(const TA_FuncInfo *fi, const double *in[], i
     return n;
 }
 
+/* The streaming functions whose lookback refuses a combination of in-range
+ * values: FRAMA, SQZMOM and MAVP. */
+#define XLANG_ORDER_INRANGE_FUNCS 3
+
 /* Opener order (docs/spec-conformance.md, footnote [4]): a vector the lookback
  * rejects is TA_BAD_PARAM at every history, an empty or negative one included;
  * an accepted one is TA_INSUFFICIENT_HISTORY below lookback + 1 bars and a
@@ -8930,7 +8937,8 @@ static int xlang_order_histories(long long verdict, int withNegative, int hist[4
 
 static void xlang_order_judge(XlangCtx *ctx, const TA_FuncInfo *fi, const double *optVals,
                               const char *where, const char *entry, long long verdict,
-                              int inRange, int h, int rc, long long *mism)
+                              int inRange, int h, int rc, long long *mism,
+                              long long *armInRange)
 {
     int want = verdict < 0 ? TA_BAD_PARAM
              : h < verdict + 1 ? TA_INSUFFICIENT_HISTORY : TA_SUCCESS;
@@ -8952,7 +8960,11 @@ static void xlang_order_judge(XlangCtx *ctx, const TA_FuncInfo *fi, const double
     if( verdict < 0 )
     {
         ctx->ordRejectShort++;
-        if( inRange ) ctx->ordInRangeReject++;
+        if( inRange )
+        {
+            ctx->ordInRangeReject++;
+            (*armInRange)++;
+        }
     }
     else if( h < verdict + 1 )
         ctx->ordInsufficient++;
@@ -8982,7 +8994,8 @@ static void xlang_order_server(XlangCtx *ctx, const TA_FuncInfo *fi, const doubl
         sv->cases++;
         xlang_order_judge(ctx, fi, optVals, sv->display, mode == 1 ? "Open" : "OpenAndFill",
                           verdict, inRange, hist[i],
-                          json_get_int(ctx->tierRespBuf, "retCode"), &sv->mism);
+                          json_get_int(ctx->tierRespBuf, "retCode"), &sv->mism,
+                          &sv->ordInRangeFunc);
     }
 }
 
@@ -9035,13 +9048,13 @@ static void xlang_order_native(XlangCtx *ctx, const TA_FuncInfo *fi, const doubl
         if( stream ) entry->close(stream);
         ctx->cNativeCases++;
         xlang_order_judge(ctx, fi, optVals, "C (native)", "Open", verdict, inRange,
-                          hist[i], rc, &ctx->cNativeMism);
+                          hist[i], rc, &ctx->cNativeMism, &ctx->ordInRangeNativeFunc);
         stream = NULL;
         rc = entry->openAndFill(&stream, in, hist[i], optArr, &beg, &nb, fillRealP, fillIntP);
         if( stream ) entry->close(stream);
         ctx->cNativeCases++;
         xlang_order_judge(ctx, fi, optVals, "C (native)", "OpenAndFill", verdict, inRange,
-                          hist[i], rc, &ctx->cNativeMism);
+                          hist[i], rc, &ctx->cNativeMism, &ctx->ordInRangeNativeFunc);
     }
 }
 
@@ -9633,6 +9646,9 @@ static void xlang_lookback_leg(const TA_FuncInfo *funcInfo, XlangCtx *ctx,
     if( TA_GetLookback(paramHolder, &defRaw) != TA_SUCCESS ) defRaw = -1;
     long long defLb = (defRaw < 0) ? -1 : (long long)defRaw;
 
+    ctx->ordInRangeNativeFunc = 0;
+    for( int s = 0; s < ctx->nsv; s++ ) ctx->sv[s].ordInRangeFunc = 0;
+
     for( int k = 0; k < nvec; k++ )
     {
         xlang_set_opt_params(paramHolder, funcInfo, vec[k]);
@@ -9753,6 +9769,22 @@ static void xlang_lookback_leg(const TA_FuncInfo *funcInfo, XlangCtx *ctx,
 
             /* ---- Cross-language Golden Check (issue #256's L3) ---- */
             xlang_tier_gold_check(ctx, funcInfo, vec[k], sv, &goldResults, &r);
+        }
+    }
+
+    /* A vector C's lookback refuses with every value in range must reach
+     * every streaming server's openers too. */
+    if( ctx->ordInRangeNativeFunc > 0 && (funcInfo->flags & TA_FUNC_FLG_STREAM) )
+    {
+        ctx->ordInRangeFuncs++;
+        for( int s = 0; s < ctx->nsv; s++ )
+        {
+            if( !ctx->sv[s].open || ctx->sv[s].ordInRangeFunc > 0 ) continue;
+            ctx->sv[s].mism++;
+            ctx->ordMism++;
+            printf("  XLANG OPENER ORDER TA_%s on %s: none of C's %lld in-range refusals "
+                   "reached its openers\n", funcInfo->name, ctx->sv[s].display,
+                   ctx->ordInRangeNativeFunc);
         }
     }
 }
@@ -10807,11 +10839,12 @@ ErrorNumber xlang_hash(const char *functionFilter, const char *languageFilter)
      * whose every parameter is in range (a combination only the lookback
      * refuses), and an accepted one short and at its boundary. */
     if( !functionFilter && ctx.comparisons > 0 &&
-        (ctx.ordRejectShort == 0 || ctx.ordInRangeReject == 0 ||
+        (ctx.ordRejectShort == 0 || ctx.ordInRangeFuncs < XLANG_ORDER_INRANGE_FUNCS ||
          ctx.ordInsufficient == 0 || ctx.ordAtBoundary == 0) )
     {
-        printf("FAIL — VACUOUS OPENER ORDER LEG: rejected %lld (in range %lld) / short %lld / "
-               "boundary %lld\n", ctx.ordRejectShort, ctx.ordInRangeReject,
+        printf("FAIL — VACUOUS OPENER ORDER LEG: rejected %lld (in range %lld, over %d of %d "
+               "functions) / short %lld / boundary %lld\n", ctx.ordRejectShort,
+               ctx.ordInRangeReject, ctx.ordInRangeFuncs, XLANG_ORDER_INRANGE_FUNCS,
                ctx.ordInsufficient, ctx.ordAtBoundary);
         return TA_CODEGEN_OUTPUT_MISMATCH;
     }

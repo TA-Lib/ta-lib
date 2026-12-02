@@ -90,6 +90,12 @@ fn a_history_past_the_index_domain_is_an_index_fault() {
         core.mavp_open(&long, &long, 2, 30, MAType::SMA).err(),
         Some(RetCode::OutOfRangeEndIndex)
     );
+    // Ahead of a combination only the lookback refuses.
+    assert_eq!(core.frama_open(&long, &long, 17).err(), Some(RetCode::OutOfRangeEndIndex));
+    assert_eq!(
+        core.mavp_open(&long, &long, 30, 2, MAType::SMA).err(),
+        Some(RetCode::OutOfRangeEndIndex)
+    );
 }
 
 /// The controls, without which the assertions above would pass against an
