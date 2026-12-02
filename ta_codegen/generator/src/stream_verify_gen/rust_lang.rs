@@ -55,7 +55,7 @@ fn rust_canary_check(out_is_int: &[bool]) -> String {
 /// The batch's digest and the Core's EMA variation, which the driver holds to
 /// in-process C under the same setting.
 fn rust_batch_digest(out_is_int: &[bool]) -> String {
-    let mut s = String::from("        sv_ev = c2.ema_variation() as i32;\n        sv_hash = fuzz_hash_init();\n");
+    let mut s = String::from("        sv_ev = c2.get_ema_variation() as i32;\n        sv_hash = fuzz_hash_init();\n");
     for (i, is_int) in out_is_int.iter().enumerate() {
         let f = if *is_int { "fuzz_hash_bytes_i32" } else { "fuzz_hash_bytes_f64" };
         let _ = writeln!(s, "        sv_hash = {f}(sv_hash, &b{i}[..nb]);");

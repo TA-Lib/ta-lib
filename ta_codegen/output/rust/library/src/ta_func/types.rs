@@ -463,7 +463,7 @@ impl Core {
     }
 
     /// How the EMA family is seeded; set with [`CoreBuilder::ema_variation`].
-    pub fn ema_variation(&self) -> EMAVariation {
+    pub fn get_ema_variation(&self) -> EMAVariation {
         self.ema_variation
     }
 
@@ -806,10 +806,10 @@ mod tests {
 
     #[test]
     fn the_ema_variation_defaults_and_survives_to_builder() {
-        assert_eq!(Core::new().ema_variation(), EMAVariation::SmaSeed);
+        assert_eq!(Core::new().get_ema_variation(), EMAVariation::SmaSeed);
         let core = Core::builder().ema_variation(EMAVariation::FirstBarSeed).build().unwrap();
-        assert_eq!(core.ema_variation(), EMAVariation::FirstBarSeed);
-        assert_eq!(core.to_builder().build().unwrap().ema_variation(), EMAVariation::FirstBarSeed);
+        assert_eq!(core.get_ema_variation(), EMAVariation::FirstBarSeed);
+        assert_eq!(core.to_builder().build().unwrap().get_ema_variation(), EMAVariation::FirstBarSeed);
         assert_eq!(EMAVariation::try_from(2), Err(RetCode::BadParam));
     }
 
