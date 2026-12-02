@@ -188615,6 +188615,8 @@ class Core {
      *                Bit-identical.
      *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+     *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+     *                input is overwritten (#633).
      */
 
        /**
@@ -188960,15 +188962,57 @@ class Core {
              optInSlowPeriod = optInFastPeriod;
              optInFastPeriod = tempInteger;
           }
+          if( inReal == outReal ) {
+             /* In place, the slow MA in outReal would overwrite the bars the
+              * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+              * bar's slow MA is zeroed there, which the combine answers with 0 as the
+              * count would, before the fast MA overwrites the input. Same bits as the
+              * path below.
+              */
+             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             slowLookback = maLookback(optInSlowPeriod, optInMAType);
+             windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+             if( windowed != 0 ) {
+                zeroRun = 0;
+                for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+                   zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+                }
+                for( i = 0; i < outNBElement.value; i += 1 ) {
+                   zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+                   if( zeroRun > slowLookback ) {
+                      zeroRun = slowLookback;
+                      tempBuffer[i] = 0.0;
+                   }
+                }
+             }
+             OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr1.begIdx();
+             fastNb.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+             offset = fastNb.value - outNBElement.value;
+             for( i = 0; i < outNBElement.value; i += 1 ) {
+                tempReal = tempBuffer[i];
+                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+                   outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+                } else {
+                   outReal[i] = 0.0;
+                }
+             }
+             return RetCode.SUCCESS ;
+          }
           /* Calculate the fast MA into the tempBuffer. */
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           /* Calculate the slow MA into the output. */
-          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
            * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -189226,13 +189270,48 @@ class Core {
              optInSlowPeriod = optInFastPeriod;
              optInFastPeriod = tempInteger;
           }
-          OutRange _xr0 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          if( false ) {
+             OutRange _xr0 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             slowLookback = maLookback(optInSlowPeriod, optInMAType);
+             windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+             if( windowed != 0 ) {
+                zeroRun = 0;
+                for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+                   zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+                }
+                for( i = 0; i < outNBElement.value; i += 1 ) {
+                   zeroRun = (Math.abs((double)inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+                   if( zeroRun > slowLookback ) {
+                      zeroRun = slowLookback;
+                      tempBuffer[i] = 0.0;
+                   }
+                }
+             }
+             OutRange _xr1 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr1.begIdx();
+             fastNb.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             offset = fastNb.value - outNBElement.value;
+             for( i = 0; i < outNBElement.value; i += 1 ) {
+                tempReal = tempBuffer[i];
+                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+                   outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+                } else {
+                   outReal[i] = 0.0;
+                }
+             }
+             return RetCode.SUCCESS ;
+          }
+          OutRange _xr2 = ma(startIdx, endIdx, inReal, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr1 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inReal, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
           slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -193097,6 +193176,8 @@ class Core {
      *                Bit-identical.
      *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+     *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+     *                input is overwritten (#633).
      */
 
        /**
@@ -193442,15 +193523,57 @@ class Core {
              optInSlowPeriod = optInFastPeriod;
              optInFastPeriod = tempInteger;
           }
+          if( inVolume == outReal ) {
+             /* In place, the slow MA in outReal would overwrite the bars the
+              * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+              * bar's slow MA is zeroed there, which the combine answers with 0 as the
+              * count would, before the fast MA overwrites the input. Same bits as the
+              * path below.
+              */
+             OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             slowLookback = maLookback(optInSlowPeriod, optInMAType);
+             windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+             if( windowed != 0 ) {
+                zeroRun = 0;
+                for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+                   zeroRun = (Math.abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
+                }
+                for( i = 0; i < outNBElement.value; i += 1 ) {
+                   zeroRun = (Math.abs(inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+                   if( zeroRun > slowLookback ) {
+                      zeroRun = slowLookback;
+                      tempBuffer[i] = 0.0;
+                   }
+                }
+             }
+             OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr1.begIdx();
+             fastNb.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+             offset = fastNb.value - outNBElement.value;
+             for( i = 0; i < outNBElement.value; i += 1 ) {
+                tempReal = tempBuffer[i];
+                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+                   outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+                } else {
+                   outReal[i] = 0.0;
+                }
+             }
+             return RetCode.SUCCESS ;
+          }
           /* Calculate the fast MA into the tempBuffer. */
-          OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
           /* Calculate the slow MA into the output. */
-          OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
            * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
@@ -193708,13 +193831,48 @@ class Core {
              optInSlowPeriod = optInFastPeriod;
              optInFastPeriod = tempInteger;
           }
-          OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-          fastBeg.value = _xr0.begIdx();
-          fastNb.value = _xr0.count();
+          if( false ) {
+             OutRange _xr0 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+             outBegIdx.value = _xr0.begIdx();
+             outNBElement.value = _xr0.count();
+             retCode = RetCode.SUCCESS;
+             slowLookback = maLookback(optInSlowPeriod, optInMAType);
+             windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+             if( windowed != 0 ) {
+                zeroRun = 0;
+                for( i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1 ) {
+                   zeroRun = (Math.abs((double)inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
+                }
+                for( i = 0; i < outNBElement.value; i += 1 ) {
+                   zeroRun = (Math.abs((double)inVolume[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+                   if( zeroRun > slowLookback ) {
+                      zeroRun = slowLookback;
+                      tempBuffer[i] = 0.0;
+                   }
+                }
+             }
+             OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+             fastBeg.value = _xr1.begIdx();
+             fastNb.value = _xr1.count();
+             retCode = RetCode.SUCCESS;
+             offset = fastNb.value - outNBElement.value;
+             for( i = 0; i < outNBElement.value; i += 1 ) {
+                tempReal = tempBuffer[i];
+                if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+                   outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+                } else {
+                   outReal[i] = 0.0;
+                }
+             }
+             return RetCode.SUCCESS ;
+          }
+          OutRange _xr2 = ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+          fastBeg.value = _xr2.begIdx();
+          fastNb.value = _xr2.count();
           retCode = RetCode.SUCCESS;
-          OutRange _xr1 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-          outBegIdx.value = _xr1.begIdx();
-          outNBElement.value = _xr1.count();
+          OutRange _xr3 = ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+          outBegIdx.value = _xr3.begIdx();
+          outNBElement.value = _xr3.count();
           retCode = RetCode.SUCCESS;
           offset = fastNb.value - outNBElement.value;
           slowLookback = maLookback(optInSlowPeriod, optInMAType);
@@ -255747,7 +255905,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "79e33d018d8bee85";
+    static final String SPLICED_GENCODE_DIGEST = "2ffa97625f3dd4bf";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

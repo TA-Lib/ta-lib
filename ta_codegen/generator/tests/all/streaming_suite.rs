@@ -1463,11 +1463,12 @@ fn ppo_derives_composed_plan_with_division_map() {
     assert_eq!(state, [("slowLookback", false), ("windowed", false), ("zeroRun", true)]);
 }
 
-/// PPO's shipped source with `from` replaced by `to`, for the refusals below.
+/// PPO's shipped source with the LAST `from` replaced by `to`, for the refusals
+/// below: the in-place arm comes first and the stream tier never sees it.
 fn ppo_variant(from: &str, to: &str) -> FuncDef {
     let src = std::fs::read_to_string(input_dir().join("ppo").join("ppo.c")).expect("ppo.c");
-    assert!(src.contains(from), "the PPO source no longer contains {from:?}");
-    load_with_source("ppo", &src.replacen(from, to, 1))
+    let at = src.rfind(from).unwrap_or_else(|| panic!("the PPO source no longer contains {from:?}"));
+    load_with_source("ppo", &format!("{}{to}{}", &src[..at], &src[at + from.len()..]))
 }
 
 fn assert_refused(f: &FuncDef, needle: &str) {

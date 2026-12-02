@@ -163,6 +163,7 @@ pub fn wire_parsed_source(func_def: &mut crate::ir::FuncDef, parsed: &ParsedCSou
     } else {
         func_def.private_body.clone_from(&func_def.body);
     }
+    func_def.resolved_stream_body = crate::ir::drop_io_alias_arms(func_def, func_def.stream_source());
 }
 
 /// `<name>_ALT<n>` with a decimal `<n>`.

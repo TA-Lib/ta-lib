@@ -64,6 +64,8 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+ *                input is overwritten (#633).
  */
 
 // Import types from parent module

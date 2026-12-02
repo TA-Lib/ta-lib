@@ -58,6 +58,8 @@ public partial class Core
     *                Bit-identical.
     *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+    *                input is overwritten (#633).
     */
    /// <summary>
    /// Number of leading input bars <c>Pvo</c> consumes before it can produce its
@@ -412,14 +414,55 @@ public partial class Core
          optInSlowPeriod = optInFastPeriod;
          optInFastPeriod = tempInteger;
       }
+      if( inVolume == outReal ) {
+         /* In place, the slow MA in outReal would overwrite the bars the
+          * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+          * bar's slow MA is zeroed there, which the combine answers with 0 as the
+          * count would, before the fast MA overwrites the input. Same bits as the
+          * path below.
+          */
+         OutRange _xr0 = Ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, tempBuffer);
+         outBegIdx = _xr0.BegIdx;
+         outNBElement = _xr0.Count;
+         slowLookback = MaLookback(optInSlowPeriod, optInMAType);
+         windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
+         if( windowed != 0 ) {
+            zeroRun = 0;
+            for( i = outBegIdx - slowLookback; i < outBegIdx; i += 1 ) {
+               zeroRun = (Math.Abs(inVolume[i]) <= 0.0) ? zeroRun + 1 : 0;
+            }
+            for( i = 0; i < outNBElement; i += 1 ) {
+               zeroRun = (Math.Abs(inVolume[outBegIdx + i]) <= 0.0) ? zeroRun + 1 : 0;
+               if( zeroRun > slowLookback ) {
+                  zeroRun = slowLookback;
+                  tempBuffer[i] = 0.0;
+               }
+            }
+         }
+         OutRange _xr1 = Ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, outReal);
+         fastBeg = _xr1.BegIdx;
+         fastNb = _xr1.Count;
+         /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+         offset = fastNb - outNBElement;
+         for( i = 0; i < outNBElement; i += 1 ) {
+            tempReal = tempBuffer[i];
+            if( !((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001)) ) {
+               outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+            } else {
+               outReal[i] = 0.0;
+            }
+         }
+         ReturnScratch(ref _rent_tempBuffer);
+         return RetCode.Success ;
+      }
       /* Calculate the fast MA into the tempBuffer. */
-      OutRange _xr0 = Ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
-      fastBeg = _xr0.BegIdx;
-      fastNb = _xr0.Count;
+      OutRange _xr2 = Ma(startIdx, endIdx, inVolume, optInFastPeriod, optInMAType, tempBuffer);
+      fastBeg = _xr2.BegIdx;
+      fastNb = _xr2.Count;
       /* Calculate the slow MA into the output. */
-      OutRange _xr1 = Ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
-      outBegIdx = _xr1.BegIdx;
-      outNBElement = _xr1.Count;
+      OutRange _xr3 = Ma(startIdx, endIdx, inVolume, optInSlowPeriod, optInMAType, outReal);
+      outBegIdx = _xr3.BegIdx;
+      outNBElement = _xr3.Count;
       /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
        * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
        * outReal[i], with a non-negative index. An empty slow MA skips the loop.

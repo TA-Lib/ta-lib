@@ -6733,6 +6733,9 @@ pub(crate) fn elect_output_scratch(func: &FuncDef) -> FuncDef {
             .into_iter()
             .filter(|s| !matches!(s, Statement::VarDecl { name, .. } if dead.contains(name)))
             .collect();
+        if let Some(folded) = crate::ir::drop_io_alias_arms(func, body) {
+            *body = folded;
+        }
     }
     out
 }

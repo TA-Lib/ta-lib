@@ -415,11 +415,10 @@ impl FuncDef {
         // to `body` when nothing claims STREAM, and `body` is about to become
         // the *batch* winner — so resolving only the claimed side would hand the
         // streaming tier a batch alternate it was never meant to see.
-        out.resolved_stream_body = Some(
-            self.stream_alt_body(lang)
-                .unwrap_or_else(|| self.stream_source())
-                .to_vec(),
-        );
+        out.resolved_stream_body = Some(match self.stream_alt_body(lang) {
+            Some(alt) => drop_io_alias_arms(self, alt).unwrap_or_else(|| alt.to_vec()),
+            None => self.stream_source().to_vec(),
+        });
         out.body = self.batch_body(lang).to_vec();
         // Keep `private_body` mirroring `body`, the invariant the parser
         // establishes for every function that declares no `_private`. Several
@@ -435,6 +434,80 @@ impl FuncDef {
         }
         std::borrow::Cow::Owned(out)
     }
+}
+
+/// `body` with every `if` whose condition is a bare `inX == outY` (either
+/// order) replaced by its `else` arm, or `None` when there is none. Sound only
+/// where an input array can never be an output: the stream tier, whose public
+/// frame rejects aliased fill arrays, and Rust, whose `&[T]` and `&mut [T]`
+/// cannot overlap. An in-place arm is otherwise analysed and rendered there for
+/// nothing.
+#[must_use]
+pub fn drop_io_alias_arms(func: &FuncDef, body: &[Statement]) -> Option<Vec<Statement>> {
+    fn is_io_alias(func: &FuncDef, cond: &Expr) -> bool {
+        let Expr::BinOp(l, BinOp::Eq, r) = cond else { return false };
+        let (Expr::Var(a), Expr::Var(b)) = (&**l, &**r) else { return false };
+        let input = |n: &str| func.inputs.iter().any(|i| i.name == n);
+        let output = |n: &str| func.outputs.iter().any(|o| o.name == n);
+        (input(a) && output(b)) || (output(a) && input(b))
+    }
+    fn fold(func: &FuncDef, stmts: &[Statement], hit: &mut bool) -> Vec<Statement> {
+        let mut out = Vec::with_capacity(stmts.len());
+        for s in stmts {
+            match s {
+                Statement::If { condition, else_body, .. } if is_io_alias(func, condition) => {
+                    *hit = true;
+                    out.extend(fold(func, else_body, hit));
+                }
+                Statement::If { condition, then_body, else_body, cond_comments } => {
+                    out.push(Statement::If {
+                        condition: condition.clone(),
+                        then_body: fold(func, then_body, hit),
+                        else_body: fold(func, else_body, hit),
+                        cond_comments: cond_comments.clone(),
+                    });
+                }
+                Statement::While { condition, body } => out.push(Statement::While {
+                    condition: condition.clone(),
+                    body: fold(func, body, hit),
+                }),
+                Statement::DoWhile { condition, body } => out.push(Statement::DoWhile {
+                    condition: condition.clone(),
+                    body: fold(func, body, hit),
+                }),
+                Statement::For { var, count, body } => out.push(Statement::For {
+                    var: var.clone(),
+                    count: count.clone(),
+                    body: fold(func, body, hit),
+                }),
+                Statement::ForC { init, condition, update, body } => out.push(Statement::ForC {
+                    init: init.clone(),
+                    condition: condition.clone(),
+                    update: update.clone(),
+                    body: fold(func, body, hit),
+                }),
+                Statement::Block { body } => out.push(Statement::Block { body: fold(func, body, hit) }),
+                Statement::Switch { expr, cases, default } => out.push(Statement::Switch {
+                    expr: expr.clone(),
+                    cases: cases.iter().map(|(k, b)| (k.clone(), fold(func, b, hit))).collect(),
+                    default: fold(func, default, hit),
+                }),
+                Statement::VarDecl { .. }
+                | Statement::Assign { .. }
+                | Statement::UnrollHint { .. }
+                | Statement::Return { .. }
+                | Statement::Break
+                | Statement::Continue
+                | Statement::Expr(_)
+                | Statement::CircBuf(_)
+                | Statement::Comment(_) => out.push(s.clone()),
+            }
+        }
+        out
+    }
+    let mut hit = false;
+    let folded = fold(func, body, &mut hit);
+    hit.then_some(folded)
 }
 
 /// IR-derived streamability tier (internal — never authored by hand; the

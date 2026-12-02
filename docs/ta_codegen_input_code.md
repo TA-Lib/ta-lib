@@ -249,6 +249,17 @@ rejection surfaces as a throw in Java and C# and as an `Err(RetCode)` in Rust.
 `self.sma_lookback(...)` in Rust, `smaLookback(...)` in Java, `SmaLookback(...)`
 in C#.
 
+## An in-place arm
+
+`if( inX == outY )`, with a bare input and output name on either side, is the
+one form a body may branch on aliasing with: an arm that returns, or one with an
+`else`. Separate buffers then run the rest untouched, so the in-place arm costs
+them nothing. The stream tier and Rust, where an input can never be an output,
+drop the arm and never see it, so only the rest need be streamable. The arm
+must give the bits the rest gives (rW6). A test
+spelled any other way (`||`, `!=`, a local holding the pointer) is kept and
+analysed as written everywhere.
+
 ## What the generator adds (do NOT write these)
 
 - Parameter validation (NULL checks, range checks, `INTEGER_DEFAULT` substitution)

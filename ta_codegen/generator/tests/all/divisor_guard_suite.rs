@@ -403,8 +403,9 @@ fn tests_var_against_zero(cond: &Expr, var: &str) -> bool {
     fn is_zero_literal(e: &Expr) -> bool {
         matches!(e, Expr::Literal(z) if *z == 0.0) || matches!(e, Expr::IntLiteral(0))
     }
-    // A positive lower bound establishes non-zero just as well as a zero test, and the
-    // corpus uses it: MAMA divides by `tempReal` under `if( tempReal > 1.0 )`. Only a
+    // A positive bound establishes non-zero just as well as a zero test, from either
+    // side: MAMA divides by `tempReal` under `if( tempReal > 1.0 )`, MASSI in the else
+    // of `if( fabs(ema2) < <smallest normal> )`. Only a
     // LITERAL bound counts -- `sumROC1 <= periodROC` compares against a variable that
     // can be negative, which is the ER defect.
     fn is_positive_literal(e: &Expr) -> bool {
@@ -422,7 +423,11 @@ fn tests_var_against_zero(cond: &Expr, var: &str) -> bool {
                 (names(l).contains(var) && (is_zero_literal(r) || is_positive_literal(r)))
                     || (names(r).contains(var) && is_zero_literal(l))
             }
-            BinOp::Less | BinOp::LessEq | BinOp::Eq | BinOp::NotEq => {
+            BinOp::Less | BinOp::LessEq => {
+                (names(l).contains(var) && (is_zero_literal(r) || is_positive_literal(r)))
+                    || (names(r).contains(var) && (is_zero_literal(l) || is_positive_literal(l)))
+            }
+            BinOp::Eq | BinOp::NotEq => {
                 (names(l).contains(var) && is_zero_literal(r))
                     || (names(r).contains(var) && (is_zero_literal(l) || is_positive_literal(l)))
             }

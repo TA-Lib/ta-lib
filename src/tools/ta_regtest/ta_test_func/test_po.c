@@ -47,6 +47,7 @@
  *  020805 AA   Fix one of the TA_PPO call (wrong buffer was pass).
  *  092726 MF,CC  PPO/PVO leg: a slow window that goes dead after fractional
  *                values (#454).
+ *  120226 MF,CC  The dead-window leg also runs each call in place (#633).
  */
 
 /* Description:
@@ -835,6 +836,18 @@ static ErrorNumber test_dead_after_fractional( int pvo )
                        DW_ZS + lb, DW_ZE - 1 );
                return TA_TESTUTIL_TFRR_BAD_CALCULATION;
             }
+         }
+
+         /* rW6: the same call with the output over its input. */
+         memcpy( out, in, (size_t)n * sizeof(double) );
+         rc = dw_batch( pvo, anchor[c], n - 1, out, types[k], &beg, &nb, out );
+         if( rc != TA_SUCCESS || beg != s || nb != n - s
+             || memcmp( out, res[c], (size_t)nb * sizeof(double) ) != 0 )
+         {
+            printf( "%s dead-after-fractional in-place Fail [type %d case %d]: retCode %d "
+                    "(%d,%d), or values differ from the separate-buffer call\n",
+                    name, (int)types[k], c, (int)rc, (int)beg, (int)nb );
+            return TA_TESTUTIL_TFRR_BAD_CALCULATION;
          }
       }
 

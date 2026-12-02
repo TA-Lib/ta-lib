@@ -56,6 +56,8 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+ *                input is overwritten (#633).
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
@@ -473,14 +475,54 @@ export function ppoImpl(
     optInSlowPeriod = optInFastPeriod;
     optInFastPeriod = tempInteger;
   }
+  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+    /* In place, the slow MA in outReal would overwrite the bars the
+     * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+     * bar's slow MA is zeroed there, which the combine answers with 0 as the
+     * count would, before the fast MA overwrites the input. Same bits as the
+     * path below.
+     */
+    const _xr6 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), tempBuffer, core);
+    outBegIdx.value = _xr6.begIdx;
+    outNBElement.value = _xr6.count;
+    slowLookback = maLookbackPositional(optInSlowPeriod, (optInMAType as MAType), core);
+    windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
+    if (windowed !== 0) {
+      zeroRun = 0;
+      for (i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1) {
+        zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for (i = 0; i < outNBElement.value; i += 1) {
+        zeroRun = (Math.abs(inReal[outBegIdx.value + i]) <= 0.0) ? zeroRun + 1 : 0;
+        if (zeroRun > slowLookback) {
+          zeroRun = slowLookback;
+          tempBuffer[i] = 0.0;
+        }
+      }
+    }
+    const _xr7 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), outReal, core);
+    fastBeg.value = _xr7.begIdx;
+    fastNb.value = _xr7.count;
+    /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+    offset = fastNb.value - outNBElement.value;
+    for (i = 0; i < outNBElement.value; i += 1) {
+      tempReal = tempBuffer[i];
+      if (!((-0.00000000000001 < tempReal) && (tempReal < 0.00000000000001))) {
+        outReal[i] = (outReal[i + offset] - tempReal) / tempReal * 100.0;
+      } else {
+        outReal[i] = 0.0;
+      }
+    }
+    return RetCode.SUCCESS;
+  }
   /* Calculate the fast MA into the tempBuffer. */
-  const _xr6 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
-  fastBeg.value = _xr6.begIdx;
-  fastNb.value = _xr6.count;
+  const _xr8 = maPositional(startIdx, endIdx, inReal, optInFastPeriod, (optInMAType as MAType), tempBuffer, core);
+  fastBeg.value = _xr8.begIdx;
+  fastNb.value = _xr8.count;
   /* Calculate the slow MA into the output. */
-  const _xr7 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), outReal, core);
-  outBegIdx.value = _xr7.begIdx;
-  outNBElement.value = _xr7.count;
+  const _xr9 = maPositional(startIdx, endIdx, inReal, optInSlowPeriod, (optInMAType as MAType), outReal, core);
+  outBegIdx.value = _xr9.begIdx;
+  outNBElement.value = _xr9.count;
   /* fastNb - *outNBElement == slowBeg - fastBeg (the fast MA has at least as
    * many outputs), so tempBuffer[i+offset] is the fast MA at the same bar as
    * outReal[i], with a non-negative index. An empty slow MA skips the loop.

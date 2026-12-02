@@ -22,6 +22,8 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  In place, the windowed MA types count zero bars before the
+ *                input is overwritten (#633).
  */
 
 int ppo_lookback(int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType)
@@ -291,6 +293,74 @@ TA_RetCode ppo(int startIdx, int endIdx,
       tempInteger     = optInSlowPeriod;
       optInSlowPeriod = optInFastPeriod;
       optInFastPeriod = tempInteger;
+   }
+
+   if( inReal == outReal )
+   {
+      /* In place, the slow MA in outReal would overwrite the bars the
+       * dead-window count reads. So the slow MA goes to tempBuffer and a dead
+       * bar's slow MA is zeroed there, which the combine answers with 0 as the
+       * count would, before the fast MA overwrites the input. Same bits as the
+       * path below.
+       */
+      retCode = ma( startIdx, endIdx,
+         inReal,
+         optInSlowPeriod,
+         optInMAType,
+         outBegIdx, outNBElement,
+         tempBuffer );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempBuffer );
+         return retCode;
+      }
+
+      slowLookback = ma_lookback( optInSlowPeriod, optInMAType );
+      windowed = ( optInMAType == TA_MAType_SMA || optInMAType == TA_MAType_WMA ||
+         optInMAType == TA_MAType_TRIMA || optInMAType == TA_MAType_HMA ) ? 1 : 0;
+      if( windowed != 0 )
+      {
+         zeroRun = 0;
+         for( i = *outBegIdx - slowLookback; i < *outBegIdx; i++ )
+            zeroRun = fabs(inReal[i]) <= 0.0 ? zeroRun + 1 : 0;
+         for( i=0; i < *outNBElement; i++ )
+         {
+            zeroRun = fabs(inReal[*outBegIdx + i]) <= 0.0 ? zeroRun + 1 : 0;
+            if( zeroRun > slowLookback )
+            {
+               zeroRun = slowLookback;
+               tempBuffer[i] = 0.0;
+            }
+         }
+      }
+
+      retCode = ma( startIdx, endIdx,
+         inReal,
+         optInFastPeriod,
+         optInMAType,
+         &fastBeg, &fastNb,
+         outReal );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempBuffer );
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      /* outReal[i+offset] is read before any write reaches it: offset >= 0. */
+      offset = fastNb - *outNBElement;
+      for( i=0; i < *outNBElement; i++ )
+      {
+         tempReal = tempBuffer[i];
+         if( !TA_IS_ZERO(tempReal) )
+            outReal[i] = ((outReal[i+offset]-tempReal)/tempReal)*100.0;
+         else
+            outReal[i] = 0.0;
+      }
+
+      free( tempBuffer );
+      return TA_SUCCESS;
    }
 
    /* Calculate the fast MA into the tempBuffer. */
