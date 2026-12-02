@@ -187,7 +187,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 	prevLoss = float64(prevLoss * invPeriod)
 	prevGain = float64(prevGain * invPeriod)
 	tempValue1 = prevGain + prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
 	} else {
 		rsiValue = 50.0
@@ -231,7 +231,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 				prevLoss = float64(prevLoss * invPeriod)
 				prevGain = float64(prevGain * invPeriod)
 				tempValue1 = prevGain + prevLoss
-				if tempValue1 > 0.0 {
+				if tempValue1 >= 2.2250738585072014e-308 {
 					rsiValue = float64(100.0 * (prevGain / tempValue1))
 				} else {
 					rsiValue = 50.0
@@ -284,7 +284,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 				prevLoss = float64(prevLoss * invPeriod)
 				prevGain = float64(prevGain * invPeriod)
 				tempValue1 = prevGain + prevLoss
-				if tempValue1 > 0.0 {
+				if tempValue1 >= 2.2250738585072014e-308 {
 					rsiValue = float64(100.0 * (prevGain / tempValue1))
 				} else {
 					rsiValue = 50.0
@@ -319,7 +319,7 @@ func (c *Core) doscImpl(startIdx, endIdx int32, inReal []float64, optInTimePerio
 			prevLoss = float64(prevLoss * invPeriod)
 			prevGain = float64(prevGain * invPeriod)
 			tempValue1 = prevGain + prevLoss
-			if tempValue1 > 0.0 {
+			if tempValue1 >= 2.2250738585072014e-308 {
 				rsiValue = float64(100.0 * (prevGain / tempValue1))
 			} else {
 				rsiValue = 50.0
@@ -543,7 +543,7 @@ func (sp *DOSCStream) Update(inReal float64) (float64, error) {
 	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
 	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
 	tempValue1 = sp.prevGain + sp.prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (sp.prevGain / tempValue1))
 	} else {
 		rsiValue = 50.0
@@ -588,7 +588,7 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	prevLoss = float64(prevLoss * sp.invPeriod)
 	prevGain = float64(prevGain * sp.invPeriod)
 	tempValue1 = prevGain + prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
 	} else {
 		rsiValue = 50.0
@@ -730,7 +730,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 	prevLoss = float64(prevLoss * invPeriod)
 	prevGain = float64(prevGain * invPeriod)
 	tempValue1 = prevGain + prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		rsiValue = float64(100.0 * (prevGain / tempValue1))
 	} else {
 		rsiValue = 50.0
@@ -774,7 +774,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 			prevLoss = float64(prevLoss * invPeriod)
 			prevGain = float64(prevGain * invPeriod)
 			tempValue1 = prevGain + prevLoss
-			if tempValue1 > 0.0 {
+			if tempValue1 >= 2.2250738585072014e-308 {
 				rsiValue = float64(100.0 * (prevGain / tempValue1))
 			} else {
 				rsiValue = 50.0
@@ -826,7 +826,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 			prevLoss = float64(prevLoss * invPeriod)
 			prevGain = float64(prevGain * invPeriod)
 			tempValue1 = prevGain + prevLoss
-			if tempValue1 > 0.0 {
+			if tempValue1 >= 2.2250738585072014e-308 {
 				rsiValue = float64(100.0 * (prevGain / tempValue1))
 			} else {
 				rsiValue = 50.0
@@ -858,7 +858,7 @@ func (c *Core) doscOpenImpl(sp *DOSCStream, inReal []float64, startIdx, optInTim
 		prevLoss = float64(prevLoss * invPeriod)
 		prevGain = float64(prevGain * invPeriod)
 		tempValue1 = prevGain + prevLoss
-		if tempValue1 > 0.0 {
+		if tempValue1 >= 2.2250738585072014e-308 {
 			rsiValue = float64(100.0 * (prevGain / tempValue1))
 		} else {
 			rsiValue = 50.0

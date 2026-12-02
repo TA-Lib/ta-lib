@@ -55,6 +55,8 @@
  *               fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
 import { FuncUnstId } from '../enums.ts';
@@ -376,14 +378,13 @@ export function plusDiImpl(
   /* Now start to write the output in
    * the caller provided outReal.
    */
-  /* prevTR is a running sum of true ranges: non-negative by construction and
-   * built only by adding, so it carries no cancellation residue and reaches
-   * zero only for a window whose every range is exactly zero. Test it exactly.
-   * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-   * to be compared against was a constant in some arbitrary unit, and zeroed
-   * the index for any instrument quoted below it (issue #253).
+  /* prevTR is tested against the smallest normal double, not a band: a true
+   * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+   * for any instrument quoted below it (issue #253). Not against 0 either: in
+   * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+   * the quotient is rounding noise.
    */
-  if (prevTR > 0.0) {
+  if (prevTR >= 2.2250738585072014e-308) {
     outReal[0] = (100.0 * (prevPlusDM / prevTR));
   } else {
     outReal[0] = 0.0;
@@ -421,7 +422,7 @@ export function plusDiImpl(
     prevTR = prevTR - prevTR * invPeriod + tempReal;
     prevClose = inClose[today];
     /* Calculate the DI. The value is rounded (see Wilder book). */
-    if (prevTR > 0.0) {
+    if (prevTR >= 2.2250738585072014e-308) {
       outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
     } else {
       outReal[outIdx++] = 0.0;
@@ -831,7 +832,7 @@ export class PlusDiStream {
       tempReal = _true_range_1;
       prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
       /* Calculate the DI. The value is rounded (see Wilder book). */
-      if (prevTR > 0.0) {
+      if (prevTR >= 2.2250738585072014e-308) {
         cur_outReal = (100.0 * (prevPlusDM / prevTR));
       } else {
         cur_outReal = 0.0;
@@ -938,7 +939,7 @@ function plusDiStepImpl(sp: PlusDiStream, inHigh: number, inLow: number, inClose
     sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
     sp.prevClose = inClose;
     /* Calculate the DI. The value is rounded (see Wilder book). */
-    if (sp.prevTR > 0.0) {
+    if (sp.prevTR >= 2.2250738585072014e-308) {
       sp.cur_outReal = (100.0 * (sp.prevPlusDM / sp.prevTR));
     } else {
       sp.cur_outReal = 0.0;
@@ -1360,14 +1361,13 @@ function plusDiOpenImpl(
     /* Now start to write the output in
      * the caller provided outReal.
      */
-    /* prevTR is a running sum of true ranges: non-negative by construction and
-     * built only by adding, so it carries no cancellation residue and reaches
-     * zero only for a window whose every range is exactly zero. Test it exactly.
-     * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-     * to be compared against was a constant in some arbitrary unit, and zeroed
-     * the index for any instrument quoted below it (issue #253).
+    /* prevTR is tested against the smallest normal double, not a band: a true
+     * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+     * for any instrument quoted below it (issue #253). Not against 0 either: in
+     * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+     * the quotient is rounding noise.
      */
-    if (prevTR > 0.0) {
+    if (prevTR >= 2.2250738585072014e-308) {
       outReal[((0 * outStride) | 0)] = (100.0 * (prevPlusDM / prevTR));
     } else {
       outReal[((0 * outStride) | 0)] = 0.0;
@@ -1405,7 +1405,7 @@ function plusDiOpenImpl(
       prevTR = prevTR - prevTR * invPeriod + tempReal;
       prevClose = inClose[today];
       /* Calculate the DI. The value is rounded (see Wilder book). */
-      if (prevTR > 0.0) {
+      if (prevTR >= 2.2250738585072014e-308) {
         outReal[((outIdx++ * outStride) | 0)] = (100.0 * (prevPlusDM / prevTR));
       } else {
         outReal[((outIdx++ * outStride) | 0)] = 0.0;

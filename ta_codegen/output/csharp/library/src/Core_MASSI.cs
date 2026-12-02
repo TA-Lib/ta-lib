@@ -53,6 +53,8 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version (issue #359).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  120226 MF,CC  Ratio 1 once ema2 decays below the smallest normal double
+    *                (#633).
     */
    /// <summary>
    /// Number of leading input bars <c>Massi</c> consumes before it can produce
@@ -222,7 +224,7 @@ public partial class Core
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -273,12 +275,14 @@ public partial class Core
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -309,7 +313,7 @@ public partial class Core
          hl = inHigh[today] - inLow[today];
          ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -422,7 +426,7 @@ public partial class Core
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -463,7 +467,7 @@ public partial class Core
                }
             }
             if( nBar >= lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -487,7 +491,7 @@ public partial class Core
          hl = (double)inHigh[today] - (double)inLow[today];
          ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -854,7 +858,7 @@ public partial class Core
          hl = inHigh - inLow;
          ema1 = Math.FusedMultiplyAdd(sp.emaBeta, ema1, sp.optInK_1 * hl);
          ema2 = Math.FusedMultiplyAdd(sp.emaBeta, ema2, sp.optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -890,7 +894,7 @@ public partial class Core
       hl = inHigh - inLow;
       sp.ema1 = Math.FusedMultiplyAdd(sp.emaBeta, sp.ema1, sp.optInK_1 * hl);
       sp.ema2 = Math.FusedMultiplyAdd(sp.emaBeta, sp.ema2, sp.optInK_1 * sp.ema1);
-      if( sp.ema2 == 0.0 ) {
+      if( Math.Abs(sp.ema2) < 2.2250738585072014e-308 ) {
          ratio = 1.0;
       } else {
          ratio = sp.ema1 / sp.ema2;
@@ -1011,7 +1015,7 @@ public partial class Core
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -1062,12 +1066,14 @@ public partial class Core
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -1098,7 +1104,7 @@ public partial class Core
          hl = inHigh[today] - inLow[today];
          ema1 = Math.FusedMultiplyAdd(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.FusedMultiplyAdd(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.Abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;

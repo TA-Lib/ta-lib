@@ -116,7 +116,7 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 	prevGain = float64(prevGain * invPeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
-		if tempValue1 > 0.0 {
+		if tempValue1 >= 2.2250738585072014e-308 {
 			outReal[outIdx] = float64(100.0 * (prevGain / tempValue1))
 			outIdx = outIdx + 1
 		} else {
@@ -156,7 +156,7 @@ func (c *Core) rsiImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod
 			prevLoss = float64(prevLoss * invPeriod)
 			prevGain = float64(prevGain * invPeriod)
 			tempValue1 = prevGain + prevLoss
-			if tempValue1 > 0.0 {
+			if tempValue1 >= 2.2250738585072014e-308 {
 				_r9[_k7] = float64(100.0 * (prevGain / tempValue1))
 			} else {
 				_r9[_k7] = 50.0
@@ -331,7 +331,7 @@ func (sp *RSIStream) Update(inReal float64) (float64, error) {
 	sp.prevLoss = float64(sp.prevLoss * sp.invPeriod)
 	sp.prevGain = float64(sp.prevGain * sp.invPeriod)
 	tempValue1 = sp.prevGain + sp.prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		sp.cur_outReal = float64(100.0 * (sp.prevGain / tempValue1))
 	} else {
 		sp.cur_outReal = 50.0
@@ -362,7 +362,7 @@ func (sp *RSIStream) Peek(inReal float64) (float64, error) {
 	prevLoss = float64(prevLoss * sp.invPeriod)
 	prevGain = float64(prevGain * sp.invPeriod)
 	tempValue1 = prevGain + prevLoss
-	if tempValue1 > 0.0 {
+	if tempValue1 >= 2.2250738585072014e-308 {
 		cur_outReal = float64(100.0 * (prevGain / tempValue1))
 	} else {
 		cur_outReal = 50.0
@@ -438,7 +438,7 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 	prevGain = float64(prevGain * invPeriod)
 	if today > startIdx {
 		tempValue1 = prevGain + prevLoss
-		if tempValue1 > 0.0 {
+		if tempValue1 >= 2.2250738585072014e-308 {
 			outReal[outIdx*outStride] = float64(100.0 * (prevGain / tempValue1))
 			outIdx = outIdx + 1
 		} else {
@@ -473,7 +473,7 @@ func (c *Core) rsiOpenImpl(sp *RSIStream, inReal []float64, startIdx, optInTimeP
 		prevLoss = float64(prevLoss * invPeriod)
 		prevGain = float64(prevGain * invPeriod)
 		tempValue1 = prevGain + prevLoss
-		if tempValue1 > 0.0 {
+		if tempValue1 >= 2.2250738585072014e-308 {
 			outReal[outIdx*outStride] = float64(100.0 * (prevGain / tempValue1))
 			outIdx = outIdx + 1
 		} else {

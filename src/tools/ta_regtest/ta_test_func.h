@@ -41,6 +41,7 @@ ErrorNumber test_func_quote_unit( TA_History *history );
 ErrorNumber test_func_mavp    ( TA_History *history );
 ErrorNumber test_func_s_overflow( TA_History *history );
 ErrorNumber test_func_div_zero( TA_History *history );
+ErrorNumber test_func_flat_decay( TA_History *history );
 ErrorNumber test_func_composite1( TA_History *history );
 ErrorNumber test_func_composite2( TA_History *history );
 ErrorNumber test_func_marketfi( TA_History *history );

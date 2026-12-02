@@ -53,6 +53,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
 // Import types from parent module
@@ -353,14 +355,14 @@ impl Core {
                 today = today + 1;
             }
         }
-        // The denominator is an EMA of an EMA of |momentum|: every term is
-        // non-negative and every weight positive, so it is zero only when every
-        // change that reached it was exactly zero -- 0/0, since the numerator is
-        // zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-        // convention. Tested exactly rather than against a fixed band: a price
-        // change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-        // any instrument quoted below it (issue #253).
-        if emaSecondDen > 0.0 {
+        // A denominator of zero means every change that reached it was zero, and
+        // so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+        // IMI (#112) convention. The test is against the smallest normal double,
+        // not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+        // the oscillator for any instrument quoted below it (issue #253). Not
+        // against 0 either: in a flat run both EMAs only decay, and on their
+        // subnormal floor the quotient is rounding noise.
+        if emaSecondDen >= 2.2250738585072014e-308 {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
         } else {
             tsiValue = 0.0;
@@ -380,7 +382,7 @@ impl Core {
             emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
             emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
             emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
-            if emaSecondDen > 0.0 {
+            if emaSecondDen >= 2.2250738585072014e-308 {
                 tsiValue = 100.0 * emaSecondNum / emaSecondDen;
             } else {
                 tsiValue = 0.0;
@@ -558,7 +560,7 @@ impl Core {
         sp.emaFirstDen = fmadd!(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
         sp.emaSecondNum = fmadd!(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
         sp.emaSecondDen = fmadd!(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
-        if sp.emaSecondDen > 0.0 {
+        if sp.emaSecondDen >= 2.2250738585072014e-308 {
             tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
         } else {
             tsiValue = 0.0;
@@ -778,14 +780,14 @@ impl Core {
                 today = today + 1;
             }
         }
-        // The denominator is an EMA of an EMA of |momentum|: every term is
-        // non-negative and every weight positive, so it is zero only when every
-        // change that reached it was exactly zero -- 0/0, since the numerator is
-        // zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-        // convention. Tested exactly rather than against a fixed band: a price
-        // change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-        // any instrument quoted below it (issue #253).
-        if emaSecondDen > 0.0 {
+        // A denominator of zero means every change that reached it was zero, and
+        // so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+        // IMI (#112) convention. The test is against the smallest normal double,
+        // not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+        // the oscillator for any instrument quoted below it (issue #253). Not
+        // against 0 either: in a flat run both EMAs only decay, and on their
+        // subnormal floor the quotient is rounding noise.
+        if emaSecondDen >= 2.2250738585072014e-308 {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
         } else {
             tsiValue = 0.0;
@@ -805,7 +807,7 @@ impl Core {
             emaFirstDen = fmadd!(betaFirst, emaFirstDen @ emaFirstDen_c, kFirst * absMom);
             emaSecondNum = fmadd!(betaSecond, emaSecondNum @ emaSecondNum_c, kSecond * emaFirstNum);
             emaSecondDen = fmadd!(betaSecond, emaSecondDen @ emaSecondDen_c, kSecond * emaFirstDen);
-            if emaSecondDen > 0.0 {
+            if emaSecondDen >= 2.2250738585072014e-308 {
                 tsiValue = 100.0 * emaSecondNum / emaSecondDen;
             } else {
                 tsiValue = 0.0;
@@ -1016,7 +1018,7 @@ impl TsiStream {
             emaFirstDen = fmadd!(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
             emaSecondNum = fmadd!(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
             emaSecondDen = fmadd!(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
-            if emaSecondDen > 0.0 {
+            if emaSecondDen >= 2.2250738585072014e-308 {
                 tsiValue = 100.0 * emaSecondNum / emaSecondDen;
             } else {
                 tsiValue = 0.0;

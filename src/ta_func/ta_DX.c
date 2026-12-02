@@ -64,6 +64,8 @@
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
 TA_NOINLINE TA_LIB_API int TA_DX_Lookback( int optInTimePeriod )
@@ -351,16 +353,14 @@ TA_LIB_API TA_RetCode TA_DX( int    startIdx,
    }
    /* Write the first DX output.
     *
-    * prevTR is a running sum of true ranges: non-negative by construction and
-    * built only by adding, so it carries no cancellation residue and reaches
-    * zero only for a window whose every range is exactly zero. Test it exactly.
-    * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-    * to be compared against was a constant in some arbitrary unit, and zeroed
-    * the index for any instrument quoted below it (issue #253). The DI legs it
-    * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-    * scale-invariant and stays.
+    * prevTR is tested against the smallest normal double, not a band: a true
+    * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+    * for any instrument quoted below it (issue #253). Not against 0 either: in
+    * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+    * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+    * THEIR sum is scale-invariant and stays.
     */
-   if( prevTR > 0.0 )
+   if( prevTR >= 2.2250738585072014e-308 )
    {
       minusDI = (100.0 * (prevMinusDM / prevTR));
       plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -415,7 +415,7 @@ TA_LIB_API TA_RetCode TA_DX( int    startIdx,
       prevTR = prevTR - prevTR * invPeriod + tempReal;
       prevClose = inClose[today];
       /* Calculate the DX. The value is rounded (see Wilder book). */
-      if( prevTR > 0.0 )
+      if( prevTR >= 2.2250738585072014e-308 )
       {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -577,7 +577,7 @@ TA_RetCode TA_S_DX( int    startIdx,
       prevTR = prevTR - prevTR * invPeriod + tempReal;
       prevClose = (double)inClose[today];
    }
-   if( prevTR > 0.0 )
+   if( prevTR >= 2.2250738585072014e-308 )
    {
       minusDI = (100.0 * (prevMinusDM / prevTR));
       plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -627,7 +627,7 @@ TA_RetCode TA_S_DX( int    startIdx,
       tempReal = _true_range_2;
       prevTR = prevTR - prevTR * invPeriod + tempReal;
       prevClose = (double)inClose[today];
-      if( prevTR > 0.0 )
+      if( prevTR >= 2.2250738585072014e-308 )
       {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -718,7 +718,7 @@ static void TA_DX_StepImpl( struct TA_DX_Stream *sp, double inHigh, double inLow
    sp->prevTR = sp->prevTR - sp->prevTR * sp->invPeriod + tempReal;
    sp->prevClose = inClose;
    /* Calculate the DX. The value is rounded (see Wilder book). */
-   if( sp->prevTR > 0.0 )
+   if( sp->prevTR >= 2.2250738585072014e-308 )
    {
       minusDI = (100.0 * (sp->prevMinusDM / sp->prevTR));
       plusDI = (100.0 * (sp->prevPlusDM / sp->prevTR));
@@ -977,16 +977,14 @@ static TA_OPEN_INLINE TA_RetCode TA_DX_OpenBody( struct TA_DX_Stream **stream, c
       }
       /* Write the first DX output.
        *
-       * prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253). The DI legs it
-       * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-       * scale-invariant and stays.
+       * prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+       * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+       * THEIR sum is scale-invariant and stays.
        */
-      if( prevTR > 0.0 )
+      if( prevTR >= 2.2250738585072014e-308 )
       {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -1041,7 +1039,7 @@ static TA_OPEN_INLINE TA_RetCode TA_DX_OpenBody( struct TA_DX_Stream **stream, c
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 )
+         if( prevTR >= 2.2250738585072014e-308 )
          {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -1233,7 +1231,7 @@ TA_LIB_API TA_RetCode TA_DX_Peek( const TA_DX_Stream *stream, double inHigh, dou
    prevTR = prevTR - prevTR * sp->invPeriod + tempReal;
    prevClose = inClose;
    /* Calculate the DX. The value is rounded (see Wilder book). */
-   if( prevTR > 0.0 )
+   if( prevTR >= 2.2250738585072014e-308 )
    {
       minusDI = (100.0 * (prevMinusDM / prevTR));
       plusDI = (100.0 * (prevPlusDM / prevTR));

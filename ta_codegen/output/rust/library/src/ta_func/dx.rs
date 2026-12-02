@@ -62,6 +62,8 @@
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
 // Import types from parent module
@@ -383,15 +385,13 @@ impl Core {
         }
         // Write the first DX output.
         //
-        // prevTR is a running sum of true ranges: non-negative by construction and
-        // built only by adding, so it carries no cancellation residue and reaches
-        // zero only for a window whose every range is exactly zero. Test it exactly.
-        // A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-        // to be compared against was a constant in some arbitrary unit, and zeroed
-        // the index for any instrument quoted below it (issue #253). The DI legs it
-        // feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-        // scale-invariant and stays.
-        if prevTR > 0.0 {
+        // prevTR is tested against the smallest normal double, not a band: a true
+        // range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+        // for any instrument quoted below it (issue #253). Not against 0 either: in
+        // a flat run prevTR and the DM sums only decay, and on their subnormal floor
+        // the DI legs are rounding noise. The legs are ratios, so the fixed band on
+        // THEIR sum is scale-invariant and stays.
+        if prevTR >= 2.2250738585072014e-308 {
             minusDI = 100.0 * (prevMinusDM / prevTR);
             plusDI = 100.0 * (prevPlusDM / prevTR);
             tempReal = minusDI + plusDI;
@@ -439,7 +439,7 @@ impl Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             // Calculate the DX. The value is rounded (see Wilder book).
-            if prevTR > 0.0 {
+            if prevTR >= 2.2250738585072014e-308 {
                 minusDI = 100.0 * (prevMinusDM / prevTR);
                 plusDI = 100.0 * (prevPlusDM / prevTR);
                 // This loop is just to accumulate the initial DX
@@ -659,7 +659,7 @@ impl Core {
         sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
         sp.prevClose = inClose;
         // Calculate the DX. The value is rounded (see Wilder book).
-        if sp.prevTR > 0.0 {
+        if sp.prevTR >= 2.2250738585072014e-308 {
             minusDI = 100.0 * (sp.prevMinusDM / sp.prevTR);
             plusDI = 100.0 * (sp.prevPlusDM / sp.prevTR);
             // This loop is just to accumulate the initial DX
@@ -917,15 +917,13 @@ impl Core {
         }
         // Write the first DX output.
         //
-        // prevTR is a running sum of true ranges: non-negative by construction and
-        // built only by adding, so it carries no cancellation residue and reaches
-        // zero only for a window whose every range is exactly zero. Test it exactly.
-        // A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-        // to be compared against was a constant in some arbitrary unit, and zeroed
-        // the index for any instrument quoted below it (issue #253). The DI legs it
-        // feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-        // scale-invariant and stays.
-        if prevTR > 0.0 {
+        // prevTR is tested against the smallest normal double, not a band: a true
+        // range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+        // for any instrument quoted below it (issue #253). Not against 0 either: in
+        // a flat run prevTR and the DM sums only decay, and on their subnormal floor
+        // the DI legs are rounding noise. The legs are ratios, so the fixed band on
+        // THEIR sum is scale-invariant and stays.
+        if prevTR >= 2.2250738585072014e-308 {
             minusDI = 100.0 * (prevMinusDM / prevTR);
             plusDI = 100.0 * (prevPlusDM / prevTR);
             tempReal = minusDI + plusDI;
@@ -973,7 +971,7 @@ impl Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             // Calculate the DX. The value is rounded (see Wilder book).
-            if prevTR > 0.0 {
+            if prevTR >= 2.2250738585072014e-308 {
                 minusDI = 100.0 * (prevMinusDM / prevTR);
                 plusDI = 100.0 * (prevPlusDM / prevTR);
                 // This loop is just to accumulate the initial DX
@@ -1223,7 +1221,7 @@ impl DxStream {
             tempReal = _true_range_4;
             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
             // Calculate the DX. The value is rounded (see Wilder book).
-            if prevTR > 0.0 {
+            if prevTR >= 2.2250738585072014e-308 {
                 minusDI = 100.0 * (prevMinusDM / prevTR);
                 plusDI = 100.0 * (prevPlusDM / prevTR);
                 // This loop is just to accumulate the initial DX

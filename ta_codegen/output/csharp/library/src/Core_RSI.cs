@@ -65,6 +65,8 @@ public partial class Core
     *               a loss has been seen; 0 read as extremely oversold.
     *  111726 MF,CC #573 Compute the gain select ahead of the stores to prevValue and
     *               the carried sums.
+    *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
+    *               double (#633).
     */
    /// <summary>
    /// Number of leading input bars <c>Rsi</c> consumes before it can produce its
@@ -205,11 +207,11 @@ public partial class Core
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -217,7 +219,7 @@ public partial class Core
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -258,7 +260,7 @@ public partial class Core
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -334,7 +336,7 @@ public partial class Core
       prevGain *= invPeriod;
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -369,7 +371,7 @@ public partial class Core
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -680,7 +682,7 @@ public partial class Core
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             cur_outReal = 100.0 * (prevGain / tempValue1);
          } else {
             cur_outReal = 50.0;
@@ -721,7 +723,7 @@ public partial class Core
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          sp.cur_outReal = 100.0 * (sp.prevGain / tempValue1);
       } else {
          sp.cur_outReal = 50.0;
@@ -814,11 +816,11 @@ public partial class Core
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -826,7 +828,7 @@ public partial class Core
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -867,7 +869,7 @@ public partial class Core
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {

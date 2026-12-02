@@ -237,7 +237,7 @@ func (c *Core) smiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			}
 			if nBar >= startIdx-lookbackTotal+lookbackSlow+lookbackFast {
 				halfDen = float64(0.5 * emaFastDen)
-				if halfDen > 0.0 {
+				if halfDen >= 2.2250738585072014e-308 {
 					smiValue = float64(100.0*emaFastNum) / halfDen
 				} else {
 					smiValue = 0.0
@@ -327,7 +327,7 @@ func (c *Core) smiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			if nBar >= lookbackSlow+lookbackFast {
 				nSignal = nBar - lookbackSlow - lookbackFast
 				halfDen = float64(0.5 * emaFastDen)
-				if halfDen > 0.0 {
+				if halfDen >= 2.2250738585072014e-308 {
 					smiValue = float64(100.0*emaFastNum) / halfDen
 				} else {
 					smiValue = 0.0
@@ -410,7 +410,7 @@ func (c *Core) smiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 			emaFastNum = math.FMA(betaFast, emaFastNum, float64(kFast*emaSlowNum))
 			emaFastDen = math.FMA(betaFast, emaFastDen, float64(kFast*emaSlowDen))
 			halfDen = float64(0.5 * emaFastDen)
-			if halfDen > 0.0 {
+			if halfDen >= 2.2250738585072014e-308 {
 				smiValue = float64(100.0*emaFastNum) / halfDen
 			} else {
 				smiValue = 0.0
@@ -721,7 +721,7 @@ func (sp *SMIStream) Update(inHigh, inLow, inClose float64) (float64, float64, e
 	sp.emaFastNum = math.FMA(sp.betaFast, sp.emaFastNum, float64(sp.kFast*sp.emaSlowNum))
 	sp.emaFastDen = math.FMA(sp.betaFast, sp.emaFastDen, float64(sp.kFast*sp.emaSlowDen))
 	halfDen = float64(0.5 * sp.emaFastDen)
-	if halfDen > 0.0 {
+	if halfDen >= 2.2250738585072014e-308 {
 		smiValue = float64(100.0*sp.emaFastNum) / halfDen
 	} else {
 		smiValue = 0.0
@@ -867,7 +867,7 @@ func (sp *SMIStream) Peek(inHigh, inLow, inClose float64) (float64, float64, err
 	emaFastNum = math.FMA(sp.betaFast, emaFastNum, float64(sp.kFast*emaSlowNum))
 	emaFastDen = math.FMA(sp.betaFast, emaFastDen, float64(sp.kFast*emaSlowDen))
 	halfDen = float64(0.5 * emaFastDen)
-	if halfDen > 0.0 {
+	if halfDen >= 2.2250738585072014e-308 {
 		smiValue = float64(100.0*emaFastNum) / halfDen
 	} else {
 		smiValue = 0.0
@@ -1074,7 +1074,7 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 			}
 			if nBar >= startIdx-lookbackTotal+lookbackSlow+lookbackFast {
 				halfDen = float64(0.5 * emaFastDen)
-				if halfDen > 0.0 {
+				if halfDen >= 2.2250738585072014e-308 {
 					smiValue = float64(100.0*emaFastNum) / halfDen
 				} else {
 					smiValue = 0.0
@@ -1168,7 +1168,7 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 			if nBar >= lookbackSlow+lookbackFast {
 				nSignal = nBar - lookbackSlow - lookbackFast
 				halfDen = float64(0.5 * emaFastDen)
-				if halfDen > 0.0 {
+				if halfDen >= 2.2250738585072014e-308 {
 					smiValue = float64(100.0*emaFastNum) / halfDen
 				} else {
 					smiValue = 0.0
@@ -1242,7 +1242,7 @@ func (c *Core) smiOpenImpl(sp *SMIStream, inHigh, inLow, inClose []float64, star
 		emaFastNum = math.FMA(betaFast, emaFastNum, float64(kFast*emaSlowNum))
 		emaFastDen = math.FMA(betaFast, emaFastDen, float64(kFast*emaSlowDen))
 		halfDen = float64(0.5 * emaFastDen)
-		if halfDen > 0.0 {
+		if halfDen >= 2.2250738585072014e-308 {
 			smiValue = float64(100.0*emaFastNum) / halfDen
 		} else {
 			smiValue = 0.0

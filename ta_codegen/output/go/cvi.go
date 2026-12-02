@@ -160,7 +160,7 @@ func (c *Core) cviImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInTim
 			if emaRing_Idx > maxIdx_emaRing {
 				emaRing_Idx = 0
 			}
-			if laggedEMA != 0.0 {
+			if !(math.Abs(laggedEMA) < 2.2250738585072014e-308) {
 				_r9[_k6] = float64(100.0 * ((prevEMA - laggedEMA) / laggedEMA))
 			} else {
 				_r9[_k6] = 0.0
@@ -343,7 +343,7 @@ func (sp *CVIStream) Update(inHigh, inLow float64) (float64, error) {
 	if sp.emaRing_Idx > sp.maxIdx_emaRing {
 		sp.emaRing_Idx = 0
 	}
-	if laggedEMA != 0.0 {
+	if !(math.Abs(laggedEMA) < 2.2250738585072014e-308) {
 		sp.cur_outReal = float64(100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA))
 	} else {
 		sp.cur_outReal = 0.0
@@ -365,7 +365,7 @@ func (sp *CVIStream) Peek(inHigh, inLow float64) (float64, error) {
 	tempReal = inHigh - inLow
 	prevEMA = math.FMA(sp.emaBeta, prevEMA, float64(sp.optInK_1*tempReal))
 	laggedEMA = sp.cb_emaRing[emaRing_Idx]
-	if laggedEMA != 0.0 {
+	if !(math.Abs(laggedEMA) < 2.2250738585072014e-308) {
 		cur_outReal = float64(100.0 * ((prevEMA - laggedEMA) / laggedEMA))
 	} else {
 		cur_outReal = 0.0
@@ -486,7 +486,7 @@ func (c *Core) cviOpenImpl(sp *CVIStream, inHigh, inLow []float64, startIdx, opt
 		if emaRing_Idx > maxIdx_emaRing {
 			emaRing_Idx = 0
 		}
-		if laggedEMA != 0.0 {
+		if !(math.Abs(laggedEMA) < 2.2250738585072014e-308) {
 			outReal[outIdx*outStride] = float64(100.0 * ((prevEMA - laggedEMA) / laggedEMA))
 			outIdx++
 		} else {

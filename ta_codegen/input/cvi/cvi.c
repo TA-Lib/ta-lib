@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
  */
 
 int cvi_lookback(int optInTimePeriod, int optInROCPeriod)
@@ -109,7 +111,11 @@ TA_RetCode cvi(int startIdx, int endIdx,
       laggedEMA = emaRing[emaRing_Idx];
       emaRing[emaRing_Idx] = prevEMA;
       CIRCBUF_NEXT(emaRing);
-      if( laggedEMA != 0.0 )
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
          outReal[outIdx++] = 100.0*((prevEMA-laggedEMA)/laggedEMA);
       else
          outReal[outIdx++] = 0.0;

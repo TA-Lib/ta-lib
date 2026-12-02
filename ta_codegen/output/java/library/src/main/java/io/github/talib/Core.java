@@ -5846,6 +5846,8 @@ public final class Core {
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -6155,16 +6157,14 @@ public final class Core {
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book).
           *
-          * prevTR is a running sum of true ranges: non-negative by construction
-          * and built only by adding, so it carries no cancellation residue and
-          * reaches zero only for a window whose every range is exactly zero. Test
-          * it exactly. A true range carries the quote unit, so the fixed
-          * TA_IS_ZERO band it used to be compared against was a constant in some
-          * arbitrary unit, and zeroed the index for any instrument quoted below
-          * it (issue #253). The DI legs it feeds are ratios -- dimensionless --
+          * prevTR is tested against the smallest normal double, not a band: a
+          * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
+          * the index for any instrument quoted below it (issue #253). Not against
+          * 0 either: in a flat run prevTR and the DM sums only decay, and on their
+          * subnormal floor the DI legs are rounding noise. The legs are ratios,
           * so the fixed band on THEIR sum is scale-invariant and stays.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -6212,7 +6212,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6262,7 +6262,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6403,7 +6403,7 @@ public final class Core {
          tempReal = _true_range_1;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6444,7 +6444,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6486,7 +6486,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -6822,7 +6822,7 @@ public final class Core {
          _true_range_0 = range_0;
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -6907,7 +6907,7 @@ public final class Core {
       tempReal = _true_range_1;
       sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
       sp.prevClose = inClose;
-      if( sp.prevTR > 0.0 ) {
+      if( sp.prevTR >= 2.2250738585072014e-308 ) {
          /* Calculate the DX. The value is rounded (see Wilder book). */
          minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
          plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
@@ -7179,16 +7179,14 @@ public final class Core {
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book).
           *
-          * prevTR is a running sum of true ranges: non-negative by construction
-          * and built only by adding, so it carries no cancellation residue and
-          * reaches zero only for a window whose every range is exactly zero. Test
-          * it exactly. A true range carries the quote unit, so the fixed
-          * TA_IS_ZERO band it used to be compared against was a constant in some
-          * arbitrary unit, and zeroed the index for any instrument quoted below
-          * it (issue #253). The DI legs it feeds are ratios -- dimensionless --
+          * prevTR is tested against the smallest normal double, not a band: a
+          * true range carries the quote unit, so a fixed TA_IS_ZERO band zeroes
+          * the index for any instrument quoted below it (issue #253). Not against
+          * 0 either: in a flat run prevTR and the DM sums only decay, and on their
+          * subnormal floor the DI legs are rounding noise. The legs are ratios,
           * so the fixed band on THEIR sum is scale-invariant and stays.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -7236,7 +7234,7 @@ public final class Core {
          tempReal = _true_range_4;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -7286,7 +7284,7 @@ public final class Core {
          tempReal = _true_range_5;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
@@ -94627,6 +94625,8 @@ public final class Core {
  *                 instrument quoted small enough to fall under it.
  *  091326 MF,CC   #411 Wilder step without a divide or a branch.
  *  092826 MF,CC   #466 Drop the period-1 copy-through; the range starts at 2.
+ *  120226 MF,CC   0 once the smoothed total decays below the smallest normal
+ *                 double (#633).
  */
 
    /**
@@ -94759,15 +94759,15 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero only
-       * when every change since the seed was exactly zero -- test it exactly, never
-       * against a fixed band. A gain carries the quote unit, so a constant put
-       * against it zeroes a healthy oscillator for an instrument quoted below it
-       * (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94797,7 +94797,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94865,7 +94865,7 @@ public final class Core {
       prevGain /= optInTimePeriod;
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -94889,7 +94889,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++] = 0.0;
@@ -95150,7 +95150,7 @@ public final class Core {
          prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
          prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             cur_outReal = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             cur_outReal = 0.0;
@@ -95196,7 +95196,7 @@ public final class Core {
       sp.prevGain += gainDelta * sp.invPeriod - sp.prevGain * sp.invPeriod;
       sp.prevLoss += (gainDelta - tempValue2) * sp.invPeriod - sp.prevLoss * sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          sp.cur_outReal = 100.0 * ((sp.prevGain - sp.prevLoss) / tempValue1);
       } else {
          sp.cur_outReal = 0.0;
@@ -95284,15 +95284,15 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero only
-       * when every change since the seed was exactly zero -- test it exactly, never
-       * against a fixed band. A gain carries the quote unit, so a constant put
-       * against it zeroes a healthy oscillator for an instrument quoted below it
-       * (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -95322,7 +95322,7 @@ public final class Core {
          prevGain += gainDelta * invPeriod - prevGain * invPeriod;
          prevLoss += (gainDelta - tempValue2) * invPeriod - prevLoss * invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevGain - prevLoss) / tempValue1);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -103302,6 +103302,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -103470,7 +103472,11 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -103569,7 +103575,7 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -103875,7 +103881,11 @@ public final class Core {
          tempReal = inHigh - inLow;
          prevEMA = Math.fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
          laggedEMA = sp.cb_emaRing[emaRing_Idx];
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             cur_outReal = 0.0;
@@ -103921,7 +103931,11 @@ public final class Core {
       if( sp.emaRing_Idx > sp.maxIdx_emaRing ) {
          sp.emaRing_Idx = 0;
       }
-      if( laggedEMA != 0.0 ) {
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
          sp.cur_outReal = 100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA);
       } else {
          sp.cur_outReal = 0.0;
@@ -104036,7 +104050,11 @@ public final class Core {
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++ * outStride] = 0.0;
@@ -106445,6 +106463,8 @@ public final class Core {
  *  101026 MF,CC  The EMA betas stay as the divide wrote them above a
  *                period of 2.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
+ *                normal double (#633).
  */
 
    /**
@@ -106681,7 +106701,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -106726,7 +106746,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -106781,7 +106801,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -106817,7 +106837,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -106957,7 +106977,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -106999,7 +107019,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107049,7 +107069,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107079,7 +107099,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -107427,7 +107447,7 @@ public final class Core {
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -107482,7 +107502,7 @@ public final class Core {
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (sp.prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -107647,7 +107667,7 @@ public final class Core {
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -107692,7 +107712,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107747,7 +107767,7 @@ public final class Core {
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -107783,7 +107803,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -108635,6 +108655,8 @@ public final class Core {
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
  *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
+ *  120226 MF,CC Hold once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -108930,16 +108952,14 @@ public final class Core {
       }
       /* Write the first DX output.
        *
-       * prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253). The DI legs it
-       * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-       * scale-invariant and stays.
+       * prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+       * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+       * THEIR sum is scale-invariant and stays.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -108987,7 +109007,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -109126,7 +109146,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -109169,7 +109189,7 @@ public final class Core {
          tempReal = _true_range_2;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             tempReal = minusDI + plusDI;
@@ -109506,7 +109526,7 @@ public final class Core {
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -109592,7 +109612,7 @@ public final class Core {
       sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
       sp.prevClose = inClose;
       /* Calculate the DX. The value is rounded (see Wilder book). */
-      if( sp.prevTR > 0.0 ) {
+      if( sp.prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (sp.prevMinusDM / sp.prevTR));
          plusDI = (100.0 * (sp.prevPlusDM / sp.prevTR));
          /* This loop is just to accumulate the initial DX */
@@ -109849,16 +109869,14 @@ public final class Core {
       }
       /* Write the first DX output.
        *
-       * prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253). The DI legs it
-       * feeds are ratios -- dimensionless -- so the fixed band on THEIR sum is
-       * scale-invariant and stays.
+       * prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sums only decay, and on their subnormal floor
+       * the DI legs are rounding noise. The legs are ratios, so the fixed band on
+       * THEIR sum is scale-invariant and stays.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          minusDI = (100.0 * (prevMinusDM / prevTR));
          plusDI = (100.0 * (prevPlusDM / prevTR));
          tempReal = minusDI + plusDI;
@@ -109906,7 +109924,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DX. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             minusDI = (100.0 * (prevMinusDM / prevTR));
             plusDI = (100.0 * (prevPlusDM / prevTR));
             /* This loop is just to accumulate the initial DX */
@@ -163544,6 +163562,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #359).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  Ratio 1 once ema2 decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -163708,7 +163728,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163759,12 +163779,14 @@ public final class Core {
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163795,7 +163817,7 @@ public final class Core {
          hl = inHigh[today] - inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -163903,7 +163925,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163944,7 +163966,7 @@ public final class Core {
                }
             }
             if( nBar >= lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -163968,7 +163990,7 @@ public final class Core {
          hl = (double)inHigh[today] - (double)inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -164290,7 +164312,7 @@ public final class Core {
          hl = inHigh - inLow;
          ema1 = Math.fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
          ema2 = Math.fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -164335,7 +164357,7 @@ public final class Core {
       hl = inHigh - inLow;
       sp.ema1 = Math.fma(sp.emaBeta, sp.ema1, sp.optInK_1 * hl);
       sp.ema2 = Math.fma(sp.emaBeta, sp.ema2, sp.optInK_1 * sp.ema1);
-      if( sp.ema2 == 0.0 ) {
+      if( Math.abs(sp.ema2) < 2.2250738585072014e-308 ) {
          ratio = 1.0;
       } else {
          ratio = sp.ema1 / sp.ema2;
@@ -164453,7 +164475,7 @@ public final class Core {
                }
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 ) {
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -164504,12 +164526,14 @@ public final class Core {
             if( nBar >= lookbackEma2 ) {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 ) {
+               if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
                   ratio = 1.0;
                } else {
                   ratio = ema1 / ema2;
@@ -164540,7 +164564,7 @@ public final class Core {
          hl = inHigh[today] - inLow[today];
          ema1 = Math.fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = Math.fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 ) {
+         if( Math.abs(ema2) < 2.2250738585072014e-308 ) {
             ratio = 1.0;
          } else {
             ratio = ema1 / ema2;
@@ -177252,6 +177276,8 @@ public final class Core {
  *               fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -177585,14 +177611,13 @@ public final class Core {
       /* Now start to write the output in
        * the caller provided outReal.
        */
-      /* prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253).
+      /* prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+       * the quotient is rounding noise.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevMinusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -177630,7 +177655,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -177790,7 +177815,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevMinusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -177823,7 +177848,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -178172,7 +178197,7 @@ public final class Core {
             tempReal = _true_range_1;
             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                cur_outReal = (100.0 * (prevMinusDM / prevTR));
             } else {
                cur_outReal = 0.0;
@@ -178279,7 +178304,7 @@ public final class Core {
          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
          sp.prevClose = inClose;
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( sp.prevTR > 0.0 ) {
+         if( sp.prevTR >= 2.2250738585072014e-308 ) {
             sp.cur_outReal = (100.0 * (sp.prevMinusDM / sp.prevTR));
          } else {
             sp.cur_outReal = 0.0;
@@ -178692,14 +178717,13 @@ public final class Core {
          /* Now start to write the output in
           * the caller provided outReal.
           */
-         /* prevTR is a running sum of true ranges: non-negative by construction and
-          * built only by adding, so it carries no cancellation residue and reaches
-          * zero only for a window whose every range is exactly zero. Test it exactly.
-          * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-          * to be compared against was a constant in some arbitrary unit, and zeroed
-          * the index for any instrument quoted below it (issue #253).
+         /* prevTR is tested against the smallest normal double, not a band: a true
+          * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+          * for any instrument quoted below it (issue #253). Not against 0 either: in
+          * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+          * the quotient is rounding noise.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[0 * outStride] = (100.0 * (prevMinusDM / prevTR));
          } else {
             outReal[0 * outStride] = 0.0;
@@ -178737,7 +178761,7 @@ public final class Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                outReal[outIdx++ * outStride] = (100.0 * (prevMinusDM / prevTR));
             } else {
                outReal[outIdx++ * outStride] = 0.0;
@@ -186238,6 +186262,8 @@ public final class Core {
  *               fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120226 MF,CC 0 once the true-range sum decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -186571,14 +186597,13 @@ public final class Core {
       /* Now start to write the output in
        * the caller provided outReal.
        */
-      /* prevTR is a running sum of true ranges: non-negative by construction and
-       * built only by adding, so it carries no cancellation residue and reaches
-       * zero only for a window whose every range is exactly zero. Test it exactly.
-       * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-       * to be compared against was a constant in some arbitrary unit, and zeroed
-       * the index for any instrument quoted below it (issue #253).
+      /* prevTR is tested against the smallest normal double, not a band: a true
+       * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+       * for any instrument quoted below it (issue #253). Not against 0 either: in
+       * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+       * the quotient is rounding noise.
        */
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevPlusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -186616,7 +186641,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = inClose[today];
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -186776,7 +186801,7 @@ public final class Core {
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
       }
-      if( prevTR > 0.0 ) {
+      if( prevTR >= 2.2250738585072014e-308 ) {
          outReal[0] = (100.0 * (prevPlusDM / prevTR));
       } else {
          outReal[0] = 0.0;
@@ -186809,7 +186834,7 @@ public final class Core {
          tempReal = _true_range_3;
          prevTR = prevTR - prevTR * invPeriod + tempReal;
          prevClose = (double)inClose[today];
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[outIdx++] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[outIdx++] = 0.0;
@@ -187158,7 +187183,7 @@ public final class Core {
             tempReal = _true_range_1;
             prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                cur_outReal = (100.0 * (prevPlusDM / prevTR));
             } else {
                cur_outReal = 0.0;
@@ -187265,7 +187290,7 @@ public final class Core {
          sp.prevTR = sp.prevTR - sp.prevTR * sp.invPeriod + tempReal;
          sp.prevClose = inClose;
          /* Calculate the DI. The value is rounded (see Wilder book). */
-         if( sp.prevTR > 0.0 ) {
+         if( sp.prevTR >= 2.2250738585072014e-308 ) {
             sp.cur_outReal = (100.0 * (sp.prevPlusDM / sp.prevTR));
          } else {
             sp.cur_outReal = 0.0;
@@ -187678,14 +187703,13 @@ public final class Core {
          /* Now start to write the output in
           * the caller provided outReal.
           */
-         /* prevTR is a running sum of true ranges: non-negative by construction and
-          * built only by adding, so it carries no cancellation residue and reaches
-          * zero only for a window whose every range is exactly zero. Test it exactly.
-          * A true range carries the quote unit, so the fixed TA_IS_ZERO band it used
-          * to be compared against was a constant in some arbitrary unit, and zeroed
-          * the index for any instrument quoted below it (issue #253).
+         /* prevTR is tested against the smallest normal double, not a band: a true
+          * range carries the quote unit, so a fixed TA_IS_ZERO band zeroes the index
+          * for any instrument quoted below it (issue #253). Not against 0 either: in
+          * a flat run prevTR and the DM sum only decay, and on their subnormal floor
+          * the quotient is rounding noise.
           */
-         if( prevTR > 0.0 ) {
+         if( prevTR >= 2.2250738585072014e-308 ) {
             outReal[0 * outStride] = (100.0 * (prevPlusDM / prevTR));
          } else {
             outReal[0 * outStride] = 0.0;
@@ -187723,7 +187747,7 @@ public final class Core {
             prevTR = prevTR - prevTR * invPeriod + tempReal;
             prevClose = inClose[today];
             /* Calculate the DI. The value is rounded (see Wilder book). */
-            if( prevTR > 0.0 ) {
+            if( prevTR >= 2.2250738585072014e-308 ) {
                outReal[outIdx++ * outStride] = (100.0 * (prevPlusDM / prevTR));
             } else {
                outReal[outIdx++ * outStride] = 0.0;
@@ -200435,6 +200459,8 @@ public final class Core {
  *               a loss has been seen; 0 read as extremely oversold.
  *  111726 MF,CC #573 Compute the gain select ahead of the stores to prevValue and
  *               the carried sums.
+ *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
+ *               double (#633).
  */
 
    /**
@@ -200569,11 +200595,11 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -200581,7 +200607,7 @@ public final class Core {
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200622,7 +200648,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200693,7 +200719,7 @@ public final class Core {
       prevGain *= invPeriod;
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200728,7 +200754,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -200997,7 +201023,7 @@ public final class Core {
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             cur_outReal = 100.0 * (prevGain / tempValue1);
          } else {
             cur_outReal = 50.0;
@@ -201047,7 +201073,7 @@ public final class Core {
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          sp.cur_outReal = 100.0 * (sp.prevGain / tempValue1);
       } else {
          sp.cur_outReal = 50.0;
@@ -201137,11 +201163,11 @@ public final class Core {
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -201149,7 +201175,7 @@ public final class Core {
        */
       if( today > startIdx ) {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -201190,7 +201216,7 @@ public final class Core {
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
          } else {
@@ -212253,6 +212279,8 @@ public final class Core {
  *                the fixed TA_IS_ZERO band, which zeroed the oscillator for
  *                any instrument quoted small enough to fall under it.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -212536,7 +212564,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212638,7 +212666,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212702,19 +212730,16 @@ public final class Core {
          emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -212906,7 +212931,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -212988,7 +213013,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -213050,7 +213075,7 @@ public final class Core {
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -213479,19 +213504,16 @@ public final class Core {
          emaSlowDen = Math.fma(sp.betaSlow, emaSlowDen, sp.kSlow * den);
          emaFastNum = Math.fma(sp.betaFast, emaFastNum, sp.kFast * emaSlowNum);
          emaFastDen = Math.fma(sp.betaFast, emaFastDen, sp.kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -213603,19 +213625,16 @@ public final class Core {
       sp.emaSlowDen = Math.fma(sp.betaSlow, sp.emaSlowDen, sp.kSlow * den);
       sp.emaFastNum = Math.fma(sp.betaFast, sp.emaFastNum, sp.kFast * sp.emaSlowNum);
       sp.emaFastDen = Math.fma(sp.betaFast, sp.emaFastDen, sp.kFast * sp.emaSlowDen);
-      /* The denominator is an EMA of an EMA of the high-low range: every term
-       * is non-negative and every weight is positive, so it carries no
-       * cancellation residue and is zero only when every range that reached it
-       * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-       * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Test it exactly: the range carries the quote unit, so the
-       * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-       * instrument quoted below it (issue #253). Issue #107's machine-flat
-       * window is caught by the exact test as well, since the residue an
-       * EMA leaves there is zero, not sub-epsilon.
+      /* A denominator of zero means every range that reached it was zero, and
+       * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+       * (#112) convention. The test is against the smallest normal double, not
+       * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+       * oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise, up to +/-200.
        */
       halfDen = 0.5 * sp.emaFastDen;
-      if( halfDen > 0.0 ) {
+      if( halfDen >= 2.2250738585072014e-308 ) {
          smiValue = 100.0 * sp.emaFastNum / halfDen;
       } else {
          smiValue = 0.0;
@@ -213819,7 +213838,7 @@ public final class Core {
             }
             if( nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast ) {
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -213921,7 +213940,7 @@ public final class Core {
             if( nBar >= lookbackSlow + lookbackFast ) {
                nSignal = nBar - lookbackSlow - lookbackFast;
                halfDen = 0.5 * emaFastDen;
-               if( halfDen > 0.0 ) {
+               if( halfDen >= 2.2250738585072014e-308 ) {
                   smiValue = 100.0 * emaFastNum / halfDen;
                } else {
                   smiValue = 0.0;
@@ -213985,19 +214004,16 @@ public final class Core {
          emaSlowDen = Math.fma(betaSlow, emaSlowDen, kSlow * den);
          emaFastNum = Math.fma(betaFast, emaFastNum, kFast * emaSlowNum);
          emaFastDen = Math.fma(betaFast, emaFastDen, kFast * emaSlowDen);
-         /* The denominator is an EMA of an EMA of the high-low range: every term
-          * is non-negative and every weight is positive, so it carries no
-          * cancellation residue and is zero only when every range that reached it
-          * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-          * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-          * convention. Test it exactly: the range carries the quote unit, so the
-          * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-          * instrument quoted below it (issue #253). Issue #107's machine-flat
-          * window is caught by the exact test as well, since the residue an
-          * EMA leaves there is zero, not sub-epsilon.
+         /* A denominator of zero means every range that reached it was zero, and
+          * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+          * (#112) convention. The test is against the smallest normal double, not
+          * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+          * oscillator for any instrument quoted below it (issue #253). Not
+          * against 0 either: in a flat run both EMAs only decay, and on their
+          * subnormal floor the quotient is rounding noise, up to +/-200.
           */
          halfDen = 0.5 * emaFastDen;
-         if( halfDen > 0.0 ) {
+         if( halfDen >= 2.2250738585072014e-308 ) {
             smiValue = 100.0 * emaFastNum / halfDen;
          } else {
             smiValue = 0.0;
@@ -237535,6 +237551,8 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -237776,15 +237794,15 @@ public final class Core {
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237800,7 +237818,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -237952,7 +237970,7 @@ public final class Core {
             today = today + 1;
          }
       }
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -237967,7 +237985,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -238284,7 +238302,7 @@ public final class Core {
          emaFirstDen = Math.fma(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
          emaSecondNum = Math.fma(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
          emaSecondDen = Math.fma(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -238331,7 +238349,7 @@ public final class Core {
       sp.emaFirstDen = Math.fma(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
       sp.emaSecondNum = Math.fma(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
       sp.emaSecondDen = Math.fma(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
-      if( sp.emaSecondDen > 0.0 ) {
+      if( sp.emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -238513,15 +238531,15 @@ public final class Core {
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -238537,7 +238555,7 @@ public final class Core {
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;

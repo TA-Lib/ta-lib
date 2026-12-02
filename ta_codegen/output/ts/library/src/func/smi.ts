@@ -48,6 +48,8 @@
  *                the fixed TA_IS_ZERO band, which zeroed the oscillator for
  *                any instrument quoted small enough to fall under it.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
 import { EMAVariation } from '../enums.ts';
@@ -373,7 +375,7 @@ export function smiImpl(
       }
       if (nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast) {
         halfDen = 0.5 * emaFastDen;
-        if (halfDen > 0.0) {
+        if (halfDen >= 2.2250738585072014e-308) {
           smiValue = 100.0 * emaFastNum / halfDen;
         } else {
           smiValue = 0.0;
@@ -545,7 +547,7 @@ export function smiImpl(
       if (nBar >= lookbackSlow + lookbackFast) {
         nSignal = nBar - lookbackSlow - lookbackFast;
         halfDen = 0.5 * emaFastDen;
-        if (halfDen > 0.0) {
+        if (halfDen >= 2.2250738585072014e-308) {
           smiValue = 100.0 * emaFastNum / halfDen;
         } else {
           smiValue = 0.0;
@@ -679,19 +681,16 @@ export function smiImpl(
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    /* The denominator is an EMA of an EMA of the high-low range: every term
-     * is non-negative and every weight is positive, so it carries no
-     * cancellation residue and is zero only when every range that reached it
-     * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-     * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-     * convention. Test it exactly: the range carries the quote unit, so the
-     * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-     * instrument quoted below it (issue #253). Issue #107's machine-flat
-     * window is caught by the exact test as well, since the residue an
-     * EMA leaves there is zero, not sub-epsilon.
+    /* A denominator of zero means every range that reached it was zero, and
+     * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+     * (#112) convention. The test is against the smallest normal double, not
+     * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+     * oscillator for any instrument quoted below it (issue #253). Not
+     * against 0 either: in a flat run both EMAs only decay, and on their
+     * subnormal floor the quotient is rounding noise, up to +/-200.
      */
     halfDen = 0.5 * emaFastDen;
-    if (halfDen > 0.0) {
+    if (halfDen >= 2.2250738585072014e-308) {
       smiValue = 100.0 * emaFastNum / halfDen;
     } else {
       smiValue = 0.0;
@@ -1297,19 +1296,16 @@ export class SmiStream {
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    /* The denominator is an EMA of an EMA of the high-low range: every term
-     * is non-negative and every weight is positive, so it carries no
-     * cancellation residue and is zero only when every range that reached it
-     * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-     * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-     * convention. Test it exactly: the range carries the quote unit, so the
-     * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-     * instrument quoted below it (issue #253). Issue #107's machine-flat
-     * window is caught by the exact test as well, since the residue an
-     * EMA leaves there is zero, not sub-epsilon.
+    /* A denominator of zero means every range that reached it was zero, and
+     * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+     * (#112) convention. The test is against the smallest normal double, not
+     * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+     * oscillator for any instrument quoted below it (issue #253). Not
+     * against 0 either: in a flat run both EMAs only decay, and on their
+     * subnormal floor the quotient is rounding noise, up to +/-200.
      */
     halfDen = 0.5 * emaFastDen;
-    if (halfDen > 0.0) {
+    if (halfDen >= 2.2250738585072014e-308) {
       smiValue = 100.0 * emaFastNum / halfDen;
     } else {
       smiValue = 0.0;
@@ -1520,19 +1516,16 @@ function smiStepImpl(sp: SmiStream, inHigh: number, inLow: number, inClose: numb
       : _w && _v2 !== (_th + _v2) - _th ? _th + _v
       : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
   }
-  /* The denominator is an EMA of an EMA of the high-low range: every term
-   * is non-negative and every weight is positive, so it carries no
-   * cancellation residue and is zero only when every range that reached it
-   * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-   * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-   * convention. Test it exactly: the range carries the quote unit, so the
-   * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-   * instrument quoted below it (issue #253). Issue #107's machine-flat
-   * window is caught by the exact test as well, since the residue an
-   * EMA leaves there is zero, not sub-epsilon.
+  /* A denominator of zero means every range that reached it was zero, and
+   * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+   * (#112) convention. The test is against the smallest normal double, not
+   * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+   * oscillator for any instrument quoted below it (issue #253). Not
+   * against 0 either: in a flat run both EMAs only decay, and on their
+   * subnormal floor the quotient is rounding noise, up to +/-200.
    */
   halfDen = 0.5 * sp.emaFastDen;
-  if (halfDen > 0.0) {
+  if (halfDen >= 2.2250738585072014e-308) {
     smiValue = 100.0 * sp.emaFastNum / halfDen;
   } else {
     smiValue = 0.0;
@@ -1822,7 +1815,7 @@ function smiOpenImpl(
       }
       if (nBar >= startIdx - lookbackTotal + lookbackSlow + lookbackFast) {
         halfDen = 0.5 * emaFastDen;
-        if (halfDen > 0.0) {
+        if (halfDen >= 2.2250738585072014e-308) {
           smiValue = 100.0 * emaFastNum / halfDen;
         } else {
           smiValue = 0.0;
@@ -1994,7 +1987,7 @@ function smiOpenImpl(
       if (nBar >= lookbackSlow + lookbackFast) {
         nSignal = nBar - lookbackSlow - lookbackFast;
         halfDen = 0.5 * emaFastDen;
-        if (halfDen > 0.0) {
+        if (halfDen >= 2.2250738585072014e-308) {
           smiValue = 100.0 * emaFastNum / halfDen;
         } else {
           smiValue = 0.0;
@@ -2128,19 +2121,16 @@ function smiOpenImpl(
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    /* The denominator is an EMA of an EMA of the high-low range: every term
-     * is non-negative and every weight is positive, so it carries no
-     * cancellation residue and is zero only when every range that reached it
-     * was exactly zero -- 0/0, since a window of H == L bars makes num zero
-     * too, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-     * convention. Test it exactly: the range carries the quote unit, so the
-     * fixed TA_IS_ZERO band this used to be zeroed the oscillator for any
-     * instrument quoted below it (issue #253). Issue #107's machine-flat
-     * window is caught by the exact test as well, since the residue an
-     * EMA leaves there is zero, not sub-epsilon.
+    /* A denominator of zero means every range that reached it was zero, and
+     * so is num: 0/0, reported as the neutral 0.0 by the CCI (#7) and IMI
+     * (#112) convention. The test is against the smallest normal double, not
+     * a band: the range carries the quote unit, and TA_IS_ZERO zeroes the
+     * oscillator for any instrument quoted below it (issue #253). Not
+     * against 0 either: in a flat run both EMAs only decay, and on their
+     * subnormal floor the quotient is rounding noise, up to +/-200.
      */
     halfDen = 0.5 * emaFastDen;
-    if (halfDen > 0.0) {
+    if (halfDen >= 2.2250738585072014e-308) {
       smiValue = 100.0 * emaFastNum / halfDen;
     } else {
       smiValue = 0.0;

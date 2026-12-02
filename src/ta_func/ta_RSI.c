@@ -67,6 +67,8 @@
  *               a loss has been seen; 0 read as extremely oversold.
  *  111726 MF,CC #573 Compute the gain select ahead of the stores to prevValue and
  *               the carried sums.
+ *  120226 MF,CC 50 once the smoothed total decays below the smallest normal
+ *               double (#633).
  */
 
 TA_NOINLINE TA_LIB_API int TA_RSI_Lookback( int optInTimePeriod )
@@ -182,11 +184,11 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
     *
     * The second equation is used here for speed optimization.
     *
-    * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-    * every change since the seed was exactly zero, or once both have decayed to
-    * zero. Test it exactly, never against a fixed band: a gain carries the
-    * quote unit, so a constant put against it zeroes a healthy oscillator for
-    * an instrument quoted below it (issue #253).
+    * prevGain+prevLoss is tested against the smallest normal double, never a
+    * fixed band: a gain carries the quote unit, so a constant put against it
+    * zeroes a healthy oscillator for an instrument quoted below it (issue
+    * #253). Not against 0 either: in a flat run both only decay, and on their
+    * subnormal floor the quotient is rounding noise.
     *
     * A zero total is 0/0, no gain against no loss, so it answers the neutral
     * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -195,7 +197,7 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
    if( today > startIdx )
    {
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 )
+      if( tempValue1 >= 2.2250738585072014e-308 )
       {
          outReal[outIdx] = 100.0 * (prevGain / tempValue1);
          outIdx = outIdx + 1;
@@ -241,7 +243,7 @@ TA_LIB_API TA_RetCode TA_RSI( int    startIdx,
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 )
+      if( tempValue1 >= 2.2250738585072014e-308 )
       {
          outReal[outIdx] = 100.0 * (prevGain / tempValue1);
          outIdx = outIdx + 1;
@@ -325,7 +327,7 @@ TA_RetCode TA_S_RSI( int    startIdx,
    if( today > startIdx )
    {
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 )
+      if( tempValue1 >= 2.2250738585072014e-308 )
       {
          outReal[outIdx] = 100.0 * (prevGain / tempValue1);
          outIdx = outIdx + 1;
@@ -365,7 +367,7 @@ TA_RetCode TA_S_RSI( int    startIdx,
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 )
+      if( tempValue1 >= 2.2250738585072014e-308 )
       {
          outReal[outIdx] = 100.0 * (prevGain / tempValue1);
          outIdx = outIdx + 1;
@@ -414,7 +416,7 @@ static void TA_RSI_StepImpl( struct TA_RSI_Stream *sp, double inReal, double *ou
    sp->prevLoss *= sp->invPeriod;
    sp->prevGain *= sp->invPeriod;
    tempValue1 = sp->prevGain + sp->prevLoss;
-   if( tempValue1 > 0.0 )
+   if( tempValue1 >= 2.2250738585072014e-308 )
    {
       *outReal= 100.0 * (sp->prevGain / tempValue1);
    } else 
@@ -502,11 +504,11 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
        *
        * The second equation is used here for speed optimization.
        *
-       * prevGain+prevLoss is a sum of non-negative magnitudes, so it is zero when
-       * every change since the seed was exactly zero, or once both have decayed to
-       * zero. Test it exactly, never against a fixed band: a gain carries the
-       * quote unit, so a constant put against it zeroes a healthy oscillator for
-       * an instrument quoted below it (issue #253).
+       * prevGain+prevLoss is tested against the smallest normal double, never a
+       * fixed band: a gain carries the quote unit, so a constant put against it
+       * zeroes a healthy oscillator for an instrument quoted below it (issue
+       * #253). Not against 0 either: in a flat run both only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        *
        * A zero total is 0/0, no gain against no loss, so it answers the neutral
        * 50 (issue #480). Keep it apart from the one-sided cases, which are 0 and
@@ -515,7 +517,7 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
       if( today > startIdx )
       {
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 )
+         if( tempValue1 >= 2.2250738585072014e-308 )
          {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
@@ -561,7 +563,7 @@ static TA_OPEN_INLINE TA_RetCode TA_RSI_OpenBody( struct TA_RSI_Stream **stream,
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 )
+         if( tempValue1 >= 2.2250738585072014e-308 )
          {
             outReal[outIdx * outStride] = 100.0 * (prevGain / tempValue1);
             outIdx = outIdx + 1;
@@ -705,7 +707,7 @@ TA_LIB_API TA_RetCode TA_RSI_Peek( const TA_RSI_Stream *stream, double inReal, d
    prevLoss *= sp->invPeriod;
    prevGain *= sp->invPeriod;
    tempValue1 = prevGain + prevLoss;
-   if( tempValue1 > 0.0 )
+   if( tempValue1 >= 2.2250738585072014e-308 )
    {
       *outReal= 100.0 * (prevGain / tempValue1);
    } else 

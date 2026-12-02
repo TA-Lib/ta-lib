@@ -53,6 +53,8 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version (issue #358).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+    *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+    *                (#633).
     */
    /// <summary>
    /// Number of leading input bars <c>Cvi</c> consumes before it can produce its
@@ -222,7 +224,11 @@ public partial class Core
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.Abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -326,7 +332,7 @@ public partial class Core
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         if( !(Math.Abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++] = 0.0;
@@ -675,7 +681,11 @@ public partial class Core
          tempReal = inHigh - inLow;
          prevEMA = Math.FusedMultiplyAdd(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
          laggedEMA = sp.cb_emaRing[emaRing_Idx];
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.Abs(laggedEMA) < 2.2250738585072014e-308) ) {
             cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             cur_outReal = 0.0;
@@ -712,7 +722,11 @@ public partial class Core
       if( sp.emaRing_Idx > sp.maxIdx_emaRing ) {
          sp.emaRing_Idx = 0;
       }
-      if( laggedEMA != 0.0 ) {
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(Math.Abs(laggedEMA) < 2.2250738585072014e-308) ) {
          sp.cur_outReal = 100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA);
       } else {
          sp.cur_outReal = 0.0;
@@ -830,7 +844,11 @@ public partial class Core
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) { emaRing_Idx = 0; }
-         if( laggedEMA != 0.0 ) {
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(Math.Abs(laggedEMA) < 2.2250738585072014e-308) ) {
             outReal[outIdx++ * outStride] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
             outReal[outIdx++ * outStride] = 0.0;

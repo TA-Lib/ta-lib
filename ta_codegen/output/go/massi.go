@@ -146,7 +146,7 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 					}
 				}
 				if today+int32(_k1) >= startIdx-lookbackTotal+lookbackEma2 {
-					if ema2 == 0.0 {
+					if math.Abs(ema2) < 2.2250738585072014e-308 {
 						ratio = 1.0
 					} else {
 						ratio = ema1 / ema2
@@ -193,7 +193,7 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 					}
 				}
 				if nBar+int32(_k5) >= lookbackEma2 {
-					if ema2 == 0.0 {
+					if math.Abs(ema2) < 2.2250738585072014e-308 {
 						ratio = 1.0
 					} else {
 						ratio = ema1 / ema2
@@ -223,7 +223,7 @@ func (c *Core) massiImpl(startIdx, endIdx int32, inHigh, inLow []float64, optInF
 			hl = _r10[_k9] - _r11[_k9]
 			ema1 = math.FMA(emaBeta, ema1, float64(optInK_1*hl))
 			ema2 = math.FMA(emaBeta, ema2, float64(optInK_1*ema1))
-			if ema2 == 0.0 {
+			if math.Abs(ema2) < 2.2250738585072014e-308 {
 				ratio = 1.0
 			} else {
 				ratio = ema1 / ema2
@@ -414,7 +414,7 @@ func (sp *MASSIStream) Update(inHigh, inLow float64) (float64, error) {
 	hl = inHigh - inLow
 	sp.ema1 = math.FMA(sp.emaBeta, sp.ema1, float64(sp.optInK_1*hl))
 	sp.ema2 = math.FMA(sp.emaBeta, sp.ema2, float64(sp.optInK_1*sp.ema1))
-	if sp.ema2 == 0.0 {
+	if math.Abs(sp.ema2) < 2.2250738585072014e-308 {
 		ratio = 1.0
 	} else {
 		ratio = sp.ema1 / sp.ema2
@@ -447,7 +447,7 @@ func (sp *MASSIStream) Peek(inHigh, inLow float64) (float64, error) {
 	hl = inHigh - inLow
 	ema1 = math.FMA(sp.emaBeta, ema1, float64(sp.optInK_1*hl))
 	ema2 = math.FMA(sp.emaBeta, ema2, float64(sp.optInK_1*ema1))
-	if ema2 == 0.0 {
+	if math.Abs(ema2) < 2.2250738585072014e-308 {
 		ratio = 1.0
 	} else {
 		ratio = ema1 / ema2
@@ -561,7 +561,7 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 				}
 			}
 			if today >= startIdx-lookbackTotal+lookbackEma2 {
-				if ema2 == 0.0 {
+				if math.Abs(ema2) < 2.2250738585072014e-308 {
 					ratio = 1.0
 				} else {
 					ratio = ema1 / ema2
@@ -604,7 +604,7 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 				}
 			}
 			if nBar >= lookbackEma2 {
-				if ema2 == 0.0 {
+				if math.Abs(ema2) < 2.2250738585072014e-308 {
 					ratio = 1.0
 				} else {
 					ratio = ema1 / ema2
@@ -630,7 +630,7 @@ func (c *Core) massiOpenImpl(sp *MASSIStream, inHigh, inLow []float64, startIdx,
 		hl = inHigh[today] - inLow[today]
 		ema1 = math.FMA(emaBeta, ema1, float64(optInK_1*hl))
 		ema2 = math.FMA(emaBeta, ema2, float64(optInK_1*ema1))
-		if ema2 == 0.0 {
+		if math.Abs(ema2) < 2.2250738585072014e-308 {
 			ratio = 1.0
 		} else {
 			ratio = ema1 / ema2

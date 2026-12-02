@@ -14,6 +14,8 @@
  *  101026 MF,CC  The EMA betas stay as the divide wrote them above a
  *                period of 2.
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  RSI's 50 once its smoothed total decays below the smallest
+ *                normal double (#633).
  */
 
    /**
@@ -250,7 +252,7 @@
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -295,7 +297,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -350,7 +352,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -386,7 +388,7 @@
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -526,7 +528,7 @@
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -568,7 +570,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -618,7 +620,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -648,7 +650,7 @@
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -996,7 +998,7 @@
          prevLoss *= sp.invPeriod;
          prevGain *= sp.invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;
@@ -1051,7 +1053,7 @@
       sp.prevLoss *= sp.invPeriod;
       sp.prevGain *= sp.invPeriod;
       tempValue1 = sp.prevGain + sp.prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (sp.prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -1216,7 +1218,7 @@
       prevLoss *= invPeriod;
       prevGain *= invPeriod;
       tempValue1 = prevGain + prevLoss;
-      if( tempValue1 > 0.0 ) {
+      if( tempValue1 >= 2.2250738585072014e-308 ) {
          rsiValue = 100.0 * (prevGain / tempValue1);
       } else {
          rsiValue = 50.0;
@@ -1261,7 +1263,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -1316,7 +1318,7 @@
             prevLoss *= invPeriod;
             prevGain *= invPeriod;
             tempValue1 = prevGain + prevLoss;
-            if( tempValue1 > 0.0 ) {
+            if( tempValue1 >= 2.2250738585072014e-308 ) {
                rsiValue = 100.0 * (prevGain / tempValue1);
             } else {
                rsiValue = 50.0;
@@ -1352,7 +1354,7 @@
          prevLoss *= invPeriod;
          prevGain *= invPeriod;
          tempValue1 = prevGain + prevLoss;
-         if( tempValue1 > 0.0 ) {
+         if( tempValue1 >= 2.2250738585072014e-308 ) {
             rsiValue = 100.0 * (prevGain / tempValue1);
          } else {
             rsiValue = 50.0;

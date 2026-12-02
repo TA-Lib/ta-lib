@@ -191,7 +191,7 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 			today += int32(_n3)
 		}
 	}
-	if emaSecondDen > 0.0 {
+	if emaSecondDen >= 2.2250738585072014e-308 {
 		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
 	} else {
 		tsiValue = 0.0
@@ -209,7 +209,7 @@ func (c *Core) tsiImpl(startIdx, endIdx int32, inReal []float64, optInFirstPerio
 			emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
 			emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
 			emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
-			if emaSecondDen > 0.0 {
+			if emaSecondDen >= 2.2250738585072014e-308 {
 				tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
 			} else {
 				tsiValue = 0.0
@@ -395,7 +395,7 @@ func (sp *TSIStream) Update(inReal float64) (float64, error) {
 	sp.emaFirstDen = math.FMA(sp.betaFirst, sp.emaFirstDen, float64(sp.kFirst*absMom))
 	sp.emaSecondNum = math.FMA(sp.betaSecond, sp.emaSecondNum, float64(sp.kSecond*sp.emaFirstNum))
 	sp.emaSecondDen = math.FMA(sp.betaSecond, sp.emaSecondDen, float64(sp.kSecond*sp.emaFirstDen))
-	if sp.emaSecondDen > 0.0 {
+	if sp.emaSecondDen >= 2.2250738585072014e-308 {
 		tsiValue = float64(100.0*sp.emaSecondNum) / sp.emaSecondDen
 	} else {
 		tsiValue = 0.0
@@ -425,7 +425,7 @@ func (sp *TSIStream) Peek(inReal float64) (float64, error) {
 	emaFirstDen = math.FMA(sp.betaFirst, emaFirstDen, float64(sp.kFirst*absMom))
 	emaSecondNum = math.FMA(sp.betaSecond, emaSecondNum, float64(sp.kSecond*emaFirstNum))
 	emaSecondDen = math.FMA(sp.betaSecond, emaSecondDen, float64(sp.kSecond*emaFirstDen))
-	if emaSecondDen > 0.0 {
+	if emaSecondDen >= 2.2250738585072014e-308 {
 		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
 	} else {
 		tsiValue = 0.0
@@ -582,7 +582,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 			today = today + 1
 		}
 	}
-	if emaSecondDen > 0.0 {
+	if emaSecondDen >= 2.2250738585072014e-308 {
 		tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
 	} else {
 		tsiValue = 0.0
@@ -597,7 +597,7 @@ func (c *Core) tsiOpenImpl(sp *TSIStream, inReal []float64, startIdx, optInFirst
 		emaFirstDen = math.FMA(betaFirst, emaFirstDen, float64(kFirst*absMom))
 		emaSecondNum = math.FMA(betaSecond, emaSecondNum, float64(kSecond*emaFirstNum))
 		emaSecondDen = math.FMA(betaSecond, emaSecondDen, float64(kSecond*emaFirstDen))
-		if emaSecondDen > 0.0 {
+		if emaSecondDen >= 2.2250738585072014e-308 {
 			tsiValue = float64(100.0*emaSecondNum) / emaSecondDen
 		} else {
 			tsiValue = 0.0

@@ -53,6 +53,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
  */
 
 // Import types from parent module
@@ -281,7 +283,10 @@ impl Core {
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
             if emaRing_Idx >= emaRing.len() { emaRing_Idx = 0; }
-            if laggedEMA != 0.0 {
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
                 outReal[outIdx] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
                 outIdx += 1;
             } else {
@@ -467,7 +472,10 @@ impl Core {
         if sp.emaRing_Idx > sp.maxIdx_emaRing {
             sp.emaRing_Idx = 0;
         }
-        if laggedEMA != 0.0 {
+        // In a flat run the EMA decays to a subnormal floor, where the ROC is
+        // rounding noise: below the smallest normal double it answers 0. A NaN
+        // still reaches the divide.
+        if !(laggedEMA.abs() < 2.2250738585072014e-308) {
             *outReal = 100.0 * ((sp.prevEMA - laggedEMA) / laggedEMA);
         } else {
             *outReal = 0.0;
@@ -606,7 +614,10 @@ impl Core {
             emaRing[emaRing_Idx] = prevEMA;
             emaRing_Idx += 1;
             if emaRing_Idx > maxIdx_emaRing { emaRing_Idx = 0; }
-            if laggedEMA != 0.0 {
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
             } else {
                 outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = 0.0;
@@ -804,7 +815,10 @@ impl CviStream {
             tempReal = inHigh - inLow;
             prevEMA = fmadd!(sp.emaBeta, prevEMA, (sp.optInK_1 as f64) * tempReal);
             laggedEMA = sp.cb_emaRing[emaRing_Idx];
-            if laggedEMA != 0.0 {
+            // In a flat run the EMA decays to a subnormal floor, where the ROC is
+            // rounding noise: below the smallest normal double it answers 0. A NaN
+            // still reaches the divide.
+            if !(laggedEMA.abs() < 2.2250738585072014e-308) {
                 *outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
             } else {
                 *outReal = 0.0;

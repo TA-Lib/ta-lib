@@ -242,7 +242,7 @@ func (c *Core) plusDiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 		prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 		prevClose = inClose[today]
 	}
-	if prevTR > 0.0 {
+	if prevTR >= 2.2250738585072014e-308 {
 		outReal[0] = float64(100.0 * (prevPlusDM / prevTR))
 	} else {
 		outReal[0] = 0.0
@@ -281,7 +281,7 @@ func (c *Core) plusDiImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 			tempReal = _true_range_19
 			prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 			prevClose = _r17[_k14]
-			if prevTR > 0.0 {
+			if prevTR >= 2.2250738585072014e-308 {
 				_r18[_k14] = float64(100.0 * (prevPlusDM / prevTR))
 			} else {
 				_r18[_k14] = 0.0
@@ -522,7 +522,7 @@ func (sp *PLUS_DIStream) Update(inHigh, inLow, inClose float64) (float64, error)
 		tempReal = _true_range_3
 		sp.prevTR = sp.prevTR - float64(sp.prevTR*sp.invPeriod) + tempReal
 		sp.prevClose = inClose
-		if sp.prevTR > 0.0 {
+		if sp.prevTR >= 2.2250738585072014e-308 {
 			sp.cur_outReal = float64(100.0 * (sp.prevPlusDM / sp.prevTR))
 		} else {
 			sp.cur_outReal = 0.0
@@ -602,7 +602,7 @@ func (sp *PLUS_DIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		_true_range_1 = range_1
 		tempReal = _true_range_1
 		prevTR = prevTR - float64(prevTR*sp.invPeriod) + tempReal
-		if prevTR > 0.0 {
+		if prevTR >= 2.2250738585072014e-308 {
 			cur_outReal = float64(100.0 * (prevPlusDM / prevTR))
 		} else {
 			cur_outReal = 0.0
@@ -828,7 +828,7 @@ func (c *Core) plusDiOpenImpl(sp *PLUS_DIStream, inHigh, inLow, inClose []float6
 			prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 			prevClose = inClose[today]
 		}
-		if prevTR > 0.0 {
+		if prevTR >= 2.2250738585072014e-308 {
 			outReal[0*outStride] = float64(100.0 * (prevPlusDM / prevTR))
 		} else {
 			outReal[0*outStride] = 0.0
@@ -863,7 +863,7 @@ func (c *Core) plusDiOpenImpl(sp *PLUS_DIStream, inHigh, inLow, inClose []float6
 			tempReal = _true_range_11
 			prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 			prevClose = inClose[today]
-			if prevTR > 0.0 {
+			if prevTR >= 2.2250738585072014e-308 {
 				outReal[outIdx*outStride] = float64(100.0 * (prevPlusDM / prevTR))
 				outIdx++
 			} else {

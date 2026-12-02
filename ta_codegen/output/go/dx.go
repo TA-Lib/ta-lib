@@ -192,7 +192,7 @@ func (c *Core) dxImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 		}
 		today += int32(_n2)
 	}
-	if prevTR > 0.0 {
+	if prevTR >= 2.2250738585072014e-308 {
 		minusDI = float64(100.0 * (prevMinusDM / prevTR))
 		plusDI = float64(100.0 * (prevPlusDM / prevTR))
 		tempReal = minusDI + plusDI
@@ -241,7 +241,7 @@ func (c *Core) dxImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64, 
 			tempReal = _true_range_14
 			prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 			prevClose = _r12[_k9]
-			if prevTR > 0.0 {
+			if prevTR >= 2.2250738585072014e-308 {
 				minusDI = float64(100.0 * (prevMinusDM / prevTR))
 				plusDI = float64(100.0 * (prevPlusDM / prevTR))
 				tempReal = minusDI + plusDI
@@ -461,7 +461,7 @@ func (sp *DXStream) Update(inHigh, inLow, inClose float64) (float64, error) {
 	tempReal = _true_range_1
 	sp.prevTR = sp.prevTR - float64(sp.prevTR*sp.invPeriod) + tempReal
 	sp.prevClose = inClose
-	if sp.prevTR > 0.0 {
+	if sp.prevTR >= 2.2250738585072014e-308 {
 		minusDI = float64(100.0 * (sp.prevMinusDM / sp.prevTR))
 		plusDI = float64(100.0 * (sp.prevPlusDM / sp.prevTR))
 		tempReal = minusDI + plusDI
@@ -525,7 +525,7 @@ func (sp *DXStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	_true_range_0 = range_0
 	tempReal = _true_range_0
 	prevTR = prevTR - float64(prevTR*sp.invPeriod) + tempReal
-	if prevTR > 0.0 {
+	if prevTR >= 2.2250738585072014e-308 {
 		minusDI = float64(100.0 * (prevMinusDM / prevTR))
 		plusDI = float64(100.0 * (prevPlusDM / prevTR))
 		tempReal = minusDI + plusDI
@@ -680,7 +680,7 @@ func (c *Core) dxOpenImpl(sp *DXStream, inHigh, inLow, inClose []float64, startI
 		prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 		prevClose = inClose[today]
 	}
-	if prevTR > 0.0 {
+	if prevTR >= 2.2250738585072014e-308 {
 		minusDI = float64(100.0 * (prevMinusDM / prevTR))
 		plusDI = float64(100.0 * (prevPlusDM / prevTR))
 		tempReal = minusDI + plusDI
@@ -725,7 +725,7 @@ func (c *Core) dxOpenImpl(sp *DXStream, inHigh, inLow, inClose []float64, startI
 		tempReal = _true_range_5
 		prevTR = prevTR - float64(prevTR*invPeriod) + tempReal
 		prevClose = inClose[today]
-		if prevTR > 0.0 {
+		if prevTR >= 2.2250738585072014e-308 {
 			minusDI = float64(100.0 * (prevMinusDM / prevTR))
 			plusDI = float64(100.0 * (prevPlusDM / prevTR))
 			tempReal = minusDI + plusDI

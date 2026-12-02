@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (#360).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the denominator decays below the smallest normal double
+ *                (#633).
  */
 
    /**
@@ -252,15 +254,15 @@
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -276,7 +278,7 @@
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -428,7 +430,7 @@
             today = today + 1;
          }
       }
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -443,7 +445,7 @@
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -760,7 +762,7 @@
          emaFirstDen = Math.fma(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
          emaSecondNum = Math.fma(sp.betaSecond, emaSecondNum, sp.kSecond * emaFirstNum);
          emaSecondDen = Math.fma(sp.betaSecond, emaSecondDen, sp.kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;
@@ -807,7 +809,7 @@
       sp.emaFirstDen = Math.fma(sp.betaFirst, sp.emaFirstDen, sp.kFirst * absMom);
       sp.emaSecondNum = Math.fma(sp.betaSecond, sp.emaSecondNum, sp.kSecond * sp.emaFirstNum);
       sp.emaSecondDen = Math.fma(sp.betaSecond, sp.emaSecondDen, sp.kSecond * sp.emaFirstDen);
-      if( sp.emaSecondDen > 0.0 ) {
+      if( sp.emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * sp.emaSecondNum / sp.emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -989,15 +991,15 @@
             today = today + 1;
          }
       }
-      /* The denominator is an EMA of an EMA of |momentum|: every term is
-       * non-negative and every weight positive, so it is zero only when every
-       * change that reached it was exactly zero -- 0/0, since the numerator is
-       * zero with it, reported as the neutral 0.0 by the CCI (#7) and IMI (#112)
-       * convention. Tested exactly rather than against a fixed band: a price
-       * change carries the quote unit, and TA_IS_ZERO zeroes the oscillator for
-       * any instrument quoted below it (issue #253).
+      /* A denominator of zero means every change that reached it was zero, and
+       * so is the numerator: 0/0, reported as the neutral 0.0 by the CCI (#7) and
+       * IMI (#112) convention. The test is against the smallest normal double,
+       * not a band: a price change carries the quote unit, and TA_IS_ZERO zeroes
+       * the oscillator for any instrument quoted below it (issue #253). Not
+       * against 0 either: in a flat run both EMAs only decay, and on their
+       * subnormal floor the quotient is rounding noise.
        */
-      if( emaSecondDen > 0.0 ) {
+      if( emaSecondDen >= 2.2250738585072014e-308 ) {
          tsiValue = 100.0 * emaSecondNum / emaSecondDen;
       } else {
          tsiValue = 0.0;
@@ -1013,7 +1015,7 @@
          emaFirstDen = Math.fma(betaFirst, emaFirstDen, kFirst * absMom);
          emaSecondNum = Math.fma(betaSecond, emaSecondNum, kSecond * emaFirstNum);
          emaSecondDen = Math.fma(betaSecond, emaSecondDen, kSecond * emaFirstDen);
-         if( emaSecondDen > 0.0 ) {
+         if( emaSecondDen >= 2.2250738585072014e-308 ) {
             tsiValue = 100.0 * emaSecondNum / emaSecondDen;
          } else {
             tsiValue = 0.0;

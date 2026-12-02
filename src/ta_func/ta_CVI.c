@@ -55,6 +55,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #358).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  0 once the lagged EMA decays below the smallest normal double
+ *                (#633).
  */
 
 TA_LIB_API int TA_CVI_Lookback( int optInTimePeriod, int optInROCPeriod )
@@ -217,7 +219,11 @@ TA_LIB_API TA_RetCode TA_CVI( int    startIdx,
       emaRing[emaRing_Idx] = prevEMA;
       emaRing_Idx++;
       if( emaRing_Idx > maxIdx_emaRing ) emaRing_Idx = 0;
-      if( laggedEMA != 0.0 )
+      /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+       * rounding noise: below the smallest normal double it answers 0. A NaN
+       * still reaches the divide.
+       */
+      if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
       {
          outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
       } else 
@@ -348,7 +354,7 @@ TA_RetCode TA_S_CVI( int    startIdx,
       emaRing[emaRing_Idx] = prevEMA;
       emaRing_Idx++;
       if( emaRing_Idx > maxIdx_emaRing ) emaRing_Idx = 0;
-      if( laggedEMA != 0.0 )
+      if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
       {
          outReal[outIdx++] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
       } else 
@@ -407,7 +413,11 @@ static TA_FMA_STEP_INLINE void TA_CVI_StepImpl( struct TA_CVI_Stream *sp, double
    {
       sp->emaRing_Idx = 0;
    }
-   if( laggedEMA != 0.0 )
+   /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+    * rounding noise: below the smallest normal double it answers 0. A NaN
+    * still reaches the divide.
+    */
+   if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
    {
       *outReal= 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
    } else 
@@ -549,7 +559,11 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_CVI_OpenImpl( struct TA_CVI_Stream **str
          emaRing[emaRing_Idx] = prevEMA;
          emaRing_Idx++;
          if( emaRing_Idx > maxIdx_emaRing ) emaRing_Idx = 0;
-         if( laggedEMA != 0.0 )
+         /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+          * rounding noise: below the smallest normal double it answers 0. A NaN
+          * still reaches the divide.
+          */
+         if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
          {
             outReal[outIdx++ * outStride] = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else 
@@ -685,7 +699,11 @@ TA_LIB_API TA_RetCode TA_CVI_Peek( const TA_CVI_Stream *stream, double inHigh, d
    {
       emaRing_Idx = 0;
    }
-   if( laggedEMA != 0.0 )
+   /* In a flat run the EMA decays to a subnormal floor, where the ROC is
+    * rounding noise: below the smallest normal double it answers 0. A NaN
+    * still reaches the divide.
+    */
+   if( !(fabs(laggedEMA) < 2.2250738585072014e-308) )
    {
       *outReal= 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
    } else 

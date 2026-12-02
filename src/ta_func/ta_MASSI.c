@@ -55,6 +55,8 @@
  *  -------------------------------------------------------------------
  *  090426 MF,CC  First version (issue #359).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120226 MF,CC  Ratio 1 once ema2 decays below the smallest normal double
+ *                (#633).
  */
 
 TA_LIB_API int TA_MASSI_Lookback( int optInFastPeriod, int optInSlowPeriod )
@@ -218,7 +220,7 @@ TA_LIB_API TA_RetCode TA_MASSI( int    startIdx,
          }
          if( today >= startIdx - lookbackTotal + lookbackEma2 )
          {
-            if( ema2 == 0.0 )
+            if( fabs(ema2) < 2.2250738585072014e-308 )
             {
                ratio = 1.0;
             } else 
@@ -282,12 +284,14 @@ TA_LIB_API TA_RetCode TA_MASSI( int    startIdx,
          {
             /* A flat market is the ratio's continuous limit, 1.0, not the zero
              * that an oscillator centred on zero would report: MASSI's own
-             * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-             * epsilon band -- a smoothed price range carries the quote unit, so a
-             * fixed band would pin the whole index at optInSlowPeriod for any
-             * instrument quoted under it (issue #253).
+             * neutral is optInSlowPeriod. ema2 is tested against the smallest
+             * normal double, never an epsilon band -- a smoothed price range
+             * carries the quote unit, so a fixed band would pin the whole index
+             * at optInSlowPeriod for any instrument quoted under it (issue
+             * #253) -- because in a flat run both EMAs decay to a subnormal
+             * floor where their quotient is noise.
              */
-            if( ema2 == 0.0 )
+            if( fabs(ema2) < 2.2250738585072014e-308 )
             {
                ratio = 1.0;
             } else 
@@ -322,7 +326,7 @@ TA_LIB_API TA_RetCode TA_MASSI( int    startIdx,
       hl = inHigh[today] - inLow[today];
       ema1 = fma(emaBeta, ema1, optInK_1 * hl);
       ema2 = fma(emaBeta, ema2, optInK_1 * ema1);
-      if( ema2 == 0.0 )
+      if( fabs(ema2) < 2.2250738585072014e-308 )
       {
          ratio = 1.0;
       } else 
@@ -465,7 +469,7 @@ TA_RetCode TA_S_MASSI( int    startIdx,
          }
          if( today >= startIdx - lookbackTotal + lookbackEma2 )
          {
-            if( ema2 == 0.0 )
+            if( fabs(ema2) < 2.2250738585072014e-308 )
             {
                ratio = 1.0;
             } else 
@@ -519,7 +523,7 @@ TA_RetCode TA_S_MASSI( int    startIdx,
          }
          if( nBar >= lookbackEma2 )
          {
-            if( ema2 == 0.0 )
+            if( fabs(ema2) < 2.2250738585072014e-308 )
             {
                ratio = 1.0;
             } else 
@@ -547,7 +551,7 @@ TA_RetCode TA_S_MASSI( int    startIdx,
       hl = (double)inHigh[today] - (double)inLow[today];
       ema1 = fma(emaBeta, ema1, optInK_1 * hl);
       ema2 = fma(emaBeta, ema2, optInK_1 * ema1);
-      if( ema2 == 0.0 )
+      if( fabs(ema2) < 2.2250738585072014e-308 )
       {
          ratio = 1.0;
       } else 
@@ -609,7 +613,7 @@ static TA_FMA_STEP_INLINE void TA_MASSI_StepImpl( struct TA_MASSI_Stream *sp, do
    hl = inHigh - inLow;
    sp->ema1 = fma(sp->emaBeta, sp->ema1, sp->optInK_1 * hl);
    sp->ema2 = fma(sp->emaBeta, sp->ema2, sp->optInK_1 * sp->ema1);
-   if( sp->ema2 == 0.0 )
+   if( fabs(sp->ema2) < 2.2250738585072014e-308 )
    {
       ratio = 1.0;
    } else 
@@ -757,7 +761,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_MASSI_OpenImpl( struct TA_MASSI_Stream *
             }
             if( today >= startIdx - lookbackTotal + lookbackEma2 )
             {
-               if( ema2 == 0.0 )
+               if( fabs(ema2) < 2.2250738585072014e-308 )
                {
                   ratio = 1.0;
                } else 
@@ -821,12 +825,14 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_MASSI_OpenImpl( struct TA_MASSI_Stream *
             {
                /* A flat market is the ratio's continuous limit, 1.0, not the zero
                 * that an oscillator centred on zero would report: MASSI's own
-                * neutral is optInSlowPeriod. Test ema2 exactly and never through an
-                * epsilon band -- a smoothed price range carries the quote unit, so a
-                * fixed band would pin the whole index at optInSlowPeriod for any
-                * instrument quoted under it (issue #253).
+                * neutral is optInSlowPeriod. ema2 is tested against the smallest
+                * normal double, never an epsilon band -- a smoothed price range
+                * carries the quote unit, so a fixed band would pin the whole index
+                * at optInSlowPeriod for any instrument quoted under it (issue
+                * #253) -- because in a flat run both EMAs decay to a subnormal
+                * floor where their quotient is noise.
                 */
-               if( ema2 == 0.0 )
+               if( fabs(ema2) < 2.2250738585072014e-308 )
                {
                   ratio = 1.0;
                } else 
@@ -861,7 +867,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_MASSI_OpenImpl( struct TA_MASSI_Stream *
          hl = inHigh[today] - inLow[today];
          ema1 = fma(emaBeta, ema1, optInK_1 * hl);
          ema2 = fma(emaBeta, ema2, optInK_1 * ema1);
-         if( ema2 == 0.0 )
+         if( fabs(ema2) < 2.2250738585072014e-308 )
          {
             ratio = 1.0;
          } else 
@@ -1009,7 +1015,7 @@ TA_LIB_API TA_RetCode TA_MASSI_Peek( const TA_MASSI_Stream *stream, double inHig
    hl = inHigh - inLow;
    ema1 = fma(sp->emaBeta, ema1, sp->optInK_1 * hl);
    ema2 = fma(sp->emaBeta, ema2, sp->optInK_1 * ema1);
-   if( ema2 == 0.0 )
+   if( fabs(ema2) < 2.2250738585072014e-308 )
    {
       ratio = 1.0;
    } else 
