@@ -194,12 +194,12 @@ export function mamaImpl(
   }
   if (optInFastLimit === Core.REAL_DEFAULT) {
     optInFastLimit = 0.5;
-  } else if (!(optInFastLimit >= 1e-2 && optInFastLimit <= 9.9e-1)) {
+  } else if ((optInFastLimit = +optInFastLimit, !(optInFastLimit >= 1e-2 && optInFastLimit <= 9.9e-1))) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowLimit === Core.REAL_DEFAULT) {
     optInSlowLimit = 0.05;
-  } else if (!(optInSlowLimit >= 1e-2 && optInSlowLimit <= 9.9e-1)) {
+  } else if ((optInSlowLimit = +optInSlowLimit, !(optInSlowLimit >= 1e-2 && optInSlowLimit <= 9.9e-1))) {
     return RetCode.BAD_PARAM;
   }
   if ((outMAMA.buffer === outFAMA.buffer && outMAMA.byteOffset === outFAMA.byteOffset)) {

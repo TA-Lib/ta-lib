@@ -135,12 +135,12 @@ export function maenvImpl(
   }
   if (optInPercentUp === Core.REAL_DEFAULT) {
     optInPercentUp = 10.0;
-  } else if (!(optInPercentUp >= Core.REAL_MIN && optInPercentUp <= Core.REAL_MAX)) {
+  } else if ((optInPercentUp = +optInPercentUp, !(optInPercentUp >= Core.REAL_MIN && optInPercentUp <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInPercentDn === Core.REAL_DEFAULT) {
     optInPercentDn = 10.0;
-  } else if (!(optInPercentDn >= Core.REAL_MIN && optInPercentDn <= Core.REAL_MAX)) {
+  } else if ((optInPercentDn = +optInPercentDn, !(optInPercentDn >= Core.REAL_MIN && optInPercentDn <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {

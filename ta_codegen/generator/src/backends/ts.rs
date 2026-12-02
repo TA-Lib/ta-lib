@@ -1009,8 +1009,23 @@ pub(crate) fn public_array_ts_type(t: &ParamType) -> String {
 /// Each optional parameter's default and range checks; `fail` is what a
 /// rejection returns. An enum parameter is a number at run time, so it is
 /// range-checked as C checks it.
-#[allow(clippy::cast_possible_truncation)]
 pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &HashMap<String, EnumDef>) -> String {
+    opt_param_validation(func, fail, enums, &|_| false)
+}
+
+/// [`emit_opt_param_validation`] for a batch body whose code after the checks is
+/// `rest`. Retyping a passed real keeps a loop value derived from it unboxed in
+/// TurboFan; leave the default path alone so the default stays a compiled-in
+/// constant, and do not retype integers or unread reals: it shifts unrelated
+/// loops' layout. Keep the retype value-preserving for every number: the
+/// servers' timed path hands a body any JSON number unvalidated.
+pub(crate) fn emit_impl_opt_param_validation(func: &FuncDef, enums: &HashMap<String, EnumDef>, rest: &str) -> String {
+    let code = strip_ts_comments(rest);
+    opt_param_validation(func, "RetCode.BAD_PARAM", enums, &|name| mentions(&code, name))
+}
+
+#[allow(clippy::cast_possible_truncation)]
+fn opt_param_validation(func: &FuncDef, fail: &str, enums: &HashMap<String, EnumDef>, retype: &dyn Fn(&str) -> bool) -> String {
     let mut out = String::new();
     for opt in &func.optional_inputs {
         let Some(default_val) = opt.default else { continue };
@@ -1024,6 +1039,7 @@ pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &Hash
                 out.push('\n');
             }
             ParamType::Real => {
+                let retyped = retype(name);
                 let lit = ts_literal(default_val);
                 let _ = write!(out, "  if ({name} === Core.REAL_DEFAULT) {{\n    {name} = {lit};\n  }}");
                 if let Some((min, max)) = opt.range {
@@ -1033,7 +1049,10 @@ pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &Hash
                         &super::common::real_bound_literal(max, "Core."),
                         false,
                     );
+                    let cond = if retyped { format!("({name} = +{name}, {cond})") } else { cond };
                     let _ = write!(out, " else if ({cond}) {{\n    return {fail};\n  }}");
+                } else if retyped {
+                    let _ = write!(out, " else {{\n    {name} = +{name};\n  }}");
                 }
                 out.push('\n');
             }
@@ -1362,19 +1381,11 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
     }
     out.push_str(&emit_candle_unpacking(&detect_candle_settings(body)));
 
-    if !private {
-        out.push_str("  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {\n    return RetCode.OUT_OF_RANGE_START_INDEX;\n  }\n");
-        out.push_str("  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {\n    return RetCode.OUT_OF_RANGE_END_INDEX;\n  }\n");
-        out.push_str(&emit_opt_param_validation(func, "RetCode.BAD_PARAM", svc.enums));
-        if let Some(cond) = shared_output_condition(func) {
-            let _ = writeln!(out, "  if ({cond}) {{\n    return RetCode.BAD_PARAM;\n  }}");
-        }
-    }
-
+    let mut rest = String::new();
     for stmt in body {
         if let Statement::VarDecl { var_type, name, init: Some(init) } = stmt {
             let (init, hoisted) = ctx.hoist(init);
-            out.push_str(&render_hoisted_blocks(&hoisted, 2, &ctx));
+            rest.push_str(&render_hoisted_blocks(&hoisted, 2, &ctx));
             let target = if ctx.address_of_vars.contains(name) {
                 format!("{name}.value")
             } else if ctx.double_address_of_vars.contains(name) {
@@ -1382,14 +1393,24 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
             } else {
                 name.clone()
             };
-            let _ = writeln!(out, "  {target} = {};", ctx.value_for(CType::of_var_type(var_type), &init));
+            let _ = writeln!(rest, "  {target} = {};", ctx.value_for(CType::of_var_type(var_type), &init));
         }
     }
     for stmt in body {
         if !matches!(stmt, Statement::VarDecl { .. }) {
-            out.push_str(&ctx.stmt(stmt, 2));
+            rest.push_str(&ctx.stmt(stmt, 2));
         }
     }
+
+    if !private {
+        out.push_str("  if (startIdx < 0 || startIdx > Core.INDEX_MAX) {\n    return RetCode.OUT_OF_RANGE_START_INDEX;\n  }\n");
+        out.push_str("  if (endIdx < 0 || endIdx > Core.INDEX_MAX || endIdx < startIdx) {\n    return RetCode.OUT_OF_RANGE_END_INDEX;\n  }\n");
+        out.push_str(&emit_impl_opt_param_validation(func, svc.enums, &rest));
+        if let Some(cond) = shared_output_condition(func) {
+            let _ = writeln!(out, "  if ({cond}) {{\n    return RetCode.BAD_PARAM;\n  }}");
+        }
+    }
+    out.push_str(&rest);
     out.push_str("}\n");
     out
 }

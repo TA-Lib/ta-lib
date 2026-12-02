@@ -154,7 +154,7 @@ export function kcImpl(
   }
   if (optInNbDev === Core.REAL_DEFAULT) {
     optInNbDev = 2.0;
-  } else if (!(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX)) {
+  } else if ((optInNbDev = +optInNbDev, !(optInNbDev >= Core.REAL_MIN && optInNbDev <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if ((outRealUpperBand.buffer === outRealMiddleBand.buffer && outRealUpperBand.byteOffset === outRealMiddleBand.byteOffset) || (outRealUpperBand.buffer === outRealLowerBand.buffer && outRealUpperBand.byteOffset === outRealLowerBand.byteOffset) || (outRealMiddleBand.buffer === outRealLowerBand.buffer && outRealMiddleBand.byteOffset === outRealLowerBand.byteOffset)) {

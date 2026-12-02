@@ -142,12 +142,12 @@ export function bbwImpl(
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
     optInNbDevUp = 2.0;
-  } else if (!(optInNbDevUp >= Core.REAL_MIN && optInNbDevUp <= Core.REAL_MAX)) {
+  } else if ((optInNbDevUp = +optInNbDevUp, !(optInNbDevUp >= Core.REAL_MIN && optInNbDevUp <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevDn === Core.REAL_DEFAULT) {
     optInNbDevDn = 2.0;
-  } else if (!(optInNbDevDn >= Core.REAL_MIN && optInNbDevDn <= Core.REAL_MAX)) {
+  } else if ((optInNbDevDn = +optInNbDevDn, !(optInNbDevDn >= Core.REAL_MIN && optInNbDevDn <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {

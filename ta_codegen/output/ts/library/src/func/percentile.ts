@@ -202,7 +202,7 @@ export function percentileImpl(
   }
   if (optInPercentile === Core.REAL_DEFAULT) {
     optInPercentile = 50.0;
-  } else if (!(optInPercentile >= 0e0 && optInPercentile <= 1e2)) {
+  } else if ((optInPercentile = +optInPercentile, !(optInPercentile >= 0e0 && optInPercentile <= 1e2))) {
     return RetCode.BAD_PARAM;
   }
   /* The window is carried twice: "ring" by age, "sorted" by value. */

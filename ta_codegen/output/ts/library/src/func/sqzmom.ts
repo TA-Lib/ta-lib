@@ -212,7 +212,7 @@ export function sqzmomImpl(
   }
   if (optInNbDev === Core.REAL_DEFAULT) {
     optInNbDev = 2.0;
-  } else if (!(optInNbDev >= 0e0 && optInNbDev <= Core.REAL_MAX)) {
+  } else if ((optInNbDev = +optInNbDev, !(optInNbDev >= 0e0 && optInNbDev <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInKCPeriod === Core.INTEGER_DEFAULT) {
@@ -222,17 +222,17 @@ export function sqzmomImpl(
   }
   if (optInFactorWide === Core.REAL_DEFAULT) {
     optInFactorWide = 2.0;
-  } else if (!(optInFactorWide >= 0e0 && optInFactorWide <= Core.REAL_MAX)) {
+  } else if ((optInFactorWide = +optInFactorWide, !(optInFactorWide >= 0e0 && optInFactorWide <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInFactorNormal === Core.REAL_DEFAULT) {
     optInFactorNormal = 1.5;
-  } else if (!(optInFactorNormal >= 0e0 && optInFactorNormal <= Core.REAL_MAX)) {
+  } else if ((optInFactorNormal = +optInFactorNormal, !(optInFactorNormal >= 0e0 && optInFactorNormal <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInFactorNarrow === Core.REAL_DEFAULT) {
     optInFactorNarrow = 1.0;
-  } else if (!(optInFactorNarrow >= 0e0 && optInFactorNarrow <= Core.REAL_MAX)) {
+  } else if ((optInFactorNarrow = +optInFactorNarrow, !(optInFactorNarrow >= 0e0 && optInFactorNarrow <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if ((outMomentum.buffer === outSqueeze.buffer && outMomentum.byteOffset === outSqueeze.byteOffset)) {

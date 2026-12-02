@@ -146,12 +146,12 @@ export function sortinoImpl(
   }
   if (optInMAR === Core.REAL_DEFAULT) {
     optInMAR = 0.0;
-  } else if (!(optInMAR >= Core.REAL_MIN && optInMAR <= Core.REAL_MAX)) {
+  } else if ((optInMAR = +optInMAR, !(optInMAR >= Core.REAL_MIN && optInMAR <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInAnnualization === Core.REAL_DEFAULT) {
     optInAnnualization = 252.0;
-  } else if (!(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX)) {
+  } else if ((optInAnnualization = +optInAnnualization, !(optInAnnualization >= 0e0 && optInAnnualization <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (startIdx < optInTimePeriod) {

@@ -174,7 +174,7 @@ export function ckspImpl(
   }
   if (optInMultiplier === Core.REAL_DEFAULT) {
     optInMultiplier = 1.0;
-  } else if (!(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX)) {
+  } else if ((optInMultiplier = +optInMultiplier, !(optInMultiplier >= 0e0 && optInMultiplier <= Core.REAL_MAX))) {
     return RetCode.BAD_PARAM;
   }
   if (optInStopPeriod === Core.INTEGER_DEFAULT) {
