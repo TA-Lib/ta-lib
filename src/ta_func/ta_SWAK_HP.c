@@ -155,7 +155,7 @@ TA_LIB_API TA_RetCode TA_SWAK_HP( int    startIdx,
     * is centred on zero rather than on price.
     */
    c0 = 1.0 - a1p / 2.0;
-   a1 = 1.0 - a1p;
+   a1 = TA_RELOAD(1.0 - a1p);
    today = startIdx - lookbackTotal;
    /* Start in the steady state of a constant input equal to the first bar: a
     * DC-gain-0 row answers 0 for a constant, so the output slot starts there
@@ -252,7 +252,7 @@ TA_RetCode TA_S_SWAK_HP( int    startIdx,
    ch = cos(h);
    a1p = 2.0 * sh * (ch - sh) / (1.0 - 2.0 * sh * sh);
    c0 = 1.0 - a1p / 2.0;
-   a1 = 1.0 - a1p;
+   a1 = TA_RELOAD(1.0 - a1p);
    today = startIdx - lookbackTotal;
    x1 = (double)inReal[today];
    y1 = 0.0;
@@ -388,7 +388,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SWAK_HP_OpenImpl( struct TA_SWAK_HP_Stre
        * is centred on zero rather than on price.
        */
       c0 = 1.0 - a1p / 2.0;
-      a1 = 1.0 - a1p;
+      a1 = TA_RELOAD(1.0 - a1p);
       today = startIdx - lookbackTotal;
       /* Start in the steady state of a constant input equal to the first bar: a
        * DC-gain-0 row answers 0 for a constant, so the output slot starts there

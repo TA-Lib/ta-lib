@@ -369,6 +369,7 @@ pub(crate) fn with_stream_fma<R>(f: impl FnOnce(Option<&FmaVarSets>) -> R) -> R 
 /// Per-render state for the C backend, mirroring `RustRenderCtx` in `rust_lang.rs`.
 /// Bundles the loose state (precision flag + inline-helper counter) threaded through
 /// the recursive renderer. Services (enums/registry/helpers) stay as separate params.
+#[derive(Clone, Copy)]
 struct CRenderCtx<'a> {
     single_precision: bool,
     inline_counter: &'a std::cell::Cell<usize>,
@@ -381,6 +382,8 @@ struct CRenderCtx<'a> {
     /// fusion for that render pass). Populated by [`build_fma_var_sets`] so C's
     /// `binop` emits `fma(a,b,c)` at exactly the sites Rust/Java fuse.
     fma: Option<&'a FmaVarSets>,
+    /// The assignments rendered through `TA_RELOAD`; emptied on entering a loop.
+    reload: &'a [(String, Expr)],
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -1043,11 +1046,13 @@ fn gen_func_inner(
     // fusion decision (never float operands), so one seed set is used uniformly
     // across variants.
     let fma_sets = fma::build_fma_var_sets(body, &func.outputs, &fma::INDEX_PARAM_SEEDS);
+    let reload = super::common::reload_coefficient_assigns(body);
     let ctx = &CRenderCtx {
         single_precision,
         inline_counter: &inline_counter,
         stream_scalar_candles: false,
         fma: Some(&fma_sets),
+        reload: &reload,
     };
 
     // For S_ variants with explicit _private: the extra params (e.g. EMA's k
@@ -1471,6 +1476,32 @@ pub fn render_statement(
             inline_counter,
             stream_scalar_candles: false,
             fma: fma_sets.as_ref(),
+            reload: &[],
+        };
+        render_stmt(stmt, indent, &ctx, enums, registry, helpers)
+    })
+}
+
+/// [`render_statement`] for a statement of a stream's Open region, whose
+/// assignments `reload` names render as `TA_RELOAD(..)` outside loops.
+#[allow(clippy::implicit_hasher, clippy::too_many_arguments)]
+pub fn render_open_statement(
+    stmt: &Statement,
+    indent: usize,
+    reload: &[(String, Expr)],
+    enums: &HashMap<String, EnumDef>,
+    registry: &Registry,
+    helpers: &HelperRegistry,
+    inline_counter: &Cell<usize>,
+) -> String {
+    STREAM_FMA.with(|f| {
+        let fma_sets = f.borrow();
+        let ctx = CRenderCtx {
+            single_precision: false,
+            inline_counter,
+            stream_scalar_candles: false,
+            fma: fma_sets.as_ref(),
+            reload,
         };
         render_stmt(stmt, indent, &ctx, enums, registry, helpers)
     })
@@ -1494,6 +1525,7 @@ pub fn render_statement_stream(
             inline_counter,
             stream_scalar_candles: true,
             fma: fma_sets.as_ref(),
+            reload: &[],
         };
         render_stmt(stmt, indent, &ctx, enums, registry, helpers)
     })
@@ -1502,6 +1534,7 @@ pub fn render_statement_stream(
 /// C-backend leaf formatting for the shared [`StatementEmitter`] tree-walk.
 /// Bundles the render context with the enum/registry/helper services the hooks
 /// need; the recursion and variant dispatch live in [`StatementEmitter::walk_stmt`].
+#[derive(Clone, Copy)]
 struct CStmt<'a> {
     ctx: &'a CRenderCtx<'a>,
     enums: &'a HashMap<String, EnumDef>,
@@ -1510,6 +1543,14 @@ struct CStmt<'a> {
 }
 
 impl CStmt<'_> {
+    /// `render` on a walker with no reload list, or `None` when it has none.
+    fn in_loop(&self, render: impl FnOnce(&CStmt) -> String) -> Option<String> {
+        (!self.ctx.reload.is_empty()).then(|| {
+            let ctx = CRenderCtx { reload: &[], ..*self.ctx };
+            render(&CStmt { ctx: &ctx, ..*self })
+        })
+    }
+
     /// Render the shared tail of an `if`: the then-body followed by the else
     /// branch (with the `} else if` collapse + leading-comment peel). Shared by
     /// the flat and multi-line-condition rendering paths.
@@ -1758,7 +1799,13 @@ impl StatementEmitter for CStmt<'_> {
                 None => render_expr(&new_value, self.ctx, self.registry, self.helpers),
             },
         };
-        out.push_str(&format!("{pad}{target_str}= {value_str};\n"));
+        let reload = !compound
+            && matches!(target, Expr::Var(x) if self.ctx.reload.iter().any(|(n, v)| n == x && v == value));
+        if reload {
+            out.push_str(&format!("{pad}{target_str}= TA_RELOAD({value_str});\n"));
+        } else {
+            out.push_str(&format!("{pad}{target_str}= {value_str};\n"));
+        }
         out
     }
 
@@ -1793,6 +1840,9 @@ impl StatementEmitter for CStmt<'_> {
     }
 
     fn while_loop(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.while_loop(condition, body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         let mut hoisted = Vec::new();
         let mut cnt = self.ctx.inline_counter.get();
@@ -1816,6 +1866,9 @@ impl StatementEmitter for CStmt<'_> {
     }
 
     fn do_while(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.do_while(condition, body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         let mut out = format!("{pad}do\n{pad}{{\n");
         for s in body {
@@ -1954,6 +2007,9 @@ impl StatementEmitter for CStmt<'_> {
     }
 
     fn for_loop(&self, var: &str, count: &Expr, body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.for_loop(var, count, body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         let mut out = format!(
             "{}for( {} = {}; {} > 0; {}-- )\n{}{{\n",
@@ -1972,6 +2028,9 @@ impl StatementEmitter for CStmt<'_> {
     }
 
     fn for_c(&self, init: &Statement, condition: &Expr, update: &Statement, body: &[Statement], indent: usize) -> String {
+        if let Some(out) = self.in_loop(|s| s.for_c(init, condition, update, body, indent)) {
+            return out;
+        }
         let pad = " ".repeat(indent);
         if let Some(m) = vmath_map(init, condition, update, body) {
             // Each argument is the plain loop's own rendering of that piece, which
@@ -2555,6 +2614,7 @@ pub(crate) fn render_expression_stream_candles(
             inline_counter,
             stream_scalar_candles: true,
             fma: fma_sets.as_ref(),
+            reload: &[],
         };
         render_expr(expr, &ctx, registry, helpers)
     })
@@ -2575,6 +2635,7 @@ pub(crate) fn render_expression(
             inline_counter,
             stream_scalar_candles: false,
             fma: fma_sets.as_ref(),
+            reload: &[],
         };
         render_expr(expr, &ctx, registry, helpers)
     })
@@ -2991,7 +3052,7 @@ fn render_lookback_code(
     let inline_counter = Cell::new(0);
     // Lookback bodies are pure integer index arithmetic (the first-valid-output
     // count) — no float multiply-add, so fusion never applies here.
-    let ctx = &CRenderCtx { single_precision: false, inline_counter: &inline_counter, stream_scalar_candles: false, fma: None };
+    let ctx = &CRenderCtx { single_precision: false, inline_counter: &inline_counter, stream_scalar_candles: false, fma: None, reload: &[] };
 
     // Declare local variables (deduplicated)
     let mut declared_vars: Vec<String> = Vec::new();

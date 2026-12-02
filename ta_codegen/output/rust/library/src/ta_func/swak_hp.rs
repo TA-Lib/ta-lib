@@ -214,7 +214,7 @@ impl Core {
         // The high-pass row: a (1, -1) numerator, so its DC gain is 0 and the line
         // is centred on zero rather than on price.
         c0 = 1.0 - a1p / 2.0;
-        a1 = 1.0 - a1p;
+        a1 = reload!(1.0 - a1p);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
         // DC-gain-0 row answers 0 for a constant, so the output slot starts there
@@ -495,7 +495,7 @@ impl Core {
         // The high-pass row: a (1, -1) numerator, so its DC gain is 0 and the line
         // is centred on zero rather than on price.
         c0 = 1.0 - a1p / 2.0;
-        a1 = 1.0 - a1p;
+        a1 = reload!(1.0 - a1p);
         today = startIdx - lookbackTotal;
         // Start in the steady state of a constant input equal to the first bar: a
         // DC-gain-0 row answers 0 for a constant, so the output slot starts there

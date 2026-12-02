@@ -68,6 +68,18 @@ macro_rules! guard_arm {
 }
 pub(crate) use guard_arm;
 
+/// `v` through memory on x86-64, so that a load last wrote its register.
+macro_rules! reload {
+    ($v:expr) => {{
+        #[cfg(target_arch = "x86_64")]
+        let v = core::hint::black_box($v);
+        #[cfg(not(target_arch = "x86_64"))]
+        let v = $v;
+        v
+    }};
+}
+pub(crate) use reload;
+
 /// C's `min(a, b)` macro, `a < b ? a : b`. One MINSD.
 #[inline(always)]
 pub(crate) fn c_min(a: f64, b: f64) -> f64 {

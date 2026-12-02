@@ -170,6 +170,8 @@ pub struct RustRenderCtx {
     /// The statements run once per call, outside every loop: a batch body or an
     /// open frame, until a loop is entered. Step and peek code runs per bar.
     pub function_scope: bool,
+    /// The assignments rendered through `reload!`, in function scope only.
+    pub reload_assigns: Vec<(String, Expr)>,
 }
 
 /// Locals that carry an enum value, mapped to their Rust type.
@@ -288,6 +290,7 @@ impl RustRenderCtx {
             stream_step: false,
             one_path_open: false,
             function_scope: false,
+            reload_assigns: Vec::new(),
         }
     }
 
@@ -698,6 +701,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         stream_step: false,
         one_path_open: false,
         function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(&body_func.body),
     };
 
     // `_private` holds the algorithm for the functions that declare one (Rust has
@@ -1134,6 +1138,7 @@ fn gen_guarded_func(
             stream_step: false,
             one_path_open: false,
             function_scope: true,
+            reload_assigns: super::common::reload_coefficient_assigns(&func.body),
         };
         let g_for_loop_vars = collect_for_loop_vars(&func.body);
         let g_var_inits: std::collections::HashMap<String, &Expr> = func
@@ -1242,6 +1247,7 @@ fn gen_guarded_func(
             stream_step: false,
             one_path_open: false,
             function_scope: true,
+            reload_assigns: super::common::reload_coefficient_assigns(&func.body),
         };
 
         // Use the same full rendering as the `_private` body
@@ -2945,6 +2951,11 @@ impl RustStmt<'_, '_> {
         })
     }
 
+    fn is_reload_assign(&self, target: &Expr, value: &Expr, compound: bool) -> bool {
+        let Expr::Var(x) = target else { return false };
+        self.ctx.function_scope && !compound && self.ctx.reload_assigns.iter().any(|(n, v)| n == x && v == value)
+    }
+
     /// `if( v < e ) v = x;` on a float `v`, run once per call, `x` not `e`.
     /// If-converted, `v` comes out of a blend, and on Intel P-cores every FMA
     /// reading a register last written by one takes a cycle more. Never in a
@@ -3740,7 +3751,13 @@ impl StatementEmitter for RustStmt<'_, '_> {
             }
         }
         let target_str = render_assign_target(target, self.ctx, self.opt_real_params, self.registry, self.helpers);
-        out.push_str(&format!("{pad}{target_str} = {};\n", self.stored_value(target, &new_value)));
+        let stored = self.stored_value(target, &new_value);
+        let stored = if self.is_reload_assign(target, value, compound) {
+            format!("reload!({stored})")
+        } else {
+            stored
+        };
+        out.push_str(&format!("{pad}{target_str} = {stored};\n"));
         out
     }
 

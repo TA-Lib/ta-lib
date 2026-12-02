@@ -374,6 +374,7 @@ fn build_typing_from(
             stream_step: false,
             one_path_open: false,
             function_scope: false,
+            reload_assigns: Vec::new(),
         },
         extrema_i32,
         stride: Stride::Param,
@@ -2625,7 +2626,11 @@ fn render_open_region(
     inserts: &[(usize, String)],
     tail: &mut dyn FnMut(&mut String),
 ) {
-    let ctx = &RustRenderCtx { function_scope: true, ..typing.ctx.clone() };
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func
@@ -4122,6 +4127,7 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
         stream_step: false,
         one_path_open: false,
         function_scope: false,
+        reload_assigns: Vec::new(),
     }
 }
 
@@ -5892,7 +5898,11 @@ fn emit_composed_region(
     let folded = super::ir_cleanup::drop_deallocation(&folded);
     let folded = respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers);
     let body: &[Statement] = &folded;
-    let ctx = &RustRenderCtx { function_scope: true, ..typing.ctx.clone() };
+    let ctx = &RustRenderCtx {
+        function_scope: true,
+        reload_assigns: super::common::reload_coefficient_assigns(body),
+        ..typing.ctx.clone()
+    };
     let for_loop_vars = collect_for_loop_vars(body);
     let output_names: Vec<String> = func.outputs.iter().map(|out| out.name.clone()).collect();
     let opt_real_params: Vec<String> = func

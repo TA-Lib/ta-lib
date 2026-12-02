@@ -2098,9 +2098,10 @@ fn emit_composed_open_body(
     let alias_fill = cp.fill_scratch_may_alias_output(outputs);
     let _ = writeln!(o, "\n   {{");
     let (region_stmts, tail_stmts) = build_composed_open_bodies(cp, outputs, cleanup);
+    let reload = super::common::reload_coefficient_assigns(&[region_stmts.as_slice(), tail_stmts.as_slice()].concat());
     let mut region_c = String::new();
     for s in &region_stmts {
-        region_c.push_str(&render_statement(s, 6, false, enums, registry, helpers, counter));
+        region_c.push_str(&super::c::render_open_statement(s, 6, &reload, enums, registry, helpers, counter));
     }
     let open_settings = crate::candle_settings::detect_candle_settings(&cp.region);
     if !open_settings.is_empty() {
@@ -2139,7 +2140,7 @@ fn emit_composed_open_body(
                 );
             }
         } else {
-            o.push_str(&render_statement(stmt, 6, false, enums, registry, helpers, counter));
+            o.push_str(&super::c::render_open_statement(stmt, 6, &reload, enums, registry, helpers, counter));
         }
         lag.emit_at(o, streaming::OpenAt::AfterStmt(i), Some(i + 1));
     }
@@ -5452,10 +5453,11 @@ fn emit_open_arm(
     let _ = writeln!(o, "\n   {{");
     let selected = super::eager_select::rewrite(body, &super::eager_select::Declared::of(func), &func.outputs, helpers);
     let open_body = build_open_body_from(model, &selected);
+    let reload = super::common::reload_coefficient_assigns(&open_body);
     let render = |stmts: &[Statement]| {
         let mut c = String::new();
         for s in stmts {
-            c.push_str(&render_statement(s, 6, false, enums, registry, helpers, counter));
+            c.push_str(&super::c::render_open_statement(s, 6, &reload, enums, registry, helpers, counter));
         }
         c
     };

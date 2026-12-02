@@ -147,7 +147,7 @@ TA_LIB_API TA_RetCode TA_SWAK_GAUSS( int    startIdx,
     */
    om = 1.0 - a2p;
    c0 = a2p * a2p;
-   a1 = 2.0 * om;
+   a1 = TA_RELOAD(2.0 * om);
    a2 = -(om * om);
    today = startIdx - lookbackTotal;
    /* Start in the steady state of a constant input equal to the first bar: a
@@ -243,7 +243,7 @@ TA_RetCode TA_S_SWAK_GAUSS( int    startIdx,
    a2p = -b2p + sqrt(fma(b2p, b2p, 2.0 * b2p));
    om = 1.0 - a2p;
    c0 = a2p * a2p;
-   a1 = 2.0 * om;
+   a1 = TA_RELOAD(2.0 * om);
    a2 = -(om * om);
    today = startIdx - lookbackTotal;
    y1 = (double)inReal[today];
@@ -368,7 +368,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_SWAK_GAUSS_OpenImpl( struct TA_SWAK_GAUS
        */
       om = 1.0 - a2p;
       c0 = a2p * a2p;
-      a1 = 2.0 * om;
+      a1 = TA_RELOAD(2.0 * om);
       a2 = -(om * om);
       today = startIdx - lookbackTotal;
       /* Start in the steady state of a constant input equal to the first bar: a
