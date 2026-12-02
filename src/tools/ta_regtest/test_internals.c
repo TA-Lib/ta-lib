@@ -457,7 +457,7 @@ static ErrorNumber testStreamShortHistory( void )
       int iv = 0;
       int beg = 0, nb = 0;
       TA_RetCode rc;
-      struct { const char *name; TA_RetCode rc; } cases[10];
+      struct { const char *name; TA_RetCode rc; } cases[11];
 
       cases[0].name = "TA_SMA_Open(historyLen=0)";
       cases[0].rc   = TA_SMA_Open( &sst, bars, 0, 30, &v );
@@ -483,9 +483,13 @@ static ErrorNumber testStreamShortHistory( void )
       cases[9].name = "TA_MA_OpenAndFill(MAMA, historyLen=-1)";
       cases[9].rc   = TA_MA_OpenAndFill( &mst, bars, -1, 30, TA_MAType_MAMA, &beg, &nb, out );
 
-      for( i = 0; i < 10; i++ )
+      /* A parameter the MA type rejects still outranks the history. */
+      cases[10].name = "TA_MA_OpenAndFill(SSF 10001, historyLen=-1)";
+      cases[10].rc   = TA_MA_OpenAndFill( &mst, bars, -1, 10001, TA_MAType_SSF, &beg, &nb, out );
+
+      for( i = 0; i < 11; i++ )
       {
-         TA_RetCode want = (i >= 3 && i <= 5) ? TA_BAD_PARAM : TA_INSUFFICIENT_HISTORY;
+         TA_RetCode want = ((i >= 3 && i <= 5) || i == 10) ? TA_BAD_PARAM : TA_INSUFFICIENT_HISTORY;
          rc = cases[i].rc;
          if( rc != want )
          {
@@ -568,7 +572,7 @@ static ErrorNumber testStreamShortHistory( void )
               "was written with\n" );
       return TA_STREAM_SHORT_HISTORY_VACUOUS;
    }
-   if( shEmpty < 11 )
+   if( shEmpty < 12 )
    {
       printf( "\nFailed: the empty-history gate ran fewer checks than it was "
               "written with\n" );

@@ -2728,11 +2728,14 @@ fn emit_dispatch_open(
         // sized `historyLen`, and malloc(0) may answer NULL.
         let lookback_args: Vec<String> =
             func.optional_inputs.iter().map(|p| p.name.clone()).collect();
+        let _ = writeln!(o, "   {{");
+        let _ = writeln!(o, "      int lookback = TA_{n}_Lookback( {} );", lookback_args.join(", "));
+        let _ = writeln!(o, "      if( lookback < 0 ) return TA_BAD_PARAM;");
         let _ = writeln!(
             o,
-            "   if( historyLen < TA_{n}_Lookback( {} ) + 1 ) {{ *outBegIdx = 0; *outNBElement = 0; return TA_INSUFFICIENT_HISTORY; }}",
-            lookback_args.join(", ")
+            "      if( historyLen < lookback + 1 ) {{ *outBegIdx = 0; *outNBElement = 0; return TA_INSUFFICIENT_HISTORY; }}"
         );
+        let _ = writeln!(o, "   }}");
     }
     let _ = writeln!(o, "\n   sp = (struct TA_{n}_Stream *)TA_Malloc( sizeof(*sp) );");
     let _ = writeln!(o, "   if( !sp ) return TA_ALLOC_ERR;");
