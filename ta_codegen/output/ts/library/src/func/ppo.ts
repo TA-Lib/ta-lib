@@ -56,7 +56,6 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
@@ -82,12 +81,12 @@ export function ppoLookbackPositional(optInFastPeriod: number, optInSlowPeriod: 
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return -1;
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return -1;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -141,12 +140,12 @@ export function ppoImpl(
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -166,12 +165,7 @@ export function ppoImpl(
    * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
    * probe over every guarded core.
    */
-  /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-  tempInteger = maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core);
-  if (tempInteger < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  if (tempInteger > endIdx) {
+  if (maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core) > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.SUCCESS;
@@ -532,7 +526,7 @@ export function ppoImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['fastPeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['slowPeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['fastPeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['slowPeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function ppoPositional(
@@ -581,12 +575,12 @@ export function ppoPositional(
  */
 export interface PpoOptions {
   /**
-   * Period of the fast MA (default 12; range 2 to 100000; `Core.INTEGER_DEFAULT`
+   * Period of the fast MA (default 12; range 2 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   fastPeriod?: number | undefined;
   /**
-   * Period of the slow MA (default 26; range 2 to 100000; `Core.INTEGER_DEFAULT`
+   * Period of the slow MA (default 26; range 2 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   slowPeriod?: number | undefined;
@@ -981,12 +975,12 @@ function ppoOpenImpl(
   }
   if (optInFastPeriod === Core.INTEGER_DEFAULT) {
     optInFastPeriod = 12;
-  } else if (optInFastPeriod < 2 || optInFastPeriod > 100000) {
+  } else if (optInFastPeriod < 2 || optInFastPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInSlowPeriod === Core.INTEGER_DEFAULT) {
     optInSlowPeriod = 26;
-  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 100000) {
+  } else if (optInSlowPeriod < 2 || optInSlowPeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -1015,12 +1009,7 @@ function ppoOpenImpl(
    * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
    * probe over every guarded core.
    */
-  /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-  tempInteger = maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core);
-  if (tempInteger < 0) {
-    return RetCode.BAD_PARAM;
-  }
-  if (tempInteger > endIdx) {
+  if (maLookbackPositional((optInSlowPeriod > optInFastPeriod ? optInSlowPeriod : optInFastPeriod), (optInMAType as MAType), core) > endIdx) {
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;

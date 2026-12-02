@@ -725,8 +725,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 12, 4, 200, 1)),
-            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 26, 4, 200, 1)),
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 1)),
         ],
         outputs:
@@ -944,7 +944,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 20, 4, 200, 1)),
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
             new OptInputInfo("optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
@@ -974,7 +974,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 20, 4, 200, 1)),
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
             new OptInputInfo("optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
@@ -3660,9 +3660,9 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         optInputs:
         [
             new OptInputInfo("optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 9, 1, 200, 1)),
-            new OptInputInfo("optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInSlowK_MAType", "Slow-K MA", "Type of Moving Average for Slow-K", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 13)),
-            new OptInputInfo("optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInSlowD_MAType", "Slow-D MA", "Type of Moving Average for Slow-D", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 13)),
         ],
         outputs:
@@ -3728,11 +3728,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             new OptInputInfo("optInROC2Period", "ROC-2 Period", "Rate-of-change period of leg 2", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 15, 1, 200, 1)),
             new OptInputInfo("optInROC3Period", "ROC-3 Period", "Rate-of-change period of leg 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 20, 1, 200, 1)),
             new OptInputInfo("optInROC4Period", "ROC-4 Period", "Rate-of-change period of leg 4", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 30, 1, 200, 1)),
-            new OptInputInfo("optInMA1Period", "MA-1 Period", "Smoothing period of leg 1", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 10, 1, 200, 1)),
-            new OptInputInfo("optInMA2Period", "MA-2 Period", "Smoothing period of leg 2", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 10, 1, 200, 1)),
-            new OptInputInfo("optInMA3Period", "MA-3 Period", "Smoothing period of leg 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 10, 1, 200, 1)),
-            new OptInputInfo("optInMA4Period", "MA-4 Period", "Smoothing period of leg 4", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 15, 1, 200, 1)),
-            new OptInputInfo("optInSignalPeriod", "Signal Period", "Smoothing period of the signal line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 9, 1, 200, 1)),
+            new OptInputInfo("optInMA1Period", "MA-1 Period", "Smoothing period of leg 1", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 10, 1, 200, 1)),
+            new OptInputInfo("optInMA2Period", "MA-2 Period", "Smoothing period of leg 2", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 10, 1, 200, 1)),
+            new OptInputInfo("optInMA3Period", "MA-3 Period", "Smoothing period of leg 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 10, 1, 200, 1)),
+            new OptInputInfo("optInMA4Period", "MA-4 Period", "Smoothing period of leg 4", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 15, 1, 200, 1)),
+            new OptInputInfo("optInSignalPeriod", "Signal Period", "Smoothing period of the signal line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 9, 1, 200, 1)),
             new OptInputInfo("optInROCMAType", "ROC MA", "Type of Moving Average smoothing the four legs", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
             new OptInputInfo("optInSignalMAType", "Signal MA", "Type of Moving Average for signal line", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
@@ -3957,7 +3957,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 30, 1, 200, 1)),
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 30, 1, 200, 1)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
         outputs:
@@ -4012,11 +4012,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 12, 4, 200, 1)),
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
             new OptInputInfo("optInFastMAType", "Fast MA", "Type of Moving Average for fast MA", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
-            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 26, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
             new OptInputInfo("optInSlowMAType", "Slow MA", "Type of Moving Average for slow MA", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
-            new OptInputInfo("optInSignalPeriod", "Signal Period", "Smoothing for the signal line (period length)", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 9, 1, 200, 1)),
+            new OptInputInfo("optInSignalPeriod", "Signal Period", "Smoothing for the signal line (period length)", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 9, 1, 200, 1)),
             new OptInputInfo("optInSignalMAType", "Signal MA", "Type of Moving Average for signal line", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
         outputs:
@@ -4100,7 +4100,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 20, 1, 200, 1)),
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 20, 1, 200, 1)),
             new OptInputInfo("optInPercentUp", "Percent up", "Percent of the moving average added to form the upper band", OptInputFlags.IsPercent, new OptInputDomain.RealRange(-3e37, 3e37, 2, 10.0, 0.5, 20.0, 0.5)),
             new OptInputInfo("optInPercentDn", "Percent down", "Percent of the moving average subtracted to form the lower band", OptInputFlags.IsPercent, new OptInputDomain.RealRange(-3e37, 3e37, 2, 10.0, 0.5, 20.0, 0.5)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
@@ -4700,7 +4700,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 20, 4, 200, 1)),
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
             new OptInputInfo("optInNbDevUp", "Deviations up", "Deviation multiplier for upper band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInNbDevDn", "Deviations down", "Deviation multiplier for lower band", OptInputFlags.None, new OptInputDomain.RealRange(-3e37, 3e37, 2, 2.0, -2.0, 2.0, 0.2)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
@@ -4829,8 +4829,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 12, 4, 200, 1)),
-            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 26, 4, 200, 1)),
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 1)),
         ],
         outputs:
@@ -4904,8 +4904,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         ],
         optInputs:
         [
-            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 12, 4, 200, 1)),
-            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 26, 4, 200, 1)),
+            new OptInputInfo("optInFastPeriod", "Fast Period", "Period of the fast MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 12, 4, 200, 1)),
+            new OptInputInfo("optInSlowPeriod", "Slow Period", "Period of the slow MA", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 26, 4, 200, 1)),
             new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 1)),
         ],
         outputs:
@@ -5623,9 +5623,9 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         optInputs:
         [
             new OptInputInfo("optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 5, 1, 200, 1)),
-            new OptInputInfo("optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInSlowK_Period", "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInSlowK_MAType", "Slow-K MA", "Type of Moving Average for Slow-K", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
-            new OptInputInfo("optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInSlowD_Period", "Slow-D Period", "Smoothing for making the Slow-D line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInSlowD_MAType", "Slow-D MA", "Type of Moving Average for Slow-D", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
         outputs:
@@ -5653,7 +5653,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         optInputs:
         [
             new OptInputInfo("optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 5, 1, 200, 1)),
-            new OptInputInfo("optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInFastD_MAType", "Fast-D MA", "Type of Moving Average for Fast-D", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
         outputs:
@@ -5682,7 +5682,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         [
             new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 14, 4, 200, 1)),
             new OptInputInfo("optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 5, 1, 200, 1)),
-            new OptInputInfo("optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 3, 1, 200, 1)),
+            new OptInputInfo("optInFastD_Period", "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 10000, 3, 1, 200, 1)),
             new OptInputInfo("optInFastD_MAType", "Fast-D MA", "Type of Moving Average for Fast-D", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
         ],
         outputs:

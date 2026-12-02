@@ -91,7 +91,7 @@ export function maLookbackPositional(optInTimePeriod: number, optInMAType: MATyp
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 30;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return -1;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -208,7 +208,7 @@ export function maImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 30;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -393,7 +393,7 @@ export function maImpl(
   return retCode;
 }
 
-const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function maPositional(
@@ -440,7 +440,7 @@ export function maPositional(
  */
 export interface MaOptions {
   /**
-   * Averaging window length (default 30; range 1 to 100000; `Core.INTEGER_DEFAULT`
+   * Averaging window length (default 30; range 1 to 10000; `Core.INTEGER_DEFAULT`
    * selects the default).
    */
   timePeriod?: number | undefined;
@@ -880,7 +880,7 @@ function maOpenImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 30;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -1071,7 +1071,7 @@ function maOpenAndFillImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 30;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {
@@ -1266,7 +1266,7 @@ function maOpenAndFillInternalImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 30;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInMAType === Core.INTEGER_DEFAULT || optInMAType === MAType.DEFAULT) {

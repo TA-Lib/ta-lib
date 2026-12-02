@@ -22,7 +22,6 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 int ppo_lookback(int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType)
@@ -62,11 +61,7 @@ TA_RetCode ppo(int startIdx, int endIdx,
     * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
     * probe over every guarded core.
     */
-   /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-   tempInteger = ma_lookback( max(optInSlowPeriod,optInFastPeriod), optInMAType );
-   if( tempInteger < 0 )
-      return TA_BAD_PARAM;
-   if( tempInteger > endIdx )
+   if( ma_lookback( max(optInSlowPeriod,optInFastPeriod), optInMAType ) > endIdx )
    {
       *outBegIdx = 0;
       *outNBElement = 0;

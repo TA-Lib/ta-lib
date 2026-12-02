@@ -11,7 +11,6 @@
  *  -------------------------------------------------------------------
  *  100126 MF,CC  First version (#491).
  *  101126 MF,CC  Each lookback is asked once per call (#522).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -31,15 +30,15 @@
     * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
     *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -80,27 +79,27 @@
       }
       if( optInMA1Period == Integer.MIN_VALUE ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return -1;
       }
       if( optInMA2Period == Integer.MIN_VALUE ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return -1;
       }
       if( optInMA3Period == Integer.MIN_VALUE ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return -1;
       }
       if( optInMA4Period == Integer.MIN_VALUE ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return -1;
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return -1;
       }
       if( optInROCMAType == MAType.DEFAULT ) {
@@ -111,44 +110,20 @@
       }
       int legMax;
       int leg;
-      int maLookback;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = maLookback(optInMA1Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      legMax = optInROC1Period + maLookback;
-      maLookback = maLookback(optInMA2Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC2Period + maLookback;
+      legMax = optInROC1Period + maLookback(optInMA1Period, optInROCMAType);
+      leg = optInROC2Period + maLookback(optInMA2Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = maLookback(optInMA3Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC3Period + maLookback;
+      leg = optInROC3Period + maLookback(optInMA3Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = maLookback(optInMA4Period, optInROCMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      leg = optInROC4Period + maLookback;
+      leg = optInROC4Period + maLookback(optInMA4Period, optInROCMAType);
       if( leg > legMax ) {
          legMax = leg;
       }
-      maLookback = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      return legMax + maLookback ;
+      return legMax + maLookback(optInSignalPeriod, optInSignalMAType) ;
 
    }
    /**
@@ -166,15 +141,15 @@
     * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
     *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -266,27 +241,27 @@
       }
       if( optInMA1Period == Integer.MIN_VALUE ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA2Period == Integer.MIN_VALUE ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA3Period == Integer.MIN_VALUE ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA4Period == Integer.MIN_VALUE ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInROCMAType == MAType.DEFAULT ) {
@@ -302,29 +277,14 @@
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -497,27 +457,27 @@
       }
       if( optInMA1Period == Integer.MIN_VALUE ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA2Period == Integer.MIN_VALUE ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA3Period == Integer.MIN_VALUE ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA4Period == Integer.MIN_VALUE ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInROCMAType == MAType.DEFAULT ) {
@@ -529,28 +489,13 @@
       if( outKST == outKSTSignal ) {
          return RetCode.BAD_PARAM ;
       }
-      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -686,15 +631,15 @@
     * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
     *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -804,15 +749,15 @@
     * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
     *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -1180,27 +1125,27 @@
       }
       if( optInMA1Period == Integer.MIN_VALUE ) {
          optInMA1Period = 10;
-      } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+      } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA2Period == Integer.MIN_VALUE ) {
          optInMA2Period = 10;
-      } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+      } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA3Period == Integer.MIN_VALUE ) {
          optInMA3Period = 10;
-      } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+      } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMA4Period == Integer.MIN_VALUE ) {
          optInMA4Period = 15;
-      } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+      } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInROCMAType == MAType.DEFAULT ) {
@@ -1228,29 +1173,14 @@
        * starts on the first bar the signal consumes, and the line accumulates
        * its legs left to right. Changing either breaks the equality.
        */
-      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-      if( lookbackMA1 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-      if( lookbackMA2 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-      if( lookbackMA3 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-      if( lookbackMA4 < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       outBegIdx.value = 0;
       outNBElement.value = 0;
+      /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+      lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+      lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+      lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+      lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+      lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
       lookbackTotal = optInROC1Period + lookbackMA1;
       tempInteger = optInROC2Period + lookbackMA2;
       if( tempInteger > lookbackTotal ) {
@@ -1475,9 +1405,6 @@
       requireHistory("KSTEXT open", inReal.length);
       requireArgument("KSTEXT open", "optInROCMAType", optInROCMAType);
       requireArgument("KSTEXT open", "optInSignalMAType", optInSignalMAType);
-      if( kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType) < 0 ) {
-         throw streamFailure("KSTEXT open", RetCode.BAD_PARAM);
-      }
       return kstextOpenInternal(inReal, 0, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
    }
    /**

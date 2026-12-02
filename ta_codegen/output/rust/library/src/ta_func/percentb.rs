@@ -52,7 +52,6 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 // Import types from parent module
@@ -65,7 +64,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -83,7 +82,7 @@ impl Core {
     pub fn percentb_lookback(&self, mut optInTimePeriod: i32, mut optInNbDevUp: f64, mut optInNbDevDn: f64, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -110,7 +109,7 @@ impl Core {
     /// # Arguments
     ///
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -192,7 +191,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInNbDevUp == Self::REAL_DEFAULT {
@@ -483,7 +482,7 @@ impl Core {
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input data series.
     /// * `optInTimePeriod` — Periods for the MA and standard deviation (default 20, range
-    ///   2..=100000)
+    ///   2..=10000)
     /// * `optInNbDevUp` — Standard-deviation multiplier for the upper band (default 2)
     /// * `optInNbDevDn` — Standard-deviation multiplier for the lower band (default 2)
     /// * `optInMAType` — Moving-average type for the middle band (default 0 = SMA, values: 0=SMA,
@@ -693,7 +692,7 @@ impl Core {
         }
         if optInTimePeriod == i32::MIN {
             optInTimePeriod = 20;
-        } else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+        } else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInNbDevUp == Self::REAL_DEFAULT {

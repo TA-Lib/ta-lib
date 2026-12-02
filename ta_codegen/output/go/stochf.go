@@ -49,7 +49,7 @@ func (c *Core) stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_M
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return -1
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -58,13 +58,8 @@ func (c *Core) stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_M
 		return -1
 	}
 	var retValue int32
-	var maLookback int32
 	retValue = optInFastK_Period - 1
-	maLookback = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if maLookback < 0 {
-		return -1
-	}
-	retValue += maLookback
+	retValue += c.maLookback(optInFastD_Period, optInFastD_MAType)
 	return retValue
 }
 
@@ -96,7 +91,7 @@ func (c *Core) stochfImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -109,9 +104,6 @@ func (c *Core) stochfImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float
 	}
 	lookbackK = optInFastK_Period - 1
 	lookbackFastD = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if lookbackFastD < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackFastD
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
@@ -273,7 +265,7 @@ func (c *Core) STOCHFDisplayShift(optInFastK_Period, optInFastD_Period int, optI
 //   - optInFastK_Period: Lookback window for the highest-high/lowest-low of
 //     Fast-K. Default 5; range 1 to 100000; IntegerDefault selects the default.
 //   - optInFastD_Period: Smoothing period for the Fast-D line. Default 3; range
-//     1 to 100000; IntegerDefault selects the default.
+//     1 to 10000; IntegerDefault selects the default.
 //   - optInFastD_MAType: Moving-average type used to smooth Fast-D. Default
 //     MATypeSMA; MATypeDEFAULT selects the default.
 //
@@ -669,7 +661,7 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -700,9 +692,6 @@ func (c *Core) stochfOpenImpl(sp *STOCHFStream, inHigh, inLow, inClose []float64
 	i = 0
 	lookbackK = optInFastK_Period - 1
 	lookbackFastD = c.maLookback(optInFastD_Period, optInFastD_MAType)
-	if lookbackFastD < 0 {
-		return BadParam
-	}
 	lookbackTotal = lookbackK + lookbackFastD
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal

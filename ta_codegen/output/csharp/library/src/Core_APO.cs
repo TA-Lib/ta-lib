@@ -64,7 +64,6 @@ public partial class Core
     *                Bit-identical.
     *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
     *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
-    *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
     */
    /// <summary>
    /// Number of leading input bars <c>Apo</c> consumes before it can produce its
@@ -75,9 +74,9 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..100000;
+   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..100000;
+   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInMAType">Moving-average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -89,12 +88,12 @@ public partial class Core
    {
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -113,9 +112,9 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..100000;
+   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..100000;
+   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInMAType">Moving-average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -161,12 +160,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -190,12 +189,7 @@ public partial class Core
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
-      if( tempInteger > endIdx ) {
+      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
@@ -433,12 +427,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -450,11 +444,7 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempBuffer = null;
-      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
-      if( tempInteger > endIdx ) {
+      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.Success ;
@@ -647,9 +637,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Source data series.</param>
-   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..100000;
+   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..100000;
+   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInMAType">Moving-average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -743,9 +733,9 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Source data series.</param>
-   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..100000;
+   /// <param name="optInFastPeriod">Period of the fast moving average (default 12; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..100000;
+   /// <param name="optInSlowPeriod">Period of the slow moving average (default 26; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInMAType">Moving-average type used for both MAs (default 1 = EMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -970,7 +960,7 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      int tempInteger;
+      int tempInteger = 0;
       int fastBeg = 0;
       int fastNb = 0;
       int offset;
@@ -982,12 +972,12 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInMAType == int.MinValue || optInMAType == MAType.DEFAULT ) {
@@ -1016,12 +1006,7 @@ public partial class Core
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-      tempInteger = MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
-      if( tempInteger > endIdx ) {
+      if( MaLookback(MaxGt(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
@@ -1125,7 +1110,6 @@ public partial class Core
    public ApoStream ApoOpen( ReadOnlySpan<double> inReal, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "APO open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
-      if( ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) throw StreamFailure("APO", "open", RetCode.BadParam);
       return ApoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
 

@@ -168,6 +168,15 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_FastK_Period =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_KDJ_SlowK_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_SlowK_Period =
 {
    TA_OptInput_IntegerRange,
@@ -175,7 +184,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_SlowK_Period =
    0,
 
    "Slow-K Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KDJ_SlowK_Period,
    3,
    "Smoothing for making the Slow-K line. Usually set to 3",
 
@@ -196,6 +205,15 @@ const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_SlowK_MAType =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_KDJ_SlowD_Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_SlowD_Period =
 {
    TA_OptInput_IntegerRange,
@@ -203,7 +221,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KDJ_SlowD_Period =
    0,
 
    "Slow-D Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KDJ_SlowD_Period,
    3,
    "Smoothing for making the Slow-D line",
 
@@ -487,6 +505,15 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_ROC4Period =
    NULL
 };
 
+static const TA_IntegerRange TA_DEF_KSTEXT_MA1Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
+};
+
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA1Period =
 {
    TA_OptInput_IntegerRange,
@@ -494,11 +521,20 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA1Period =
    0,
 
    "MA-1 Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KSTEXT_MA1Period,
    10,
    "Smoothing period of leg 1",
 
    NULL
+};
+
+static const TA_IntegerRange TA_DEF_KSTEXT_MA2Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
 };
 
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA2Period =
@@ -508,11 +544,20 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA2Period =
    0,
 
    "MA-2 Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KSTEXT_MA2Period,
    10,
    "Smoothing period of leg 2",
 
    NULL
+};
+
+static const TA_IntegerRange TA_DEF_KSTEXT_MA3Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
 };
 
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA3Period =
@@ -522,11 +567,20 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA3Period =
    0,
 
    "MA-3 Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KSTEXT_MA3Period,
    10,
    "Smoothing period of leg 3",
 
    NULL
+};
+
+static const TA_IntegerRange TA_DEF_KSTEXT_MA4Period =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
 };
 
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA4Period =
@@ -536,11 +590,20 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_MA4Period =
    0,
 
    "MA-4 Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KSTEXT_MA4Period,
    15,
    "Smoothing period of leg 4",
 
    NULL
+};
+
+static const TA_IntegerRange TA_DEF_KSTEXT_SignalPeriod =
+{
+   1,
+   10000,
+   1,
+   200,
+   1
 };
 
 static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_SignalPeriod =
@@ -550,7 +613,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_KSTEXT_SignalPeriod =
    0,
 
    "Signal Period",
-   (const void *)&TA_DEF_TimePeriod_Positive,
+   (const void *)&TA_DEF_KSTEXT_SignalPeriod,
    9,
    "Smoothing period of the signal line",
 

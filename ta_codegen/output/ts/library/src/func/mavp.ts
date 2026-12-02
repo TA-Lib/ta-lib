@@ -55,7 +55,6 @@
  *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
  *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
  *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -182,9 +181,6 @@ export function mavpImpl(
    * to calculate at least one output.
    */
   lookbackTotal = maLookbackPositional(optInMaxPeriod, (optInMAType as MAType), core);
-  if (lookbackTotal < 0) {
-    return RetCode.BAD_PARAM;
-  }
   /* Move up the start index if there is not
    * enough initial data.
    */
@@ -1096,6 +1092,9 @@ export function mavpOpenPositional(
   requireArgument('MAVP open', 'real', inReal);
   requireHistory('MAVP open', 'real', inReal.length);
   requireArgument('MAVP open', 'periods', inPeriods);
+  if (mavpLookbackPositional(optInMinPeriod, optInMaxPeriod, optInMAType as MAType, core) < 0) {
+    throw rejectedParams('MAVP open', PARAM_RANGES, optInMinPeriod, optInMaxPeriod, optInMAType);
+  }
   requireHistoryLength('MAVP open', 'periods', inPeriods.length, inReal.length);
   return mavpOpenInternal(core, float64(inReal), float64(inPeriods), 0, optInMinPeriod, optInMaxPeriod, optInMAType);
 }

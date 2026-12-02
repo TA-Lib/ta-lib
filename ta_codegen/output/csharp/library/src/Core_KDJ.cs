@@ -52,7 +52,6 @@ public partial class Core
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  090426 MF,CC  First version (issue #365).
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     */
    /// <summary>
    /// Number of leading input bars <c>Kdj</c> consumes before it can produce its
@@ -66,13 +65,13 @@ public partial class Core
    /// <param name="optInFastK_Period">Lookback window for the raw stochastic high-low range (default 9; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_Period">Smoothing period turning the raw stochastic into K (default 3; range
-   /// 1..100000; <c>int.MinValue</c> selects the default).</param>
+   /// 1..10000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_MAType">MA type used to smooth into K (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..100000;
+   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowD_MAType">MA type used for the D line (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -89,7 +88,7 @@ public partial class Core
       }
       if( optInSlowK_Period == int.MinValue ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return -1;
       }
       if( (int)optInSlowK_MAType == int.MinValue || optInSlowK_MAType == MAType.DEFAULT ) {
@@ -99,7 +98,7 @@ public partial class Core
       }
       if( optInSlowD_Period == int.MinValue ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return -1;
       }
       if( (int)optInSlowD_MAType == int.MinValue || optInSlowD_MAType == MAType.DEFAULT ) {
@@ -120,13 +119,13 @@ public partial class Core
    /// <param name="optInFastK_Period">Lookback window for the raw stochastic high-low range (default 9; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_Period">Smoothing period turning the raw stochastic into K (default 3; range
-   /// 1..100000; <c>int.MinValue</c> selects the default).</param>
+   /// 1..10000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_MAType">MA type used to smooth into K (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..100000;
+   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowD_MAType">MA type used for the D line (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -180,7 +179,7 @@ public partial class Core
       }
       if( optInSlowK_Period == int.MinValue ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowK_MAType == int.MinValue || optInSlowK_MAType == MAType.DEFAULT ) {
@@ -190,7 +189,7 @@ public partial class Core
       }
       if( optInSlowD_Period == int.MinValue ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowD_MAType == int.MinValue || optInSlowD_MAType == MAType.DEFAULT ) {
@@ -205,9 +204,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       lookbackTotal = KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       /* Nothing to produce: the range ends before the lookback. Answering here
        * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
        * its own argument check would reject before any array is touched.
@@ -268,7 +264,7 @@ public partial class Core
       }
       if( optInSlowK_Period == int.MinValue ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowK_MAType == int.MinValue || optInSlowK_MAType == MAType.DEFAULT ) {
@@ -278,7 +274,7 @@ public partial class Core
       }
       if( optInSlowD_Period == int.MinValue ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowD_MAType == int.MinValue || optInSlowD_MAType == MAType.DEFAULT ) {
@@ -293,9 +289,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       lookbackTotal = KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       if( lookbackTotal > endIdx ) {
          outBegIdx = 0;
          outNBElement = 0;
@@ -358,13 +351,13 @@ public partial class Core
    /// <param name="optInFastK_Period">Lookback window for the raw stochastic high-low range (default 9; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_Period">Smoothing period turning the raw stochastic into K (default 3; range
-   /// 1..100000; <c>int.MinValue</c> selects the default).</param>
+   /// 1..10000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_MAType">MA type used to smooth into K (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..100000;
+   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowD_MAType">MA type used for the D line (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -487,13 +480,13 @@ public partial class Core
    /// <param name="optInFastK_Period">Lookback window for the raw stochastic high-low range (default 9; range
    /// 1..100000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_Period">Smoothing period turning the raw stochastic into K (default 3; range
-   /// 1..100000; <c>int.MinValue</c> selects the default).</param>
+   /// 1..10000; <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowK_MAType">MA type used to smooth into K (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..100000;
+   /// <param name="optInSlowD_Period">Smoothing period for the D signal line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSlowD_MAType">MA type used for the D line (default 13 = RMA; values: 0=SMA, 1=EMA,
    /// 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -785,7 +778,7 @@ public partial class Core
       }
       if( optInSlowK_Period == int.MinValue ) {
          optInSlowK_Period = 3;
-      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+      } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowK_MAType == int.MinValue || optInSlowK_MAType == MAType.DEFAULT ) {
@@ -795,7 +788,7 @@ public partial class Core
       }
       if( optInSlowD_Period == int.MinValue ) {
          optInSlowD_Period = 3;
-      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+      } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowD_MAType == int.MinValue || optInSlowD_MAType == MAType.DEFAULT ) {
@@ -815,9 +808,6 @@ public partial class Core
       Span<double> sc_outD = outStride == 1 ? outD : new double[historyLen];
       Span<double> sc_outJ = outStride == 1 ? outJ : new double[historyLen];
       lookbackTotal = KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-      if( lookbackTotal < 0 ) {
-         return RetCode.BadParam ;
-      }
       /* Nothing to produce: the range ends before the lookback. Answering here
        * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
        * its own argument check would reject before any array is touched.
@@ -928,7 +918,6 @@ public partial class Core
          if( inLow.IsEmpty ) throw new TALibArgumentException("KDJ open: inLow is empty", nameof(inLow), RetCode.BadParam);
          if( inClose.IsEmpty ) throw new TALibArgumentException("KDJ open: inClose is empty", nameof(inClose), RetCode.BadParam);
       }
-      if( KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) throw StreamFailure("KDJ", "open", RetCode.BadParam);
       RequireHistoryLength("KDJ", "open", "inLow", inLow.Length, inHigh.Length);
       RequireHistoryLength("KDJ", "open", "inClose", inClose.Length, inHigh.Length);
       return KdjOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);

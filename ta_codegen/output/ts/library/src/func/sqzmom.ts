@@ -1316,6 +1316,9 @@ export function sqzmomOpenPositional(
   requireHistory('SQZMOM open', 'prices.high', inHigh.length);
   requireArgument('SQZMOM open', 'prices.low', inLow);
   requireArgument('SQZMOM open', 'prices.close', inClose);
+  if (sqzmomLookbackPositional(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, core) < 0) {
+    throw rejectedParams('SQZMOM open', PARAM_RANGES, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
+  }
   requireHistoryLength('SQZMOM open', 'prices.low', inLow.length, inHigh.length);
   requireHistoryLength('SQZMOM open', 'prices.close', inClose.length, inHigh.length);
   return sqzmomOpenInternal(core, float64(inHigh), float64(inLow), float64(inClose), 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);

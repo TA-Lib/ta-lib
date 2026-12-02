@@ -68,7 +68,6 @@ public partial class Core
     *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
     *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
     *               range that the guard still called "not flat".
-    *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
     *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
     */
    /// <summary>
@@ -82,7 +81,7 @@ public partial class Core
    /// </remarks>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -99,7 +98,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -108,17 +107,10 @@ public partial class Core
          return -1;
       }
       int retValue;
-      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for Fast-D */
+      retValue += MaLookback(optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -131,7 +123,7 @@ public partial class Core
    /// </remarks>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -195,7 +187,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -244,9 +236,6 @@ public partial class Core
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -446,7 +435,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -464,9 +453,6 @@ public partial class Core
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -589,7 +575,7 @@ public partial class Core
    /// <param name="inClose">Close price of each bar.</param>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -694,7 +680,7 @@ public partial class Core
    /// <param name="inClose">Close price of each bar.</param>
    /// <param name="optInFastK_Period">Lookback window for the highest-high/lowest-low of Fast-K (default 5;
    /// range 1..100000; <c>int.MinValue</c> selects the default).</param>
-   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..100000;
+   /// <param name="optInFastD_Period">Smoothing period for the Fast-D line (default 3; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInFastD_MAType">Moving-average type used to smooth Fast-D (default 0 = SMA; values: 0=SMA,
    /// 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
@@ -1110,7 +1096,7 @@ public partial class Core
       }
       if( optInFastD_Period == int.MinValue ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastD_MAType == int.MinValue || optInFastD_MAType == MAType.DEFAULT ) {
@@ -1162,9 +1148,6 @@ public partial class Core
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = MaLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1416,7 +1399,6 @@ public partial class Core
          if( inLow.IsEmpty ) throw new TALibArgumentException("STOCHF open: inLow is empty", nameof(inLow), RetCode.BadParam);
          if( inClose.IsEmpty ) throw new TALibArgumentException("STOCHF open: inClose is empty", nameof(inClose), RetCode.BadParam);
       }
-      if( StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) throw StreamFailure("STOCHF", "open", RetCode.BadParam);
       RequireHistoryLength("STOCHF", "open", "inLow", inLow.Length, inHigh.Length);
       RequireHistoryLength("STOCHF", "open", "inClose", inClose.Length, inHigh.Length);
       return StochfOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType);

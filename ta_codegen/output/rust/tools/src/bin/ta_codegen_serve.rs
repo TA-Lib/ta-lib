@@ -2359,6 +2359,7 @@ use super::*;
 pub(super) fn rpc_ac(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -2440,9 +2441,9 @@ pub(super) fn rpc_ac(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ac_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ac_open(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ac_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ac_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -2756,6 +2757,7 @@ use super::*;
 pub(super) fn rpc_accbands(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -2843,9 +2845,9 @@ pub(super) fn rpc_accbands(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.accbands_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.accbands_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.accbands_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.accbands_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -3211,6 +3213,7 @@ use super::*;
 pub(super) fn rpc_acos(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -3278,9 +3281,9 @@ pub(super) fn rpc_acos(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.acos_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.acos_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.acos_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.acos_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -3586,6 +3589,7 @@ use super::*;
 pub(super) fn rpc_ad(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -3677,9 +3681,9 @@ pub(super) fn rpc_ad(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ad_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ad_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ad_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ad_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -3991,6 +3995,7 @@ use super::*;
 pub(super) fn rpc_add(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -4066,9 +4071,9 @@ pub(super) fn rpc_add(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.add_open(&inReal0[..=endIdx], &inReal1[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.add_open(&inReal0[..histLen], &inReal1[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.add_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.add_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -4376,6 +4381,7 @@ use super::*;
 pub(super) fn rpc_adosc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -4471,9 +4477,9 @@ pub(super) fn rpc_adosc(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.adosc_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.adosc_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.adosc_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.adosc_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -4790,6 +4796,7 @@ use super::*;
 pub(super) fn rpc_adr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -4867,9 +4874,9 @@ pub(super) fn rpc_adr(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.adr_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.adr_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.adr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.adr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -5179,6 +5186,7 @@ use super::*;
 pub(super) fn rpc_adx(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -5267,9 +5275,9 @@ pub(super) fn rpc_adx(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.adx_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.adx_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.adx_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.adx_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -5582,6 +5590,7 @@ use super::*;
 pub(super) fn rpc_adxr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -5667,9 +5676,9 @@ pub(super) fn rpc_adxr(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.adxr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.adxr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.adxr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.adxr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -5982,6 +5991,7 @@ use super::*;
 pub(super) fn rpc_alligator(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -6071,9 +6081,9 @@ pub(super) fn rpc_alligator(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.alligator_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.alligator_open(&inHigh[..histLen], &inLow[..histLen], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.alligator_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.alligator_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -6448,6 +6458,7 @@ use super::*;
 pub(super) fn rpc_alma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -6521,9 +6532,9 @@ pub(super) fn rpc_alma(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.alma_open(&inReal[..=endIdx], optInTimePeriod, optInSigma, optInOffset, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.alma_open(&inReal[..histLen], optInTimePeriod, optInSigma, optInOffset, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.alma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInSigma, optInOffset, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.alma_open_and_fill(&inReal[..histLen], optInTimePeriod, optInSigma, optInOffset, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -6835,6 +6846,7 @@ use super::*;
 pub(super) fn rpc_ao(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -6914,9 +6926,9 @@ pub(super) fn rpc_ao(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ao_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ao_open(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ao_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ao_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -7228,6 +7240,7 @@ use super::*;
 pub(super) fn rpc_apo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -7305,9 +7318,9 @@ pub(super) fn rpc_apo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.apo_open(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.apo_open(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.apo_open_and_fill(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.apo_open_and_fill(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -7631,6 +7644,7 @@ use super::*;
 pub(super) fn rpc_aroon(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -7709,9 +7723,9 @@ pub(super) fn rpc_aroon(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.aroon_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.aroon_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.aroon_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.aroon_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -8048,6 +8062,7 @@ use super::*;
 pub(super) fn rpc_aroonosc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -8125,9 +8140,9 @@ pub(super) fn rpc_aroonosc(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.aroonosc_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.aroonosc_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.aroonosc_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.aroonosc_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -8437,6 +8452,7 @@ use super::*;
 pub(super) fn rpc_asi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -8530,9 +8546,9 @@ pub(super) fn rpc_asi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.asi_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInLimitMove, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.asi_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInLimitMove, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.asi_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInLimitMove, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.asi_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInLimitMove, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -8846,6 +8862,7 @@ use super::*;
 pub(super) fn rpc_asin(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -8913,9 +8930,9 @@ pub(super) fn rpc_asin(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.asin_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.asin_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.asin_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.asin_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -9221,6 +9238,7 @@ use super::*;
 pub(super) fn rpc_atan(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -9288,9 +9306,9 @@ pub(super) fn rpc_atan(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.atan_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.atan_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.atan_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.atan_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -9596,6 +9614,7 @@ use super::*;
 pub(super) fn rpc_atr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -9684,9 +9703,9 @@ pub(super) fn rpc_atr(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.atr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.atr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.atr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.atr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -9999,6 +10018,7 @@ use super::*;
 pub(super) fn rpc_avgdev(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -10068,9 +10088,9 @@ pub(super) fn rpc_avgdev(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.avgdev_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.avgdev_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.avgdev_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.avgdev_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -10378,6 +10398,7 @@ use super::*;
 pub(super) fn rpc_avgprice(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -10469,9 +10490,9 @@ pub(super) fn rpc_avgprice(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.avgprice_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.avgprice_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.avgprice_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.avgprice_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -10783,6 +10804,7 @@ use super::*;
 pub(super) fn rpc_bbands(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -10864,9 +10886,9 @@ pub(super) fn rpc_bbands(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.bbands_open(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.bbands_open(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.bbands_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.bbands_open_and_fill(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -11246,6 +11268,7 @@ use super::*;
 pub(super) fn rpc_bbw(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -11325,9 +11348,9 @@ pub(super) fn rpc_bbw(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.bbw_open(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.bbw_open(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.bbw_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.bbw_open_and_fill(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -11653,6 +11676,7 @@ use super::*;
 pub(super) fn rpc_beta(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -11730,9 +11754,9 @@ pub(super) fn rpc_beta(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.beta_open(&inReal0[..=endIdx], &inReal1[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.beta_open(&inReal0[..histLen], &inReal1[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.beta_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.beta_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -12042,6 +12066,7 @@ use super::*;
 pub(super) fn rpc_bop(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -12133,9 +12158,9 @@ pub(super) fn rpc_bop(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.bop_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.bop_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.bop_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.bop_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -12447,6 +12472,7 @@ use super::*;
 pub(super) fn rpc_cci(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -12532,9 +12558,9 @@ pub(super) fn rpc_cci(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cci_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cci_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cci_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cci_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -12846,6 +12872,7 @@ use super::*;
 pub(super) fn rpc_cdl2crows(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -12937,9 +12964,9 @@ pub(super) fn rpc_cdl2crows(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl2crows_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl2crows_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl2crows_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl2crows_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -13249,6 +13276,7 @@ use super::*;
 pub(super) fn rpc_cdl3blackcrows(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -13340,9 +13368,9 @@ pub(super) fn rpc_cdl3blackcrows(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3blackcrows_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3blackcrows_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3blackcrows_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3blackcrows_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -13652,6 +13680,7 @@ use super::*;
 pub(super) fn rpc_cdl3inside(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -13743,9 +13772,9 @@ pub(super) fn rpc_cdl3inside(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3inside_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3inside_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3inside_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3inside_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -14055,6 +14084,7 @@ use super::*;
 pub(super) fn rpc_cdl3linestrike(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -14146,9 +14176,9 @@ pub(super) fn rpc_cdl3linestrike(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3linestrike_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3linestrike_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3linestrike_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3linestrike_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -14458,6 +14488,7 @@ use super::*;
 pub(super) fn rpc_cdl3outside(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -14549,9 +14580,9 @@ pub(super) fn rpc_cdl3outside(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3outside_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3outside_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3outside_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3outside_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -14861,6 +14892,7 @@ use super::*;
 pub(super) fn rpc_cdl3starsinsouth(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -14952,9 +14984,9 @@ pub(super) fn rpc_cdl3starsinsouth(core: &mut Core, ref_data: &mut RefData, para
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3starsinsouth_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3starsinsouth_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3starsinsouth_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3starsinsouth_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -15264,6 +15296,7 @@ use super::*;
 pub(super) fn rpc_cdl3whitesoldiers(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -15355,9 +15388,9 @@ pub(super) fn rpc_cdl3whitesoldiers(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdl3whitesoldiers_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdl3whitesoldiers_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdl3whitesoldiers_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdl3whitesoldiers_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -15667,6 +15700,7 @@ use super::*;
 pub(super) fn rpc_cdlabandonedbaby(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -15760,9 +15794,9 @@ pub(super) fn rpc_cdlabandonedbaby(core: &mut Core, ref_data: &mut RefData, para
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlabandonedbaby_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlabandonedbaby_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlabandonedbaby_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlabandonedbaby_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -16074,6 +16108,7 @@ use super::*;
 pub(super) fn rpc_cdladvanceblock(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -16165,9 +16200,9 @@ pub(super) fn rpc_cdladvanceblock(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdladvanceblock_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdladvanceblock_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdladvanceblock_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdladvanceblock_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -16477,6 +16512,7 @@ use super::*;
 pub(super) fn rpc_cdlbelthold(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -16568,9 +16604,9 @@ pub(super) fn rpc_cdlbelthold(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlbelthold_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlbelthold_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlbelthold_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlbelthold_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -16880,6 +16916,7 @@ use super::*;
 pub(super) fn rpc_cdlbreakaway(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -16971,9 +17008,9 @@ pub(super) fn rpc_cdlbreakaway(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlbreakaway_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlbreakaway_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlbreakaway_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlbreakaway_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -17283,6 +17320,7 @@ use super::*;
 pub(super) fn rpc_cdlclosingmarubozu(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -17374,9 +17412,9 @@ pub(super) fn rpc_cdlclosingmarubozu(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlclosingmarubozu_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlclosingmarubozu_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlclosingmarubozu_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlclosingmarubozu_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -17686,6 +17724,7 @@ use super::*;
 pub(super) fn rpc_cdlconcealbabyswall(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -17777,9 +17816,9 @@ pub(super) fn rpc_cdlconcealbabyswall(core: &mut Core, ref_data: &mut RefData, p
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlconcealbabyswall_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlconcealbabyswall_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlconcealbabyswall_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlconcealbabyswall_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -18089,6 +18128,7 @@ use super::*;
 pub(super) fn rpc_cdlcounterattack(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -18180,9 +18220,9 @@ pub(super) fn rpc_cdlcounterattack(core: &mut Core, ref_data: &mut RefData, para
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlcounterattack_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlcounterattack_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlcounterattack_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlcounterattack_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -18492,6 +18532,7 @@ use super::*;
 pub(super) fn rpc_cdldarkcloudcover(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -18585,9 +18626,9 @@ pub(super) fn rpc_cdldarkcloudcover(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdldarkcloudcover_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdldarkcloudcover_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdldarkcloudcover_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdldarkcloudcover_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -18899,6 +18940,7 @@ use super::*;
 pub(super) fn rpc_cdldoji(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -18990,9 +19032,9 @@ pub(super) fn rpc_cdldoji(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdldoji_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdldoji_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdldoji_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdldoji_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -19302,6 +19344,7 @@ use super::*;
 pub(super) fn rpc_cdldojistar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -19393,9 +19436,9 @@ pub(super) fn rpc_cdldojistar(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdldojistar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdldojistar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdldojistar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdldojistar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -19705,6 +19748,7 @@ use super::*;
 pub(super) fn rpc_cdldragonflydoji(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -19796,9 +19840,9 @@ pub(super) fn rpc_cdldragonflydoji(core: &mut Core, ref_data: &mut RefData, para
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdldragonflydoji_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdldragonflydoji_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdldragonflydoji_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdldragonflydoji_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -20108,6 +20152,7 @@ use super::*;
 pub(super) fn rpc_cdlengulfing(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -20199,9 +20244,9 @@ pub(super) fn rpc_cdlengulfing(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlengulfing_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlengulfing_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlengulfing_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlengulfing_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -20511,6 +20556,7 @@ use super::*;
 pub(super) fn rpc_cdleveningdojistar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -20604,9 +20650,9 @@ pub(super) fn rpc_cdleveningdojistar(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdleveningdojistar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdleveningdojistar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdleveningdojistar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdleveningdojistar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -20918,6 +20964,7 @@ use super::*;
 pub(super) fn rpc_cdleveningstar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -21011,9 +21058,9 @@ pub(super) fn rpc_cdleveningstar(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdleveningstar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdleveningstar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdleveningstar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdleveningstar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -21325,6 +21372,7 @@ use super::*;
 pub(super) fn rpc_cdlgapsidesidewhite(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -21416,9 +21464,9 @@ pub(super) fn rpc_cdlgapsidesidewhite(core: &mut Core, ref_data: &mut RefData, p
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlgapsidesidewhite_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlgapsidesidewhite_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlgapsidesidewhite_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlgapsidesidewhite_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -21728,6 +21776,7 @@ use super::*;
 pub(super) fn rpc_cdlgravestonedoji(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -21819,9 +21868,9 @@ pub(super) fn rpc_cdlgravestonedoji(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlgravestonedoji_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlgravestonedoji_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlgravestonedoji_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlgravestonedoji_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -22131,6 +22180,7 @@ use super::*;
 pub(super) fn rpc_cdlhammer(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -22222,9 +22272,9 @@ pub(super) fn rpc_cdlhammer(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhammer_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhammer_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhammer_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhammer_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -22534,6 +22584,7 @@ use super::*;
 pub(super) fn rpc_cdlhangingman(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -22625,9 +22676,9 @@ pub(super) fn rpc_cdlhangingman(core: &mut Core, ref_data: &mut RefData, params:
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhangingman_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhangingman_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhangingman_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhangingman_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -22937,6 +22988,7 @@ use super::*;
 pub(super) fn rpc_cdlharami(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -23028,9 +23080,9 @@ pub(super) fn rpc_cdlharami(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlharami_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlharami_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlharami_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlharami_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -23340,6 +23392,7 @@ use super::*;
 pub(super) fn rpc_cdlharamicross(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -23431,9 +23484,9 @@ pub(super) fn rpc_cdlharamicross(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlharamicross_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlharamicross_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlharamicross_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlharamicross_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -23743,6 +23796,7 @@ use super::*;
 pub(super) fn rpc_cdlhighwave(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -23834,9 +23888,9 @@ pub(super) fn rpc_cdlhighwave(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhighwave_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhighwave_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhighwave_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhighwave_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -24146,6 +24200,7 @@ use super::*;
 pub(super) fn rpc_cdlhikkake(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -24237,9 +24292,9 @@ pub(super) fn rpc_cdlhikkake(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhikkake_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhikkake_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhikkake_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhikkake_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -24549,6 +24604,7 @@ use super::*;
 pub(super) fn rpc_cdlhikkakemod(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -24640,9 +24696,9 @@ pub(super) fn rpc_cdlhikkakemod(core: &mut Core, ref_data: &mut RefData, params:
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhikkakemod_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhikkakemod_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhikkakemod_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhikkakemod_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -24952,6 +25008,7 @@ use super::*;
 pub(super) fn rpc_cdlhomingpigeon(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -25043,9 +25100,9 @@ pub(super) fn rpc_cdlhomingpigeon(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlhomingpigeon_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlhomingpigeon_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlhomingpigeon_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlhomingpigeon_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -25355,6 +25412,7 @@ use super::*;
 pub(super) fn rpc_cdlidentical3crows(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -25446,9 +25504,9 @@ pub(super) fn rpc_cdlidentical3crows(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlidentical3crows_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlidentical3crows_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlidentical3crows_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlidentical3crows_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -25758,6 +25816,7 @@ use super::*;
 pub(super) fn rpc_cdlinneck(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -25849,9 +25908,9 @@ pub(super) fn rpc_cdlinneck(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlinneck_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlinneck_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlinneck_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlinneck_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -26161,6 +26220,7 @@ use super::*;
 pub(super) fn rpc_cdlinvertedhammer(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -26252,9 +26312,9 @@ pub(super) fn rpc_cdlinvertedhammer(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlinvertedhammer_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlinvertedhammer_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlinvertedhammer_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlinvertedhammer_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -26564,6 +26624,7 @@ use super::*;
 pub(super) fn rpc_cdlkicking(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -26655,9 +26716,9 @@ pub(super) fn rpc_cdlkicking(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlkicking_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlkicking_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlkicking_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlkicking_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -26967,6 +27028,7 @@ use super::*;
 pub(super) fn rpc_cdlkickingbylength(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -27058,9 +27120,9 @@ pub(super) fn rpc_cdlkickingbylength(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlkickingbylength_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlkickingbylength_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlkickingbylength_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlkickingbylength_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -27370,6 +27432,7 @@ use super::*;
 pub(super) fn rpc_cdlladderbottom(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -27461,9 +27524,9 @@ pub(super) fn rpc_cdlladderbottom(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlladderbottom_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlladderbottom_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlladderbottom_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlladderbottom_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -27773,6 +27836,7 @@ use super::*;
 pub(super) fn rpc_cdllongleggeddoji(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -27864,9 +27928,9 @@ pub(super) fn rpc_cdllongleggeddoji(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdllongleggeddoji_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdllongleggeddoji_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdllongleggeddoji_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdllongleggeddoji_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -28176,6 +28240,7 @@ use super::*;
 pub(super) fn rpc_cdllongline(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -28267,9 +28332,9 @@ pub(super) fn rpc_cdllongline(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdllongline_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdllongline_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdllongline_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdllongline_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -28579,6 +28644,7 @@ use super::*;
 pub(super) fn rpc_cdlmarubozu(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -28670,9 +28736,9 @@ pub(super) fn rpc_cdlmarubozu(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlmarubozu_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlmarubozu_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlmarubozu_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlmarubozu_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -28982,6 +29048,7 @@ use super::*;
 pub(super) fn rpc_cdlmatchinglow(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -29073,9 +29140,9 @@ pub(super) fn rpc_cdlmatchinglow(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlmatchinglow_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlmatchinglow_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlmatchinglow_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlmatchinglow_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -29385,6 +29452,7 @@ use super::*;
 pub(super) fn rpc_cdlmathold(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -29478,9 +29546,9 @@ pub(super) fn rpc_cdlmathold(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlmathold_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlmathold_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlmathold_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlmathold_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -29792,6 +29860,7 @@ use super::*;
 pub(super) fn rpc_cdlmorningdojistar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -29885,9 +29954,9 @@ pub(super) fn rpc_cdlmorningdojistar(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlmorningdojistar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlmorningdojistar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlmorningdojistar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlmorningdojistar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -30199,6 +30268,7 @@ use super::*;
 pub(super) fn rpc_cdlmorningstar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -30292,9 +30362,9 @@ pub(super) fn rpc_cdlmorningstar(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlmorningstar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlmorningstar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlmorningstar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlmorningstar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInPenetration, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -30606,6 +30676,7 @@ use super::*;
 pub(super) fn rpc_cdlonneck(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -30697,9 +30768,9 @@ pub(super) fn rpc_cdlonneck(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlonneck_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlonneck_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlonneck_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlonneck_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -31009,6 +31080,7 @@ use super::*;
 pub(super) fn rpc_cdlpiercing(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -31100,9 +31172,9 @@ pub(super) fn rpc_cdlpiercing(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlpiercing_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlpiercing_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlpiercing_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlpiercing_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -31412,6 +31484,7 @@ use super::*;
 pub(super) fn rpc_cdlrickshawman(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -31503,9 +31576,9 @@ pub(super) fn rpc_cdlrickshawman(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlrickshawman_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlrickshawman_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlrickshawman_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlrickshawman_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -31815,6 +31888,7 @@ use super::*;
 pub(super) fn rpc_cdlrisefall3methods(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -31906,9 +31980,9 @@ pub(super) fn rpc_cdlrisefall3methods(core: &mut Core, ref_data: &mut RefData, p
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlrisefall3methods_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlrisefall3methods_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlrisefall3methods_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlrisefall3methods_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -32218,6 +32292,7 @@ use super::*;
 pub(super) fn rpc_cdlseparatinglines(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -32309,9 +32384,9 @@ pub(super) fn rpc_cdlseparatinglines(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlseparatinglines_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlseparatinglines_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlseparatinglines_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlseparatinglines_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -32621,6 +32696,7 @@ use super::*;
 pub(super) fn rpc_cdlshootingstar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -32712,9 +32788,9 @@ pub(super) fn rpc_cdlshootingstar(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlshootingstar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlshootingstar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlshootingstar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlshootingstar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -33024,6 +33100,7 @@ use super::*;
 pub(super) fn rpc_cdlshortline(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -33115,9 +33192,9 @@ pub(super) fn rpc_cdlshortline(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlshortline_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlshortline_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlshortline_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlshortline_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -33427,6 +33504,7 @@ use super::*;
 pub(super) fn rpc_cdlspinningtop(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -33518,9 +33596,9 @@ pub(super) fn rpc_cdlspinningtop(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlspinningtop_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlspinningtop_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlspinningtop_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlspinningtop_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -33830,6 +33908,7 @@ use super::*;
 pub(super) fn rpc_cdlstalledpattern(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -33921,9 +34000,9 @@ pub(super) fn rpc_cdlstalledpattern(core: &mut Core, ref_data: &mut RefData, par
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlstalledpattern_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlstalledpattern_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlstalledpattern_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlstalledpattern_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -34233,6 +34312,7 @@ use super::*;
 pub(super) fn rpc_cdlsticksandwich(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -34324,9 +34404,9 @@ pub(super) fn rpc_cdlsticksandwich(core: &mut Core, ref_data: &mut RefData, para
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlsticksandwich_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlsticksandwich_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlsticksandwich_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlsticksandwich_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -34636,6 +34716,7 @@ use super::*;
 pub(super) fn rpc_cdltakuri(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -34727,9 +34808,9 @@ pub(super) fn rpc_cdltakuri(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdltakuri_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdltakuri_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdltakuri_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdltakuri_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -35039,6 +35120,7 @@ use super::*;
 pub(super) fn rpc_cdltasukigap(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -35130,9 +35212,9 @@ pub(super) fn rpc_cdltasukigap(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdltasukigap_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdltasukigap_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdltasukigap_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdltasukigap_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -35442,6 +35524,7 @@ use super::*;
 pub(super) fn rpc_cdlthrusting(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -35533,9 +35616,9 @@ pub(super) fn rpc_cdlthrusting(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlthrusting_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlthrusting_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlthrusting_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlthrusting_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -35845,6 +35928,7 @@ use super::*;
 pub(super) fn rpc_cdltristar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -35936,9 +36020,9 @@ pub(super) fn rpc_cdltristar(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdltristar_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdltristar_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdltristar_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdltristar_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -36248,6 +36332,7 @@ use super::*;
 pub(super) fn rpc_cdlunique3river(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -36339,9 +36424,9 @@ pub(super) fn rpc_cdlunique3river(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlunique3river_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlunique3river_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlunique3river_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlunique3river_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -36651,6 +36736,7 @@ use super::*;
 pub(super) fn rpc_cdlupsidegap2crows(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -36742,9 +36828,9 @@ pub(super) fn rpc_cdlupsidegap2crows(core: &mut Core, ref_data: &mut RefData, pa
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlupsidegap2crows_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlupsidegap2crows_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlupsidegap2crows_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlupsidegap2crows_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -37054,6 +37140,7 @@ use super::*;
 pub(super) fn rpc_cdlxsidegap3methods(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -37145,9 +37232,9 @@ pub(super) fn rpc_cdlxsidegap3methods(core: &mut Core, ref_data: &mut RefData, p
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cdlxsidegap3methods_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cdlxsidegap3methods_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cdlxsidegap3methods_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cdlxsidegap3methods_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -37457,6 +37544,7 @@ use super::*;
 pub(super) fn rpc_ce(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -37545,9 +37633,9 @@ pub(super) fn rpc_ce(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ce_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ce_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ce_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ce_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -37889,6 +37977,7 @@ use super::*;
 pub(super) fn rpc_ceil(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -37956,9 +38045,9 @@ pub(super) fn rpc_ceil(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ceil_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ceil_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ceil_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ceil_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -38264,6 +38353,7 @@ use super::*;
 pub(super) fn rpc_cg(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -38333,9 +38423,9 @@ pub(super) fn rpc_cg(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cg_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cg_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cg_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cg_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -38643,6 +38733,7 @@ use super::*;
 pub(super) fn rpc_chop(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -38728,9 +38819,9 @@ pub(super) fn rpc_chop(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.chop_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.chop_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.chop_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.chop_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -39042,6 +39133,7 @@ use super::*;
 pub(super) fn rpc_choptr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -39127,9 +39219,9 @@ pub(super) fn rpc_choptr(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.choptr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.choptr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.choptr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.choptr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -39441,6 +39533,7 @@ use super::*;
 pub(super) fn rpc_cksp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -39531,9 +39624,9 @@ pub(super) fn rpc_cksp(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cksp_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, optInStopPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cksp_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, optInStopPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cksp_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, optInStopPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cksp_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, optInStopPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -39877,6 +39970,7 @@ use super::*;
 pub(super) fn rpc_cmf(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -39970,9 +40064,9 @@ pub(super) fn rpc_cmf(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cmf_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cmf_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cmf_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cmf_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -40286,6 +40380,7 @@ use super::*;
 pub(super) fn rpc_cmo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -40358,9 +40453,9 @@ pub(super) fn rpc_cmo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cmo_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cmo_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cmo_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cmo_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -40669,6 +40764,7 @@ use super::*;
 pub(super) fn rpc_cmou(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -40738,9 +40834,9 @@ pub(super) fn rpc_cmou(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cmou_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cmou_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cmou_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cmou_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -41048,6 +41144,7 @@ use super::*;
 pub(super) fn rpc_coppock(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -41121,9 +41218,9 @@ pub(super) fn rpc_coppock(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.coppock_open(&inReal[..=endIdx], optInWMAPeriod, optInROC1Period, optInROC2Period, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.coppock_open(&inReal[..histLen], optInWMAPeriod, optInROC1Period, optInROC2Period, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.coppock_open_and_fill(&inReal[..=endIdx], optInWMAPeriod, optInROC1Period, optInROC2Period, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.coppock_open_and_fill(&inReal[..histLen], optInWMAPeriod, optInROC1Period, optInROC2Period, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -41435,6 +41532,7 @@ use super::*;
 pub(super) fn rpc_correl(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -41512,9 +41610,9 @@ pub(super) fn rpc_correl(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.correl_open(&inReal0[..=endIdx], &inReal1[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.correl_open(&inReal0[..histLen], &inReal1[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.correl_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.correl_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -41824,6 +41922,7 @@ use super::*;
 pub(super) fn rpc_cos(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -41891,9 +41990,9 @@ pub(super) fn rpc_cos(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cos_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cos_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cos_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cos_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -42199,6 +42298,7 @@ use super::*;
 pub(super) fn rpc_cosh(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -42266,9 +42366,9 @@ pub(super) fn rpc_cosh(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cosh_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cosh_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cosh_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cosh_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -42574,6 +42674,7 @@ use super::*;
 pub(super) fn rpc_cpr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -42659,9 +42760,9 @@ pub(super) fn rpc_cpr(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cpr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cpr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cpr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cpr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -43025,6 +43126,7 @@ use super::*;
 pub(super) fn rpc_crsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -43098,9 +43200,9 @@ pub(super) fn rpc_crsi(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.crsi_open(&inReal[..=endIdx], optInTimePeriod, optInStreakPeriod, optInRankPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.crsi_open(&inReal[..histLen], optInTimePeriod, optInStreakPeriod, optInRankPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.crsi_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInStreakPeriod, optInRankPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.crsi_open_and_fill(&inReal[..histLen], optInTimePeriod, optInStreakPeriod, optInRankPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -43413,6 +43515,7 @@ use super::*;
 pub(super) fn rpc_cti(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -43482,9 +43585,9 @@ pub(super) fn rpc_cti(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cti_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cti_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cti_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cti_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -43792,6 +43895,7 @@ use super::*;
 pub(super) fn rpc_cumsum(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -43859,9 +43963,9 @@ pub(super) fn rpc_cumsum(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cumsum_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cumsum_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cumsum_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cumsum_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -44167,6 +44271,7 @@ use super::*;
 pub(super) fn rpc_cvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -44246,9 +44351,9 @@ pub(super) fn rpc_cvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.cvi_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, optInROCPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.cvi_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, optInROCPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.cvi_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, optInROCPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.cvi_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, optInROCPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -44561,6 +44666,7 @@ use super::*;
 pub(super) fn rpc_dema(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -44630,9 +44736,9 @@ pub(super) fn rpc_dema(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.dema_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.dema_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.dema_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.dema_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -44941,6 +45047,7 @@ use super::*;
 pub(super) fn rpc_div(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -45016,9 +45123,9 @@ pub(super) fn rpc_div(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.div_open(&inReal0[..=endIdx], &inReal1[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.div_open(&inReal0[..histLen], &inReal1[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.div_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.div_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -45326,6 +45433,7 @@ use super::*;
 pub(super) fn rpc_donchian(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -45405,9 +45513,9 @@ pub(super) fn rpc_donchian(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.donchian_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.donchian_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.donchian_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.donchian_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -45771,6 +45879,7 @@ use super::*;
 pub(super) fn rpc_dosc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -45846,9 +45955,9 @@ pub(super) fn rpc_dosc(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.dosc_open(&inReal[..=endIdx], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.dosc_open(&inReal[..histLen], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.dosc_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.dosc_open_and_fill(&inReal[..histLen], optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -46164,6 +46273,7 @@ use super::*;
 pub(super) fn rpc_dpo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -46233,9 +46343,9 @@ pub(super) fn rpc_dpo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.dpo_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.dpo_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.dpo_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.dpo_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -46543,6 +46653,7 @@ use super::*;
 pub(super) fn rpc_dx(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -46631,9 +46742,9 @@ pub(super) fn rpc_dx(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.dx_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.dx_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.dx_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.dx_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -46946,6 +47057,7 @@ use super::*;
 pub(super) fn rpc_efi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -47023,9 +47135,9 @@ pub(super) fn rpc_efi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.efi_open(&inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.efi_open(&inClose[..histLen], &inVolume[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.efi_open_and_fill(&inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.efi_open_and_fill(&inClose[..histLen], &inVolume[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -47336,6 +47448,7 @@ use super::*;
 pub(super) fn rpc_ema(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -47408,9 +47521,9 @@ pub(super) fn rpc_ema(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ema_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ema_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ema_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ema_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -47719,6 +47832,7 @@ use super::*;
 pub(super) fn rpc_emv(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -47806,9 +47920,9 @@ pub(super) fn rpc_emv(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.emv_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, optInVolumeDivisor, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.emv_open(&inHigh[..histLen], &inLow[..histLen], &inVolume[..histLen], optInTimePeriod, optInVolumeDivisor, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.emv_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, optInVolumeDivisor, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.emv_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inVolume[..histLen], optInTimePeriod, optInVolumeDivisor, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -48122,6 +48236,7 @@ use super::*;
 pub(super) fn rpc_er(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -48191,9 +48306,9 @@ pub(super) fn rpc_er(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.er_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.er_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.er_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.er_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -48501,6 +48616,7 @@ use super::*;
 pub(super) fn rpc_eri(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -48587,9 +48703,9 @@ pub(super) fn rpc_eri(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.eri_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.eri_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.eri_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.eri_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -48929,6 +49045,7 @@ use super::*;
 pub(super) fn rpc_exp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -48996,9 +49113,9 @@ pub(super) fn rpc_exp(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.exp_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.exp_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.exp_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.exp_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -49304,6 +49421,7 @@ use super::*;
 pub(super) fn rpc_fisher(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -49385,9 +49503,9 @@ pub(super) fn rpc_fisher(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.fisher_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.fisher_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.fisher_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.fisher_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -49725,6 +49843,7 @@ use super::*;
 pub(super) fn rpc_floor(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -49792,9 +49911,9 @@ pub(super) fn rpc_floor(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.floor_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.floor_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.floor_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.floor_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -50100,6 +50219,7 @@ use super::*;
 pub(super) fn rpc_fosc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -50169,9 +50289,9 @@ pub(super) fn rpc_fosc(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.fosc_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.fosc_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.fosc_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.fosc_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -50479,6 +50599,7 @@ use super::*;
 pub(super) fn rpc_fractal(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -50559,9 +50680,9 @@ pub(super) fn rpc_fractal(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.fractal_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInLeftBars, optInRightBars, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.fractal_open(&inHigh[..histLen], &inLow[..histLen], optInLeftBars, optInRightBars, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.fractal_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInLeftBars, optInRightBars, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.fractal_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInLeftBars, optInRightBars, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -50900,6 +51021,7 @@ use super::*;
 pub(super) fn rpc_frama(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -50980,9 +51102,9 @@ pub(super) fn rpc_frama(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.frama_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.frama_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.frama_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.frama_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -51293,6 +51415,7 @@ use super::*;
 pub(super) fn rpc_gator(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -51381,9 +51504,9 @@ pub(super) fn rpc_gator(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.gator_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.gator_open(&inHigh[..histLen], &inLow[..histLen], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.gator_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.gator_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -51731,6 +51854,7 @@ use super::*;
 pub(super) fn rpc_ha(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -51828,9 +51952,9 @@ pub(super) fn rpc_ha(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ha_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ha_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ha_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0, &mut outBuf1, &mut outBuf2, &mut outBuf3) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ha_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0, &mut outBuf1, &mut outBuf2, &mut outBuf3) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -52224,6 +52348,7 @@ use super::*;
 pub(super) fn rpc_hma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -52293,9 +52418,9 @@ pub(super) fn rpc_hma(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.hma_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.hma_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.hma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.hma_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -52603,6 +52728,7 @@ use super::*;
 pub(super) fn rpc_ht_dcperiod(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -52673,9 +52799,9 @@ pub(super) fn rpc_ht_dcperiod(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_dcperiod_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_dcperiod_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_dcperiod_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_dcperiod_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -52982,6 +53108,7 @@ use super::*;
 pub(super) fn rpc_ht_dcphase(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -53052,9 +53179,9 @@ pub(super) fn rpc_ht_dcphase(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_dcphase_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_dcphase_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_dcphase_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_dcphase_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -53361,6 +53488,7 @@ use super::*;
 pub(super) fn rpc_ht_phasor(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -53432,9 +53560,9 @@ pub(super) fn rpc_ht_phasor(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_phasor_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_phasor_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_phasor_open_and_fill(&inReal[..=endIdx], &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_phasor_open_and_fill(&inReal[..histLen], &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -53768,6 +53896,7 @@ use super::*;
 pub(super) fn rpc_ht_sine(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -53839,9 +53968,9 @@ pub(super) fn rpc_ht_sine(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_sine_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_sine_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_sine_open_and_fill(&inReal[..=endIdx], &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_sine_open_and_fill(&inReal[..histLen], &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -54175,6 +54304,7 @@ use super::*;
 pub(super) fn rpc_ht_trendline(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -54245,9 +54375,9 @@ pub(super) fn rpc_ht_trendline(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_trendline_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_trendline_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_trendline_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_trendline_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -54554,6 +54684,7 @@ use super::*;
 pub(super) fn rpc_ht_trendmode(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -54624,9 +54755,9 @@ pub(super) fn rpc_ht_trendmode(core: &mut Core, ref_data: &mut RefData, params: 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ht_trendmode_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ht_trendmode_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ht_trendmode_open_and_fill(&inReal[..=endIdx], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ht_trendmode_open_and_fill(&inReal[..histLen], &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -54933,6 +55064,7 @@ use super::*;
 pub(super) fn rpc_ibs(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -55016,9 +55148,9 @@ pub(super) fn rpc_ibs(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ibs_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ibs_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ibs_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ibs_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -55328,6 +55460,7 @@ use super::*;
 pub(super) fn rpc_ichimoku(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -55412,9 +55545,9 @@ pub(super) fn rpc_ichimoku(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ichimoku_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ichimoku_open(&inHigh[..histLen], &inLow[..histLen], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ichimoku_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2, &mut outBuf3) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ichimoku_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2, &mut outBuf3) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -55809,6 +55942,7 @@ use super::*;
 pub(super) fn rpc_imi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -55886,9 +56020,9 @@ pub(super) fn rpc_imi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.imi_open(&inOpen[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.imi_open(&inOpen[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.imi_open_and_fill(&inOpen[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.imi_open_and_fill(&inOpen[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -56198,6 +56332,7 @@ use super::*;
 pub(super) fn rpc_kama(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -56270,9 +56405,9 @@ pub(super) fn rpc_kama(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kama_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kama_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kama_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kama_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -56581,6 +56716,7 @@ use super::*;
 pub(super) fn rpc_kc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -56672,9 +56808,9 @@ pub(super) fn rpc_kc(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kc_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInATRPeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kc_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInATRPeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kc_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInATRPeriod, optInNbDev, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kc_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInATRPeriod, optInNbDev, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -57046,6 +57182,7 @@ use super::*;
 pub(super) fn rpc_kdj(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -57147,9 +57284,9 @@ pub(super) fn rpc_kdj(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kdj_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kdj_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kdj_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kdj_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -57539,6 +57676,7 @@ use super::*;
 pub(super) fn rpc_kst(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -57625,9 +57763,9 @@ pub(super) fn rpc_kst(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kst_open(&inReal[..=endIdx], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kst_open(&inReal[..histLen], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kst_open_and_fill(&inReal[..=endIdx], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kst_open_and_fill(&inReal[..histLen], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -57978,6 +58116,7 @@ use super::*;
 pub(super) fn rpc_kstext(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -58074,9 +58213,9 @@ pub(super) fn rpc_kstext(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kstext_open(&inReal[..=endIdx], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kstext_open(&inReal[..histLen], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kstext_open_and_fill(&inReal[..=endIdx], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kstext_open_and_fill(&inReal[..histLen], optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -58447,6 +58586,7 @@ use super::*;
 pub(super) fn rpc_kurtosis(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -58516,9 +58656,9 @@ pub(super) fn rpc_kurtosis(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kurtosis_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kurtosis_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kurtosis_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kurtosis_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -58826,6 +58966,7 @@ use super::*;
 pub(super) fn rpc_kvo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -58924,9 +59065,9 @@ pub(super) fn rpc_kvo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.kvo_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.kvo_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.kvo_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.kvo_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -59272,6 +59413,7 @@ use super::*;
 pub(super) fn rpc_linearreg(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -59341,9 +59483,9 @@ pub(super) fn rpc_linearreg(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.linearreg_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.linearreg_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.linearreg_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.linearreg_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -59651,6 +59793,7 @@ use super::*;
 pub(super) fn rpc_linearreg_angle(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -59720,9 +59863,9 @@ pub(super) fn rpc_linearreg_angle(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.linearreg_angle_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.linearreg_angle_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.linearreg_angle_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.linearreg_angle_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -60030,6 +60173,7 @@ use super::*;
 pub(super) fn rpc_linearreg_intercept(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -60099,9 +60243,9 @@ pub(super) fn rpc_linearreg_intercept(core: &mut Core, ref_data: &mut RefData, p
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.linearreg_intercept_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.linearreg_intercept_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.linearreg_intercept_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.linearreg_intercept_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -60409,6 +60553,7 @@ use super::*;
 pub(super) fn rpc_linearreg_slope(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -60478,9 +60623,9 @@ pub(super) fn rpc_linearreg_slope(core: &mut Core, ref_data: &mut RefData, param
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.linearreg_slope_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.linearreg_slope_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.linearreg_slope_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.linearreg_slope_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -60788,6 +60933,7 @@ use super::*;
 pub(super) fn rpc_ln(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -60855,9 +61001,9 @@ pub(super) fn rpc_ln(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ln_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ln_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ln_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ln_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -61163,6 +61309,7 @@ use super::*;
 pub(super) fn rpc_log10(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -61230,9 +61377,9 @@ pub(super) fn rpc_log10(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.log10_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.log10_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.log10_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.log10_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -61538,6 +61685,7 @@ use super::*;
 pub(super) fn rpc_ma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -61613,9 +61761,9 @@ pub(super) fn rpc_ma(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ma_open(&inReal[..=endIdx], optInTimePeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ma_open(&inReal[..histLen], optInTimePeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ma_open_and_fill(&inReal[..histLen], optInTimePeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -61937,6 +62085,7 @@ use super::*;
 pub(super) fn rpc_macd(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -62012,9 +62161,9 @@ pub(super) fn rpc_macd(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.macd_open(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.macd_open(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.macd_open_and_fill(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.macd_open_and_fill(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -62381,6 +62530,7 @@ use super::*;
 pub(super) fn rpc_macdext(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -62470,9 +62620,9 @@ pub(super) fn rpc_macdext(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.macdext_open(&inReal[..=endIdx], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.macdext_open(&inReal[..histLen], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.macdext_open_and_fill(&inReal[..=endIdx], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.macdext_open_and_fill(&inReal[..histLen], optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -62864,6 +63014,7 @@ use super::*;
 pub(super) fn rpc_macdfix(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -62935,9 +63086,9 @@ pub(super) fn rpc_macdfix(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.macdfix_open(&inReal[..=endIdx], optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.macdfix_open(&inReal[..histLen], optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.macdfix_open_and_fill(&inReal[..=endIdx], optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.macdfix_open_and_fill(&inReal[..histLen], optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -63300,6 +63451,7 @@ use super::*;
 pub(super) fn rpc_macdv(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -63391,9 +63543,9 @@ pub(super) fn rpc_macdv(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.macdv_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.macdv_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.macdv_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.macdv_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -63765,6 +63917,7 @@ use super::*;
 pub(super) fn rpc_maenv(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -63846,9 +63999,9 @@ pub(super) fn rpc_maenv(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.maenv_open(&inReal[..=endIdx], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.maenv_open(&inReal[..histLen], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.maenv_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.maenv_open_and_fill(&inReal[..histLen], optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, &mut outBuf0, &mut outBuf1, &mut outBuf2) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -64228,6 +64381,7 @@ use super::*;
 pub(super) fn rpc_mama(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -64303,9 +64457,9 @@ pub(super) fn rpc_mama(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mama_open(&inReal[..=endIdx], optInFastLimit, optInSlowLimit, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mama_open(&inReal[..histLen], optInFastLimit, optInSlowLimit, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mama_open_and_fill(&inReal[..=endIdx], optInFastLimit, optInSlowLimit, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mama_open_and_fill(&inReal[..histLen], optInFastLimit, optInSlowLimit, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -64643,6 +64797,7 @@ use super::*;
 pub(super) fn rpc_marketfi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -64726,9 +64881,9 @@ pub(super) fn rpc_marketfi(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.marketfi_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.marketfi_open(&inHigh[..histLen], &inLow[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.marketfi_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.marketfi_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -65038,6 +65193,7 @@ use super::*;
 pub(super) fn rpc_massi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -65117,9 +65273,9 @@ pub(super) fn rpc_massi(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.massi_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.massi_open(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.massi_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.massi_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInFastPeriod, optInSlowPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -65432,6 +65588,7 @@ use super::*;
 pub(super) fn rpc_mavp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -65517,9 +65674,9 @@ pub(super) fn rpc_mavp(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mavp_open(&inReal0[..=endIdx], &inReal1[..=endIdx], optInMinPeriod, optInMaxPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mavp_open(&inReal0[..histLen], &inReal1[..histLen], optInMinPeriod, optInMaxPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mavp_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], optInMinPeriod, optInMaxPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mavp_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], optInMinPeriod, optInMaxPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -65846,6 +66003,7 @@ use super::*;
 pub(super) fn rpc_max(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -65915,9 +66073,9 @@ pub(super) fn rpc_max(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.max_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.max_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.max_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.max_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -66225,6 +66383,7 @@ use super::*;
 pub(super) fn rpc_maxindex(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -66294,9 +66453,9 @@ pub(super) fn rpc_maxindex(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.maxindex_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.maxindex_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.maxindex_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.maxindex_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -66604,6 +66763,7 @@ use super::*;
 pub(super) fn rpc_mcgd(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -66676,9 +66836,9 @@ pub(super) fn rpc_mcgd(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mcgd_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mcgd_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mcgd_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mcgd_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -66987,6 +67147,7 @@ use super::*;
 pub(super) fn rpc_median(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -67056,9 +67217,9 @@ pub(super) fn rpc_median(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.median_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.median_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.median_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.median_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -67366,6 +67527,7 @@ use super::*;
 pub(super) fn rpc_medprice(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -67441,9 +67603,9 @@ pub(super) fn rpc_medprice(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.medprice_open(&inHigh[..=endIdx], &inLow[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.medprice_open(&inHigh[..histLen], &inLow[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.medprice_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.medprice_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -67751,6 +67913,7 @@ use super::*;
 pub(super) fn rpc_mfi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -67844,9 +68007,9 @@ pub(super) fn rpc_mfi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mfi_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mfi_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mfi_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mfi_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -68160,6 +68323,7 @@ use super::*;
 pub(super) fn rpc_midpoint(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -68229,9 +68393,9 @@ pub(super) fn rpc_midpoint(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.midpoint_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.midpoint_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.midpoint_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.midpoint_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -68539,6 +68703,7 @@ use super::*;
 pub(super) fn rpc_midprice(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -68616,9 +68781,9 @@ pub(super) fn rpc_midprice(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.midprice_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.midprice_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.midprice_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.midprice_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -68928,6 +69093,7 @@ use super::*;
 pub(super) fn rpc_min(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -68997,9 +69163,9 @@ pub(super) fn rpc_min(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.min_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.min_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.min_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.min_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -69307,6 +69473,7 @@ use super::*;
 pub(super) fn rpc_minindex(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -69376,9 +69543,9 @@ pub(super) fn rpc_minindex(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.minindex_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.minindex_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.minindex_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.minindex_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -69686,6 +69853,7 @@ use super::*;
 pub(super) fn rpc_minmax(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -69756,9 +69924,9 @@ pub(super) fn rpc_minmax(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.minmax_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.minmax_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.minmax_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.minmax_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -70093,6 +70261,7 @@ use super::*;
 pub(super) fn rpc_minmaxindex(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -70163,9 +70332,9 @@ pub(super) fn rpc_minmaxindex(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.minmaxindex_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.minmaxindex_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.minmaxindex_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.minmaxindex_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -70500,6 +70669,7 @@ use super::*;
 pub(super) fn rpc_minus_di(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -70588,9 +70758,9 @@ pub(super) fn rpc_minus_di(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.minus_di_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.minus_di_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.minus_di_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.minus_di_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -70903,6 +71073,7 @@ use super::*;
 pub(super) fn rpc_minus_dm(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -70983,9 +71154,9 @@ pub(super) fn rpc_minus_dm(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.minus_dm_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.minus_dm_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.minus_dm_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.minus_dm_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -71296,6 +71467,7 @@ use super::*;
 pub(super) fn rpc_mom(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -71365,9 +71537,9 @@ pub(super) fn rpc_mom(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mom_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mom_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mom_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mom_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -71675,6 +71847,7 @@ use super::*;
 pub(super) fn rpc_mult(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -71750,9 +71923,9 @@ pub(super) fn rpc_mult(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.mult_open(&inReal0[..=endIdx], &inReal1[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.mult_open(&inReal0[..histLen], &inReal1[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.mult_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.mult_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -72060,6 +72233,7 @@ use super::*;
 pub(super) fn rpc_natr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -72148,9 +72322,9 @@ pub(super) fn rpc_natr(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.natr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.natr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.natr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.natr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -72463,6 +72637,7 @@ use super::*;
 pub(super) fn rpc_nvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -72538,9 +72713,9 @@ pub(super) fn rpc_nvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.nvi_open(&inClose[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.nvi_open(&inClose[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.nvi_open_and_fill(&inClose[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.nvi_open_and_fill(&inClose[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -72848,6 +73023,7 @@ use super::*;
 pub(super) fn rpc_obv(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -72923,9 +73099,9 @@ pub(super) fn rpc_obv(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.obv_open(&inReal[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.obv_open(&inReal[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.obv_open_and_fill(&inReal[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.obv_open_and_fill(&inReal[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -73233,6 +73409,7 @@ use super::*;
 pub(super) fn rpc_percentb(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -73312,9 +73489,9 @@ pub(super) fn rpc_percentb(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.percentb_open(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.percentb_open(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.percentb_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.percentb_open_and_fill(&inReal[..histLen], optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -73640,6 +73817,7 @@ use super::*;
 pub(super) fn rpc_percentile(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -73711,9 +73889,9 @@ pub(super) fn rpc_percentile(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.percentile_open(&inReal[..=endIdx], optInTimePeriod, optInPercentile, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.percentile_open(&inReal[..histLen], optInTimePeriod, optInPercentile, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.percentile_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInPercentile, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.percentile_open_and_fill(&inReal[..histLen], optInTimePeriod, optInPercentile, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -74023,6 +74201,7 @@ use super::*;
 pub(super) fn rpc_percentrank(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -74092,9 +74271,9 @@ pub(super) fn rpc_percentrank(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.percentrank_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.percentrank_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.percentrank_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.percentrank_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -74402,6 +74581,7 @@ use super::*;
 pub(super) fn rpc_plus_di(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -74490,9 +74670,9 @@ pub(super) fn rpc_plus_di(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.plus_di_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.plus_di_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.plus_di_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.plus_di_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -74805,6 +74985,7 @@ use super::*;
 pub(super) fn rpc_plus_dm(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -74885,9 +75066,9 @@ pub(super) fn rpc_plus_dm(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.plus_dm_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.plus_dm_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.plus_dm_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.plus_dm_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -75198,6 +75379,7 @@ use super::*;
 pub(super) fn rpc_ppo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -75275,9 +75457,9 @@ pub(super) fn rpc_ppo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ppo_open(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ppo_open(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ppo_open_and_fill(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ppo_open_and_fill(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -75601,6 +75783,7 @@ use super::*;
 pub(super) fn rpc_pso(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -75688,9 +75871,9 @@ pub(super) fn rpc_pso(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.pso_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInEMAPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.pso_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInEMAPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.pso_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInEMAPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.pso_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInEMAPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -76005,6 +76188,7 @@ use super::*;
 pub(super) fn rpc_pvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -76080,9 +76264,9 @@ pub(super) fn rpc_pvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.pvi_open(&inClose[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.pvi_open(&inClose[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.pvi_open_and_fill(&inClose[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.pvi_open_and_fill(&inClose[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -76390,6 +76574,7 @@ use super::*;
 pub(super) fn rpc_pvo(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -76467,9 +76652,9 @@ pub(super) fn rpc_pvo(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.pvo_open(&inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.pvo_open(&inVolume[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.pvo_open_and_fill(&inVolume[..=endIdx], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.pvo_open_and_fill(&inVolume[..histLen], optInFastPeriod, optInSlowPeriod, optInMAType, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -76793,6 +76978,7 @@ use super::*;
 pub(super) fn rpc_pvt(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -76868,9 +77054,9 @@ pub(super) fn rpc_pvt(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.pvt_open(&inClose[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.pvt_open(&inClose[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.pvt_open_and_fill(&inClose[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.pvt_open_and_fill(&inClose[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -77178,6 +77364,7 @@ use super::*;
 pub(super) fn rpc_qstick(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -77255,9 +77442,9 @@ pub(super) fn rpc_qstick(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.qstick_open(&inOpen[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.qstick_open(&inOpen[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.qstick_open_and_fill(&inOpen[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.qstick_open_and_fill(&inOpen[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -77567,6 +77754,7 @@ use super::*;
 pub(super) fn rpc_rma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -77639,9 +77827,9 @@ pub(super) fn rpc_rma(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rma_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rma_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rma_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -77950,6 +78138,7 @@ use super::*;
 pub(super) fn rpc_roc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -78019,9 +78208,9 @@ pub(super) fn rpc_roc(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.roc_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.roc_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.roc_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.roc_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -78329,6 +78518,7 @@ use super::*;
 pub(super) fn rpc_rocp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -78398,9 +78588,9 @@ pub(super) fn rpc_rocp(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rocp_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rocp_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rocp_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rocp_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -78708,6 +78898,7 @@ use super::*;
 pub(super) fn rpc_rocr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -78777,9 +78968,9 @@ pub(super) fn rpc_rocr(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rocr_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rocr_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rocr_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rocr_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -79087,6 +79278,7 @@ use super::*;
 pub(super) fn rpc_rocr100(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -79156,9 +79348,9 @@ pub(super) fn rpc_rocr100(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rocr100_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rocr100_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rocr100_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rocr100_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -79466,6 +79658,7 @@ use super::*;
 pub(super) fn rpc_rogerssatchell(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -79561,9 +79754,9 @@ pub(super) fn rpc_rogerssatchell(core: &mut Core, ref_data: &mut RefData, params
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rogerssatchell_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rogerssatchell_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rogerssatchell_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rogerssatchell_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -79879,6 +80072,7 @@ use super::*;
 pub(super) fn rpc_rsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -79951,9 +80145,9 @@ pub(super) fn rpc_rsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rsi_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rsi_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rsi_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rsi_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -80262,6 +80456,7 @@ use super::*;
 pub(super) fn rpc_rvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -80336,9 +80531,9 @@ pub(super) fn rpc_rvi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rvi_open(&inReal[..=endIdx], optInTimePeriod, optInStdDevPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rvi_open(&inReal[..histLen], optInTimePeriod, optInStdDevPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rvi_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInStdDevPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rvi_open_and_fill(&inReal[..histLen], optInTimePeriod, optInStdDevPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -80649,6 +80844,7 @@ use super::*;
 pub(super) fn rpc_rvir(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -80728,9 +80924,9 @@ pub(super) fn rpc_rvir(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rvir_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, optInStdDevPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rvir_open(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, optInStdDevPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rvir_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInTimePeriod, optInStdDevPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rvir_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInTimePeriod, optInStdDevPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -81043,6 +81239,7 @@ use super::*;
 pub(super) fn rpc_rvol(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -81112,9 +81309,9 @@ pub(super) fn rpc_rvol(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.rvol_open(&inVolume[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.rvol_open(&inVolume[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.rvol_open_and_fill(&inVolume[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.rvol_open_and_fill(&inVolume[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -81422,6 +81619,7 @@ use super::*;
 pub(super) fn rpc_sar(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -81501,9 +81699,9 @@ pub(super) fn rpc_sar(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sar_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInAcceleration, optInMaximum, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sar_open(&inHigh[..histLen], &inLow[..histLen], optInAcceleration, optInMaximum, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sar_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInAcceleration, optInMaximum, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sar_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInAcceleration, optInMaximum, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -81815,6 +82013,7 @@ use super::*;
 pub(super) fn rpc_sarext(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -81906,9 +82105,9 @@ pub(super) fn rpc_sarext(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sarext_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sarext_open(&inHigh[..histLen], &inLow[..histLen], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sarext_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sarext_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -82232,6 +82431,7 @@ use super::*;
 pub(super) fn rpc_sharpe(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -82305,9 +82505,9 @@ pub(super) fn rpc_sharpe(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sharpe_open(&inReal[..=endIdx], optInTimePeriod, optInRiskFreeRate, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sharpe_open(&inReal[..histLen], optInTimePeriod, optInRiskFreeRate, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sharpe_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInRiskFreeRate, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sharpe_open_and_fill(&inReal[..histLen], optInTimePeriod, optInRiskFreeRate, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -82619,6 +82819,7 @@ use super::*;
 pub(super) fn rpc_si(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -82712,9 +82913,9 @@ pub(super) fn rpc_si(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.si_open(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInLimitMove, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.si_open(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInLimitMove, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.si_open_and_fill(&inOpen[..=endIdx], &inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInLimitMove, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.si_open_and_fill(&inOpen[..histLen], &inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInLimitMove, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -83028,6 +83229,7 @@ use super::*;
 pub(super) fn rpc_sin(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -83095,9 +83297,9 @@ pub(super) fn rpc_sin(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sin_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sin_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sin_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sin_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -83403,6 +83605,7 @@ use super::*;
 pub(super) fn rpc_sinh(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -83470,9 +83673,9 @@ pub(super) fn rpc_sinh(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sinh_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sinh_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sinh_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sinh_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -83778,6 +83981,7 @@ use super::*;
 pub(super) fn rpc_skew(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -83847,9 +84051,9 @@ pub(super) fn rpc_skew(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.skew_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.skew_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.skew_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.skew_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -84157,6 +84361,7 @@ use super::*;
 pub(super) fn rpc_sma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -84226,9 +84431,9 @@ pub(super) fn rpc_sma(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sma_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sma_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sma_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -84536,6 +84741,7 @@ use super::*;
 pub(super) fn rpc_smi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -84628,9 +84834,9 @@ pub(super) fn rpc_smi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.smi_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.smi_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.smi_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.smi_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -84976,6 +85182,7 @@ use super::*;
 pub(super) fn rpc_sortino(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -85049,9 +85256,9 @@ pub(super) fn rpc_sortino(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sortino_open(&inReal[..=endIdx], optInTimePeriod, optInMAR, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sortino_open(&inReal[..histLen], optInTimePeriod, optInMAR, optInAnnualization, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sortino_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInMAR, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sortino_open_and_fill(&inReal[..histLen], optInTimePeriod, optInMAR, optInAnnualization, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -85363,6 +85570,7 @@ use super::*;
 pub(super) fn rpc_sqrt(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -85430,9 +85638,9 @@ pub(super) fn rpc_sqrt(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sqrt_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sqrt_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sqrt_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sqrt_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -85738,6 +85946,7 @@ use super::*;
 pub(super) fn rpc_sqzmom(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -85834,9 +86043,9 @@ pub(super) fn rpc_sqzmom(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sqzmom_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sqzmom_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sqzmom_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, &mut outBuf0, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sqzmom_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, &mut outBuf0, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -86185,6 +86394,7 @@ use super::*;
 pub(super) fn rpc_ssf(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -86257,9 +86467,9 @@ pub(super) fn rpc_ssf(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ssf_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ssf_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ssf_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ssf_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -86568,6 +86778,7 @@ use super::*;
 pub(super) fn rpc_stc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -86644,9 +86855,9 @@ pub(super) fn rpc_stc(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.stc_open(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInCyclePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.stc_open(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInCyclePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.stc_open_and_fill(&inReal[..=endIdx], optInFastPeriod, optInSlowPeriod, optInCyclePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.stc_open_and_fill(&inReal[..histLen], optInFastPeriod, optInSlowPeriod, optInCyclePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -86960,6 +87171,7 @@ use super::*;
 pub(super) fn rpc_stddev(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -87031,9 +87243,9 @@ pub(super) fn rpc_stddev(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.stddev_open(&inReal[..=endIdx], optInTimePeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.stddev_open(&inReal[..histLen], optInTimePeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.stddev_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInNbDev, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.stddev_open_and_fill(&inReal[..histLen], optInTimePeriod, optInNbDev, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -87343,6 +87555,7 @@ use super::*;
 pub(super) fn rpc_stoch(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -87443,9 +87656,9 @@ pub(super) fn rpc_stoch(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.stoch_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.stoch_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.stoch_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.stoch_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -87808,6 +88021,7 @@ use super::*;
 pub(super) fn rpc_stochf(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -87902,9 +88116,9 @@ pub(super) fn rpc_stochf(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.stochf_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInFastD_Period, optInFastD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.stochf_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInFastD_Period, optInFastD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.stochf_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInFastK_Period, optInFastD_Period, optInFastD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.stochf_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInFastK_Period, optInFastD_Period, optInFastD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -88259,6 +88473,7 @@ use super::*;
 pub(super) fn rpc_stochrsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -88339,9 +88554,9 @@ pub(super) fn rpc_stochrsi(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.stochrsi_open(&inReal[..=endIdx], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.stochrsi_open(&inReal[..histLen], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.stochrsi_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.stochrsi_open_and_fill(&inReal[..histLen], optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -88424,7 +88639,6 @@ pub(super) fn sv_stochrsi(core: &Core, params: &Value) -> String {
     for rd in 0..rounds {
         let _ = rd;
         let mut cb = core.to_builder();
-        if let Some(id) = func_unst_id_from_int(21usize) { cb = cb.unstable_period(id, svK); }
         if let Some(id) = func_unst_id_from_int(37usize) { cb = cb.unstable_period(id, svK); }
         if let Some(id) = func_unst_id_from_int(29usize) { cb = cb.unstable_period(id, svK); }
         if let Some(id) = func_unst_id_from_int(24usize) { cb = cb.unstable_period(id, svK); }
@@ -88432,6 +88646,7 @@ pub(super) fn sv_stochrsi(core: &Core, params: &Value) -> String {
         if let Some(id) = func_unst_id_from_int(23usize) { cb = cb.unstable_period(id, svK); }
         if let Some(id) = func_unst_id_from_int(14usize) { cb = cb.unstable_period(id, svK); }
         if let Some(id) = func_unst_id_from_int(13usize) { cb = cb.unstable_period(id, svK); }
+        if let Some(id) = func_unst_id_from_int(21usize) { cb = cb.unstable_period(id, svK); }
         let c2 = match cb.build() {
             Ok(c) => c,
             Err(_) => return "{\"error\":\"unstablePeriod out of range\"}".to_string(),
@@ -88695,6 +88910,7 @@ use super::*;
 pub(super) fn rpc_sub(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -88770,9 +88986,9 @@ pub(super) fn rpc_sub(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sub_open(&inReal0[..=endIdx], &inReal1[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sub_open(&inReal0[..histLen], &inReal1[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sub_open_and_fill(&inReal0[..=endIdx], &inReal1[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sub_open_and_fill(&inReal0[..histLen], &inReal1[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -89080,6 +89296,7 @@ use super::*;
 pub(super) fn rpc_sum(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -89149,9 +89366,9 @@ pub(super) fn rpc_sum(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.sum_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.sum_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.sum_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.sum_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -89459,6 +89676,7 @@ use super::*;
 pub(super) fn rpc_supertrend(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -89547,9 +89765,9 @@ pub(super) fn rpc_supertrend(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.supertrend_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.supertrend_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.supertrend_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, optInMultiplier, &mut outBuf0, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.supertrend_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, optInMultiplier, &mut outBuf0, &mut outIntBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -89891,6 +90109,7 @@ use super::*;
 pub(super) fn rpc_swak_2php(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -89963,9 +90182,9 @@ pub(super) fn rpc_swak_2php(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.swak_2php_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.swak_2php_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.swak_2php_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.swak_2php_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -90274,6 +90493,7 @@ use super::*;
 pub(super) fn rpc_swak_bp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -90348,9 +90568,9 @@ pub(super) fn rpc_swak_bp(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.swak_bp_open(&inReal[..=endIdx], optInTimePeriod, optInDelta, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.swak_bp_open(&inReal[..histLen], optInTimePeriod, optInDelta, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.swak_bp_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInDelta, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.swak_bp_open_and_fill(&inReal[..histLen], optInTimePeriod, optInDelta, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -90661,6 +90881,7 @@ use super::*;
 pub(super) fn rpc_swak_butter(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -90733,9 +90954,9 @@ pub(super) fn rpc_swak_butter(core: &mut Core, ref_data: &mut RefData, params: &
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.swak_butter_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.swak_butter_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.swak_butter_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.swak_butter_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -91044,6 +91265,7 @@ use super::*;
 pub(super) fn rpc_swak_gauss(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -91116,9 +91338,9 @@ pub(super) fn rpc_swak_gauss(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.swak_gauss_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.swak_gauss_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.swak_gauss_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.swak_gauss_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -91427,6 +91649,7 @@ use super::*;
 pub(super) fn rpc_swak_hp(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -91499,9 +91722,9 @@ pub(super) fn rpc_swak_hp(core: &mut Core, ref_data: &mut RefData, params: &Valu
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.swak_hp_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.swak_hp_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.swak_hp_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.swak_hp_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -91810,6 +92033,7 @@ use super::*;
 pub(super) fn rpc_t3(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -91884,9 +92108,9 @@ pub(super) fn rpc_t3(core: &mut Core, ref_data: &mut RefData, params: &Value) ->
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.t3_open(&inReal[..=endIdx], optInTimePeriod, optInVFactor, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.t3_open(&inReal[..histLen], optInTimePeriod, optInVFactor, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.t3_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInVFactor, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.t3_open_and_fill(&inReal[..histLen], optInTimePeriod, optInVFactor, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -92197,6 +92421,7 @@ use super::*;
 pub(super) fn rpc_tan(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -92264,9 +92489,9 @@ pub(super) fn rpc_tan(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.tan_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.tan_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.tan_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.tan_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -92572,6 +92797,7 @@ use super::*;
 pub(super) fn rpc_tanh(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -92639,9 +92865,9 @@ pub(super) fn rpc_tanh(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.tanh_open(&inReal[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.tanh_open(&inReal[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.tanh_open_and_fill(&inReal[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.tanh_open_and_fill(&inReal[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -92947,6 +93173,7 @@ use super::*;
 pub(super) fn rpc_tema(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -93016,9 +93243,9 @@ pub(super) fn rpc_tema(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.tema_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.tema_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.tema_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.tema_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -93327,6 +93554,7 @@ use super::*;
 pub(super) fn rpc_trange(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -93410,9 +93638,9 @@ pub(super) fn rpc_trange(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.trange_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.trange_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.trange_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.trange_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -93722,6 +93950,7 @@ use super::*;
 pub(super) fn rpc_trima(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -93791,9 +94020,9 @@ pub(super) fn rpc_trima(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.trima_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.trima_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.trima_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.trima_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -94101,6 +94330,7 @@ use super::*;
 pub(super) fn rpc_trix(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -94170,9 +94400,9 @@ pub(super) fn rpc_trix(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.trix_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.trix_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.trix_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.trix_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -94481,6 +94711,7 @@ use super::*;
 pub(super) fn rpc_tsf(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -94550,9 +94781,9 @@ pub(super) fn rpc_tsf(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.tsf_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.tsf_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.tsf_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.tsf_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -94860,6 +95091,7 @@ use super::*;
 pub(super) fn rpc_tsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -94931,9 +95163,9 @@ pub(super) fn rpc_tsi(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.tsi_open(&inReal[..=endIdx], optInFirstPeriod, optInSecondPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.tsi_open(&inReal[..histLen], optInFirstPeriod, optInSecondPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.tsi_open_and_fill(&inReal[..=endIdx], optInFirstPeriod, optInSecondPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.tsi_open_and_fill(&inReal[..histLen], optInFirstPeriod, optInSecondPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -95244,6 +95476,7 @@ use super::*;
 pub(super) fn rpc_typprice(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -95327,9 +95560,9 @@ pub(super) fn rpc_typprice(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.typprice_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.typprice_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.typprice_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.typprice_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -95639,6 +95872,7 @@ use super::*;
 pub(super) fn rpc_ulcer_roll(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -95708,9 +95942,9 @@ pub(super) fn rpc_ulcer_roll(core: &mut Core, ref_data: &mut RefData, params: &V
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ulcer_roll_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ulcer_roll_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ulcer_roll_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ulcer_roll_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -96018,6 +96252,7 @@ use super::*;
 pub(super) fn rpc_ultosc(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -96107,9 +96342,9 @@ pub(super) fn rpc_ultosc(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.ultosc_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.ultosc_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.ultosc_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.ultosc_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -96425,6 +96660,7 @@ use super::*;
 pub(super) fn rpc_var(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -96496,9 +96732,9 @@ pub(super) fn rpc_var(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.var_open(&inReal[..=endIdx], optInTimePeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.var_open(&inReal[..histLen], optInTimePeriod, optInNbDev, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.var_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInNbDev, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.var_open_and_fill(&inReal[..histLen], optInTimePeriod, optInNbDev, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -96808,6 +97044,7 @@ use super::*;
 pub(super) fn rpc_vhf(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -96877,9 +97114,9 @@ pub(super) fn rpc_vhf(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.vhf_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.vhf_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.vhf_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.vhf_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -97187,6 +97424,7 @@ use super::*;
 pub(super) fn rpc_vidya(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -97261,9 +97499,9 @@ pub(super) fn rpc_vidya(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.vidya_open(&inReal[..=endIdx], optInTimePeriod, optInCMOPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.vidya_open(&inReal[..histLen], optInTimePeriod, optInCMOPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.vidya_open_and_fill(&inReal[..=endIdx], optInTimePeriod, optInCMOPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.vidya_open_and_fill(&inReal[..histLen], optInTimePeriod, optInCMOPeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -97574,6 +97812,7 @@ use super::*;
 pub(super) fn rpc_vortex(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -97660,9 +97899,9 @@ pub(super) fn rpc_vortex(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.vortex_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.vortex_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.vortex_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.vortex_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -98001,6 +98240,7 @@ use super::*;
 pub(super) fn rpc_vwap(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -98092,9 +98332,9 @@ pub(super) fn rpc_vwap(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.vwap_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.vwap_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.vwap_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &inVolume[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.vwap_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &inVolume[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -98406,6 +98646,7 @@ use super::*;
 pub(super) fn rpc_vwma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -98483,9 +98724,9 @@ pub(super) fn rpc_vwma(core: &mut Core, ref_data: &mut RefData, params: &Value) 
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.vwma_open(&inReal[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.vwma_open(&inReal[..histLen], &inVolume[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.vwma_open_and_fill(&inReal[..=endIdx], &inVolume[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.vwma_open_and_fill(&inReal[..histLen], &inVolume[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -98795,6 +99036,7 @@ use super::*;
 pub(super) fn rpc_wad(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -98878,9 +99120,9 @@ pub(super) fn rpc_wad(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.wad_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.wad_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.wad_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.wad_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -99190,6 +99432,7 @@ use super::*;
 pub(super) fn rpc_wavetrend(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -99280,9 +99523,9 @@ pub(super) fn rpc_wavetrend(core: &mut Core, ref_data: &mut RefData, params: &Va
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.wavetrend_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.wavetrend_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.wavetrend_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.wavetrend_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, &mut outBuf0, &mut outBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -99626,6 +99869,7 @@ use super::*;
 pub(super) fn rpc_wclprice(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -99709,9 +99953,9 @@ pub(super) fn rpc_wclprice(core: &mut Core, ref_data: &mut RefData, params: &Val
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.wclprice_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.wclprice_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.wclprice_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.wclprice_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -100021,6 +100265,7 @@ use super::*;
 pub(super) fn rpc_willr(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -100106,9 +100351,9 @@ pub(super) fn rpc_willr(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.willr_open(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.willr_open(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.willr_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], &inClose[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.willr_open_and_fill(&inHigh[..histLen], &inLow[..histLen], &inClose[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -100420,6 +100665,7 @@ use super::*;
 pub(super) fn rpc_wma(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -100489,9 +100735,9 @@ pub(super) fn rpc_wma(core: &mut Core, ref_data: &mut RefData, params: &Value) -
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.wma_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.wma_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.wma_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.wma_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -100799,6 +101045,7 @@ use super::*;
 pub(super) fn rpc_zigzag(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -100880,9 +101127,9 @@ pub(super) fn rpc_zigzag(core: &mut Core, ref_data: &mut RefData, params: &Value
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.zigzag_open(&inHigh[..=endIdx], &inLow[..=endIdx], optInSensitivity, optInMinTrendLength, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.zigzag_open(&inHigh[..histLen], &inLow[..histLen], optInSensitivity, optInMinTrendLength, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.zigzag_open_and_fill(&inHigh[..=endIdx], &inLow[..=endIdx], optInSensitivity, optInMinTrendLength, &mut outBuf0, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.zigzag_open_and_fill(&inHigh[..histLen], &inLow[..histLen], optInSensitivity, optInMinTrendLength, &mut outBuf0, &mut outIntBuf0, &mut outIntBuf1) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }
@@ -101248,6 +101495,7 @@ use super::*;
 pub(super) fn rpc_zlema(core: &mut Core, ref_data: &mut RefData, params: &Value) -> String {
             let startIdx = params["startIdx"].as_u64().unwrap_or(0) as usize;
             let endIdx = params["endIdx"].as_u64().unwrap_or(0) as usize;
+            let histLen = (params["endIdx"].as_i64().unwrap_or(0) + 1).max(0) as usize;
             let use_preloaded = params["use_preloaded"].as_i64().unwrap_or(0);
             let bench_iters = std::cmp::max(1, params["iters"].as_i64().unwrap_or(1)) as u64;
             let bench_mode = params["bench_mode"].as_i64().unwrap_or(0);
@@ -101317,9 +101565,9 @@ pub(super) fn rpc_zlema(core: &mut Core, ref_data: &mut RefData, params: &Value)
             };
             } else {
             if bench_mode == 1 {
-                rc = match core.zlema_open(&inReal[..=endIdx], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
+                rc = match core.zlema_open(&inReal[..histLen], optInTimePeriod, ) { Ok(_h) => RetCode::Success, Err(e) => e };
             } else {
-                rc = match core.zlema_open_and_fill(&inReal[..=endIdx], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
+                rc = match core.zlema_open_and_fill(&inReal[..histLen], optInTimePeriod, &mut outBuf0) { Ok((_h, r)) => { outBegIdx = r.beg_idx; outNBElement = r.count; RetCode::Success } Err(e) => e };
             }
             }
             }

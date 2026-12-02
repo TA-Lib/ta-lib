@@ -60,18 +60,17 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 TA_LIB_API int TA_PVO_Lookback( int optInFastPeriod, int optInSlowPeriod, TA_MAType optInMAType )
 {
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return -1;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return -1;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -120,11 +119,11 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -149,13 +148,7 @@ TA_LIB_API TA_RetCode TA_PVO( int    startIdx,
     * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
     * probe over every guarded core.
     */
-   /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-   tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
-   if( tempInteger < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
-   if( tempInteger > endIdx )
+   if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -516,11 +509,11 @@ TA_RetCode TA_S_PVO( int    startIdx,
 
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;
@@ -533,12 +526,7 @@ TA_RetCode TA_S_PVO( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
-   if( tempInteger < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
-   if( tempInteger > endIdx )
+   if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
@@ -925,14 +913,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PVO_OpenBody( struct TA_PVO_Stream **stream,
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-      tempInteger = TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType);
-      if( tempInteger < 0 )
-      {
-         TA_MA_Close( sub0 ); TA_MA_Close( sub1 ); if( !outStride ) TA_Free( sc_outReal );
-         return TA_BAD_PARAM;
-      }
-      if( tempInteger > endIdx )
+      if( TA_MA_Lookback(max(optInSlowPeriod,optInFastPeriod),optInMAType) > endIdx )
       {
          dummyBegIdx = 0;
          dummyNBElement = 0;
@@ -1098,11 +1079,11 @@ static TA_RetCode TA_PVO_OpenImpl( struct TA_PVO_Stream **stream, const double i
    if( !inVolume || !outReal ) return TA_BAD_PARAM;
    if( (int)optInFastPeriod == TA_INTEGER_DEFAULT )
       optInFastPeriod = 12;
-   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 100000 )
+   else if( (int)optInFastPeriod < 2 || (int)optInFastPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInSlowPeriod == TA_INTEGER_DEFAULT )
       optInSlowPeriod = 26;
-   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 100000 )
+   else if( (int)optInSlowPeriod < 2 || (int)optInSlowPeriod > 10000 )
       return TA_BAD_PARAM;
    if( (int)optInMAType == TA_INTEGER_DEFAULT || optInMAType == TA_MAType_DEFAULT )
       optInMAType = 1;

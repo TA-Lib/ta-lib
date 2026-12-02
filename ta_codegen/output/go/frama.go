@@ -836,6 +836,12 @@ func (c *Core) FRAMAOpen(inHigh, inLow []float64, optInTimePeriod int) (*FRAMASt
 	if !fitsInt32(optInTimePeriod) {
 		return nil, 0, BadParam
 	}
+	if len(inHigh) > IndexMax+1 {
+		return nil, 0, OutOfRangeEndIndex
+	}
+	if c.framaLookback(int32(optInTimePeriod)) < 0 {
+		return nil, 0, BadParam
+	}
 	sp, err := c.framaOpenInternal(inHigh, inLow, 0, int32(optInTimePeriod))
 	if err != nil {
 		return nil, 0, err

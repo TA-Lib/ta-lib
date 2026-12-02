@@ -58,7 +58,6 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
 // Import types from parent module
@@ -70,8 +69,8 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -86,12 +85,12 @@ impl Core {
     pub fn pvo_lookback(&self, mut optInFastPeriod: i32, mut optInSlowPeriod: i32, mut optInMAType: MAType) -> Result<usize, RetCode> {
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -108,8 +107,8 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -185,12 +184,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return RetCode::BadParam;
         }
         if optInMAType == MAType::DEFAULT {
@@ -220,9 +219,7 @@ impl Core {
         // being false: with a caller-supplied inVolume that stops short of endIdx, that
         // discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
         // probe over every guarded core.
-        // Below 0 the MA type rejected the period (SSF's range is narrower).
-        tempInteger = self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType).unwrap_or(usize::MAX);
-        if tempInteger > endIdx {
+        if self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType).unwrap_or(usize::MAX) > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
@@ -542,8 +539,8 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inVolume` — Volume of each bar.
-    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=100000)
-    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=100000)
+    /// * `optInFastPeriod` — Period of the fast MA (default 12, range 2..=10000)
+    /// * `optInSlowPeriod` — Period of the slow MA (default 26, range 2..=10000)
     /// * `optInMAType` — Moving average type used for both MAs (default 1 = EMA, values: 0=SMA,
     ///   1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
     ///   11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF, `MAType::DEFAULT` selects the
@@ -723,12 +720,12 @@ impl Core {
         }
         if optInFastPeriod == i32::MIN {
             optInFastPeriod = 12;
-        } else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+        } else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInSlowPeriod == i32::MIN {
             optInSlowPeriod = 26;
-        } else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+        } else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
             return Err(RetCode::BadParam);
         }
         if optInMAType == MAType::DEFAULT {
@@ -766,9 +763,7 @@ impl Core {
         // being false: with a caller-supplied inVolume that stops short of endIdx, that
         // discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
         // probe over every guarded core.
-        // Below 0 the MA type rejected the period (SSF's range is narrower).
-        tempInteger = self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType)?;
-        if tempInteger > endIdx {
+        if self.ma_lookback(optInSlowPeriod.max(optInFastPeriod), optInMAType)? > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);

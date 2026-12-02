@@ -66,7 +66,6 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -95,7 +94,7 @@ export function bbandsLookbackPositional(optInTimePeriod: number, optInNbDevUp: 
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return -1;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
@@ -127,13 +126,7 @@ export function bbandsLookbackPositional(optInTimePeriod: number, optInNbDevUp: 
    * Open is tied to lookback+1. The middle band still begins at the MA's earlier
    * begIdx internally and is realigned to this later bar in bbands() below.
    */
-  /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-   * range is narrower than this function's (SSF).
-   */
   maLookback = maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core);
-  if (maLookback < 0) {
-    return -1;
-  }
   stddevLookback = stddevLookbackPositional(optInTimePeriod, 1.0, core);
   return (maLookback > stddevLookback) ? maLookback : stddevLookback;
 }
@@ -181,7 +174,7 @@ export function bbandsImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {
@@ -461,7 +454,7 @@ export function bbandsImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 100000, 'in 2..100000'], ['nbDevUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['nbDevDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 2, 10000, 'in 2..10000'], ['nbDevUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['nbDevDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function bbandsPositional(
@@ -531,7 +524,7 @@ export function bbandsPositional(
  */
 export interface BbandsOptions {
   /**
-   * Periods for the MA and standard deviation (default 20; range 2 to 100000;
+   * Periods for the MA and standard deviation (default 20; range 2 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   timePeriod?: number | undefined;
@@ -1000,7 +993,7 @@ function bbandsOpenImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 2 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 2 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInNbDevUp === Core.REAL_DEFAULT) {

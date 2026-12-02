@@ -1204,6 +1204,9 @@
       requireArgument("FRAMA open", "inHigh", inHigh);
       requireHistory("FRAMA open", inHigh.length);
       requireArgument("FRAMA open", "inLow", inLow);
+      if( framaLookback(optInTimePeriod) < 0 ) {
+         throw streamFailure("FRAMA open", RetCode.BAD_PARAM);
+      }
       requireHistoryLength("FRAMA open", "inLow", inLow.length, inHigh.length);
       return framaOpenInternal(inHigh, inLow, 0, optInTimePeriod);
    }

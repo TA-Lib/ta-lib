@@ -589,6 +589,36 @@ pub(crate) fn emphasis_open(chars: &[char], i: usize) -> Option<usize> {
         .then_some(len)
 }
 
+/// Whether the lookback body can answer -1 for parameters every declared range
+/// accepts (an odd period where the range cannot demand an even one, factors out
+/// of order). An opener then has to ask the lookback before it judges the
+/// history, since a rejected parameter outranks a short history.
+#[must_use]
+pub fn lookback_can_reject(func: &FuncDef) -> bool {
+    fn rejects(st: &Statement) -> bool {
+        match st {
+            Statement::Return { value: Some(e) } => {
+                matches!(e, Expr::IntLiteral(v) if *v < 0)
+                    || matches!(e, Expr::Neg(inner) if matches!(**inner, Expr::IntLiteral(v) if v > 0))
+            }
+            Statement::If { then_body, else_body, .. } => then_body.iter().chain(else_body).any(rejects),
+            Statement::Block { body }
+            | Statement::While { body, .. }
+            | Statement::DoWhile { body, .. }
+            | Statement::For { body, .. }
+            | Statement::ForC { body, .. } => body.iter().any(rejects),
+            Statement::Switch { cases, default, .. } => {
+                cases.iter().flat_map(|(_, b)| b).chain(default).any(rejects)
+            }
+            _ => false,
+        }
+    }
+    match &func.lookback {
+        Some(crate::ir::LookbackExpr::Code(code)) => code.iter().any(rejects),
+        _ => false,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

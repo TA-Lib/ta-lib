@@ -26,7 +26,6 @@
  *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
- *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
  */
 
@@ -41,7 +40,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -60,24 +59,17 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return -1;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
          optInFastD_MAType = MAType.SMA;
       }
       int retValue;
-      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
-      maLookback = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( maLookback < 0 ) {
-         return -1 ;
-      }
-      retValue += maLookback;
+      /* Add the smoothing being done for Fast-D */
+      retValue += maLookback(optInFastD_Period, optInFastD_MAType);
       return retValue ;
 
    }
@@ -91,7 +83,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -152,7 +144,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -195,9 +187,6 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -386,7 +375,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -398,9 +387,6 @@
       i = 0;
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -510,7 +496,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -596,7 +582,7 @@
     *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
     *        the default).
     * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-    *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastD_MAType Moving-average type used to smooth Fast-D
     *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
     *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -1011,7 +997,7 @@
       }
       if( optInFastD_Period == Integer.MIN_VALUE ) {
          optInFastD_Period = 3;
-      } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+      } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -1061,9 +1047,6 @@
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-      if( lookbackFastD < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackK + lookbackFastD;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1300,9 +1283,6 @@
       requireArgument("STOCHF open", "optInFastD_MAType", optInFastD_MAType);
       requireArgument("STOCHF open", "inLow", inLow);
       requireArgument("STOCHF open", "inClose", inClose);
-      if( stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
-         throw streamFailure("STOCHF open", RetCode.BAD_PARAM);
-      }
       requireHistoryLength("STOCHF open", "inLow", inLow.length, inHigh.length);
       requireHistoryLength("STOCHF open", "inClose", inClose.length, inHigh.length);
       return stochfOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType);

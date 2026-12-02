@@ -47,7 +47,7 @@ func (c *Core) kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MATy
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return -1
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -57,7 +57,7 @@ func (c *Core) kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MATy
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return -1
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -85,7 +85,7 @@ func (c *Core) kdjImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -95,7 +95,7 @@ func (c *Core) kdjImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -107,9 +107,6 @@ func (c *Core) kdjImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		return BadParam
 	}
 	lookbackTotal = c.kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType)
-	if lookbackTotal < 0 {
-		return BadParam
-	}
 	if lookbackTotal > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
@@ -220,11 +217,11 @@ func (c *Core) KDJDisplayShift(optInFastK_Period, optInSlowK_Period int, optInSl
 //   - optInFastK_Period: Lookback window for the raw stochastic high-low range.
 //     Default 9; range 1 to 100000; IntegerDefault selects the default.
 //   - optInSlowK_Period: Smoothing period turning the raw stochastic into K.
-//     Default 3; range 1 to 100000; IntegerDefault selects the default.
+//     Default 3; range 1 to 10000; IntegerDefault selects the default.
 //   - optInSlowK_MAType: MA type used to smooth into K. Default MATypeRMA;
 //     MATypeDEFAULT selects the default.
 //   - optInSlowD_Period: Smoothing period for the D signal line. Default 3;
-//     range 1 to 100000; IntegerDefault selects the default.
+//     range 1 to 10000; IntegerDefault selects the default.
 //   - optInSlowD_MAType: MA type used for the D line. Default MATypeRMA;
 //     MATypeDEFAULT selects the default.
 //
@@ -410,7 +407,7 @@ func (c *Core) kdjOpenImpl(sp *KDJStream, inHigh, inLow, inClose []float64, star
 	}
 	if optInSlowK_Period == IntegerDefault {
 		optInSlowK_Period = 3
-	} else if optInSlowK_Period < 1 || optInSlowK_Period > 100000 {
+	} else if optInSlowK_Period < 1 || optInSlowK_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowK_MAType == IntegerDefault || optInSlowK_MAType == int32(MATypeDEFAULT) {
@@ -420,7 +417,7 @@ func (c *Core) kdjOpenImpl(sp *KDJStream, inHigh, inLow, inClose []float64, star
 	}
 	if optInSlowD_Period == IntegerDefault {
 		optInSlowD_Period = 3
-	} else if optInSlowD_Period < 1 || optInSlowD_Period > 100000 {
+	} else if optInSlowD_Period < 1 || optInSlowD_Period > 10000 {
 		return BadParam
 	}
 	if optInSlowD_MAType == IntegerDefault || optInSlowD_MAType == int32(MATypeDEFAULT) {
@@ -455,9 +452,6 @@ func (c *Core) kdjOpenImpl(sp *KDJStream, inHigh, inLow, inClose []float64, star
 		sc_outJ = make([]float64, historyLen)
 	}
 	lookbackTotal = c.kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType)
-	if lookbackTotal < 0 {
-		return BadParam
-	}
 	if lookbackTotal > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0

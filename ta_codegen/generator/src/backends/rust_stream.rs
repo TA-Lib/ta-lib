@@ -3135,6 +3135,15 @@ fn emit_open_wrapper(o: &mut String, func: &FuncDef, enums: &HashMap<String, Enu
         "    pub fn {sn}_open(&self, {sig_inputs}{}) -> Result<({handle}, {vt}), RetCode> {{",
         sig_opts.trim_start_matches(", ")
     );
+    // A rejected parameter outranks a short history, but not rS2.
+    if common::lookback_can_reject(func) {
+        let _ = writeln!(
+            o,
+            "        if {}.len() > Self::INDEX_MAX + 1 {{\n            return Err(RetCode::OutOfRangeEndIndex);\n        }}",
+            inputs[0]
+        );
+        let _ = writeln!(o, "        self.{}_lookback({})?;", common::snake_words(&func.name), fwd_opts.trim_start_matches(", "));
+    }
     let _ = writeln!(
         o,
         "        self.{sn}_open_internal({fwd_inputs}0{fwd_opts})"

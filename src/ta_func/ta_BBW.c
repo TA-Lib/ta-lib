@@ -60,7 +60,7 @@ TA_LIB_API int TA_BBW_Lookback( int optInTimePeriod, double optInNbDevUp, double
 {
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return -1;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -117,7 +117,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -415,7 +415,7 @@ TA_RetCode TA_S_BBW( int    startIdx,
 
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;
@@ -744,7 +744,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_BBW_OpenImpl( struct TA_BBW_Stream **str
    if( !inReal || !outReal ) return TA_BAD_PARAM;
    if( (int)optInTimePeriod == TA_INTEGER_DEFAULT )
       optInTimePeriod = 20;
-   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 100000 )
+   else if( (int)optInTimePeriod < 2 || (int)optInTimePeriod > 10000 )
       return TA_BAD_PARAM;
    if( optInNbDevUp == TA_REAL_DEFAULT )
       optInNbDevUp = 2;

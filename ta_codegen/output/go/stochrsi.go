@@ -48,7 +48,7 @@ func (c *Core) stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_P
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return -1
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -57,12 +57,7 @@ func (c *Core) stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_P
 		return -1
 	}
 	var retValue int32
-	var stochfLookback int32
-	stochfLookback = c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
-	if stochfLookback < 0 {
-		return -1
-	}
-	retValue = c.rsiLookback(optInTimePeriod) + stochfLookback
+	retValue = c.rsiLookback(optInTimePeriod) + c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
 	return retValue
 }
 
@@ -91,7 +86,7 @@ func (c *Core) stochrsiImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -102,12 +97,9 @@ func (c *Core) stochrsiImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 	if sameStart(outFastK, outFastD) {
 		return BadParam
 	}
-	lookbackSTOCHF = c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
-	if lookbackSTOCHF < 0 {
-		return BadParam
-	}
 	*outBegIdx = 0
 	*outNBElement = 0
+	lookbackSTOCHF = c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
 	lookbackTotal = c.rsiLookback(optInTimePeriod) + lookbackSTOCHF
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
@@ -204,7 +196,7 @@ func (c *Core) STOCHRSIDisplayShift(optInTimePeriod, optInFastK_Period, optInFas
 //     IntegerDefault selects the default.
 //   - optInFastK_Period: Lookback window for the RSI min/max stochastic.
 //     Default 5; range 1 to 100000; IntegerDefault selects the default.
-//   - optInFastD_Period: Smoothing period for %D. Default 3; range 1 to 100000;
+//   - optInFastD_Period: Smoothing period for %D. Default 3; range 1 to 10000;
 //     IntegerDefault selects the default.
 //   - optInFastD_MAType: MA type used to smooth %D. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
@@ -394,7 +386,7 @@ func (c *Core) stochrsiOpenImpl(sp *STOCHRSIStream, inReal []float64, startIdx, 
 	}
 	if optInFastD_Period == IntegerDefault {
 		optInFastD_Period = 3
-	} else if optInFastD_Period < 1 || optInFastD_Period > 100000 {
+	} else if optInFastD_Period < 1 || optInFastD_Period > 10000 {
 		return BadParam
 	}
 	if optInFastD_MAType == IntegerDefault || optInFastD_MAType == int32(MATypeDEFAULT) {
@@ -422,12 +414,9 @@ func (c *Core) stochrsiOpenImpl(sp *STOCHRSIStream, inReal []float64, startIdx, 
 	} else {
 		sc_outFastD = make([]float64, historyLen)
 	}
-	lookbackSTOCHF = c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
-	if lookbackSTOCHF < 0 {
-		return BadParam
-	}
 	*outBegIdx = 0
 	*outNBElement = 0
+	lookbackSTOCHF = c.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType)
 	lookbackTotal = c.rsiLookback(optInTimePeriod) + lookbackSTOCHF
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal

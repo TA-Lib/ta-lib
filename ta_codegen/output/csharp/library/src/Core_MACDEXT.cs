@@ -56,7 +56,6 @@ public partial class Core
     *  070526 MF,CC  Speed optimization: delegate to the single-pass MACD
     *                when all three MA types are EMA (bit-exact).
     *  100226 MF,CC  #497. The consistency exit leaves the range untouched.
-    *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
     */
    /// <summary>
    /// Number of leading input bars <c>Macdext</c> consumes before it can produce
@@ -67,21 +66,21 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastMAType">MA type for the fast MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInSlowMAType">MA type for the slow MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSignalMAType">MA type for the signal line (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -93,7 +92,7 @@ public partial class Core
    {
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInFastMAType == int.MinValue || optInFastMAType == MAType.DEFAULT ) {
@@ -103,7 +102,7 @@ public partial class Core
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInSlowMAType == int.MinValue || optInSlowMAType == MAType.DEFAULT ) {
@@ -113,7 +112,7 @@ public partial class Core
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return -1;
       }
       if( (int)optInSignalMAType == int.MinValue || optInSignalMAType == MAType.DEFAULT ) {
@@ -123,25 +122,14 @@ public partial class Core
       }
       int tempInteger;
       int lookbackLargest;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
+      /* Find the MA with the largest lookback */
       lookbackLargest = MaLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return -1 ;
-      }
       tempInteger = MaLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return -1 ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
-      tempInteger = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( tempInteger < 0 ) {
-         return -1 ;
-      }
-      return lookbackLargest + tempInteger ;
+      /* Add to the largest MA lookback the signal line lookback */
+      return lookbackLargest + MaLookback(optInSignalPeriod, optInSignalMAType) ;
 
    }
    /// <summary>
@@ -151,21 +139,21 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastMAType">MA type for the fast MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInSlowMAType">MA type for the slow MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSignalMAType">MA type for the signal line (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -222,7 +210,7 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastMAType == int.MinValue || optInFastMAType == MAType.DEFAULT ) {
@@ -232,7 +220,7 @@ public partial class Core
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowMAType == int.MinValue || optInSlowMAType == MAType.DEFAULT ) {
@@ -242,7 +230,7 @@ public partial class Core
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSignalMAType == int.MinValue || optInSignalMAType == MAType.DEFAULT ) {
@@ -291,21 +279,12 @@ public partial class Core
       }
       /* Find the MA with the largest lookback */
       lookbackLargest = MaLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BadParam ;
-      }
       tempInteger = MaLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       /* Add the lookback needed for the signal line */
       lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       /* Move up the start index if there is not
        * enough initial data.
@@ -436,7 +415,7 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastMAType == int.MinValue || optInFastMAType == MAType.DEFAULT ) {
@@ -446,7 +425,7 @@ public partial class Core
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowMAType == int.MinValue || optInSlowMAType == MAType.DEFAULT ) {
@@ -456,7 +435,7 @@ public partial class Core
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSignalMAType == int.MinValue || optInSignalMAType == MAType.DEFAULT ) {
@@ -487,20 +466,11 @@ public partial class Core
          optInFastMAType = tempMAType;
       }
       lookbackLargest = MaLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BadParam ;
-      }
       tempInteger = MaLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -604,21 +574,21 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Source series.</param>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastMAType">MA type for the fast MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInSlowMAType">MA type for the slow MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSignalMAType">MA type for the signal line (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -729,21 +699,21 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Source series.</param>
-   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInFastPeriod">Period of the fast MA (default 12; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInFastMAType">MA type for the fast MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..100000; <c>int.MinValue</c>
+   /// <param name="optInSlowPeriod">Period of the slow MA (default 26; range 2..10000; <c>int.MinValue</c>
    /// selects the default).</param>
    /// <param name="optInSlowMAType">MA type for the slow MA (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
    /// 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
    /// <c>MAType.DEFAULT</c> (or <c>(MAType)int.MinValue</c>) selects the
    /// default).</param>
-   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..100000;
+   /// <param name="optInSignalPeriod">Period of the signal-line MA (default 9; range 1..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInSignalMAType">MA type for the signal line (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA,
    /// 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED,
@@ -1042,7 +1012,7 @@ public partial class Core
       }
       if( optInFastPeriod == int.MinValue ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInFastMAType == int.MinValue || optInFastMAType == MAType.DEFAULT ) {
@@ -1052,7 +1022,7 @@ public partial class Core
       }
       if( optInSlowPeriod == int.MinValue ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSlowMAType == int.MinValue || optInSlowMAType == MAType.DEFAULT ) {
@@ -1062,7 +1032,7 @@ public partial class Core
       }
       if( optInSignalPeriod == int.MinValue ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( (int)optInSignalMAType == int.MinValue || optInSignalMAType == MAType.DEFAULT ) {
@@ -1099,21 +1069,12 @@ public partial class Core
       }
       /* Find the MA with the largest lookback */
       lookbackLargest = MaLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BadParam ;
-      }
       tempInteger = MaLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BadParam ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       /* Add the lookback needed for the signal line */
       lookbackSignal = MaLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BadParam ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1282,7 +1243,6 @@ public partial class Core
    public MacdextStream MacdextOpen( ReadOnlySpan<double> inReal, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "MACDEXT open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
-      if( MacdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) < 0 ) throw StreamFailure("MACDEXT", "open", RetCode.BadParam);
       return MacdextOpenInternal(inReal, 0, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
    }
 

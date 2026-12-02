@@ -44,12 +44,12 @@ import "math"
 func (c *Core) ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType int32) int32 {
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return -1
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return -1
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -78,12 +78,12 @@ func (c *Core) ppoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	}
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -91,11 +91,7 @@ func (c *Core) ppoImpl(startIdx, endIdx int32, inReal []float64, optInFastPeriod
 	} else if optInMAType < MATypeMin || optInMAType > MATypeMax {
 		return BadParam
 	}
-	tempInteger = c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType)
-	if tempInteger < 0 {
-		return BadParam
-	}
-	if tempInteger > endIdx {
+	if c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return Success
@@ -441,9 +437,9 @@ func (c *Core) PPODisplayShift(optInFastPeriod, optInSlowPeriod int, optInMAType
 //   - inReal: Input data series.
 //
 // Parameters:
-//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 100000;
+//   - optInFastPeriod: Period of the fast MA. Default 12; range 2 to 10000;
 //     IntegerDefault selects the default.
-//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 100000;
+//   - optInSlowPeriod: Period of the slow MA. Default 26; range 2 to 10000;
 //     IntegerDefault selects the default.
 //   - optInMAType: Moving average type used for both MAs. Default MATypeEMA;
 //     MATypeDEFAULT selects the default.
@@ -672,12 +668,12 @@ func (c *Core) ppoOpenImpl(sp *PPOStream, inReal []float64, startIdx, optInFastP
 	endIdx := historyLen - 1
 	if optInFastPeriod == IntegerDefault {
 		optInFastPeriod = 12
-	} else if optInFastPeriod < 2 || optInFastPeriod > 100000 {
+	} else if optInFastPeriod < 2 || optInFastPeriod > 10000 {
 		return BadParam
 	}
 	if optInSlowPeriod == IntegerDefault {
 		optInSlowPeriod = 26
-	} else if optInSlowPeriod < 2 || optInSlowPeriod > 100000 {
+	} else if optInSlowPeriod < 2 || optInSlowPeriod > 10000 {
 		return BadParam
 	}
 	if optInMAType == IntegerDefault || optInMAType == int32(MATypeDEFAULT) {
@@ -699,11 +695,7 @@ func (c *Core) ppoOpenImpl(sp *PPOStream, inReal []float64, startIdx, optInFastP
 	} else {
 		sc_outReal = make([]float64, historyLen)
 	}
-	tempInteger = c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType)
-	if tempInteger < 0 {
-		return BadParam
-	}
-	if tempInteger > endIdx {
+	if c.maLookback(maxI(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx {
 		*outBegIdx = 0
 		*outNBElement = 0
 		return InsufficientHistory

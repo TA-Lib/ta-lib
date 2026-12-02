@@ -49932,7 +49932,6 @@ public class TaCodegenServe {
         ulong svHash = 0UL;
         for (int rd = 0; rd < rounds; rd++) {
             CoreBuilder cb = Core.Builder().EmaVariation(core.EmaVariation());
-            cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             cb = cb.UnstablePeriod((FuncUnstId)37, svK);
             cb = cb.UnstablePeriod((FuncUnstId)29, svK);
             cb = cb.UnstablePeriod((FuncUnstId)24, svK);
@@ -49940,6 +49939,7 @@ public class TaCodegenServe {
             cb = cb.UnstablePeriod((FuncUnstId)23, svK);
             cb = cb.UnstablePeriod((FuncUnstId)14, svK);
             cb = cb.UnstablePeriod((FuncUnstId)13, svK);
+            cb = cb.UnstablePeriod((FuncUnstId)21, svK);
             Core c2;
             try { c2 = cb.Build(); }
             catch (ArgumentOutOfRangeException) {

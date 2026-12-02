@@ -44,6 +44,8 @@
  *  -------------------------------------------------------------------
  *  112326 MF,CC  First version (#609).
  *  112426 MF,CC  The MA-type takers refuse SSF past its cap (#609).
+ *  120126 MF,CC  Taker opens at a short history; MA's period ends at 10000
+ *               for every type (#632).
  */
 
 /* Description:
@@ -721,15 +723,26 @@ static ErrorNumber test_ssf_ma( void )
    }
    TA_SetUnstablePeriod( TA_FUNC_UNST_SSF, 0 );
 
-   /* Selecting SSF caps MA's period at SSF's own. SMA is the control. */
+   /* MA's period ends at the smallest MA type's maximum, SSF's, whatever the
+    * type: 10001 is refused for SMA too, and 10000 runs for both. */
    rc1 = TA_MA( 0, n-1, ssfIn, 10001, TA_MAType_SSF, &b1, &n1, ssfOut );
    rc2 = TA_MA( 0, n-1, ssfIn, 10001, TA_MAType_SMA, &b2, &n2, ssfAlias );
    if( rc1 != TA_BAD_PARAM || TA_MA_Lookback( 10001, TA_MAType_SSF ) != -1
-       || rc2 != TA_SUCCESS || TA_MA_Lookback( 10001, TA_MAType_SMA ) != 10000 )
+       || rc2 != TA_BAD_PARAM || TA_MA_Lookback( 10001, TA_MAType_SMA ) != -1 )
    {
       printf( "SSF MA cap Fail: rc=%d lookback %d; SMA rc=%d lookback %d\n", (int)rc1,
               TA_MA_Lookback( 10001, TA_MAType_SSF ), (int)rc2,
               TA_MA_Lookback( 10001, TA_MAType_SMA ) );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+   rc1 = TA_MA( 0, n-1, ssfIn, 10000, TA_MAType_SSF, &b1, &n1, ssfOut );
+   rc2 = TA_MA( 0, n-1, ssfIn, 10000, TA_MAType_SMA, &b2, &n2, ssfAlias );
+   if( rc1 != TA_SUCCESS || TA_MA_Lookback( 10000, TA_MAType_SSF ) != TA_SSF_Lookback( 10000 )
+       || rc2 != TA_SUCCESS || TA_MA_Lookback( 10000, TA_MAType_SMA ) != 9999 )
+   {
+      printf( "SSF MA cap Fail at 10000: rc=%d lookback %d; SMA rc=%d lookback %d\n", (int)rc1,
+              TA_MA_Lookback( 10000, TA_MAType_SSF ), (int)rc2,
+              TA_MA_Lookback( 10000, TA_MAType_SMA ) );
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
    }
    g_ssfMaCmp++;

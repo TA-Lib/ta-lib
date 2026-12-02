@@ -44,7 +44,7 @@ import "math"
 func (c *Core) bbandsLookback(optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return -1
 	}
 	if optInNbDevUp == RealDefault {
@@ -65,9 +65,6 @@ func (c *Core) bbandsLookback(optInTimePeriod int32, optInNbDevUp, optInNbDevDn 
 	var maLookback int32
 	var stddevLookback int32
 	maLookback = c.maLookback(optInTimePeriod, optInMAType)
-	if maLookback < 0 {
-		return -1
-	}
 	stddevLookback = c.stddevLookback(optInTimePeriod, 1.0)
 	var _T0 int32
 	if maLookback > stddevLookback {
@@ -95,7 +92,7 @@ func (c *Core) bbandsImpl(startIdx, endIdx int32, inReal []float64, optInTimePer
 	}
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInNbDevUp == RealDefault {
@@ -394,7 +391,7 @@ func (c *Core) BBANDSDisplayShift(optInTimePeriod int, optInNbDevUp, optInNbDevD
 //
 // Parameters:
 //   - optInTimePeriod: Periods for the MA and standard deviation. Default 20;
-//     range 2 to 100000; IntegerDefault selects the default.
+//     range 2 to 10000; IntegerDefault selects the default.
 //   - optInNbDevUp: Standard-deviation multiplier for the upper band. Default
 //     2; RealDefault selects the default.
 //   - optInNbDevDn: Standard-deviation multiplier for the lower band. Default
@@ -605,7 +602,7 @@ func (c *Core) bbandsOpenImpl(sp *BBANDSStream, inReal []float64, startIdx, optI
 	endIdx := historyLen - 1
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInNbDevUp == RealDefault {

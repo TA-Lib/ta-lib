@@ -753,7 +753,7 @@ fn emit_rust_warmup_arms(
         // length, and with use_preloaded the buffer is the whole preloaded
         // array -- passing it whole would replay a history unrelated to
         // --points (the C arm passes `endIdx + 1` for the same reason).
-        let _ = write!(ins, "&{name}[..=endIdx], ");
+        let _ = write!(ins, "&{name}[..histLen], ");
     }
     let mut opts = String::new();
     for opt in &func.optional_inputs {
@@ -3998,6 +3998,10 @@ pub fn generate_rust_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
         );
         s.push_str(
             "            let endIdx = params[\"endIdx\"].as_u64().unwrap_or(0) as usize;\n",
+        );
+        // The stream arms' history, which may be empty where `endIdx` cannot.
+        s.push_str(
+            "            let histLen = (params[\"endIdx\"].as_i64().unwrap_or(0) + 1).max(0) as usize;\n",
         );
 
         // Parse use_preloaded and iters

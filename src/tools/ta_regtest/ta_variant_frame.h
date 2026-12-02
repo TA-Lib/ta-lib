@@ -691,8 +691,8 @@ static TA_RetCode TA_APO_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_APO[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_APO[] = { 0 };
 static const TA_VOptSpec TA_VOpt_APO[] = {
-   { "optInFastPeriod", TA_VOPT_INT, 2.0, 100000.0, 12.0 },
-   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 100000.0, 26.0 },
+   { "optInFastPeriod", TA_VOPT_INT, 2.0, 10000.0, 12.0 },
+   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 10000.0, 26.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 1.0 },
 };
 
@@ -1067,7 +1067,7 @@ static TA_RetCode TA_BBANDS_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_BBANDS[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_BBANDS[] = { 0, 0, 0 };
 static const TA_VOptSpec TA_VOpt_BBANDS[] = {
-   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 20.0 },
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 20.0 },
    { "optInNbDevUp", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInNbDevDn", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
@@ -1115,7 +1115,7 @@ static TA_RetCode TA_BBW_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_BBW[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_BBW[] = { 0 };
 static const TA_VOptSpec TA_VOpt_BBW[] = {
-   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 20.0 },
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 20.0 },
    { "optInNbDevUp", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInNbDevDn", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
@@ -5926,9 +5926,9 @@ static const TA_VInputKind TA_VIn_KDJ[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_CLOS
 static const int TA_VOutIsInt_KDJ[] = { 0, 0, 0 };
 static const TA_VOptSpec TA_VOpt_KDJ[] = {
    { "optInFastK_Period", TA_VOPT_INT, 1.0, 100000.0, 9.0 },
-   { "optInSlowK_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInSlowK_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInSlowK_MAType", TA_VOPT_ENUM, 0.0, 16.0, 13.0 },
-   { "optInSlowD_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInSlowD_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInSlowD_MAType", TA_VOPT_ENUM, 0.0, 16.0, 13.0 },
 };
 
@@ -6059,11 +6059,11 @@ static const TA_VOptSpec TA_VOpt_KSTEXT[] = {
    { "optInROC2Period", TA_VOPT_INT, 1.0, 100000.0, 15.0 },
    { "optInROC3Period", TA_VOPT_INT, 1.0, 100000.0, 20.0 },
    { "optInROC4Period", TA_VOPT_INT, 1.0, 100000.0, 30.0 },
-   { "optInMA1Period", TA_VOPT_INT, 1.0, 100000.0, 10.0 },
-   { "optInMA2Period", TA_VOPT_INT, 1.0, 100000.0, 10.0 },
-   { "optInMA3Period", TA_VOPT_INT, 1.0, 100000.0, 10.0 },
-   { "optInMA4Period", TA_VOPT_INT, 1.0, 100000.0, 15.0 },
-   { "optInSignalPeriod", TA_VOPT_INT, 1.0, 100000.0, 9.0 },
+   { "optInMA1Period", TA_VOPT_INT, 1.0, 10000.0, 10.0 },
+   { "optInMA2Period", TA_VOPT_INT, 1.0, 10000.0, 10.0 },
+   { "optInMA3Period", TA_VOPT_INT, 1.0, 10000.0, 10.0 },
+   { "optInMA4Period", TA_VOPT_INT, 1.0, 10000.0, 15.0 },
+   { "optInSignalPeriod", TA_VOPT_INT, 1.0, 10000.0, 9.0 },
    { "optInROCMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
    { "optInSignalMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
@@ -6426,7 +6426,7 @@ static TA_RetCode TA_MA_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_MA[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_MA[] = { 0 };
 static const TA_VOptSpec TA_VOpt_MA[] = {
-   { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 30.0 },
+   { "optInTimePeriod", TA_VOPT_INT, 1.0, 10000.0, 30.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
 
@@ -6529,11 +6529,11 @@ static TA_RetCode TA_MACDEXT_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_MACDEXT[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_MACDEXT[] = { 0, 0, 0 };
 static const TA_VOptSpec TA_VOpt_MACDEXT[] = {
-   { "optInFastPeriod", TA_VOPT_INT, 2.0, 100000.0, 12.0 },
+   { "optInFastPeriod", TA_VOPT_INT, 2.0, 10000.0, 12.0 },
    { "optInFastMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
-   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 100000.0, 26.0 },
+   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 10000.0, 26.0 },
    { "optInSlowMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
-   { "optInSignalPeriod", TA_VOPT_INT, 1.0, 100000.0, 9.0 },
+   { "optInSignalPeriod", TA_VOPT_INT, 1.0, 10000.0, 9.0 },
    { "optInSignalMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
 
@@ -6679,7 +6679,7 @@ static TA_RetCode TA_MAENV_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_MAENV[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_MAENV[] = { 0, 0, 0 };
 static const TA_VOptSpec TA_VOpt_MAENV[] = {
-   { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 20.0 },
+   { "optInTimePeriod", TA_VOPT_INT, 1.0, 10000.0, 20.0 },
    { "optInPercentUp", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 10.0 },
    { "optInPercentDn", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 10.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
@@ -7661,7 +7661,7 @@ static TA_RetCode TA_PERCENTB_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_PERCENTB[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_PERCENTB[] = { 0 };
 static const TA_VOptSpec TA_VOpt_PERCENTB[] = {
-   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 20.0 },
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 20.0 },
    { "optInNbDevUp", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInNbDevDn", TA_VOPT_REAL, -3.00000000000000022e37, 3.00000000000000022e37, 2.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
@@ -7872,8 +7872,8 @@ static TA_RetCode TA_PPO_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_PPO[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_PPO[] = { 0 };
 static const TA_VOptSpec TA_VOpt_PPO[] = {
-   { "optInFastPeriod", TA_VOPT_INT, 2.0, 100000.0, 12.0 },
-   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 100000.0, 26.0 },
+   { "optInFastPeriod", TA_VOPT_INT, 2.0, 10000.0, 12.0 },
+   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 10000.0, 26.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 1.0 },
 };
 
@@ -8001,8 +8001,8 @@ static TA_RetCode TA_PVO_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_PVO[] = { TA_VIN_VOLUME };
 static const int TA_VOutIsInt_PVO[] = { 0 };
 static const TA_VOptSpec TA_VOpt_PVO[] = {
-   { "optInFastPeriod", TA_VOPT_INT, 2.0, 100000.0, 12.0 },
-   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 100000.0, 26.0 },
+   { "optInFastPeriod", TA_VOPT_INT, 2.0, 10000.0, 12.0 },
+   { "optInSlowPeriod", TA_VOPT_INT, 2.0, 10000.0, 26.0 },
    { "optInMAType", TA_VOPT_ENUM, 0.0, 16.0, 1.0 },
 };
 
@@ -9208,9 +9208,9 @@ static const TA_VInputKind TA_VIn_STOCH[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_CL
 static const int TA_VOutIsInt_STOCH[] = { 0, 0 };
 static const TA_VOptSpec TA_VOpt_STOCH[] = {
    { "optInFastK_Period", TA_VOPT_INT, 1.0, 100000.0, 5.0 },
-   { "optInSlowK_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInSlowK_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInSlowK_MAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
-   { "optInSlowD_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInSlowD_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInSlowD_MAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
 
@@ -9261,7 +9261,7 @@ static const TA_VInputKind TA_VIn_STOCHF[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_C
 static const int TA_VOutIsInt_STOCHF[] = { 0, 0 };
 static const TA_VOptSpec TA_VOpt_STOCHF[] = {
    { "optInFastK_Period", TA_VOPT_INT, 1.0, 100000.0, 5.0 },
-   { "optInFastD_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInFastD_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInFastD_MAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
 
@@ -9311,7 +9311,7 @@ static const int TA_VOutIsInt_STOCHRSI[] = { 0, 0 };
 static const TA_VOptSpec TA_VOpt_STOCHRSI[] = {
    { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 14.0 },
    { "optInFastK_Period", TA_VOPT_INT, 1.0, 100000.0, 5.0 },
-   { "optInFastD_Period", TA_VOPT_INT, 1.0, 100000.0, 3.0 },
+   { "optInFastD_Period", TA_VOPT_INT, 1.0, 10000.0, 3.0 },
    { "optInFastD_MAType", TA_VOPT_ENUM, 0.0, 16.0, 0.0 },
 };
 

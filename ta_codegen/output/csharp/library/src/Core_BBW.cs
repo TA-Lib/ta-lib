@@ -62,7 +62,7 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -78,7 +78,7 @@ public partial class Core
    {
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return -1;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -106,7 +106,7 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -161,7 +161,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -419,7 +419,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -661,7 +661,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -763,7 +763,7 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input data series.</param>
-   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..100000;
+   /// <param name="optInTimePeriod">Periods for the MA and standard deviation (default 20; range 2..10000;
    /// <c>int.MinValue</c> selects the default).</param>
    /// <param name="optInNbDevUp">Standard-deviation multiplier for the upper band (default 2;
    /// <see cref="Core.RealDefault"/> selects the default).</param>
@@ -1056,7 +1056,7 @@ public partial class Core
       }
       if( optInTimePeriod == int.MinValue ) {
          optInTimePeriod = 20;
-      } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+      } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
          return RetCode.BadParam;
       }
       if( optInNbDevUp == RealDefault ) {
@@ -1199,7 +1199,6 @@ public partial class Core
    public BbwStream BbwOpen( ReadOnlySpan<double> inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType )
    {
       if( inReal.Length > IndexMax + 1 ) throw new TALibArgumentOutOfRangeException(nameof(inReal), "BBW open: history is longer than IndexMax + 1", RetCode.OutOfRangeEndIndex);
-      if( BbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) throw StreamFailure("BBW", "open", RetCode.BadParam);
       return BbwOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
    }
 

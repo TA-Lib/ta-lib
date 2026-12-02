@@ -14,7 +14,6 @@
  *  070526 MF,CC  Speed optimization: delegate to the single-pass MACD
  *                when all three MA types are EMA (bit-exact).
  *  100226 MF,CC  #497. The consistency exit leaves the range untouched.
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
    /**
@@ -24,20 +23,20 @@
     * series is requested. Feed at least {@code lookback + 1} bars to get any
     * output.
     *
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -57,7 +56,7 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( optInFastMAType == MAType.DEFAULT ) {
@@ -65,7 +64,7 @@
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( optInSlowMAType == MAType.DEFAULT ) {
@@ -73,7 +72,7 @@
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return -1;
       }
       if( optInSignalMAType == MAType.DEFAULT ) {
@@ -81,25 +80,14 @@
       }
       int tempInteger;
       int lookbackLargest;
-      /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-       * range is narrower than this function's (SSF).
-       */
+      /* Find the MA with the largest lookback */
       lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return -1 ;
-      }
       tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return -1 ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
-      tempInteger = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( tempInteger < 0 ) {
-         return -1 ;
-      }
-      return lookbackLargest + tempInteger ;
+      /* Add to the largest MA lookback the signal line lookback */
+      return lookbackLargest + maLookback(optInSignalPeriod, optInSignalMAType) ;
 
    }
    /**
@@ -108,20 +96,20 @@
     * <p>Every output of this function is drawn at its own bar, so the answer is
     * 0.
     *
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -176,7 +164,7 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastMAType == MAType.DEFAULT ) {
@@ -184,7 +172,7 @@
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowMAType == MAType.DEFAULT ) {
@@ -192,7 +180,7 @@
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalMAType == MAType.DEFAULT ) {
@@ -234,21 +222,12 @@
       }
       /* Find the MA with the largest lookback */
       lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       /* Add the lookback needed for the signal line */
       lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       /* Move up the start index if there is not
        * enough initial data.
@@ -346,7 +325,7 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastMAType == MAType.DEFAULT ) {
@@ -354,7 +333,7 @@
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowMAType == MAType.DEFAULT ) {
@@ -362,7 +341,7 @@
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalMAType == MAType.DEFAULT ) {
@@ -386,20 +365,11 @@
          optInFastMAType = tempMAType;
       }
       lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       if( startIdx < lookbackTotal ) {
          startIdx = lookbackTotal;
@@ -461,20 +431,20 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Source series.
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -565,20 +535,20 @@
     * @param startIdx First bar of the requested range (inclusive).
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Source series.
-    * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+    * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
-    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+    * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
     *        {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
     *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
     *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
     *        {@code MAType.DEFAULT} selects the default).
     * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-    *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        1..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -887,7 +857,7 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInFastMAType == MAType.DEFAULT ) {
@@ -895,7 +865,7 @@
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowMAType == MAType.DEFAULT ) {
@@ -903,7 +873,7 @@
       }
       if( optInSignalPeriod == Integer.MIN_VALUE ) {
          optInSignalPeriod = 9;
-      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+      } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSignalMAType == MAType.DEFAULT ) {
@@ -938,21 +908,12 @@
       }
       /* Find the MA with the largest lookback */
       lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-      if( lookbackLargest < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       if( tempInteger > lookbackLargest ) {
          lookbackLargest = tempInteger;
       }
       /* Add the lookback needed for the signal line */
       lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-      if( lookbackSignal < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
       lookbackTotal = lookbackSignal + lookbackLargest;
       /* Move up the start index if there is not
        * enough initial data.
@@ -1107,9 +1068,6 @@
       requireArgument("MACDEXT open", "optInFastMAType", optInFastMAType);
       requireArgument("MACDEXT open", "optInSlowMAType", optInSlowMAType);
       requireArgument("MACDEXT open", "optInSignalMAType", optInSignalMAType);
-      if( macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) < 0 ) {
-         throw streamFailure("MACDEXT open", RetCode.BAD_PARAM);
-      }
       return macdextOpenInternal(inReal, 0, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
    }
    /**

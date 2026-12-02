@@ -64,27 +64,27 @@ func (c *Core) kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period,
 	}
 	if optInMA1Period == IntegerDefault {
 		optInMA1Period = 10
-	} else if optInMA1Period < 1 || optInMA1Period > 100000 {
+	} else if optInMA1Period < 1 || optInMA1Period > 10000 {
 		return -1
 	}
 	if optInMA2Period == IntegerDefault {
 		optInMA2Period = 10
-	} else if optInMA2Period < 1 || optInMA2Period > 100000 {
+	} else if optInMA2Period < 1 || optInMA2Period > 10000 {
 		return -1
 	}
 	if optInMA3Period == IntegerDefault {
 		optInMA3Period = 10
-	} else if optInMA3Period < 1 || optInMA3Period > 100000 {
+	} else if optInMA3Period < 1 || optInMA3Period > 10000 {
 		return -1
 	}
 	if optInMA4Period == IntegerDefault {
 		optInMA4Period = 15
-	} else if optInMA4Period < 1 || optInMA4Period > 100000 {
+	} else if optInMA4Period < 1 || optInMA4Period > 10000 {
 		return -1
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return -1
 	}
 	if optInROCMAType == IntegerDefault || optInROCMAType == int32(MATypeDEFAULT) {
@@ -99,41 +99,20 @@ func (c *Core) kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period,
 	}
 	var legMax int32
 	var leg int32
-	var maLookback int32
-	maLookback = c.maLookback(optInMA1Period, optInROCMAType)
-	if maLookback < 0 {
-		return -1
-	}
-	legMax = optInROC1Period + maLookback
-	maLookback = c.maLookback(optInMA2Period, optInROCMAType)
-	if maLookback < 0 {
-		return -1
-	}
-	leg = optInROC2Period + maLookback
+	legMax = optInROC1Period + c.maLookback(optInMA1Period, optInROCMAType)
+	leg = optInROC2Period + c.maLookback(optInMA2Period, optInROCMAType)
 	if leg > legMax {
 		legMax = leg
 	}
-	maLookback = c.maLookback(optInMA3Period, optInROCMAType)
-	if maLookback < 0 {
-		return -1
-	}
-	leg = optInROC3Period + maLookback
+	leg = optInROC3Period + c.maLookback(optInMA3Period, optInROCMAType)
 	if leg > legMax {
 		legMax = leg
 	}
-	maLookback = c.maLookback(optInMA4Period, optInROCMAType)
-	if maLookback < 0 {
-		return -1
-	}
-	leg = optInROC4Period + maLookback
+	leg = optInROC4Period + c.maLookback(optInMA4Period, optInROCMAType)
 	if leg > legMax {
 		legMax = leg
 	}
-	maLookback = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if maLookback < 0 {
-		return -1
-	}
-	return legMax + maLookback
+	return legMax + c.maLookback(optInSignalPeriod, optInSignalMAType)
 }
 
 func (c *Core) kstextImpl(startIdx, endIdx int32, inReal []float64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType int32, outBegIdx, outNBElement *int32, outKST, outKSTSignal []float64) RetCode {
@@ -184,27 +163,27 @@ func (c *Core) kstextImpl(startIdx, endIdx int32, inReal []float64, optInROC1Per
 	}
 	if optInMA1Period == IntegerDefault {
 		optInMA1Period = 10
-	} else if optInMA1Period < 1 || optInMA1Period > 100000 {
+	} else if optInMA1Period < 1 || optInMA1Period > 10000 {
 		return BadParam
 	}
 	if optInMA2Period == IntegerDefault {
 		optInMA2Period = 10
-	} else if optInMA2Period < 1 || optInMA2Period > 100000 {
+	} else if optInMA2Period < 1 || optInMA2Period > 10000 {
 		return BadParam
 	}
 	if optInMA3Period == IntegerDefault {
 		optInMA3Period = 10
-	} else if optInMA3Period < 1 || optInMA3Period > 100000 {
+	} else if optInMA3Period < 1 || optInMA3Period > 10000 {
 		return BadParam
 	}
 	if optInMA4Period == IntegerDefault {
 		optInMA4Period = 15
-	} else if optInMA4Period < 1 || optInMA4Period > 100000 {
+	} else if optInMA4Period < 1 || optInMA4Period > 10000 {
 		return BadParam
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return BadParam
 	}
 	if optInROCMAType == IntegerDefault || optInROCMAType == int32(MATypeDEFAULT) {
@@ -220,28 +199,13 @@ func (c *Core) kstextImpl(startIdx, endIdx int32, inReal []float64, optInROC1Per
 	if sameStart(outKST, outKSTSignal) {
 		return BadParam
 	}
-	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if lookbackSignal < 0 {
-		return BadParam
-	}
-	lookbackMA1 = c.maLookback(optInMA1Period, optInROCMAType)
-	if lookbackMA1 < 0 {
-		return BadParam
-	}
-	lookbackMA2 = c.maLookback(optInMA2Period, optInROCMAType)
-	if lookbackMA2 < 0 {
-		return BadParam
-	}
-	lookbackMA3 = c.maLookback(optInMA3Period, optInROCMAType)
-	if lookbackMA3 < 0 {
-		return BadParam
-	}
-	lookbackMA4 = c.maLookback(optInMA4Period, optInROCMAType)
-	if lookbackMA4 < 0 {
-		return BadParam
-	}
 	*outBegIdx = 0
 	*outNBElement = 0
+	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
+	lookbackMA1 = c.maLookback(optInMA1Period, optInROCMAType)
+	lookbackMA2 = c.maLookback(optInMA2Period, optInROCMAType)
+	lookbackMA3 = c.maLookback(optInMA3Period, optInROCMAType)
+	lookbackMA4 = c.maLookback(optInMA4Period, optInROCMAType)
 	lookbackTotal = optInROC1Period + lookbackMA1
 	tempInteger = optInROC2Period + lookbackMA2
 	if tempInteger > lookbackTotal {
@@ -426,15 +390,15 @@ func (c *Core) KSTEXTDisplayShift(optInROC1Period, optInROC2Period, optInROC3Per
 //   - optInROC4Period: Rate-of-change period of leg 4 (weight 4) Default 30;
 //     range 1 to 100000; IntegerDefault selects the default.
 //   - optInMA1Period: Period of the MA smoothing leg 1. Default 10; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInMA2Period: Period of the MA smoothing leg 2. Default 10; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInMA3Period: Period of the MA smoothing leg 3. Default 10; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInMA4Period: Period of the MA smoothing leg 4. Default 15; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInSignalPeriod: Period of the signal-line MA. Default 9; range 1 to
-//     100000; IntegerDefault selects the default.
+//     10000; IntegerDefault selects the default.
 //   - optInROCMAType: MA type smoothing the four legs. Default MATypeSMA;
 //     MATypeDEFAULT selects the default.
 //   - optInSignalMAType: MA type for the signal line. Default MATypeSMA;
@@ -752,27 +716,27 @@ func (c *Core) kstextOpenImpl(sp *KSTEXTStream, inReal []float64, startIdx, optI
 	}
 	if optInMA1Period == IntegerDefault {
 		optInMA1Period = 10
-	} else if optInMA1Period < 1 || optInMA1Period > 100000 {
+	} else if optInMA1Period < 1 || optInMA1Period > 10000 {
 		return BadParam
 	}
 	if optInMA2Period == IntegerDefault {
 		optInMA2Period = 10
-	} else if optInMA2Period < 1 || optInMA2Period > 100000 {
+	} else if optInMA2Period < 1 || optInMA2Period > 10000 {
 		return BadParam
 	}
 	if optInMA3Period == IntegerDefault {
 		optInMA3Period = 10
-	} else if optInMA3Period < 1 || optInMA3Period > 100000 {
+	} else if optInMA3Period < 1 || optInMA3Period > 10000 {
 		return BadParam
 	}
 	if optInMA4Period == IntegerDefault {
 		optInMA4Period = 15
-	} else if optInMA4Period < 1 || optInMA4Period > 100000 {
+	} else if optInMA4Period < 1 || optInMA4Period > 10000 {
 		return BadParam
 	}
 	if optInSignalPeriod == IntegerDefault {
 		optInSignalPeriod = 9
-	} else if optInSignalPeriod < 1 || optInSignalPeriod > 100000 {
+	} else if optInSignalPeriod < 1 || optInSignalPeriod > 10000 {
 		return BadParam
 	}
 	if optInROCMAType == IntegerDefault || optInROCMAType == int32(MATypeDEFAULT) {
@@ -810,28 +774,13 @@ func (c *Core) kstextOpenImpl(sp *KSTEXTStream, inReal []float64, startIdx, optI
 	lagNb2 := int32(0)
 	lagNb3 := int32(0)
 	lagNb4 := int32(0)
-	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
-	if lookbackSignal < 0 {
-		return BadParam
-	}
-	lookbackMA1 = c.maLookback(optInMA1Period, optInROCMAType)
-	if lookbackMA1 < 0 {
-		return BadParam
-	}
-	lookbackMA2 = c.maLookback(optInMA2Period, optInROCMAType)
-	if lookbackMA2 < 0 {
-		return BadParam
-	}
-	lookbackMA3 = c.maLookback(optInMA3Period, optInROCMAType)
-	if lookbackMA3 < 0 {
-		return BadParam
-	}
-	lookbackMA4 = c.maLookback(optInMA4Period, optInROCMAType)
-	if lookbackMA4 < 0 {
-		return BadParam
-	}
 	*outBegIdx = 0
 	*outNBElement = 0
+	lookbackSignal = c.maLookback(optInSignalPeriod, optInSignalMAType)
+	lookbackMA1 = c.maLookback(optInMA1Period, optInROCMAType)
+	lookbackMA2 = c.maLookback(optInMA2Period, optInROCMAType)
+	lookbackMA3 = c.maLookback(optInMA3Period, optInROCMAType)
+	lookbackMA4 = c.maLookback(optInMA4Period, optInROCMAType)
 	lookbackTotal = optInROC1Period + lookbackMA1
 	tempInteger = optInROC2Period + lookbackMA2
 	if tempInteger > lookbackTotal {

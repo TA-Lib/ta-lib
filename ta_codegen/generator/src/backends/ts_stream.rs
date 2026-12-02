@@ -1732,6 +1732,11 @@ fn emit_public_open_guards(o: &mut String, em: &Em, verb: &str, with_outputs: bo
             em.lookback()
         };
         let _ = writeln!(o, "  const guardOutLen = openFillCount('{entry}', {history}.length, {lookback});");
+    } else if super::common::lookback_can_reject(func) {
+        // A rejected parameter outranks a short history.
+        if let Some(reject) = ts::param_range_rejection(func, &entry) {
+            let _ = writeln!(o, "  if ({} < 0) {{\n    throw {reject};\n  }}", em.lookback());
+        }
     }
     for input in &inputs[1..] {
         let _ = writeln!(o, "  requireHistoryLength('{entry}', '{}', {input}.length, {history}.length);", ts::input_label(func, input));

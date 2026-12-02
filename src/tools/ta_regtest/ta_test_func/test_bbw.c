@@ -44,6 +44,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (#447).
+ *  120126 MF,CC  Maximum period 10000 for every MA type (#632).
  */
 
 /* Description:
@@ -113,7 +114,7 @@
 /**** Local declarations. ****/
 #define BBW_CAP         3100
 #define BBW_WALK_N      3000
-#define BBW_LONG_N      100500
+#define BBW_LONG_N      10500
 #define BBW_ULP         ( DBL_EPSILON / 2.0 )
 #define BBW_NB_MATYPE   ( TA_MATYPE_MAX + 1 )
 
@@ -132,7 +133,7 @@ static double bbwEps[200], bbwLong[BBW_LONG_N];
 static double bbwWalk[BBW_WALK_N], bbwNegWalk[BBW_WALK_N];
 
 /* Leg 1. Captured by ta-lib-oracles/capture_447_bbw.py at commit
- * 97a7012f130ae603269a94591d88f0117a16c2a6, which regenerates these rows
+ * 2297b3c43d0ce9a07d21dd2a0fc18b7ad87f98e4, which regenerates these rows
  * (its goldens.md) and never runs TA-Lib. `bar` is the ABSOLUTE bar index.
  * Every column is in percent.
  *
@@ -167,7 +168,7 @@ static double bbwWalk[BBW_WALK_N], bbwNegWalk[BBW_WALK_N];
  * (0.0 / middle) * 100, and a middle == 0 bar gives +0.0 (no arm computes
  * that). Measured on EVERY bar of every group, not only the rows below, with
  * the capture's exact arithmetic: the worst is 0.40 of the bound (dema-n20,
- * bar 168), 0.37 at n = 2, 0.21 at n = 5 and 0.06 at n = 100000.
+ * bar 168), 0.37 at n = 2, 0.21 at n = 5 and 0.008 at n = 10000.
  */
 typedef struct { int bar; double exact, ts, ta4j, lean, tol; int mid0; } BbwRow;
 
@@ -708,27 +709,25 @@ static const BbwRow bbw_neg_n20[] =
    {    251,      -10.907102664593173,      -10.907102664593173,      -10.907102664593173,      -10.907102664593181, 1.2e-11, 0 },
 };
 
-static const BbwRow bbw_long_sma_n100000[] =
+static const BbwRow bbw_long_sma_n10000[] =
 {
-   {  99999,       46.220960505222024,       46.220960505221868,       46.220960505221868,       46.220960505222003, 4.7e-11, 0 },
-   { 100000,       46.220733861968782,       46.220733861969101,       46.220733861969101,       46.220733861968604, 4.7e-11, 0 },
-   { 100001,        46.22069362888373,       46.220693628883915,       46.220693628883915,       46.220693628883616, 4.7e-11, 0 },
-   { 100026,       46.219527799485633,       46.219527799486322,       46.219527799486322,       46.219527799485533, 4.7e-11, 0 },
-   { 100045,       46.216829749951266,        46.21682974995138,        46.21682974995138,       46.216829749951174, 4.7e-11, 0 },
-   { 100047,        46.21714236008966,       46.217142360089454,       46.217142360089454,       46.217142360089859, 4.7e-11, 0 },
-   { 100415,       46.227125332867232,       46.227125332867224,       46.227125332867224,       46.227125332867146, 4.7e-11, 0 },
-   { 100499,       46.221335475203702,        46.22133547520324,        46.22133547520324,       46.221335475203588, 4.7e-11, 0 },
+   {   9999,       46.400944947026289,        46.40094494702624,        46.40094494702624,        46.40094494702646, 4.7e-11, 0 },
+   {  10000,       46.395173608727873,       46.395173608727831,       46.395173608727831,       46.395173608727944, 4.7e-11, 0 },
+   {  10001,       46.394873836270165,        46.39487383627015,        46.39487383627015,       46.394873836270129, 4.7e-11, 0 },
+   {  10161,       46.353319265328622,       46.353319265328821,       46.353319265328821,       46.353319265328516, 4.7e-11, 0 },
+   {  10418,       46.339576032367155,       46.339576032367127,       46.339576032367127,       46.339576032366949, 4.7e-11, 0 },
+   {  10478,       46.317205435367498,       46.317205435367448,       46.317205435367448,       46.317205435367548, 4.7e-11, 0 },
+   {  10499,       46.328667132532459,       46.328667132532381,       46.328667132532381,       46.328667132532381, 4.7e-11, 0 },
 };
 
-static const BbwRow bbw_long_ema_n100000[] =
+static const BbwRow bbw_long_ema_n10000[] =
 {
-   {  99999,       46.220960505222024,                      NAN,                      NAN,       46.220960505222003, 4.7e-11, 0 },
-   { 100000,       46.220738785520595,                      NAN,                      NAN,       46.220738785520417, 4.7e-11, 0 },
-   { 100001,       46.220586712207535,                      NAN,                      NAN,       46.220586712207428, 4.7e-11, 0 },
-   { 100045,       46.216795306055751,                      NAN,                      NAN,       46.216795306055666, 4.7e-11, 0 },
-   { 100047,       46.217138013329766,                      NAN,                      NAN,       46.217138013329972, 4.7e-11, 0 },
-   { 100367,       46.225830198569781,                      NAN,                      NAN,       46.225830198569938, 4.7e-11, 0 },
-   { 100499,       46.219099801024285,                      NAN,                      NAN,       46.219099801024171, 4.7e-11, 0 },
+   {   9999,       46.400944947026289,                      NAN,                      NAN,        46.40094494702646, 4.7e-11, 0 },
+   {  10000,       46.395639125112453,                      NAN,                      NAN,       46.395639125112524, 4.7e-11, 0 },
+   {  10001,       46.394218349398145,                      NAN,                      NAN,       46.394218349398109, 4.7e-11, 0 },
+   {  10418,       46.322061598208883,                      NAN,                      NAN,       46.322061598208677, 4.7e-11, 0 },
+   {  10476,       46.302898599483143,                      NAN,                      NAN,       46.302898599483086, 4.7e-11, 0 },
+   {  10499,       46.314604116762666,                      NAN,                      NAN,       46.314604116762581, 4.7e-11, 0 },
 };
 
 static const BbwGolden bbwGoldens[] =
@@ -777,8 +776,8 @@ static const BbwGolden bbwGoldens[] =
    { "alt-n5",            BBW_ALT,            0,     59,      5,         2.0,         2.0, TA_MAType_SMA,    0,      4,   56,      0.0,      0.0, 4.55e-13, BBW_ROWS(bbw_alt_n5) },
    { "eps-n20",           BBW_EPS,            0,    199,     20,         2.0,         2.0, TA_MAType_SMA,    0,     19,  181, 9.09e-13, 9.09e-13, 3.98e+03, BBW_ROWS(bbw_eps_n20) },
    { "neg-n20",           BBW_NEGCORPUS,      0,    251,     20,         2.0,         2.0, TA_MAType_SMA,    0,     19,  233, 2.13e-14, 1.78e-14, 8.53e-14, BBW_ROWS(bbw_neg_n20) },
-   { "long-sma-n100000",  BBW_LONG,           0, 100499, 100000,         2.0,         2.0, TA_MAType_SMA,    0,  99999,  501, 6.89e-13, 6.89e-13, 1.99e-13, BBW_ROWS(bbw_long_sma_n100000) },
-   { "long-ema-n100000",  BBW_LONG,           0, 100499, 100000,         2.0,         2.0, TA_MAType_EMA,    0,  99999,  501,      0.0,      0.0, 2.06e-13, BBW_ROWS(bbw_long_ema_n100000) },
+   { "long-sma-n10000",   BBW_LONG,           0,  10499,  10000,         2.0,         2.0, TA_MAType_SMA,    0,   9999,  501, 1.99e-13, 1.99e-13, 2.06e-13, BBW_ROWS(bbw_long_sma_n10000) },
+   { "long-ema-n10000",   BBW_LONG,           0,  10499,  10000,         2.0,         2.0, TA_MAType_EMA,    0,   9999,  501,      0.0,      0.0, 2.06e-13, BBW_ROWS(bbw_long_ema_n10000) },
 };
 
 #define NB_BBW_GOLDENS ((int)(sizeof(bbwGoldens)/sizeof(bbwGoldens[0])))
@@ -859,12 +858,12 @@ ErrorNumber test_func_bbw( TA_History *history )
 static ErrorNumber test_bbw_all( void )
 {
    static const struct { const char *leg; int want; const int *got; } cov[] = {
-      { "golden exact",        361, &g_bbwGoldenCmp   },
+      { "golden exact",        359, &g_bbwGoldenCmp   },
       { "composition",    53721980, &g_bbwDiffCmp     },
       { "middle == 0",      166520, &g_bbwDiffMid0    },
       { "float tier",        31672, &g_bbwFloatCmp    },
       { "rule 18",          813794, &g_bbwIdentCmp    },
-      { "lookback",           3070, &g_bbwLookbackCmp },
+      { "lookback",           3410, &g_bbwLookbackCmp },
       { "in-place",         1205686, &g_bbwAliasCmp    },
       { "anchor",           401180, &g_bbwAnchorCmp   },
       { "parameters",         1194, &g_bbwParamCmp    },
@@ -1237,13 +1236,13 @@ static ErrorNumber test_bbw_composition( void )
    s = &bbwSeries[BBW_LONG];
    for( t = 0; t < 3; t++ )
    {
-      static const int longStarts[] = { 0, 99999, 100250 };
+      static const int longStarts[] = { 0, 9999, 10250 };
 
-      err = bbw_vs_bbands( "n=100000", s, longStarts[t], BBW_LONG_N-1, 100000, 2.0, 2.0,
+      err = bbw_vs_bbands( "n=10000", s, longStarts[t], BBW_LONG_N-1, 10000, 2.0, 2.0,
                            TA_MAType_SMA );
       if( err != TA_TEST_PASS )
          return err;
-      err = bbw_vs_bbands( "n=100000", s, longStarts[t], BBW_LONG_N-1, 100000, 2.5, 1.5,
+      err = bbw_vs_bbands( "n=10000", s, longStarts[t], BBW_LONG_N-1, 10000, 2.5, 1.5,
                            TA_MAType_EMA );
       if( err != TA_TEST_PASS )
          return err;
@@ -1402,13 +1401,13 @@ static ErrorNumber test_bbw_identity( void )
  * only in the count a caller sizes its buffer by. */
 static ErrorNumber test_bbw_lookback( void )
 {
-   static const int ns[] = { 2, 20, 33, 34, 100, 100000 };
+   static const int ns[] = { 2, 20, 33, 34, 100, 10000, 10001 };
    static const unsigned int us[] = { 0, 1, 7, 40 };
    static const TA_FuncUnstId ids[] = { TA_FUNC_UNST_EMA, TA_FUNC_UNST_KAMA, TA_FUNC_UNST_MAMA,
                                         TA_FUNC_UNST_T3, TA_FUNC_UNST_RMA };
    static const struct { int n; TA_MAType maType; unsigned int unstEma; int want; } known[] = {
       {      2, TA_MAType_SMA,       0,     1 }, {     20, TA_MAType_SMA,       0,    19 },
-      { 100000, TA_MAType_SMA,       0, 99999 }, {     20, TA_MAType_EMA,      15,    34 },
+      {  10000, TA_MAType_SMA,       0,  9999 }, {     20, TA_MAType_EMA,      15,    34 },
       {     20, TA_MAType_EMA,     100,   119 }, {     20, TA_MAType_DEMA,      0,    38 },
       {     33, TA_MAType_MAMA,      0,    32 }, {     34, TA_MAType_MAMA,      0,    33 },
       {     20, TA_MAType_DISABLED,  0,    19 }, {     20, TA_MAType_DEFAULT,   0,    19 },
@@ -1445,8 +1444,7 @@ static ErrorNumber test_bbw_lookback( void )
             lb  = TA_BBW_Lookback( ns[p], 2.5, 1.5, (TA_MAType)mt );
             lbB = TA_BBANDS_Lookback( ns[p], 2.5, 1.5, (TA_MAType)mt );
             g_bbwLookbackCmp++;
-            /* SSF refuses a period past its own cap, through MA. */
-            if( lb != lbB || (lb < 0) != (mt == TA_MAType_SSF && ns[p] > 10000) )
+            if( lb != lbB || (lb < 0) != (ns[p] > 10000) )
             {
                printf( "BBW lookback Fail [n=%d matype=%d unstable id %d = %u]: %d, "
                        "TA_BBANDS_Lookback %d\n", ns[p], mt, (int)ids[d], us[j], lb, lbB );
@@ -1638,7 +1636,7 @@ static ErrorNumber test_bbw_params( void )
    const double kUnder = nextafter( TA_REAL_MIN, -INFINITY );
    const struct { int n; double kUp, kDn; int maType; int ok; } v[] = {
       {     -1,      2.0,      2.0,   0, 0 }, {      0,      2.0,      2.0,   0, 0 },
-      {      1,      2.0,      2.0,   0, 0 }, { 100001,      2.0,      2.0,   0, 0 },
+      {      1,      2.0,      2.0,   0, 0 }, {  10001,      2.0,      2.0,   0, 0 },
       {     20,    kOver,      2.0,   0, 0 }, {     20,      2.0,    kOver,   0, 0 },
       {     20,   kUnder,      2.0,   0, 0 }, {     20,      2.0,   kUnder,   0, 0 },
       {     20, INFINITY,      2.0,   0, 0 }, {     20,      2.0, INFINITY,   0, 0 },
@@ -1646,7 +1644,7 @@ static ErrorNumber test_bbw_params( void )
       {     20,      NAN,      2.0,   0, 0 }, {     20,      2.0,      NAN,   0, 0 },
       {     20,      2.0,      2.0,  -1, 0 }, {     20,  2.0,  2.0, TA_MATYPE_MAX + 1, 0 },
       {     20,      2.0,      2.0, 100, 0 },
-      {      2,      2.0,      2.0,   0, 1 }, { 100000,      2.0,      2.0,   0, 1 },
+      {      2,      2.0,      2.0,   0, 1 }, {  10000,      2.0,      2.0,   0, 1 },
       {     20, TA_REAL_MAX, TA_REAL_MIN, 1, 1 }, {     20, TA_REAL_MIN, TA_REAL_MAX, 1, 1 },
       {     20,      2.0,      2.0, TA_MATYPE_MAX, 1 },
    };

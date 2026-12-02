@@ -44,7 +44,7 @@ import "math"
 func (c *Core) percentbLookback(optInTimePeriod int32, optInNbDevUp, optInNbDevDn float64, optInMAType int32) int32 {
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return -1
 	}
 	if optInNbDevUp == RealDefault {
@@ -88,7 +88,7 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 	}
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInNbDevUp == RealDefault {
@@ -388,7 +388,7 @@ func (c *Core) PERCENTBDisplayShift(optInTimePeriod int, optInNbDevUp, optInNbDe
 //
 // Parameters:
 //   - optInTimePeriod: Periods for the MA and standard deviation. Default 20;
-//     range 2 to 100000; IntegerDefault selects the default.
+//     range 2 to 10000; IntegerDefault selects the default.
 //   - optInNbDevUp: Standard-deviation multiplier for the upper band. Default
 //     2; RealDefault selects the default.
 //   - optInNbDevDn: Standard-deviation multiplier for the lower band. Default
@@ -625,7 +625,7 @@ func (c *Core) percentbOpenImpl(sp *PERCENTBStream, inReal []float64, startIdx, 
 	endIdx := historyLen - 1
 	if optInTimePeriod == IntegerDefault {
 		optInTimePeriod = 20
-	} else if optInTimePeriod < 2 || optInTimePeriod > 100000 {
+	} else if optInTimePeriod < 2 || optInTimePeriod > 10000 {
 		return BadParam
 	}
 	if optInNbDevUp == RealDefault {
@@ -659,9 +659,6 @@ func (c *Core) percentbOpenImpl(sp *PERCENTBStream, inReal []float64, startIdx, 
 	}
 	lagNb0 := int32(0)
 	lookbackTotal = c.percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType)
-	if lookbackTotal < 0 {
-		return BadParam
-	}
 	firstIdx = startIdx
 	if firstIdx < lookbackTotal {
 		firstIdx = lookbackTotal

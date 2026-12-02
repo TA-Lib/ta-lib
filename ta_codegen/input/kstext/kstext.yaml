@@ -38,35 +38,35 @@ optional_inputs:
     type: integer
     display_name: MA-1 Period
     hint: Smoothing period of leg 1
-    range: [1, 100000]
+    range: [1, 10000]
     default: 10
     suggested: [1, 200, 1]
   - name: optInMA2Period
     type: integer
     display_name: MA-2 Period
     hint: Smoothing period of leg 2
-    range: [1, 100000]
+    range: [1, 10000]
     default: 10
     suggested: [1, 200, 1]
   - name: optInMA3Period
     type: integer
     display_name: MA-3 Period
     hint: Smoothing period of leg 3
-    range: [1, 100000]
+    range: [1, 10000]
     default: 10
     suggested: [1, 200, 1]
   - name: optInMA4Period
     type: integer
     display_name: MA-4 Period
     hint: Smoothing period of leg 4
-    range: [1, 100000]
+    range: [1, 10000]
     default: 15
     suggested: [1, 200, 1]
   - name: optInSignalPeriod
     type: integer
     display_name: Signal Period
     hint: Smoothing period of the signal line
-    range: [1, 100000]
+    range: [1, 10000]
     default: 9
     suggested: [1, 200, 1]
   - name: optInROCMAType

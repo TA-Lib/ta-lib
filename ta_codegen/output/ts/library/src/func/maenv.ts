@@ -70,7 +70,7 @@ export function maenvLookbackPositional(optInTimePeriod: number, optInPercentUp:
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return -1;
   }
   if (optInPercentUp === Core.REAL_DEFAULT) {
@@ -130,7 +130,7 @@ export function maenvImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInPercentUp === Core.REAL_DEFAULT) {
@@ -169,7 +169,7 @@ export function maenvImpl(
   return RetCode.SUCCESS;
 }
 
-const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 1, 100000, 'in 1..100000'], ['percentUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['percentDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
+const PARAM_RANGES = [['timePeriod', Core.INTEGER_DEFAULT, 1, 10000, 'in 1..10000'], ['percentUp', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['percentDn', Core.REAL_DEFAULT, Core.REAL_MIN, Core.REAL_MAX, 'in -3e37..3e37'], ['maType', Core.INTEGER_DEFAULT, MATypes.Min, MATypes.Max, 'a MAType']] as const;
 
 /** @internal */
 export function maenvPositional(
@@ -239,7 +239,7 @@ export function maenvPositional(
  */
 export interface MaenvOptions {
   /**
-   * Periods of the moving average (default 20; range 1 to 100000;
+   * Periods of the moving average (default 20; range 1 to 10000;
    * `Core.INTEGER_DEFAULT` selects the default).
    */
   timePeriod?: number | undefined;
@@ -706,7 +706,7 @@ function maenvOpenImpl(
   }
   if (optInTimePeriod === Core.INTEGER_DEFAULT) {
     optInTimePeriod = 20;
-  } else if (optInTimePeriod < 1 || optInTimePeriod > 100000) {
+  } else if (optInTimePeriod < 1 || optInTimePeriod > 10000) {
     return RetCode.BAD_PARAM;
   }
   if (optInPercentUp === Core.REAL_DEFAULT) {

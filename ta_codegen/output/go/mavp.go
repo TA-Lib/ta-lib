@@ -103,9 +103,6 @@ func (c *Core) mavpImpl(startIdx, endIdx int32, inReal, inPeriods []float64, opt
 		return BadParam
 	}
 	lookbackTotal = c.maLookback(optInMaxPeriod, optInMAType)
-	if lookbackTotal < 0 {
-		return BadParam
-	}
 	if startIdx < lookbackTotal {
 		startIdx = lookbackTotal
 	}
@@ -757,6 +754,12 @@ func (c *Core) MAVPOpen(inReal, inPeriods []float64, optInMinPeriod, optInMaxPer
 		return nil, 0, BadParam
 	}
 	if !fitsInt32(optInMaxPeriod) {
+		return nil, 0, BadParam
+	}
+	if len(inReal) > IndexMax+1 {
+		return nil, 0, OutOfRangeEndIndex
+	}
+	if c.mavpLookback(int32(optInMinPeriod), int32(optInMaxPeriod), int32(optInMAType)) < 0 {
 		return nil, 0, BadParam
 	}
 	sp, err := c.mavpOpenInternal(inReal, inPeriods, 0, int32(optInMinPeriod), int32(optInMaxPeriod), int32(optInMAType))

@@ -2834,10 +2834,10 @@ fn emit_public_open_guards(o: &mut String, func: &FuncDef, verb: &str, with_outp
     }
 }
 
-/// An MA type can reject a period this function's own range accepts (SSF),
-/// and the opener it delegates to would then throw under its own name.
+/// A lookback that can refuse in-range parameters is asked before the core
+/// judges the history: a rejected parameter outranks a short history.
 fn open_lookback_guard(func: &FuncDef, n: &str, verb: &str) -> String {
-    if !crate::stability::takes_matype(func) {
+    if !super::common::lookback_can_reject(func) {
         return String::new();
     }
     format!(

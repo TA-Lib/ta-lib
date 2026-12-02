@@ -22,7 +22,6 @@
  *                Bit-identical.
  *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
  *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
- *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
  */
 
    /**
@@ -33,9 +32,9 @@
     * output.
     *
     * @param optInFastPeriod Period of the fast moving average (default 12;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowPeriod Period of the slow moving average (default 26;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -49,12 +48,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return -1;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return -1;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -71,9 +70,9 @@
     * 0.
     *
     * @param optInFastPeriod Period of the fast moving average (default 12;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowPeriod Period of the slow moving average (default 26;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -117,12 +116,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -140,12 +139,7 @@
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      if( tempInteger > endIdx ) {
+      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -383,22 +377,18 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
          optInMAType = MAType.EMA;
       }
-      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      if( tempInteger > endIdx ) {
+      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
@@ -583,9 +573,9 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Source data series.
     * @param optInFastPeriod Period of the fast moving average (default 12;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowPeriod Period of the slow moving average (default 26;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -660,9 +650,9 @@
     * @param endIdx Last bar of the requested range (inclusive).
     * @param inReal Source data series.
     * @param optInFastPeriod Period of the fast moving average (default 12;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInSlowPeriod Period of the slow moving average (default 26;
-    *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+    *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
     * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
     *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
     *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -878,7 +868,7 @@
    {
       double[] tempBuffer;
       RetCode retCode;
-      int tempInteger;
+      int tempInteger = 0;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
       int offset;
@@ -890,12 +880,12 @@
       }
       if( optInFastPeriod == Integer.MIN_VALUE ) {
          optInFastPeriod = 12;
-      } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+      } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInSlowPeriod == Integer.MIN_VALUE ) {
          optInSlowPeriod = 26;
-      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+      } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
          return RetCode.BAD_PARAM;
       }
       if( optInMAType == MAType.DEFAULT ) {
@@ -922,12 +912,7 @@
        * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
        * probe over every guarded core.
        */
-      /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-      tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-      if( tempInteger < 0 ) {
-         return RetCode.BAD_PARAM ;
-      }
-      if( tempInteger > endIdx ) {
+      if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
          outBegIdx.value = 0;
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
@@ -1023,9 +1008,6 @@
       requireArgument("APO open", "inReal", inReal);
       requireHistory("APO open", inReal.length);
       requireArgument("APO open", "optInMAType", optInMAType);
-      if( apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
-         throw streamFailure("APO open", RetCode.BAD_PARAM);
-      }
       return apoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
    }
    /**

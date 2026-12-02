@@ -65,7 +65,6 @@
  *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
  *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
  *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
- *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
  */
 
 TA_LIB_API int TA_MAVP_Lookback( int optInMinPeriod, int optInMaxPeriod, TA_MAType optInMAType )
@@ -177,10 +176,6 @@ TA_LIB_API TA_RetCode TA_MAVP( int    startIdx,
     * to calculate at least one output.
     */
    lookbackTotal = TA_MA_Lookback(optInMaxPeriod,optInMAType);
-   if( lookbackTotal < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    /* Move up the start index if there is not
     * enough initial data.
     */
@@ -536,10 +531,6 @@ TA_RetCode TA_S_MAVP( int    startIdx,
       return TA_BAD_PARAM;
    }
    lookbackTotal = TA_MA_Lookback(optInMaxPeriod,optInMAType);
-   if( lookbackTotal < 0 )
-   {
-      return TA_BAD_PARAM;
-   }
    if( startIdx < lookbackTotal )
    {
       startIdx = lookbackTotal;
@@ -929,6 +920,7 @@ TA_LIB_API TA_RetCode TA_MAVP_Open( TA_MAVP_Stream **stream, const double inReal
    *stream = NULL;
    if( historyLen > TA_INDEX_MAX + 1 ) return TA_OUT_OF_RANGE_END_INDEX;
    if( !inReal || !inPeriods || !outReal ) return TA_BAD_PARAM;
+   if( TA_MAVP_Lookback( optInMinPeriod, optInMaxPeriod, optInMAType ) < 0 ) return TA_BAD_PARAM;
    return TA_MAVP_OpenInternal( stream, inReal, inPeriods, 0, historyLen, optInMinPeriod, optInMaxPeriod, optInMAType, outReal );
 }
 

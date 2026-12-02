@@ -42,6 +42,8 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
 - Opening a stream on an empty history returns `TA_INSUFFICIENT_HISTORY`, instead of
   `TA_OUT_OF_RANGE_START_INDEX`.
+- A period that feeds a moving average type (MA, BBANDS, STOCH, MACDEXT etc...) is now at most
+  10000, the limit of TA_MAType_SSF. A larger one returns `TA_BAD_PARAM`. (#632)
 - Abstract API: candlestick outputs no longer carry `TA_OUT_LINE`, AVGDEV is no longer
   flagged as an overlap, and BETA is flagged as needing positive input. (#585)
 - CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.

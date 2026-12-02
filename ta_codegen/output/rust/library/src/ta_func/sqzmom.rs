@@ -949,6 +949,10 @@ impl Core {
     /// ```
     #[doc(alias = "TA_SQZMOM_Open")]
     pub fn sqzmom_open(&self, inHigh: &[f64], inLow: &[f64], inClose: &[f64], optInBBPeriod: i32, optInNbDev: f64, optInKCPeriod: i32, optInFactorWide: f64, optInFactorNormal: f64, optInFactorNarrow: f64) -> Result<(SqzmomStream, (f64, i32)), RetCode> {
+        if inHigh.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        self.sqzmom_lookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow)?;
         self.sqzmom_open_internal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow)
     }
 

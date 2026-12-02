@@ -10606,7 +10606,6 @@ class Core {
      *                Bit-identical.
      *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
-     *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
      */
 
        /**
@@ -10617,9 +10616,9 @@ class Core {
         * output.
         *
         * @param optInFastPeriod Period of the fast moving average (default 12;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowPeriod Period of the slow moving average (default 26;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -10633,12 +10632,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return -1;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return -1;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -10655,9 +10654,9 @@ class Core {
         * 0.
         *
         * @param optInFastPeriod Period of the fast moving average (default 12;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowPeriod Period of the slow moving average (default 26;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -10701,12 +10700,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -10724,12 +10723,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -10967,22 +10961,18 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
              optInMAType = MAType.EMA;
           }
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -11167,9 +11157,9 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Source data series.
         * @param optInFastPeriod Period of the fast moving average (default 12;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowPeriod Period of the slow moving average (default 26;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -11244,9 +11234,9 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Source data series.
         * @param optInFastPeriod Period of the fast moving average (default 12;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowPeriod Period of the slow moving average (default 26;
-        *        range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving-average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -11462,7 +11452,7 @@ class Core {
        {
           double[] tempBuffer;
           RetCode retCode;
-          int tempInteger;
+          int tempInteger = 0;
           MInteger fastBeg = new MInteger();
           MInteger fastNb = new MInteger();
           int offset;
@@ -11474,12 +11464,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -11506,12 +11496,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
@@ -11607,9 +11592,6 @@ class Core {
           requireArgument("APO open", "inReal", inReal);
           requireHistory("APO open", inReal.length);
           requireArgument("APO open", "optInMAType", optInMAType);
-          if( apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
-             throw streamFailure("APO open", RetCode.BAD_PARAM);
-          }
           return apoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
        }
        /**
@@ -17143,7 +17125,6 @@ class Core {
      *                by var.c's scale-relative reseed floor; the square root is
      *                unconditional. Bands no longer collapse on a fine tick.
      *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      */
 
        /**
@@ -17154,7 +17135,7 @@ class Core {
         * output.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -17172,7 +17153,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return -1;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -17202,13 +17183,7 @@ class Core {
            * Open is tied to lookback+1. The middle band still begins at the MA's earlier
            * begIdx internally and is realigned to this later bar in bbands() below.
            */
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
           maLookback = maLookback(optInTimePeriod, optInMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
           stddevLookback = stddevLookback(optInTimePeriod, 1.0);
           return (maLookback > stddevLookback) ? maLookback : stddevLookback ;
 
@@ -17220,7 +17195,7 @@ class Core {
         * 0.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -17272,7 +17247,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -17578,7 +17553,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -17797,7 +17772,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -17879,7 +17854,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -18190,7 +18165,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -18365,9 +18340,6 @@ class Core {
           requireArgument("BBANDS open", "inReal", inReal);
           requireHistory("BBANDS open", inReal.length);
           requireArgument("BBANDS open", "optInMAType", optInMAType);
-          if( bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
-             throw streamFailure("BBANDS open", RetCode.BAD_PARAM);
-          }
           return bbandsOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
        }
        /**
@@ -18421,7 +18393,7 @@ class Core {
         * output.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -18439,7 +18411,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return -1;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -18465,7 +18437,7 @@ class Core {
         * 0.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -18518,7 +18490,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -18759,7 +18731,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -18995,7 +18967,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -19078,7 +19050,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -19362,7 +19334,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -19492,9 +19464,6 @@ class Core {
           requireArgument("BBW open", "inReal", inReal);
           requireHistory("BBW open", inReal.length);
           requireArgument("BBW open", "optInMAType", optInMAType);
-          if( bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
-             throw streamFailure("BBW open", RetCode.BAD_PARAM);
-          }
           return bbwOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
        }
        /**
@@ -119103,6 +119072,9 @@ class Core {
           requireArgument("FRAMA open", "inHigh", inHigh);
           requireHistory("FRAMA open", inHigh.length);
           requireArgument("FRAMA open", "inLow", inLow);
+          if( framaLookback(optInTimePeriod) < 0 ) {
+             throw streamFailure("FRAMA open", RetCode.BAD_PARAM);
+          }
           requireHistoryLength("FRAMA open", "inLow", inLow.length, inHigh.length);
           return framaOpenInternal(inHigh, inLow, 0, optInTimePeriod);
        }
@@ -140596,7 +140568,6 @@ class Core {
      *  MMDDYY BY     Description
      *  -------------------------------------------------------------------
      *  090426 MF,CC  First version (issue #365).
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      */
 
        /**
@@ -140610,14 +140581,14 @@ class Core {
         *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-        *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
-        *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -140639,7 +140610,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return -1;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -140647,7 +140618,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return -1;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -140666,14 +140637,14 @@ class Core {
         *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-        *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
-        *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -140724,7 +140695,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -140732,7 +140703,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -140742,9 +140713,6 @@ class Core {
              return RetCode.BAD_PARAM ;
           }
           lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           /* Nothing to produce: the range ends before the lookback. Answering here
            * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
            * its own argument check would reject before any array is touched.
@@ -140803,7 +140771,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -140811,7 +140779,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -140821,9 +140789,6 @@ class Core {
              return RetCode.BAD_PARAM ;
           }
           lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           if( lookbackTotal > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
@@ -140877,14 +140842,14 @@ class Core {
         *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-        *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
-        *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -140987,14 +140952,14 @@ class Core {
         *        range (default 9; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning the raw stochastic into
-        *        K (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        K (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into K (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the D signal line (default
-        *        3; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        3; range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowD_MAType MA type used for the D line (default 13 = RMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -141293,7 +141258,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -141301,7 +141266,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -141319,9 +141284,6 @@ class Core {
           double[] sc_outD = outStride == 1 ? outD : new double[historyLen];
           double[] sc_outJ = outStride == 1 ? outJ : new double[historyLen];
           lookbackTotal = kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           /* Nothing to produce: the range ends before the lookback. Answering here
            * keeps the sub-call out of the phantom-I/O sweep's zero-length range, where
            * its own argument check would reject before any array is touched.
@@ -141415,9 +141377,6 @@ class Core {
           requireArgument("KDJ open", "optInSlowD_MAType", optInSlowD_MAType);
           requireArgument("KDJ open", "inLow", inLow);
           requireArgument("KDJ open", "inClose", inClose);
-          if( kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
-             throw streamFailure("KDJ open", RetCode.BAD_PARAM);
-          }
           requireHistoryLength("KDJ open", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("KDJ open", "inClose", inClose.length, inHigh.length);
           return kdjOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -143329,7 +143288,6 @@ class Core {
      *  -------------------------------------------------------------------
      *  100126 MF,CC  First version (#491).
      *  101126 MF,CC  Each lookback is asked once per call (#522).
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
      */
 
@@ -143349,15 +143307,15 @@ class Core {
         * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
         *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -143398,27 +143356,27 @@ class Core {
           }
           if( optInMA1Period == Integer.MIN_VALUE ) {
              optInMA1Period = 10;
-          } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+          } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
              return -1;
           }
           if( optInMA2Period == Integer.MIN_VALUE ) {
              optInMA2Period = 10;
-          } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+          } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
              return -1;
           }
           if( optInMA3Period == Integer.MIN_VALUE ) {
              optInMA3Period = 10;
-          } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+          } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
              return -1;
           }
           if( optInMA4Period == Integer.MIN_VALUE ) {
              optInMA4Period = 15;
-          } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+          } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
              return -1;
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return -1;
           }
           if( optInROCMAType == MAType.DEFAULT ) {
@@ -143429,44 +143387,20 @@ class Core {
           }
           int legMax;
           int leg;
-          int maLookback;
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
-          maLookback = maLookback(optInMA1Period, optInROCMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          legMax = optInROC1Period + maLookback;
-          maLookback = maLookback(optInMA2Period, optInROCMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          leg = optInROC2Period + maLookback;
+          legMax = optInROC1Period + maLookback(optInMA1Period, optInROCMAType);
+          leg = optInROC2Period + maLookback(optInMA2Period, optInROCMAType);
           if( leg > legMax ) {
              legMax = leg;
           }
-          maLookback = maLookback(optInMA3Period, optInROCMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          leg = optInROC3Period + maLookback;
+          leg = optInROC3Period + maLookback(optInMA3Period, optInROCMAType);
           if( leg > legMax ) {
              legMax = leg;
           }
-          maLookback = maLookback(optInMA4Period, optInROCMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          leg = optInROC4Period + maLookback;
+          leg = optInROC4Period + maLookback(optInMA4Period, optInROCMAType);
           if( leg > legMax ) {
              legMax = leg;
           }
-          maLookback = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          return legMax + maLookback ;
+          return legMax + maLookback(optInSignalPeriod, optInSignalMAType) ;
 
        }
        /**
@@ -143484,15 +143418,15 @@ class Core {
         * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
         *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -143584,27 +143518,27 @@ class Core {
           }
           if( optInMA1Period == Integer.MIN_VALUE ) {
              optInMA1Period = 10;
-          } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+          } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA2Period == Integer.MIN_VALUE ) {
              optInMA2Period = 10;
-          } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+          } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA3Period == Integer.MIN_VALUE ) {
              optInMA3Period = 10;
-          } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+          } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA4Period == Integer.MIN_VALUE ) {
              optInMA4Period = 15;
-          } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+          } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInROCMAType == MAType.DEFAULT ) {
@@ -143620,29 +143554,14 @@ class Core {
            * starts on the first bar the signal consumes, and the line accumulates
            * its legs left to right. Changing either breaks the equality.
            */
-          /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-          if( lookbackMA1 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-          if( lookbackMA2 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-          if( lookbackMA3 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-          if( lookbackMA4 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
           lookbackTotal = optInROC1Period + lookbackMA1;
           tempInteger = optInROC2Period + lookbackMA2;
           if( tempInteger > lookbackTotal ) {
@@ -143815,27 +143734,27 @@ class Core {
           }
           if( optInMA1Period == Integer.MIN_VALUE ) {
              optInMA1Period = 10;
-          } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+          } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA2Period == Integer.MIN_VALUE ) {
              optInMA2Period = 10;
-          } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+          } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA3Period == Integer.MIN_VALUE ) {
              optInMA3Period = 10;
-          } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+          } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA4Period == Integer.MIN_VALUE ) {
              optInMA4Period = 15;
-          } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+          } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInROCMAType == MAType.DEFAULT ) {
@@ -143847,28 +143766,13 @@ class Core {
           if( outKST == outKSTSignal ) {
              return RetCode.BAD_PARAM ;
           }
-          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-          if( lookbackMA1 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-          if( lookbackMA2 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-          if( lookbackMA3 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-          if( lookbackMA4 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
           lookbackTotal = optInROC1Period + lookbackMA1;
           tempInteger = optInROC2Period + lookbackMA2;
           if( tempInteger > lookbackTotal ) {
@@ -144004,15 +143908,15 @@ class Core {
         * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
         *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -144122,15 +144026,15 @@ class Core {
         * @param optInROC4Period Rate-of-change period of leg 4 (weight 4) (default
         *        30; range 1..100000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA1Period Period of the MA smoothing leg 1 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA2Period Period of the MA smoothing leg 2 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA3Period Period of the MA smoothing leg 3 (default 10; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMA4Period Period of the MA smoothing leg 4 (default 15; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInROCMAType MA type smoothing the four legs (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -144498,27 +144402,27 @@ class Core {
           }
           if( optInMA1Period == Integer.MIN_VALUE ) {
              optInMA1Period = 10;
-          } else if( optInMA1Period < 1 || optInMA1Period > 100000 ) {
+          } else if( optInMA1Period < 1 || optInMA1Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA2Period == Integer.MIN_VALUE ) {
              optInMA2Period = 10;
-          } else if( optInMA2Period < 1 || optInMA2Period > 100000 ) {
+          } else if( optInMA2Period < 1 || optInMA2Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA3Period == Integer.MIN_VALUE ) {
              optInMA3Period = 10;
-          } else if( optInMA3Period < 1 || optInMA3Period > 100000 ) {
+          } else if( optInMA3Period < 1 || optInMA3Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMA4Period == Integer.MIN_VALUE ) {
              optInMA4Period = 15;
-          } else if( optInMA4Period < 1 || optInMA4Period > 100000 ) {
+          } else if( optInMA4Period < 1 || optInMA4Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInROCMAType == MAType.DEFAULT ) {
@@ -144546,29 +144450,14 @@ class Core {
            * starts on the first bar the signal consumes, and the line accumulates
            * its legs left to right. Changing either breaks the equality.
            */
-          /* lookbackTotal must stay kstext_lookback() of the same parameters. */
-          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
-          if( lookbackMA1 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
-          if( lookbackMA2 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
-          if( lookbackMA3 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
-          if( lookbackMA4 < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          /* lookbackTotal must stay kstext_lookback() of the same parameters. */
+          lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
+          lookbackMA1 = maLookback(optInMA1Period, optInROCMAType);
+          lookbackMA2 = maLookback(optInMA2Period, optInROCMAType);
+          lookbackMA3 = maLookback(optInMA3Period, optInROCMAType);
+          lookbackMA4 = maLookback(optInMA4Period, optInROCMAType);
           lookbackTotal = optInROC1Period + lookbackMA1;
           tempInteger = optInROC2Period + lookbackMA2;
           if( tempInteger > lookbackTotal ) {
@@ -144793,9 +144682,6 @@ class Core {
           requireHistory("KSTEXT open", inReal.length);
           requireArgument("KSTEXT open", "optInROCMAType", optInROCMAType);
           requireArgument("KSTEXT open", "optInSignalMAType", optInSignalMAType);
-          if( kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType) < 0 ) {
-             throw streamFailure("KSTEXT open", RetCode.BAD_PARAM);
-          }
           return kstextOpenInternal(inReal, 0, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
        }
        /**
@@ -152707,7 +152593,7 @@ class Core {
         * output.
         *
         * @param optInTimePeriod Averaging window length (default 30; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -152721,7 +152607,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return -1;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -152792,7 +152678,7 @@ class Core {
         * 0.
         *
         * @param optInTimePeriod Averaging window length (default 30; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -152833,7 +152719,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -153007,7 +152893,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -153149,7 +153035,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Series to average.
         * @param optInTimePeriod Averaging window length (default 30; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -153234,7 +153120,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Series to average.
         * @param optInTimePeriod Averaging window length (default 30; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Which moving-average algorithm to dispatch to (default
         *        0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA,
         *        7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA,
@@ -153636,7 +153522,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -153815,7 +153701,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -153996,7 +153882,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 30;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -154169,9 +154055,6 @@ class Core {
           requireArgument("MA open", "inReal", inReal);
           requireHistory("MA open", inReal.length);
           requireArgument("MA open", "optInMAType", optInMAType);
-          if( maLookback(optInTimePeriod, optInMAType) < 0 ) {
-             throw streamFailure("MA open", RetCode.BAD_PARAM);
-          }
           return maOpenInternal(inReal, 0, optInTimePeriod, optInMAType);
        }
        /**
@@ -155626,7 +155509,6 @@ class Core {
      *  070526 MF,CC  Speed optimization: delegate to the single-pass MACD
      *                when all three MA types are EMA (bit-exact).
      *  100226 MF,CC  #497. The consistency exit leaves the range untouched.
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      */
 
        /**
@@ -155636,20 +155518,20 @@ class Core {
         * series is requested. Feed at least {@code lookback + 1} bars to get any
         * output.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -155669,7 +155551,7 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return -1;
           }
           if( optInFastMAType == MAType.DEFAULT ) {
@@ -155677,7 +155559,7 @@ class Core {
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return -1;
           }
           if( optInSlowMAType == MAType.DEFAULT ) {
@@ -155685,7 +155567,7 @@ class Core {
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return -1;
           }
           if( optInSignalMAType == MAType.DEFAULT ) {
@@ -155693,25 +155575,14 @@ class Core {
           }
           int tempInteger;
           int lookbackLargest;
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
+          /* Find the MA with the largest lookback */
           lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-          if( lookbackLargest < 0 ) {
-             return -1 ;
-          }
           tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-          if( tempInteger < 0 ) {
-             return -1 ;
-          }
           if( tempInteger > lookbackLargest ) {
              lookbackLargest = tempInteger;
           }
-          tempInteger = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( tempInteger < 0 ) {
-             return -1 ;
-          }
-          return lookbackLargest + tempInteger ;
+          /* Add to the largest MA lookback the signal line lookback */
+          return lookbackLargest + maLookback(optInSignalPeriod, optInSignalMAType) ;
 
        }
        /**
@@ -155720,20 +155591,20 @@ class Core {
         * <p>Every output of this function is drawn at its own bar, so the answer is
         * 0.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -155788,7 +155659,7 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastMAType == MAType.DEFAULT ) {
@@ -155796,7 +155667,7 @@ class Core {
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowMAType == MAType.DEFAULT ) {
@@ -155804,7 +155675,7 @@ class Core {
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalMAType == MAType.DEFAULT ) {
@@ -155846,21 +155717,12 @@ class Core {
           }
           /* Find the MA with the largest lookback */
           lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-          if( lookbackLargest < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           if( tempInteger > lookbackLargest ) {
              lookbackLargest = tempInteger;
           }
           /* Add the lookback needed for the signal line */
           lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackSignal + lookbackLargest;
           /* Move up the start index if there is not
            * enough initial data.
@@ -155958,7 +155820,7 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastMAType == MAType.DEFAULT ) {
@@ -155966,7 +155828,7 @@ class Core {
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowMAType == MAType.DEFAULT ) {
@@ -155974,7 +155836,7 @@ class Core {
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalMAType == MAType.DEFAULT ) {
@@ -155998,20 +155860,11 @@ class Core {
              optInFastMAType = tempMAType;
           }
           lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-          if( lookbackLargest < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           if( tempInteger > lookbackLargest ) {
              lookbackLargest = tempInteger;
           }
           lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackSignal + lookbackLargest;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -156073,20 +155926,20 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Source series.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -156177,20 +156030,20 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Source series.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastMAType MA type for the fast MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInSlowMAType MA type for the slow MA (default 0 = SMA; values:
         *        0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA, 8=T3, 9=HMA,
         *        10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA, 16=SSF;
         *        {@code MAType.DEFAULT} selects the default).
         * @param optInSignalPeriod Period of the signal-line MA (default 9; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInSignalMAType MA type for the signal line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -156499,7 +156352,7 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastMAType == MAType.DEFAULT ) {
@@ -156507,7 +156360,7 @@ class Core {
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowMAType == MAType.DEFAULT ) {
@@ -156515,7 +156368,7 @@ class Core {
           }
           if( optInSignalPeriod == Integer.MIN_VALUE ) {
              optInSignalPeriod = 9;
-          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
+          } else if( optInSignalPeriod < 1 || optInSignalPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSignalMAType == MAType.DEFAULT ) {
@@ -156550,21 +156403,12 @@ class Core {
           }
           /* Find the MA with the largest lookback */
           lookbackLargest = maLookback(optInFastPeriod, optInFastMAType);
-          if( lookbackLargest < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           tempInteger = maLookback(optInSlowPeriod, optInSlowMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           if( tempInteger > lookbackLargest ) {
              lookbackLargest = tempInteger;
           }
           /* Add the lookback needed for the signal line */
           lookbackSignal = maLookback(optInSignalPeriod, optInSignalMAType);
-          if( lookbackSignal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackSignal + lookbackLargest;
           /* Move up the start index if there is not
            * enough initial data.
@@ -156719,9 +156563,6 @@ class Core {
           requireArgument("MACDEXT open", "optInFastMAType", optInFastMAType);
           requireArgument("MACDEXT open", "optInSlowMAType", optInSlowMAType);
           requireArgument("MACDEXT open", "optInSignalMAType", optInSignalMAType);
-          if( macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType) < 0 ) {
-             throw streamFailure("MACDEXT open", RetCode.BAD_PARAM);
-          }
           return macdextOpenInternal(inReal, 0, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
        }
        /**
@@ -159623,7 +159464,7 @@ class Core {
         * output.
         *
         * @param optInTimePeriod Periods of the moving average (default 20; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInPercentUp Percent of the moving average added to form the
         *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -159641,7 +159482,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return -1;
           }
           if( optInPercentUp == REAL_DEFAULT ) {
@@ -159667,7 +159508,7 @@ class Core {
         * 0.
         *
         * @param optInTimePeriod Periods of the moving average (default 20; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInPercentUp Percent of the moving average added to form the
         *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -159716,7 +159557,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInPercentUp == REAL_DEFAULT ) {
@@ -159779,7 +159620,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInPercentUp == REAL_DEFAULT ) {
@@ -159841,7 +159682,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods of the moving average (default 20; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInPercentUp Percent of the moving average added to form the
         *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -159935,7 +159776,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods of the moving average (default 20; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInPercentUp Percent of the moving average added to form the
         *        upper band (default 10; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInPercentDn Percent of the moving average subtracted to form the
@@ -160230,7 +160071,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInPercentUp == REAL_DEFAULT ) {
@@ -160341,9 +160182,6 @@ class Core {
           requireArgument("MAENV open", "inReal", inReal);
           requireHistory("MAENV open", inReal.length);
           requireArgument("MAENV open", "optInMAType", optInMAType);
-          if( maenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType) < 0 ) {
-             throw streamFailure("MAENV open", RetCode.BAD_PARAM);
-          }
           return maenvOpenInternal(inReal, 0, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
        }
        /**
@@ -164448,7 +164286,6 @@ class Core {
      *  092526 MF,CC  #442. Allocate the multi-period buffers on that path only.
      *  100226 MF,CC  #497. An inverted window is refused with the range untouched.
      *  103026 YV,CC  Equal bounds skip the period clamp scan (PR #563).
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      */
 
        /**
@@ -164590,9 +164427,6 @@ class Core {
            * to calculate at least one output.
            */
           lookbackTotal = maLookback(optInMaxPeriod, optInMAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           /* Move up the start index if there is not
            * enough initial data.
            */
@@ -164849,9 +164683,6 @@ class Core {
              return RetCode.BAD_PARAM ;
           }
           lookbackTotal = maLookback(optInMaxPeriod, optInMAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
           }
@@ -183030,7 +182861,6 @@ class Core {
      *  MMDDYY BY     Description
      *  -------------------------------------------------------------------
      *  092526 MF,CC  First version (issue #449).
-     *  112426 MF,CC  A callee lookback that rejected its MA type is refused (#609).
      */
 
     /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -183043,7 +182873,7 @@ class Core {
         * output.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -183061,7 +182891,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return -1;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -183087,7 +182917,7 @@ class Core {
         * 0.
         *
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -183145,7 +182975,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -183403,7 +183233,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -183649,7 +183479,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -183730,7 +183560,7 @@ class Core {
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
         * @param optInTimePeriod Periods for the MA and standard deviation (default
-        *        20; range 2..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        20; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInNbDevUp Standard-deviation multiplier for the upper band
         *        (default 2; {@link Core#REAL_DEFAULT} selects the default).
         * @param optInNbDevDn Standard-deviation multiplier for the lower band
@@ -184032,7 +183862,7 @@ class Core {
           }
           if( optInTimePeriod == Integer.MIN_VALUE ) {
              optInTimePeriod = 20;
-          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInNbDevUp == REAL_DEFAULT ) {
@@ -184059,9 +183889,6 @@ class Core {
           double[] sc_outReal = outStride == 1 ? outReal : new double[historyLen];
           int lagNb0 = 0;
           lookbackTotal = percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
-          if( lookbackTotal < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           firstIdx = startIdx;
           if( firstIdx < lookbackTotal ) {
              firstIdx = lookbackTotal;
@@ -184193,9 +184020,6 @@ class Core {
           requireArgument("PERCENTB open", "inReal", inReal);
           requireHistory("PERCENTB open", inReal.length);
           requireArgument("PERCENTB open", "optInMAType", optInMAType);
-          if( percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType) < 0 ) {
-             throw streamFailure("PERCENTB open", RetCode.BAD_PARAM);
-          }
           return percentbOpenInternal(inReal, 0, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
        }
        /**
@@ -188780,7 +188604,6 @@ class Core {
      *                Bit-identical.
      *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
-     *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
      */
 
        /**
@@ -188790,9 +188613,9 @@ class Core {
         * series is requested. Feed at least {@code lookback + 1} bars to get any
         * output.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -188807,12 +188630,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return -1;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return -1;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -188828,9 +188651,9 @@ class Core {
         * <p>Every output of this function is drawn at its own bar, so the answer is
         * 0.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -188879,12 +188702,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -188902,12 +188725,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -189214,22 +189032,18 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
              optInMAType = MAType.EMA;
           }
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -189464,9 +189278,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -189541,9 +189355,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input data series.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -189812,7 +189626,7 @@ class Core {
           double[] tempBuffer;
           RetCode retCode;
           double tempReal = 0;
-          int tempInteger;
+          int tempInteger = 0;
           MInteger fastBeg = new MInteger();
           MInteger fastNb = new MInteger();
           int offset;
@@ -189827,12 +189641,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -189859,12 +189673,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
@@ -189996,9 +189805,6 @@ class Core {
           requireArgument("PPO open", "inReal", inReal);
           requireHistory("PPO open", inReal.length);
           requireArgument("PPO open", "optInMAType", optInMAType);
-          if( ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
-             throw streamFailure("PPO open", RetCode.BAD_PARAM);
-          }
           return ppoOpenInternal(inReal, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
        }
        /**
@@ -192602,7 +192408,6 @@ class Core {
      *                Bit-identical.
      *  092826 MF,CC  Fuse the fast and slow EMA into one pass (#459).
      *  112726 MF,CC  Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
-     *  120126 MF,CC  An MA type that rejects the period is TA_BAD_PARAM (#632).
      */
 
        /**
@@ -192612,9 +192417,9 @@ class Core {
         * series is requested. Feed at least {@code lookback + 1} bars to get any
         * output.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -192629,12 +192434,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return -1;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return -1;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -192650,9 +192455,9 @@ class Core {
         * <p>Every output of this function is drawn at its own bar, so the answer is
         * 0.
         *
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -192701,12 +192506,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -192724,12 +192529,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -193036,22 +192836,18 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
              optInMAType = MAType.EMA;
           }
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.SUCCESS ;
@@ -193287,9 +193083,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inVolume Volume of each bar.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -193365,9 +193161,9 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inVolume Volume of each bar.
-        * @param optInFastPeriod Period of the fast MA (default 12; range 2..100000;
+        * @param optInFastPeriod Period of the fast MA (default 12; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
-        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..100000;
+        * @param optInSlowPeriod Period of the slow MA (default 26; range 2..10000;
         *        {@code Integer.MIN_VALUE} selects the default).
         * @param optInMAType Moving average type used for both MAs (default 1 = EMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -193636,7 +193432,7 @@ class Core {
           double[] tempBuffer;
           RetCode retCode;
           double tempReal = 0;
-          int tempInteger;
+          int tempInteger = 0;
           MInteger fastBeg = new MInteger();
           MInteger fastNb = new MInteger();
           int offset;
@@ -193651,12 +193447,12 @@ class Core {
           }
           if( optInFastPeriod == Integer.MIN_VALUE ) {
              optInFastPeriod = 12;
-          } else if( optInFastPeriod < 2 || optInFastPeriod > 100000 ) {
+          } else if( optInFastPeriod < 2 || optInFastPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowPeriod == Integer.MIN_VALUE ) {
              optInSlowPeriod = 26;
-          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
+          } else if( optInSlowPeriod < 2 || optInSlowPeriod > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInMAType == MAType.DEFAULT ) {
@@ -193683,12 +193479,7 @@ class Core {
            * discarded work is an out-of-bounds read. Pinned by the zero-length no-I/O
            * probe over every guarded core.
            */
-          /* Below 0 the MA type rejected the period (SSF's range is narrower). */
-          tempInteger = maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType);
-          if( tempInteger < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
-          if( tempInteger > endIdx ) {
+          if( maLookback(Math.max(optInSlowPeriod, optInFastPeriod), optInMAType) > endIdx ) {
              outBegIdx.value = 0;
              outNBElement.value = 0;
              return RetCode.INSUFFICIENT_HISTORY ;
@@ -193820,9 +193611,6 @@ class Core {
           requireArgument("PVO open", "inVolume", inVolume);
           requireHistory("PVO open", inVolume.length);
           requireArgument("PVO open", "optInMAType", optInMAType);
-          if( pvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType) < 0 ) {
-             throw streamFailure("PVO open", RetCode.BAD_PARAM);
-          }
           return pvoOpenInternal(inVolume, 0, optInFastPeriod, optInSlowPeriod, optInMAType);
        }
        /**
@@ -216419,6 +216207,9 @@ class Core {
           requireHistory("SQZMOM open", inHigh.length);
           requireArgument("SQZMOM open", "inLow", inLow);
           requireArgument("SQZMOM open", "inClose", inClose);
+          if( sqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 ) {
+             throw streamFailure("SQZMOM open", RetCode.BAD_PARAM);
+          }
           requireHistoryLength("SQZMOM open", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("SQZMOM open", "inClose", inClose.length, inHigh.length);
           return sqzmomOpenInternal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
@@ -220035,7 +219826,6 @@ class Core {
      *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
      *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
      *               range that the guard still called "not flat".
-     *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
      *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
      */
 
@@ -220050,14 +219840,14 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -220080,7 +219870,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return -1;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -220088,29 +219878,19 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return -1;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
              optInSlowD_MAType = MAType.SMA;
           }
           int retValue;
-          int maLookback;
           /* Account for the initial data needed for Fast-K. */
           retValue = optInFastK_Period - 1;
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
-          maLookback = maLookback(optInSlowK_Period, optInSlowK_MAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          retValue += maLookback;
-          maLookback = maLookback(optInSlowD_Period, optInSlowD_MAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          retValue += maLookback;
+          /* Add the smoothing being done for %K slow */
+          retValue += maLookback(optInSlowK_Period, optInSlowK_MAType);
+          /* Add the smoothing being done for %D slow. */
+          retValue += maLookback(optInSlowD_Period, optInSlowD_MAType);
           return retValue ;
 
        }
@@ -220124,14 +219904,14 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -220196,7 +219976,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -220204,7 +219984,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -220247,13 +220027,7 @@ class Core {
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-          if( lookbackKSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackDSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
           /* Move up the start index if there is not
            * enough initial data.
@@ -220454,7 +220228,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -220462,7 +220236,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -220474,13 +220248,7 @@ class Core {
           i = 0;
           lookbackK = optInFastK_Period - 1;
           lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-          if( lookbackKSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackDSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -220594,14 +220362,14 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -220691,14 +220459,14 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_Period Smoothing period turning FastK into SlowK
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowK_MAType MA type used to smooth into SlowK (default 0 =
         *        SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
         *        16=SSF; {@code MAType.DEFAULT} selects the default).
         * @param optInSlowD_Period Smoothing period for the SlowD signal line
-        *        (default 3; range 1..100000; {@code Integer.MIN_VALUE} selects the
+        *        (default 3; range 1..10000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInSlowD_MAType MA type used for the SlowD line (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
@@ -221126,7 +220894,7 @@ class Core {
           }
           if( optInSlowK_Period == Integer.MIN_VALUE ) {
              optInSlowK_Period = 3;
-          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 100000 ) {
+          } else if( optInSlowK_Period < 1 || optInSlowK_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowK_MAType == MAType.DEFAULT ) {
@@ -221134,7 +220902,7 @@ class Core {
           }
           if( optInSlowD_Period == Integer.MIN_VALUE ) {
              optInSlowD_Period = 3;
-          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 100000 ) {
+          } else if( optInSlowD_Period < 1 || optInSlowD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInSlowD_MAType == MAType.DEFAULT ) {
@@ -221184,13 +220952,7 @@ class Core {
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackKSlow = maLookback(optInSlowK_Period, optInSlowK_MAType);
-          if( lookbackKSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackDSlow = maLookback(optInSlowD_Period, optInSlowD_MAType);
-          if( lookbackDSlow < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackDSlow + lookbackKSlow;
           /* Move up the start index if there is not
            * enough initial data.
@@ -221443,9 +221205,6 @@ class Core {
           requireArgument("STOCH open", "optInSlowD_MAType", optInSlowD_MAType);
           requireArgument("STOCH open", "inLow", inLow);
           requireArgument("STOCH open", "inClose", inClose);
-          if( stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType) < 0 ) {
-             throw streamFailure("STOCH open", RetCode.BAD_PARAM);
-          }
           requireHistoryLength("STOCH open", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("STOCH open", "inClose", inClose.length, inHigh.length);
           return stochOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -221509,7 +221268,6 @@ class Core {
      *  090626 MF,CC Fix #390. Divide by the range, scale after: the hoisted
      *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
      *               range that the guard still called "not flat".
-     *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
      *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
      */
 
@@ -221524,7 +221282,7 @@ class Core {
         *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
         *        the default).
         * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-        *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -221543,24 +221301,17 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return -1;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
              optInFastD_MAType = MAType.SMA;
           }
           int retValue;
-          int maLookback;
           /* Account for the initial data needed for Fast-K. */
           retValue = optInFastK_Period - 1;
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
-          maLookback = maLookback(optInFastD_Period, optInFastD_MAType);
-          if( maLookback < 0 ) {
-             return -1 ;
-          }
-          retValue += maLookback;
+          /* Add the smoothing being done for Fast-D */
+          retValue += maLookback(optInFastD_Period, optInFastD_MAType);
           return retValue ;
 
        }
@@ -221574,7 +221325,7 @@ class Core {
         *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
         *        the default).
         * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-        *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -221635,7 +221386,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -221678,9 +221429,6 @@ class Core {
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-          if( lookbackFastD < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackFastD;
           /* Move up the start index if there is not
            * enough initial data.
@@ -221869,7 +221617,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -221881,9 +221629,6 @@ class Core {
           i = 0;
           lookbackK = optInFastK_Period - 1;
           lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-          if( lookbackFastD < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackFastD;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -221993,7 +221738,7 @@ class Core {
         *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
         *        the default).
         * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-        *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -222079,7 +221824,7 @@ class Core {
         *        of Fast-K (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects
         *        the default).
         * @param optInFastD_Period Smoothing period for the Fast-D line (default 3;
-        *        range 1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        range 1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType Moving-average type used to smooth Fast-D
         *        (default 0 = SMA; values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA,
         *        6=KAMA, 7=MAMA, 8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA,
@@ -222494,7 +222239,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -222544,9 +222289,6 @@ class Core {
           /* Identify the lookback needed. */
           lookbackK = optInFastK_Period - 1;
           lookbackFastD = maLookback(optInFastD_Period, optInFastD_MAType);
-          if( lookbackFastD < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           lookbackTotal = lookbackK + lookbackFastD;
           /* Move up the start index if there is not
            * enough initial data.
@@ -222783,9 +222525,6 @@ class Core {
           requireArgument("STOCHF open", "optInFastD_MAType", optInFastD_MAType);
           requireArgument("STOCHF open", "inLow", inLow);
           requireArgument("STOCHF open", "inClose", inClose);
-          if( stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
-             throw streamFailure("STOCHF open", RetCode.BAD_PARAM);
-          }
           requireHistoryLength("STOCHF open", "inLow", inLow.length, inHigh.length);
           requireHistoryLength("STOCHF open", "inClose", inClose.length, inHigh.length);
           return stochfOpenInternal(inHigh, inLow, inClose, 0, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
@@ -222836,7 +222575,6 @@ class Core {
      *  101103 PP   Initial creation of code.
      *  112603 MF   Add independent control to the RSI period.
      *  020605 AA   Fix #1117656. NULL pointer assignement.
-     *  112426 MF,CC A callee lookback that rejected its MA type is refused (#609).
      */
 
        /**
@@ -222852,7 +222590,7 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInFastD_Period Smoothing period for %D (default 3; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -222876,22 +222614,14 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return -1;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
              optInFastD_MAType = MAType.SMA;
           }
           int retValue;
-          int stochfLookback;
-          /* Below 0 a callee lookback rejected its parameters: an MA type whose period
-           * range is narrower than this function's (SSF).
-           */
-          stochfLookback = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-          if( stochfLookback < 0 ) {
-             return -1 ;
-          }
-          retValue = rsiLookback(optInTimePeriod) + stochfLookback;
+          retValue = rsiLookback(optInTimePeriod) + stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
           return retValue ;
 
        }
@@ -222907,7 +222637,7 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInFastD_Period Smoothing period for %D (default 3; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -222964,7 +222694,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -222997,13 +222727,10 @@ class Core {
            * the unsmoothed stoch RSI. If you do not care about the smoothing of
            * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
            */
-          /* Adjust startIdx to account for the lookback period. */
-          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-          if( lookbackSTOCHF < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          /* Adjust startIdx to account for the lookback period. */
+          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
           lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -223075,7 +222802,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -223084,12 +222811,9 @@ class Core {
           if( outFastK == outFastD ) {
              return RetCode.BAD_PARAM ;
           }
-          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-          if( lookbackSTOCHF < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
           lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -223149,7 +222873,7 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInFastD_Period Smoothing period for %D (default 3; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -223234,7 +222958,7 @@ class Core {
         *        (default 5; range 1..100000; {@code Integer.MIN_VALUE} selects the
         *        default).
         * @param optInFastD_Period Smoothing period for %D (default 3; range
-        *        1..100000; {@code Integer.MIN_VALUE} selects the default).
+        *        1..10000; {@code Integer.MIN_VALUE} selects the default).
         * @param optInFastD_MAType MA type used to smooth %D (default 0 = SMA;
         *        values: 0=SMA, 1=EMA, 2=WMA, 3=DEMA, 4=TEMA, 5=TRIMA, 6=KAMA, 7=MAMA,
         *        8=T3, 9=HMA, 10=DISABLED, 11=DEFAULT, 12=ZLEMA, 13=RMA, 14=VIDYA, 15=ALMA,
@@ -223519,7 +223243,7 @@ class Core {
           }
           if( optInFastD_Period == Integer.MIN_VALUE ) {
              optInFastD_Period = 3;
-          } else if( optInFastD_Period < 1 || optInFastD_Period > 100000 ) {
+          } else if( optInFastD_Period < 1 || optInFastD_Period > 10000 ) {
              return RetCode.BAD_PARAM;
           }
           if( optInFastD_MAType == MAType.DEFAULT ) {
@@ -223559,13 +223283,10 @@ class Core {
            * the unsmoothed stoch RSI. If you do not care about the smoothing of
            * the StochRSI, just leave optInFastD_Period to 1 and ignore outFastD.
            */
-          /* Adjust startIdx to account for the lookback period. */
-          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
-          if( lookbackSTOCHF < 0 ) {
-             return RetCode.BAD_PARAM ;
-          }
           outBegIdx.value = 0;
           outNBElement.value = 0;
+          /* Adjust startIdx to account for the lookback period. */
+          lookbackSTOCHF = stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
           lookbackTotal = rsiLookback(optInTimePeriod) + lookbackSTOCHF;
           if( startIdx < lookbackTotal ) {
              startIdx = lookbackTotal;
@@ -223661,9 +223382,6 @@ class Core {
           requireArgument("STOCHRSI open", "inReal", inReal);
           requireHistory("STOCHRSI open", inReal.length);
           requireArgument("STOCHRSI open", "optInFastD_MAType", optInFastD_MAType);
-          if( stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType) < 0 ) {
-             throw streamFailure("STOCHRSI open", RetCode.BAD_PARAM);
-          }
           return stochrsiOpenInternal(inReal, 0, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
        }
        /**
@@ -254485,7 +254203,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "a13bba56c89f374c";
+    static final String SPLICED_GENCODE_DIGEST = "af7ee762dd75b8c0";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];
@@ -254715,7 +254433,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1808) }));
         ABSTRACT.put("APO", new AbsFunc("APO", "Momentum Indicators", "Absolute Price Oscillator", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("AROON", new AbsFunc("AROON", "Momentum Indicators", "Aroon", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceHL",6) },
@@ -254751,11 +254469,11 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1) }));
         ABSTRACT.put("BBANDS", new AbsFunc("BBANDS", "Overlap Studies", "Bollinger Bands", 50331648,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outRealUpperBand",2048), new AbsOut(0,"outRealMiddleBand",1), new AbsOut(0,"outRealLowerBand",4096) }));
         ABSTRACT.put("BBW", new AbsFunc("BBW", "Volatility Indicators", "Bollinger BandWidth", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("BETA", new AbsFunc("BETA", "Statistic Functions", "Beta", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal0",0), new AbsIn(1,"inReal1",0) },
@@ -255211,7 +254929,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outRealUpperBand",2048), new AbsOut(0,"outRealMiddleBand",1), new AbsOut(0,"outRealLowerBand",4096) }));
         ABSTRACT.put("KDJ", new AbsFunc("KDJ", "Momentum Indicators", "KDJ Stochastic", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",9.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInSlowK_Period",0,"Slow-K Period","Smoothing for making the Slow-K line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInSlowK_MAType",0,"Slow-K MA","Type of Moving Average for Slow-K",13.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowD_Period",0,"Slow-D Period","Smoothing for making the Slow-D line",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInSlowD_MAType",0,"Slow-D MA","Type of Moving Average for Slow-D",13.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",9.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInSlowK_Period",0,"Slow-K Period","Smoothing for making the Slow-K line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInSlowK_MAType",0,"Slow-K MA","Type of Moving Average for Slow-K",13.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowD_Period",0,"Slow-D Period","Smoothing for making the Slow-D line",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInSlowD_MAType",0,"Slow-D MA","Type of Moving Average for Slow-D",13.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outK",1793), new AbsOut(0,"outD",1796), new AbsOut(0,"outJ",1793) }));
         ABSTRACT.put("KST", new AbsFunc("KST", "Momentum Indicators", "Know Sure Thing (Pring)", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255219,7 +254937,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outKST",1793), new AbsOut(0,"outKSTSignal",1796) }));
         ABSTRACT.put("KSTEXT", new AbsFunc("KSTEXT", "Momentum Indicators", "Know Sure Thing with controllable MA type", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInROC1Period",0,"ROC-1 Period","Rate-of-change period of leg 1",10.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC2Period",0,"ROC-2 Period","Rate-of-change period of leg 2",15.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC3Period",0,"ROC-3 Period","Rate-of-change period of leg 3",20.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC4Period",0,"ROC-4 Period","Rate-of-change period of leg 4",30.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInMA1Period",0,"MA-1 Period","Smoothing period of leg 1",10.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInMA2Period",0,"MA-2 Period","Smoothing period of leg 2",10.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInMA3Period",0,"MA-3 Period","Smoothing period of leg 3",10.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInMA4Period",0,"MA-4 Period","Smoothing period of leg 4",15.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInSignalPeriod",0,"Signal Period","Smoothing period of the signal line",9.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInROCMAType",0,"ROC MA","Type of Moving Average smoothing the four legs",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(3,"optInSignalMAType",0,"Signal MA","Type of Moving Average for signal line",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInROC1Period",0,"ROC-1 Period","Rate-of-change period of leg 1",10.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC2Period",0,"ROC-2 Period","Rate-of-change period of leg 2",15.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC3Period",0,"ROC-3 Period","Rate-of-change period of leg 3",20.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInROC4Period",0,"ROC-4 Period","Rate-of-change period of leg 4",30.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInMA1Period",0,"MA-1 Period","Smoothing period of leg 1",10.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(2,"optInMA2Period",0,"MA-2 Period","Smoothing period of leg 2",10.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(2,"optInMA3Period",0,"MA-3 Period","Smoothing period of leg 3",10.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(2,"optInMA4Period",0,"MA-4 Period","Smoothing period of leg 4",15.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(2,"optInSignalPeriod",0,"Signal Period","Smoothing period of the signal line",9.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInROCMAType",0,"ROC MA","Type of Moving Average smoothing the four legs",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(3,"optInSignalMAType",0,"Signal MA","Type of Moving Average for signal line",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outKST",1793), new AbsOut(0,"outKSTSignal",1796) }));
         ABSTRACT.put("KURTOSIS", new AbsFunc("KURTOSIS", "Statistic Functions", "Rolling Excess Kurtosis", 1107296256,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255255,7 +254973,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("MA", new AbsFunc("MA", "Overlap Studies", "Moving average", 50331649,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",30.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",30.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1) }));
         ABSTRACT.put("MACD", new AbsFunc("MACD", "Momentum Indicators", "Moving Average Convergence/Divergence", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255263,7 +254981,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outMACD",1793), new AbsOut(0,"outMACDSignal",1796), new AbsOut(0,"outMACDHist",1808) }));
         ABSTRACT.put("MACDEXT", new AbsFunc("MACDEXT", "Momentum Indicators", "MACD with controllable MA type", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(3,"optInFastMAType",0,"Fast MA","Type of Moving Average for fast MA",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(3,"optInSlowMAType",0,"Slow MA","Type of Moving Average for slow MA",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSignalPeriod",0,"Signal Period","Smoothing for the signal line (period length)",9.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInSignalMAType",0,"Signal MA","Type of Moving Average for signal line",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(3,"optInFastMAType",0,"Fast MA","Type of Moving Average for fast MA",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(3,"optInSlowMAType",0,"Slow MA","Type of Moving Average for slow MA",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSignalPeriod",0,"Signal Period","Smoothing for the signal line (period length)",9.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInSignalMAType",0,"Signal MA","Type of Moving Average for signal line",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outMACD",1793), new AbsOut(0,"outMACDSignal",1796), new AbsOut(0,"outMACDHist",1808) }));
         ABSTRACT.put("MACDFIX", new AbsFunc("MACDFIX", "Momentum Indicators", "Moving Average Convergence/Divergence Fix 12/26", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255275,7 +254993,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outMACDV",1793), new AbsOut(0,"outMACDVSignal",1796), new AbsOut(0,"outMACDVHist",1808) }));
         ABSTRACT.put("MAENV", new AbsFunc("MAENV", "Overlap Studies", "Moving Average Envelope", 50331656,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(0,"optInPercentUp",1048576,"Percent up","Percent of the moving average added to form the upper band",10.0, -3e37,3e37,2,0.5,20.0,0.5, 0,0,0,0,0, null), new AbsOpt(0,"optInPercentDn",1048576,"Percent down","Percent of the moving average subtracted to form the lower band",10.0, -3e37,3e37,2,0.5,20.0,0.5, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(0,"optInPercentUp",1048576,"Percent up","Percent of the moving average added to form the upper band",10.0, -3e37,3e37,2,0.5,20.0,0.5, 0,0,0,0,0, null), new AbsOpt(0,"optInPercentDn",1048576,"Percent down","Percent of the moving average subtracted to form the lower band",10.0, -3e37,3e37,2,0.5,20.0,0.5, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outRealUpperBand",2048), new AbsOut(0,"outRealMiddleBand",1), new AbsOut(0,"outRealLowerBand",4096) }));
         ABSTRACT.put("MAMA", new AbsFunc("MAMA", "Overlap Studies", "MESA Adaptive Moving Average", 184549380,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255371,7 +255089,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("PERCENTB", new AbsFunc("PERCENTB", "Volatility Indicators", "Bollinger Bands %B", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",20.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(0,"optInNbDevUp",0,"Deviations up","Deviation multiplier for upper band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(0,"optInNbDevDn",0,"Deviations down","Deviation multiplier for lower band",2.0, -3e37,3e37,2,-2.0,2.0,0.2, 0,0,0,0,0, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("PERCENTILE", new AbsFunc("PERCENTILE", "Statistic Functions", "Percentile (nearest rank)", 50331648,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
@@ -255391,7 +255109,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1281) }));
         ABSTRACT.put("PPO", new AbsFunc("PPO", "Momentum Indicators", "Percentage Price Oscillator", 33554440,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("PSO", new AbsFunc("PSO", "Momentum Indicators", "Premier Stochastic Oscillator", 33554436,
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
@@ -255403,7 +255121,7 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1281) }));
         ABSTRACT.put("PVO", new AbsFunc("PVO", "Volume Indicators", "Percentage Volume Oscillator", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceV",16) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastPeriod",0,"Fast Period","Period of the fast MA",12.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(2,"optInSlowPeriod",0,"Slow Period","Period of the slow MA",26.0, 0,0,0,0,0,0, 2,10000,4,200,1, null), new AbsOpt(3,"optInMAType",0,"MA Type","Type of Moving Average",1.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("PVT", new AbsFunc("PVT", "Volume Indicators", "Price Volume Trend", 570425352,
             new AbsIn[]{ new AbsIn(0,"inPriceCV",24) },
@@ -255515,15 +255233,15 @@ public class TaCodegenServe {
             new AbsOut[]{ new AbsOut(0,"outReal",1793) }));
         ABSTRACT.put("STOCH", new AbsFunc("STOCH", "Momentum Indicators", "Stochastic", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInSlowK_Period",0,"Slow-K Period","Smoothing for making the Slow-K line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInSlowK_MAType",0,"Slow-K MA","Type of Moving Average for Slow-K",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowD_Period",0,"Slow-D Period","Smoothing for making the Slow-D line",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInSlowD_MAType",0,"Slow-D MA","Type of Moving Average for Slow-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInSlowK_Period",0,"Slow-K Period","Smoothing for making the Slow-K line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInSlowK_MAType",0,"Slow-K MA","Type of Moving Average for Slow-K",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"), new AbsOpt(2,"optInSlowD_Period",0,"Slow-D Period","Smoothing for making the Slow-D line",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInSlowD_MAType",0,"Slow-D MA","Type of Moving Average for Slow-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outSlowK",1793), new AbsOut(0,"outSlowD",1796) }));
         ABSTRACT.put("STOCHF", new AbsFunc("STOCHF", "Momentum Indicators", "Stochastic Fast", 33554432,
             new AbsIn[]{ new AbsIn(0,"inPriceHLC",14) },
-            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInFastD_Period",0,"Fast-D Period","Smoothing for making the Fast-D line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInFastD_MAType",0,"Fast-D MA","Type of Moving Average for Fast-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInFastD_Period",0,"Fast-D Period","Smoothing for making the Fast-D line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInFastD_MAType",0,"Fast-D MA","Type of Moving Average for Fast-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outFastK",1281), new AbsOut(0,"outFastD",1796) }));
         ABSTRACT.put("STOCHRSI", new AbsFunc("STOCHRSI", "Momentum Indicators", "Stochastic Relative Strength Index", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal",0) },
-            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",14.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInFastD_Period",0,"Fast-D Period","Smoothing for making the Fast-D line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(3,"optInFastD_MAType",0,"Fast-D MA","Type of Moving Average for Fast-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
+            new AbsOpt[]{ new AbsOpt(2,"optInTimePeriod",0,"Time Period","Time period",14.0, 0,0,0,0,0,0, 2,100000,4,200,1, null), new AbsOpt(2,"optInFastK_Period",0,"Fast-K Period","Time period for building the Fast-K line",5.0, 0,0,0,0,0,0, 1,100000,1,200,1, null), new AbsOpt(2,"optInFastD_Period",0,"Fast-D Period","Smoothing for making the Fast-D line. Usually set to 3",3.0, 0,0,0,0,0,0, 1,10000,1,200,1, null), new AbsOpt(3,"optInFastD_MAType",0,"Fast-D MA","Type of Moving Average for Fast-D",0.0, 0,0,0,0,0,0, 0,0,0,0,0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF") },
             new AbsOut[]{ new AbsOut(0,"outFastK",1281), new AbsOut(0,"outFastD",1796) }));
         ABSTRACT.put("SUB", new AbsFunc("SUB", "Math Operators", "Vector Arithmetic Subtraction", 33554432,
             new AbsIn[]{ new AbsIn(1,"inReal0",0), new AbsIn(1,"inReal1",0) },
@@ -334745,7 +334463,6 @@ public class TaCodegenServe {
         for (int rd = 0; rd < rounds; rd++) {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
-            c2.unstablePeriod[21] = svK;
             c2.unstablePeriod[37] = svK;
             c2.unstablePeriod[29] = svK;
             c2.unstablePeriod[24] = svK;
@@ -334753,6 +334470,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[23] = svK;
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
+            c2.unstablePeriod[21] = svK;
             RetCode rc;
             try { rc = c2.stochrsiImpl(0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, beg, nb, b0, b1); }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }

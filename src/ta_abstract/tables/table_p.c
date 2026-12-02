@@ -39,6 +39,29 @@
 #include "ta_def_ui.h"
 
 /* PERCENTB BEGIN */
+static const TA_IntegerRange TA_DEF_PERCENTB_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PERCENTB_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_PERCENTB_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
 static const TA_RealRange TA_DEF_PERCENTB_NbDevUp =
 {
    TA_REAL_MIN,
@@ -103,7 +126,7 @@ static const TA_OutputParameterInfo   *TA_PERCENTB_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_PERCENTB_OptInputs[] =
-{ &TA_DEF_UI_TimePeriod_20_MINIMUM2,
+{ &TA_DEF_UI_D_PERCENTB_TimePeriod,
   &TA_DEF_UI_D_PERCENTB_NbDevUp,
   &TA_DEF_UI_D_PERCENTB_NbDevDn,
   &TA_DEF_UI_MA_Method,
@@ -299,6 +322,52 @@ DEF_FUNCTION( PLUS_DM,
 /* PLUS_DM END */
 
 /* PPO BEGIN */
+static const TA_IntegerRange TA_DEF_PPO_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_PPO_FastPeriod,
+   12,
+   "Period of the fast MA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_PPO_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_PPO_SlowPeriod,
+   26,
+   "Period of the slow MA",
+
+   NULL
+};
+
 const TA_OptInputParameterInfo TA_DEF_UI_D_PPO_MAType =
 {
    TA_OptInput_IntegerList,
@@ -329,8 +398,8 @@ static const TA_OutputParameterInfo   *TA_PPO_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_PPO_OptInputs[] =
-{ &TA_DEF_UI_Fast_Period,
-  &TA_DEF_UI_Slow_Period,
+{ &TA_DEF_UI_D_PPO_FastPeriod,
+  &TA_DEF_UI_D_PPO_SlowPeriod,
   &TA_DEF_UI_D_PPO_MAType,
   NULL
 };
@@ -427,6 +496,52 @@ DEF_FUNCTION( PVI,
 /* PVI END */
 
 /* PVO BEGIN */
+static const TA_IntegerRange TA_DEF_PVO_FastPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PVO_FastPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInFastPeriod",
+   0,
+
+   "Fast Period",
+   (const void *)&TA_DEF_PVO_FastPeriod,
+   12,
+   "Period of the fast MA",
+
+   NULL
+};
+
+static const TA_IntegerRange TA_DEF_PVO_SlowPeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PVO_SlowPeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInSlowPeriod",
+   0,
+
+   "Slow Period",
+   (const void *)&TA_DEF_PVO_SlowPeriod,
+   26,
+   "Period of the slow MA",
+
+   NULL
+};
+
 const TA_OptInputParameterInfo TA_DEF_UI_D_PVO_MAType =
 {
    TA_OptInput_IntegerList,
@@ -457,8 +572,8 @@ static const TA_OutputParameterInfo   *TA_PVO_Outputs[]   =
 };
 
 static const TA_OptInputParameterInfo *TA_PVO_OptInputs[] =
-{ &TA_DEF_UI_Fast_Period,
-  &TA_DEF_UI_Slow_Period,
+{ &TA_DEF_UI_D_PVO_FastPeriod,
+  &TA_DEF_UI_D_PVO_SlowPeriod,
   &TA_DEF_UI_D_PVO_MAType,
   NULL
 };

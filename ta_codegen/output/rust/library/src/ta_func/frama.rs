@@ -889,6 +889,10 @@ impl Core {
     /// ```
     #[doc(alias = "TA_FRAMA_Open")]
     pub fn frama_open(&self, inHigh: &[f64], inLow: &[f64], optInTimePeriod: i32) -> Result<(FramaStream, f64), RetCode> {
+        if inHigh.len() > Self::INDEX_MAX + 1 {
+            return Err(RetCode::OutOfRangeEndIndex);
+        }
+        self.frama_lookback(optInTimePeriod)?;
         self.frama_open_internal(inHigh, inLow, 0, optInTimePeriod)
     }
 

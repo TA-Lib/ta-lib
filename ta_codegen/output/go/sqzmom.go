@@ -846,6 +846,12 @@ func (c *Core) SQZMOMOpen(inHigh, inLow, inClose []float64, optInBBPeriod int, o
 	if !fitsInt32(optInKCPeriod) {
 		return nil, 0, 0, BadParam
 	}
+	if len(inHigh) > IndexMax+1 {
+		return nil, 0, 0, OutOfRangeEndIndex
+	}
+	if c.sqzmomLookback(int32(optInBBPeriod), optInNbDev, int32(optInKCPeriod), optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 {
+		return nil, 0, 0, BadParam
+	}
 	sp, err := c.sqzmomOpenInternal(inHigh, inLow, inClose, 0, int32(optInBBPeriod), optInNbDev, int32(optInKCPeriod), optInFactorWide, optInFactorNormal, optInFactorNarrow)
 	if err != nil {
 		return nil, 0, 0, err

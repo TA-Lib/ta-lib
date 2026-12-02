@@ -1427,6 +1427,7 @@ public partial class Core
          if( inLow.IsEmpty ) throw new TALibArgumentException("SQZMOM open: inLow is empty", nameof(inLow), RetCode.BadParam);
          if( inClose.IsEmpty ) throw new TALibArgumentException("SQZMOM open: inClose is empty", nameof(inClose), RetCode.BadParam);
       }
+      if( SqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow) < 0 ) throw StreamFailure("SQZMOM", "open", RetCode.BadParam);
       RequireHistoryLength("SQZMOM", "open", "inLow", inLow.Length, inHigh.Length);
       RequireHistoryLength("SQZMOM", "open", "inClose", inClose.Length, inHigh.Length);
       return SqzmomOpenInternal(inHigh, inLow, inClose, 0, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);

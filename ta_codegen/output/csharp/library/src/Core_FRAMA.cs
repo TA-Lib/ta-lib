@@ -1244,6 +1244,7 @@ public partial class Core
       if( !inHigh.IsEmpty ) {
          if( inLow.IsEmpty ) throw new TALibArgumentException("FRAMA open: inLow is empty", nameof(inLow), RetCode.BadParam);
       }
+      if( FramaLookback(optInTimePeriod) < 0 ) throw StreamFailure("FRAMA", "open", RetCode.BadParam);
       RequireHistoryLength("FRAMA", "open", "inLow", inLow.Length, inHigh.Length);
       return FramaOpenInternal(inHigh, inLow, 0, optInTimePeriod);
    }
