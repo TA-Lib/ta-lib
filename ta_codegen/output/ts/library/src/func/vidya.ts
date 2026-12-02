@@ -203,7 +203,7 @@ export function vidyaImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     sum = upSum + downSum;
     if (sum > 0.0) {
@@ -246,7 +246,7 @@ export function vidyaImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
@@ -294,7 +294,7 @@ export function vidyaImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
@@ -691,7 +691,7 @@ export class VidyaStream {
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInCMOPeriod) {
       k = 0.0;
@@ -759,7 +759,7 @@ function vidyaStepImpl(sp: VidyaStream, inReal: number): void {
   up = (diff + Math.abs(diff)) * 0.5;
   sp.upSum += up;
   sp.downSum += up - diff;
-  live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(diff) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInCMOPeriod) {
     sp.nullRun = sp.optInCMOPeriod;
@@ -904,7 +904,7 @@ function vidyaOpenImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     sum = upSum + downSum;
     if (sum > 0.0) {
@@ -947,7 +947,7 @@ function vidyaOpenImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
@@ -995,7 +995,7 @@ function vidyaOpenImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInCMOPeriod) {
       nullRun = optInCMOPeriod;
@@ -1247,7 +1247,7 @@ export function vidyaStepTape(sp: VidyaStream, tape: Float64Array, tapeBase: num
   up = (diff + Math.abs(diff)) * 0.5;
   sp.upSum += up;
   sp.downSum += up - diff;
-  live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(diff) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInCMOPeriod) {
     sp.nullRun = sp.optInCMOPeriod;
@@ -1294,7 +1294,7 @@ export function vidyaPeekTape(sp: VidyaStream, _tape: Float64Array, _tapeBase: n
   up = (diff + Math.abs(diff)) * 0.5;
   upSum += up;
   downSum += up - diff;
-  live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(diff) <= 0.0));
   nullRun = (nullRun + 1) & (live - 1);
   if (nullRun >= sp.optInCMOPeriod) {
     k = 0.0;

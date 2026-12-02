@@ -177,7 +177,7 @@ export function cmouImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* Emit the first output (bar startIdx). Su+Sd is a sum of non-negative
@@ -224,7 +224,7 @@ export function cmouImpl(
      * window is exactly zero, so both sums are known to be exactly zero and
      * the residue can be dropped.
      */
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -570,7 +570,7 @@ export class CmouStream {
      * window is exactly zero, so both sums are known to be exactly zero and
      * the residue can be dropped.
      */
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInTimePeriod) {
       cur_outReal = 0.0;
@@ -633,7 +633,7 @@ function cmouStepImpl(sp: CmouStream, inReal: number): void {
    * window is exactly zero, so both sums are known to be exactly zero and
    * the residue can be dropped.
    */
-  live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(diff) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
@@ -756,7 +756,7 @@ function cmouOpenImpl(
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* Emit the first output (bar startIdx). Su+Sd is a sum of non-negative
@@ -803,7 +803,7 @@ function cmouOpenImpl(
      * window is exactly zero, so both sums are known to be exactly zero and
      * the residue can be dropped.
      */
-    live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(diff) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;

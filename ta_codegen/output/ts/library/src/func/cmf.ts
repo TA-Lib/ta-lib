@@ -182,7 +182,7 @@ export function cmfImpl(
     mfv_volume[mfv_Idx] = inVolume[today];
     sumMFV += mfv;
     sumVol += inVolume[today];
-    liveVol = (!(Math.abs(inVolume[today]) <= 0.0) ? 1 : 0);
+    liveVol = +(!(Math.abs(inVolume[today]) <= 0.0));
     nullRun = (nullRun + 1) & (liveVol - 1);
     today += 1;
     mfv_Idx++;
@@ -218,7 +218,7 @@ export function cmfImpl(
     mfv_volume[mfv_Idx] = inVolume[today];
     sumMFV += mfv;
     sumVol += inVolume[today];
-    liveVol = (!(Math.abs(inVolume[today]) <= 0.0) ? 1 : 0);
+    liveVol = +(!(Math.abs(inVolume[today]) <= 0.0));
     nullRun = (nullRun + 1) & (liveVol - 1);
     today += 1;
     if (nullRun >= optInTimePeriod) {
@@ -631,7 +631,7 @@ export class CmfStream {
       }
       sumMFV += mfv;
       sumVol += inVolume;
-      liveVol = (!(Math.abs(inVolume) <= 0.0) ? 1 : 0);
+      liveVol = +(!(Math.abs(inVolume) <= 0.0));
       nullRun = (nullRun + 1) & (liveVol - 1);
       if (nullRun >= sp.optInTimePeriod) {
         cur_outReal = 0.0;
@@ -694,7 +694,7 @@ function cmfStepImpl(sp: CmfStream, inHigh: number, inLow: number, inClose: numb
   sp.cb_mfv_volume[sp.mfv_Idx] = inVolume;
   sp.sumMFV += mfv;
   sp.sumVol += inVolume;
-  liveVol = (!(Math.abs(inVolume) <= 0.0) ? 1 : 0);
+  liveVol = +(!(Math.abs(inVolume) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (liveVol - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
@@ -821,7 +821,7 @@ function cmfOpenImpl(
     mfv_volume[mfv_Idx] = inVolume[today];
     sumMFV += mfv;
     sumVol += inVolume[today];
-    liveVol = (!(Math.abs(inVolume[today]) <= 0.0) ? 1 : 0);
+    liveVol = +(!(Math.abs(inVolume[today]) <= 0.0));
     nullRun = (nullRun + 1) & (liveVol - 1);
     today += 1;
     mfv_Idx++;
@@ -857,7 +857,7 @@ function cmfOpenImpl(
     mfv_volume[mfv_Idx] = inVolume[today];
     sumMFV += mfv;
     sumVol += inVolume[today];
-    liveVol = (!(Math.abs(inVolume[today]) <= 0.0) ? 1 : 0);
+    liveVol = +(!(Math.abs(inVolume[today]) <= 0.0));
     nullRun = (nullRun + 1) & (liveVol - 1);
     today += 1;
     if (nullRun >= optInTimePeriod) {

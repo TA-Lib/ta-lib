@@ -137,7 +137,7 @@ export function rvolImpl(
   i = trailingIdx;
   while (i < startIdx) {
     periodTotal += inVolume[i];
-    liveIn = (!(Math.abs(inVolume[i]) <= 0.0) ? 1 : 0);
+    liveIn = +(!(Math.abs(inVolume[i]) <= 0.0));
     nullRun = (nullRun + 1) & (liveIn - 1);
     i = i + 1;
   }
@@ -160,7 +160,7 @@ export function rvolImpl(
     outIdx = outIdx + 1;
     periodTotal -= trailingVolume;
     periodTotal += todayVolume;
-    liveIn = (!(Math.abs(todayVolume) <= 0.0) ? 1 : 0);
+    liveIn = +(!(Math.abs(todayVolume) <= 0.0));
     nullRun = (nullRun + 1) & (liveIn - 1);
     if (nullRun >= optInTimePeriod) {
       periodTotal = 0.0;
@@ -546,7 +546,7 @@ function rvolStepImpl(sp: RvolStream, inVolume: number): void {
   sp.cur_outReal = todayVolume / baseline;
   sp.periodTotal -= trailingVolume;
   sp.periodTotal += todayVolume;
-  liveIn = (!(Math.abs(todayVolume) <= 0.0) ? 1 : 0);
+  liveIn = +(!(Math.abs(todayVolume) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (liveIn - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.periodTotal = 0.0;
@@ -620,7 +620,7 @@ function rvolOpenImpl(
   i = trailingIdx;
   while (i < startIdx) {
     periodTotal += inVolume[i];
-    liveIn = (!(Math.abs(inVolume[i]) <= 0.0) ? 1 : 0);
+    liveIn = +(!(Math.abs(inVolume[i]) <= 0.0));
     nullRun = (nullRun + 1) & (liveIn - 1);
     i = i + 1;
   }
@@ -643,7 +643,7 @@ function rvolOpenImpl(
     outIdx = outIdx + 1;
     periodTotal -= trailingVolume;
     periodTotal += todayVolume;
-    liveIn = (!(Math.abs(todayVolume) <= 0.0) ? 1 : 0);
+    liveIn = +(!(Math.abs(todayVolume) <= 0.0));
     nullRun = (nullRun + 1) & (liveIn - 1);
     if (nullRun >= optInTimePeriod) {
       periodTotal = 0.0;

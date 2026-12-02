@@ -415,7 +415,7 @@ export function percentileImpl(
    * extreme arrives as the opposite one departs, and from 2048 values, where
    * moving the shorter way round halves the shift.
    */
-  layout = (lookbackTotal >= 2048 ? 1 : 0);
+  layout = +(lookbackTotal >= 2048);
   head = 0;
   runLen = 0;
   saving = 0;
@@ -463,8 +463,8 @@ export function percentileImpl(
          * into a branch on newValue < last, a coin flip on random data.
          * run starts at -1 so the first step cannot count twice.
          */
-        dnStep = (newValue < last ? 1 : 0);
-        same = (dnStep === dPrev ? 1 : 0);
+        dnStep = +(newValue < last);
+        same = +(dnStep === dPrev);
         run = (((run + 1) * same) | 0);
         dPrev = dnStep;
         last = newValue;
@@ -745,13 +745,13 @@ export function percentileImpl(
         }
         /* Increments, not selects: gcc turns the select into a jump. */
         if (len > 1) {
-          pos += (sorted[pos] <= newValue ? 1 : 0);
-          del += (sorted[del] < oldValue ? 1 : 0);
+          pos += +(sorted[pos] <= newValue);
+          del += +(sorted[del] < oldValue);
         }
-        pos += (pendNew <= newValue ? 1 : 0);
-        del += (pendNew < oldValue ? 1 : 0);
-        dp = (pendOld <= newValue ? 1 : 0);
-        dq = (pendOld < oldValue ? 1 : 0);
+        pos += +(pendNew <= newValue);
+        del += +(pendNew < oldValue);
+        dp = +(pendOld <= newValue);
+        dq = +(pendOld < oldValue);
         /* Clamped although exact for finite input: a NaN makes the counts
          * disagree with the corrections, and they index the shift below.
          */
@@ -792,10 +792,10 @@ export function percentileImpl(
       if (layout !== 1) {
         pp = (pendDel < pendPos) ? pendPos - 1 : pendPos;
         hiSlot = (hiRank > pp) ? hiRank - 1 : hiRank;
-        hiSlot += (hiSlot >= pendDel ? 1 : 0);
+        hiSlot += +(hiSlot >= pendDel);
         hiSlot = (hiRank === pp) ? lookbackTotal : hiSlot;
         loSlot = (loRank > pp) ? loRank - 1 : loRank;
-        loSlot += (loSlot >= pendDel ? 1 : 0);
+        loSlot += +(loSlot >= pendDel);
         loSlot = (loRank === pp) ? lookbackTotal : loSlot;
       } else {
         hiSlot = head + hiRank;
@@ -1341,8 +1341,8 @@ function percentileStepImpl(sp: PercentileStream, inReal: number): void {
        * into a branch on newValue < last, a coin flip on random data.
        * run starts at -1 so the first step cannot count twice.
        */
-      dnStep = (newValue < sp.last ? 1 : 0);
-      same = (dnStep === sp.dPrev ? 1 : 0);
+      dnStep = +(newValue < sp.last);
+      same = +(dnStep === sp.dPrev);
       sp.run = (((sp.run + 1) * same) | 0);
       sp.dPrev = dnStep;
       sp.last = newValue;
@@ -1623,13 +1623,13 @@ function percentileStepImpl(sp: PercentileStream, inReal: number): void {
       }
       /* Increments, not selects: gcc turns the select into a jump. */
       if (len > 1) {
-        pos += (sp.cb_sorted[pos] <= newValue ? 1 : 0);
-        del += (sp.cb_sorted[del] < oldValue ? 1 : 0);
+        pos += +(sp.cb_sorted[pos] <= newValue);
+        del += +(sp.cb_sorted[del] < oldValue);
       }
-      pos += (sp.pendNew <= newValue ? 1 : 0);
-      del += (sp.pendNew < oldValue ? 1 : 0);
-      dp = (sp.pendOld <= newValue ? 1 : 0);
-      dq = (sp.pendOld < oldValue ? 1 : 0);
+      pos += +(sp.pendNew <= newValue);
+      del += +(sp.pendNew < oldValue);
+      dp = +(sp.pendOld <= newValue);
+      dq = +(sp.pendOld < oldValue);
       /* Clamped although exact for finite input: a NaN makes the counts
        * disagree with the corrections, and they index the shift below.
        */
@@ -1670,10 +1670,10 @@ function percentileStepImpl(sp: PercentileStream, inReal: number): void {
     if (sp.layout !== 1) {
       pp = (sp.pendDel < sp.pendPos) ? sp.pendPos - 1 : sp.pendPos;
       hiSlot = (sp.hiRank > pp) ? sp.hiRank - 1 : sp.hiRank;
-      hiSlot += (hiSlot >= sp.pendDel ? 1 : 0);
+      hiSlot += +(hiSlot >= sp.pendDel);
       hiSlot = (sp.hiRank === pp) ? sp.lookbackTotal : hiSlot;
       loSlot = (sp.loRank > pp) ? sp.loRank - 1 : sp.loRank;
-      loSlot += (loSlot >= sp.pendDel ? 1 : 0);
+      loSlot += +(loSlot >= sp.pendDel);
       loSlot = (sp.loRank === pp) ? sp.lookbackTotal : loSlot;
     } else {
       hiSlot = sp.head + sp.hiRank;
@@ -2025,7 +2025,7 @@ function percentileOpenImpl(
    * extreme arrives as the opposite one departs, and from 2048 values, where
    * moving the shorter way round halves the shift.
    */
-  layout = (lookbackTotal >= 2048 ? 1 : 0);
+  layout = +(lookbackTotal >= 2048);
   head = 0;
   runLen = 0;
   saving = 0;
@@ -2073,8 +2073,8 @@ function percentileOpenImpl(
          * into a branch on newValue < last, a coin flip on random data.
          * run starts at -1 so the first step cannot count twice.
          */
-        dnStep = (newValue < last ? 1 : 0);
-        same = (dnStep === dPrev ? 1 : 0);
+        dnStep = +(newValue < last);
+        same = +(dnStep === dPrev);
         run = (((run + 1) * same) | 0);
         dPrev = dnStep;
         last = newValue;
@@ -2355,13 +2355,13 @@ function percentileOpenImpl(
         }
         /* Increments, not selects: gcc turns the select into a jump. */
         if (len > 1) {
-          pos += (sorted[pos] <= newValue ? 1 : 0);
-          del += (sorted[del] < oldValue ? 1 : 0);
+          pos += +(sorted[pos] <= newValue);
+          del += +(sorted[del] < oldValue);
         }
-        pos += (pendNew <= newValue ? 1 : 0);
-        del += (pendNew < oldValue ? 1 : 0);
-        dp = (pendOld <= newValue ? 1 : 0);
-        dq = (pendOld < oldValue ? 1 : 0);
+        pos += +(pendNew <= newValue);
+        del += +(pendNew < oldValue);
+        dp = +(pendOld <= newValue);
+        dq = +(pendOld < oldValue);
         /* Clamped although exact for finite input: a NaN makes the counts
          * disagree with the corrections, and they index the shift below.
          */
@@ -2402,10 +2402,10 @@ function percentileOpenImpl(
       if (layout !== 1) {
         pp = (pendDel < pendPos) ? pendPos - 1 : pendPos;
         hiSlot = (hiRank > pp) ? hiRank - 1 : hiRank;
-        hiSlot += (hiSlot >= pendDel ? 1 : 0);
+        hiSlot += +(hiSlot >= pendDel);
         hiSlot = (hiRank === pp) ? lookbackTotal : hiSlot;
         loSlot = (loRank > pp) ? loRank - 1 : loRank;
-        loSlot += (loSlot >= pendDel ? 1 : 0);
+        loSlot += +(loSlot >= pendDel);
         loSlot = (loRank === pp) ? lookbackTotal : loSlot;
       } else {
         hiSlot = head + hiRank;

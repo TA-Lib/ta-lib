@@ -289,7 +289,7 @@ export function ultoscImpl(
     if (term_Idx > maxIdx_term) {
       term_Idx = 0;
     }
-    live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (i >= startIdx - optInTimePeriod1 + 1) {
       a1Total += closeMinusTrueLow;
@@ -340,7 +340,7 @@ export function ultoscImpl(
     }
     term_closeMinusTrueLow[term_Idx] = closeMinusTrueLow;
     term_trueRange[term_Idx] = trueRange;
-    live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once a whole window of no-contribution bars has gone by, every slot it
      * spans is 0.0, so its totals are known to be exactly zero and the
@@ -876,7 +876,7 @@ export class UltoscStream {
     pkSlot0 = term_Idx;
     pkVal0 = closeMinusTrueLow;
     pkVal1 = trueRange;
-    live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once a whole window of no-contribution bars has gone by, every slot it
      * spans is 0.0, so its totals are known to be exactly zero and the
@@ -1003,7 +1003,7 @@ function ultoscStepImpl(sp: UltoscStream, inHigh: number, inLow: number, inClose
   }
   sp.cb_term_closeMinusTrueLow[sp.term_Idx] = closeMinusTrueLow;
   sp.cb_term_trueRange[sp.term_Idx] = trueRange;
-  live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+  live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   /* Once a whole window of no-contribution bars has gone by, every slot it
    * spans is 0.0, so its totals are known to be exactly zero and the
@@ -1308,7 +1308,7 @@ function ultoscOpenImpl(
     if (term_Idx > maxIdx_term) {
       term_Idx = 0;
     }
-    live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (i >= startIdx - optInTimePeriod1 + 1) {
       a1Total += closeMinusTrueLow;
@@ -1359,7 +1359,7 @@ function ultoscOpenImpl(
     }
     term_closeMinusTrueLow[term_Idx] = closeMinusTrueLow;
     term_trueRange[term_Idx] = trueRange;
-    live = (!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0) ? 1 : 0);
+    live = +(!(trueRange + Math.abs(closeMinusTrueLow) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once a whole window of no-contribution bars has gone by, every slot it
      * spans is 0.0, so its totals are known to be exactly zero and the

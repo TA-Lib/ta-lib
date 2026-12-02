@@ -115,9 +115,9 @@ fn a_real_reaching_an_int_truncates_explicit_or_implicit() {
 #[test]
 fn a_bool_used_as_a_number_and_a_number_tested_for_truth() {
     let less = bin(var("x"), BinOp::Less, var("y"));
-    assert_eq!(render(&assign(var("i"), less.clone(), false)), "i = (x < y ? 1 : 0);\n");
+    assert_eq!(render(&assign(var("i"), less.clone(), false)), "i = +(x < y);\n");
     let ternary = Expr::Ternary(Box::new(less), Box::new(Expr::IntLiteral(1)), Box::new(Expr::IntLiteral(0)));
-    assert_eq!(render(&assign(var("i"), bin(var("i"), BinOp::Add, ternary), true)), "i += (x < y ? 1 : 0);\n");
+    assert_eq!(render(&assign(var("i"), bin(var("i"), BinOp::Add, ternary), true)), "i += +(x < y);\n");
     let stmt = Statement::If { condition: var("i"), then_body: vec![Statement::Break], else_body: vec![], cond_comments: vec![] };
     assert_eq!(render(&stmt), "if (i !== 0) {\n  break;\n}\n");
     let not = Statement::If { condition: Expr::Not(Box::new(var("i"))), then_body: vec![Statement::Break], else_body: vec![], cond_comments: vec![] };

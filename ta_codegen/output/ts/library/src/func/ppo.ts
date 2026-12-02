@@ -494,7 +494,7 @@ export function ppoImpl(
    * window, so they keep the plain loop.
    */
   slowLookback = maLookbackPositional(optInSlowPeriod, (optInMAType as MAType), core);
-  windowed = (optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA ? 1 : 0);
+  windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
   zeroRun = 0;
   for (i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1) {
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
@@ -1042,7 +1042,7 @@ function ppoOpenImpl(
    * window, so they keep the plain loop.
    */
   slowLookback = maLookbackPositional(optInSlowPeriod, (optInMAType as MAType), core);
-  windowed = (optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA ? 1 : 0);
+  windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
   zeroRun = 0;
   for (i = outBegIdx.value - slowLookback; i < outBegIdx.value; i += 1) {
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;

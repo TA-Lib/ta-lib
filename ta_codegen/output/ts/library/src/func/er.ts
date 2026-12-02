@@ -172,7 +172,7 @@ export function erImpl(
     tempReal = inReal[today++];
     tempReal -= inReal[today];
     sumROC1 += Math.abs(tempReal);
-    live = (!(Math.abs(tempReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* First output: today == startIdx. */
@@ -208,7 +208,7 @@ export function erImpl(
      * only content is rounding residue from the subtract/add carry --
      * purge it so the flat window is recognized exactly (kama.c #253).
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -555,7 +555,7 @@ export class ErStream {
      * only content is rounding residue from the subtract/add carry --
      * purge it so the flat window is recognized exactly (kama.c #253).
      */
-    live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInTimePeriod) {
       cur_outReal = 1.0;
@@ -616,7 +616,7 @@ function erStepImpl(sp: ErStream, inReal: number): void {
    * only content is rounding residue from the subtract/add carry --
    * purge it so the flat window is recognized exactly (kama.c #253).
    */
-  live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
@@ -742,7 +742,7 @@ function erOpenImpl(
     tempReal = inReal[today++];
     tempReal -= inReal[today];
     sumROC1 += Math.abs(tempReal);
-    live = (!(Math.abs(tempReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* First output: today == startIdx. */
@@ -778,7 +778,7 @@ function erOpenImpl(
      * only content is rounding residue from the subtract/add carry --
      * purge it so the flat window is recognized exactly (kama.c #253).
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;

@@ -211,7 +211,7 @@ export function kamaImpl(
     tempReal = inReal[today++];
     tempReal -= inReal[today];
     sumROC1 += Math.abs(tempReal);
-    live = (!(Math.abs(tempReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* At this point sumROC1 represent the
@@ -274,7 +274,7 @@ export function kamaImpl(
      * spans is exactly zero, so the sum is known to be exactly zero, the
      * residue can be dropped, and the efficiency ratio is 1.
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -349,7 +349,7 @@ export function kamaImpl(
      * spans is exactly zero, so the sum is known to be exactly zero, the
      * residue can be dropped, and the efficiency ratio is 1.
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -747,7 +747,7 @@ export class KamaStream {
      * spans is exactly zero, so the sum is known to be exactly zero, the
      * residue can be dropped, and the efficiency ratio is 1.
      */
-    live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInTimePeriod) {
       tempReal = 1.0;
@@ -830,7 +830,7 @@ function kamaStepImpl(sp: KamaStream, inReal: number): void {
    * spans is exactly zero, so the sum is known to be exactly zero, the
    * residue can be dropped, and the efficiency ratio is 1.
    */
-  live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
@@ -979,7 +979,7 @@ function kamaOpenImpl(
     tempReal = inReal[today++];
     tempReal -= inReal[today];
     sumROC1 += Math.abs(tempReal);
-    live = (!(Math.abs(tempReal) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   /* At this point sumROC1 represent the
@@ -1042,7 +1042,7 @@ function kamaOpenImpl(
      * spans is exactly zero, so the sum is known to be exactly zero, the
      * residue can be dropped, and the efficiency ratio is 1.
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -1117,7 +1117,7 @@ function kamaOpenImpl(
      * spans is exactly zero, so the sum is known to be exactly zero, the
      * residue can be dropped, and the efficiency ratio is 1.
      */
-    live = (!(Math.abs(tempReal - inReal[today - 1]) <= 0.0) ? 1 : 0);
+    live = +(!(Math.abs(tempReal - inReal[today - 1]) <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= optInTimePeriod) {
       nullRun = optInTimePeriod;
@@ -1378,7 +1378,7 @@ export function kamaStepTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
    * spans is exactly zero, so the sum is known to be exactly zero, the
    * residue can be dropped, and the efficiency ratio is 1.
    */
-  live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   if (sp.nullRun >= sp.optInTimePeriod) {
     sp.nullRun = sp.optInTimePeriod;
@@ -1435,7 +1435,7 @@ export function kamaPeekTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
    * spans is exactly zero, so the sum is known to be exactly zero, the
    * residue can be dropped, and the efficiency ratio is 1.
    */
-  live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
+  live = +(!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0));
   nullRun = (nullRun + 1) & (live - 1);
   if (nullRun >= sp.optInTimePeriod) {
     tempReal = 1.0;

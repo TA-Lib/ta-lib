@@ -942,7 +942,7 @@ TA_RetCode max( int    startIdx,
         "if ((mask & 1) !== 0 && neg < 0) {",
         "if (!((mask & 1) !== 0)) {",
         "while ((mask & 1024) !== 0) {",
-        "i = ((mask & 2) !== 0 ? 1 : 0);",
+        "i = +((mask & 2) !== 0);",
     ] {
         assert!(ts.contains(needle), "TS output missing `{needle}`:\n{ts}");
     }

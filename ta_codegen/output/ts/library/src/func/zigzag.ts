@@ -191,7 +191,7 @@ export function zigzagImpl(
          * A select, not a branch: on moving prices the extension is taken
          * on a share of the bars no predictor follows.
          */
-        isExt = (inLow[today] <= pivot ? 1 : 0);
+        isExt = +(inLow[today] <= pivot);
         pivot = (pivot < inLow[today]) ? pivot : inLow[today];
         barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
       }
@@ -200,7 +200,7 @@ export function zigzagImpl(
       pivot = inLow[today];
       barsSincePivot = 0;
     } else {
-      isExt = (inHigh[today] >= pivot ? 1 : 0);
+      isExt = +(inHigh[today] >= pivot);
       pivot = (pivot > inHigh[today]) ? pivot : inHigh[today];
       barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
     }
@@ -694,7 +694,7 @@ export class ZigzagStream {
          * A select, not a branch: on moving prices the extension is taken
          * on a share of the bars no predictor follows.
          */
-        isExt = (inLow <= pivot ? 1 : 0);
+        isExt = +(inLow <= pivot);
         pivot = (pivot < inLow) ? pivot : inLow;
         barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
       }
@@ -703,7 +703,7 @@ export class ZigzagStream {
       pivot = inLow;
       barsSincePivot = 0;
     } else {
-      isExt = (inHigh >= pivot ? 1 : 0);
+      isExt = +(inHigh >= pivot);
       pivot = (pivot > inHigh) ? pivot : inHigh;
       barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
     }
@@ -806,7 +806,7 @@ function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
        * A select, not a branch: on moving prices the extension is taken
        * on a share of the bars no predictor follows.
        */
-      isExt = (inLow <= sp.pivot ? 1 : 0);
+      isExt = +(inLow <= sp.pivot);
       sp.pivot = (sp.pivot < inLow) ? sp.pivot : inLow;
       sp.barsSincePivot = sp.barsSincePivot - ((isExt * sp.barsSincePivot) | 0);
     }
@@ -815,7 +815,7 @@ function zigzagStepImpl(sp: ZigzagStream, inHigh: number, inLow: number): void {
     sp.pivot = inLow;
     sp.barsSincePivot = 0;
   } else {
-    isExt = (inHigh >= sp.pivot ? 1 : 0);
+    isExt = +(inHigh >= sp.pivot);
     sp.pivot = (sp.pivot > inHigh) ? sp.pivot : inHigh;
     sp.barsSincePivot = sp.barsSincePivot - ((isExt * sp.barsSincePivot) | 0);
   }
@@ -925,7 +925,7 @@ function zigzagOpenImpl(
          * A select, not a branch: on moving prices the extension is taken
          * on a share of the bars no predictor follows.
          */
-        isExt = (inLow[today] <= pivot ? 1 : 0);
+        isExt = +(inLow[today] <= pivot);
         pivot = (pivot < inLow[today]) ? pivot : inLow[today];
         barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
       }
@@ -934,7 +934,7 @@ function zigzagOpenImpl(
       pivot = inLow[today];
       barsSincePivot = 0;
     } else {
-      isExt = (inHigh[today] >= pivot ? 1 : 0);
+      isExt = +(inHigh[today] >= pivot);
       pivot = (pivot > inHigh[today]) ? pivot : inHigh[today];
       barsSincePivot = barsSincePivot - ((isExt * barsSincePivot) | 0);
     }

@@ -194,7 +194,7 @@ export function vortexImpl(
     sTR += trueRange;
     sVMP += Math.abs(inHigh[i] - inLow[i - 1]);
     sVMM += Math.abs(inLow[i] - inHigh[i - 1]);
-    live = (!(trueRange <= 0.0) ? 1 : 0);
+    live = +(!(trueRange <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   outIdx = 0;
@@ -217,7 +217,7 @@ export function vortexImpl(
     sTR += trueRange;
     sVMP += Math.abs(inHigh[today] - inLow[today - 1]);
     sVMM += Math.abs(inLow[today] - inHigh[today - 1]);
-    live = (!(trueRange <= 0.0) ? 1 : 0);
+    live = +(!(trueRange <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once the whole window is flat, every TRUE-RANGE term in it is
      * provably zero (nullRun counts exactly that), so sTR's only content
@@ -773,7 +773,7 @@ export class VortexStream {
     sTR += trueRange;
     sVMP += Math.abs(inHigh - sp.lag1_inLow);
     sVMM += Math.abs(inLow - sp.lag1_inHigh);
-    live = (!(trueRange <= 0.0) ? 1 : 0);
+    live = +(!(trueRange <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once the whole window is flat, every TRUE-RANGE term in it is
      * provably zero (nullRun counts exactly that), so sTR's only content
@@ -945,7 +945,7 @@ function vortexStepImpl(sp: VortexStream, inHigh: number, inLow: number, inClose
   sp.sTR += trueRange;
   sp.sVMP += Math.abs(inHigh - sp.lag1_inLow);
   sp.sVMM += Math.abs(inLow - sp.lag1_inHigh);
-  live = (!(trueRange <= 0.0) ? 1 : 0);
+  live = +(!(trueRange <= 0.0));
   sp.nullRun = (sp.nullRun + 1) & (live - 1);
   /* Once the whole window is flat, every TRUE-RANGE term in it is
    * provably zero (nullRun counts exactly that), so sTR's only content
@@ -1172,7 +1172,7 @@ function vortexOpenImpl(
     sTR += trueRange;
     sVMP += Math.abs(inHigh[i] - inLow[i - 1]);
     sVMM += Math.abs(inLow[i] - inHigh[i - 1]);
-    live = (!(trueRange <= 0.0) ? 1 : 0);
+    live = +(!(trueRange <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
   }
   outIdx = 0;
@@ -1195,7 +1195,7 @@ function vortexOpenImpl(
     sTR += trueRange;
     sVMP += Math.abs(inHigh[today] - inLow[today - 1]);
     sVMM += Math.abs(inLow[today] - inHigh[today - 1]);
-    live = (!(trueRange <= 0.0) ? 1 : 0);
+    live = +(!(trueRange <= 0.0));
     nullRun = (nullRun + 1) & (live - 1);
     /* Once the whole window is flat, every TRUE-RANGE term in it is
      * provably zero (nullRun counts exactly that), so sTR's only content

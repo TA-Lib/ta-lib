@@ -733,8 +733,10 @@ impl<'a> TsCtx<'a> {
 
     /// `e` as a JS number: a `Bool` becomes 0 or 1.
     pub(crate) fn num(&self, e: &Expr) -> String {
+        // `b ? 1 : 0` stays a branch in V8, a mispredict on every bar where `b`
+        // follows the data; a boolean to number is a setcc.
         if self.ty(e) == CType::Bool {
-            format!("({} ? 1 : 0)", self.expr(e))
+            format!("+({})", self.expr(e))
         } else {
             self.expr(e)
         }

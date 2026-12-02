@@ -181,7 +181,7 @@ export function vwmaImpl(
       tempReal = inReal[i] * inVolume[i];
       sumPV += tempReal;
       sumV += inVolume[i];
-      zeroCount += (Math.abs(inVolume[i]) <= 0.0 ? 1 : 0);
+      zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
       i = i + 1;
     }
   }
@@ -194,7 +194,7 @@ export function vwmaImpl(
     tempReal = inReal[i] * inVolume[i];
     sumPV += tempReal;
     sumV += inVolume[i];
-    zeroCount += (Math.abs(inVolume[i]) <= 0.0 ? 1 : 0);
+    zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
     i = i + 1;
     /* Read the trailing values before writing the output, since the caller
      * may pass the same buffer for an input and the output.
@@ -225,7 +225,7 @@ export function vwmaImpl(
       sumV -= trailingVolume;
       outReal[outIdx] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
     }
-    zeroCount -= (Math.abs(trailingVolume) <= 0.0 ? 1 : 0);
+    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
     trailingIdx = trailingIdx + 1;
     outIdx = outIdx + 1;
   }
@@ -579,7 +579,7 @@ export class VwmaStream {
     tempReal = inReal * inVolume;
     sumPV += tempReal;
     sumV += inVolume;
-    zeroCount += (Math.abs(inVolume) <= 0.0 ? 1 : 0);
+    zeroCount += +(Math.abs(inVolume) <= 0.0);
     /* Read the trailing values before writing the output, since the caller
      * may pass the same buffer for an input and the output.
      */
@@ -652,7 +652,7 @@ function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
   tempReal = inReal * inVolume;
   sp.sumPV += tempReal;
   sp.sumV += inVolume;
-  sp.zeroCount += (Math.abs(inVolume) <= 0.0 ? 1 : 0);
+  sp.zeroCount += +(Math.abs(inVolume) <= 0.0);
   /* Read the trailing values before writing the output, since the caller
    * may pass the same buffer for an input and the output.
    */
@@ -682,7 +682,7 @@ function vwmaStepImpl(sp: VwmaStream, inReal: number, inVolume: number): void {
     sp.sumV -= trailingVolume;
     sp.cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
   }
-  sp.zeroCount -= (Math.abs(trailingVolume) <= 0.0 ? 1 : 0);
+  sp.zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
   ringPosL_trailingIdx = sp.ringPos_trailingIdx;
   sp.ring_trailingIdx_inReal[ringPosL_trailingIdx] = inReal;
@@ -799,7 +799,7 @@ function vwmaOpenImpl(
       tempReal = inReal[i] * inVolume[i];
       sumPV += tempReal;
       sumV += inVolume[i];
-      zeroCount += (Math.abs(inVolume[i]) <= 0.0 ? 1 : 0);
+      zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
       i = i + 1;
     }
   }
@@ -812,7 +812,7 @@ function vwmaOpenImpl(
     tempReal = inReal[i] * inVolume[i];
     sumPV += tempReal;
     sumV += inVolume[i];
-    zeroCount += (Math.abs(inVolume[i]) <= 0.0 ? 1 : 0);
+    zeroCount += +(Math.abs(inVolume[i]) <= 0.0);
     i = i + 1;
     /* Read the trailing values before writing the output, since the caller
      * may pass the same buffer for an input and the output.
@@ -843,7 +843,7 @@ function vwmaOpenImpl(
       sumV -= trailingVolume;
       outReal[((outIdx * outStride) | 0)] = tempPV / optInTimePeriod / (tempV / optInTimePeriod);
     }
-    zeroCount -= (Math.abs(trailingVolume) <= 0.0 ? 1 : 0);
+    zeroCount -= +(Math.abs(trailingVolume) <= 0.0);
     trailingIdx = trailingIdx + 1;
     outIdx = outIdx + 1;
   }

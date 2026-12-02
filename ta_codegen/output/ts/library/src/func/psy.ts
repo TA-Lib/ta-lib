@@ -131,7 +131,7 @@ export function psyImpl(
   for (i = 0; i < optInTimePeriod; i += 1) {
     today += 1;
     tempReal = inReal[today];
-    count += (tempReal > prevValue ? 1 : 0);
+    count += +(tempReal > prevValue);
     prevValue = tempReal;
   }
   /* Scale before dividing: 100*count is exact over the full period range, so
@@ -142,11 +142,11 @@ export function psyImpl(
   today += 1;
   while (today <= endIdx) {
     tempReal = inReal[trailingIdx];
-    count -= (tempReal > trailingValue ? 1 : 0);
+    count -= +(tempReal > trailingValue);
     trailingValue = tempReal;
     trailingIdx += 1;
     tempReal = inReal[today];
-    count += (tempReal > prevValue ? 1 : 0);
+    count += +(tempReal > prevValue);
     prevValue = tempReal;
     outReal[outIdx++] = 100.0 * count / period;
     today += 1;
@@ -463,9 +463,9 @@ export class PsyStream {
     let prevValue = sp.prevValue;
     let trailingValue = sp.trailingValue;
     tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-    count -= (tempReal > trailingValue ? 1 : 0);
+    count -= +(tempReal > trailingValue);
     tempReal = inReal;
-    count += (tempReal > prevValue ? 1 : 0);
+    count += +(tempReal > prevValue);
     cur_outReal = 100.0 * count / sp.period;
     return cur_outReal;
   }
@@ -503,10 +503,10 @@ function psyStepImpl(sp: PsyStream, inReal: number): void {
   let ringPosL_trailingIdx = 0;
   let ringCapL_trailingIdx = 0;
   tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
-  sp.count -= (tempReal > sp.trailingValue ? 1 : 0);
+  sp.count -= +(tempReal > sp.trailingValue);
   sp.trailingValue = tempReal;
   tempReal = inReal;
-  sp.count += (tempReal > sp.prevValue ? 1 : 0);
+  sp.count += +(tempReal > sp.prevValue);
   sp.prevValue = tempReal;
   sp.cur_outReal = 100.0 * sp.count / sp.period;
   ringCapL_trailingIdx = sp.ringCap_trailingIdx;
@@ -576,7 +576,7 @@ function psyOpenImpl(
   for (i = 0; i < optInTimePeriod; i += 1) {
     today += 1;
     tempReal = inReal[today];
-    count += (tempReal > prevValue ? 1 : 0);
+    count += +(tempReal > prevValue);
     prevValue = tempReal;
   }
   /* Scale before dividing: 100*count is exact over the full period range, so
@@ -587,11 +587,11 @@ function psyOpenImpl(
   today += 1;
   while (today <= endIdx) {
     tempReal = inReal[trailingIdx];
-    count -= (tempReal > trailingValue ? 1 : 0);
+    count -= +(tempReal > trailingValue);
     trailingValue = tempReal;
     trailingIdx += 1;
     tempReal = inReal[today];
-    count += (tempReal > prevValue ? 1 : 0);
+    count += +(tempReal > prevValue);
     prevValue = tempReal;
     outReal[((outIdx++ * outStride) | 0)] = 100.0 * count / period;
     today += 1;
