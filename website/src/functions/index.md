@@ -95,6 +95,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [PLUS_DM](/functions/plus_dm.md) — Plus Directional Movement
 - [PPO](/functions/ppo.md) — Percentage Price Oscillator
 - [PSO](/functions/pso.md) — Premier Stochastic Oscillator
+- [PSY](/functions/psy.md) — Psychological Line
 - [QSTICK](/functions/qstick.md) — Qstick
 - [ROC](/functions/roc.md) — Rate of change : ((price/prevPrice)-1)*100
 - [ROCP](/functions/rocp.md) — Rate of change Percentage: (price-prevPrice)/prevPrice

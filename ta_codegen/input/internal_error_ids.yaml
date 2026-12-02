@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 556
+next: 557
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -318,6 +318,7 @@ sites:
   PSO.circbuf.sufHighest: 491
   PSO.circbuf.sufLowest: 493
   PSO.extrema: 490
+  PSY.ringcap.trailingIdx: 556
   QSTICK.ringcap.trailingIdx: 378
   ROC.ringcap.trailingIdx: 379
   ROCP.ringcap.trailingIdx: 380

@@ -220,6 +220,7 @@ import * as PLUS_DI from '../func/plusDi.ts';
 import * as PLUS_DM from '../func/plusDm.ts';
 import * as PPO from '../func/ppo.ts';
 import * as PSO from '../func/pso.ts';
+import * as PSY from '../func/psy.ts';
 import * as PVI from '../func/pvi.ts';
 import * as PVO from '../func/pvo.ts';
 import * as PVT from '../func/pvt.ts';
@@ -1209,6 +1210,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => PSO.psoLookbackPositional(h.opts[0], h.opts[1], h.core),
     displayShift: (h, o) => PSO.psoDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
     call: (h, s, e) => PSO.psoPositional(s, e, h.prices[0]![1]!, h.prices[0]![2]!, h.prices[0]![3]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['PSY', {
+    lookback: (h) => PSY.psyLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => PSY.psyDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => PSY.psyPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['PVI', {
     lookback: (h) => PVI.pviLookbackPositional(h.core),

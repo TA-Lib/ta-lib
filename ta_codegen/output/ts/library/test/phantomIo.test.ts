@@ -223,6 +223,7 @@ import * as m_plusDi from '../src/func/plusDi.ts';
 import * as m_plusDm from '../src/func/plusDm.ts';
 import * as m_ppo from '../src/func/ppo.ts';
 import * as m_pso from '../src/func/pso.ts';
+import * as m_psy from '../src/func/psy.ts';
 import * as m_pvi from '../src/func/pvi.ts';
 import * as m_pvo from '../src/func/pvo.ts';
 import * as m_pvt from '../src/func/pvt.ts';
@@ -3478,6 +3479,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'PSY',
+    batch: m_psy.psyPositional,
+    body: m_psy.psyImpl,
+    lookback: m_psy.psyLookbackPositional,
+    open: m_psy.psyOpenPositional,
+    fill: m_psy.psyOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 1],
+    ],
+  },
+  {
     name: 'PVI',
     batch: m_pvi.pviPositional,
     body: m_pvi.pviImpl,
@@ -4546,7 +4561,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 248;
+const CORPUS = 249;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

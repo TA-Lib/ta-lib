@@ -2060,6 +2060,17 @@ unsigned int TA_PSO_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_PSO_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_PSY_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_PSY_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_PSY_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_PVI_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

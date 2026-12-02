@@ -407,6 +407,8 @@ export { ppo, ppoLookback, ppoDisplayShift, ppoOpen, ppoOpenAndFill, PpoStream }
 export type { PpoOptions, PpoResult } from './func/ppo.ts';
 export { pso, psoLookback, psoDisplayShift, psoOpen, psoOpenAndFill, PsoStream } from '../func/pso.ts';
 export type { PsoOptions, PsoResult } from '../func/pso.ts';
+export { psy, psyLookback, psyDisplayShift, psyOpen, psyOpenAndFill, PsyStream } from './func/psy.ts';
+export type { PsyOptions, PsyResult } from './func/psy.ts';
 export { pvi, pviLookback, pviDisplayShift, pviOpen, pviOpenAndFill, PviStream } from './func/pvi.ts';
 export type { PviOptions, PviResult } from './func/pvi.ts';
 export { pvo, pvoLookback, pvoDisplayShift, pvoOpen, pvoOpenAndFill, PvoStream } from './func/pvo.ts';

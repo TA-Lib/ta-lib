@@ -4326,6 +4326,22 @@ func ExampleCore_PSO() {
 	// Output: 237 values from bar 15: [-0.9178, ..., -0.8578]
 }
 
+func ExampleCore_PSY() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.PSY(0, len(series)-1, series, 12, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 240 values from bar 12: [0.0000, ..., 8.3333]
+}
+
 func ExampleCore_PVI() {
 	close := make([]float64, 252) // your data, oldest first
 	for i := range close {
