@@ -19686,6 +19686,63 @@ fn legs_TYPPRICE(r: &mut Report) {
     r.legs_done("TYPPRICE", 3);
 }
 
+const V_ULCER: &[(&str, i32)] = &[
+    ("defaults", i32::MIN),
+    ("minimums", 2i32),
+];
+
+fn sub_ULCER(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod) in V_ULCER {
+        let Ok(lb) = core.ulcer_lookback(optInTimePeriod) else { continue; };
+        r.control("ULCER", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_impl(0, lb, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("ULCER", label); continue; }
+        r.quiet("ULCER", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_impl(0, lb - 1, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_ULCER(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let Ok(lb) = core.ulcer_lookback(optInTimePeriod) else { r.no_legs("ULCER"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("ULCER", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("ULCER", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.ulcer_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("ULCER", 1);
+}
+
 const V_ULCER_ROLL: &[(&str, i32)] = &[
     ("defaults", i32::MIN),
     ("minimums", 2i32),
@@ -21074,6 +21131,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("TSF", sub_TSF, legs_TSF),
     ("TSI", sub_TSI, legs_TSI),
     ("TYPPRICE", sub_TYPPRICE, legs_TYPPRICE),
+    ("ULCER", sub_ULCER, legs_ULCER),
     ("ULCER_ROLL", sub_ULCER_ROLL, legs_ULCER_ROLL),
     ("ULTOSC", sub_ULTOSC, legs_ULTOSC),
     ("VAR", sub_VAR, legs_VAR),
@@ -21127,7 +21185,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 248, "probe count");
+    assert_eq!(PROBES.len(), 249, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

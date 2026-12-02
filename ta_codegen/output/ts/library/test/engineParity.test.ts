@@ -2712,6 +2712,17 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'ULCER', fn: 'ulcer', pos: 'ulcerPositional', lookback: 'ulcerLookback', stem: 'ulcer', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 14.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
     name: 'ULCER_ROLL', fn: 'ulcerRoll', pos: 'ulcerRollPositional', lookback: 'ulcerRollLookback', stem: 'ulcerRoll', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
     bufs: ['outReal'], frame: [8, 8],
     params: [

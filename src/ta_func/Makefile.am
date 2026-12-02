@@ -236,6 +236,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_TSF.c \
 	ta_TSI.c \
 	ta_TYPPRICE.c \
+	ta_ULCER.c \
 	ta_ULCER_ROLL.c \
 	ta_ULTOSC.c \
 	ta_VAR.c \

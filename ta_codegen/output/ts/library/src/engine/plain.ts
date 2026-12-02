@@ -507,6 +507,8 @@ export { tsi, tsiLookback, tsiDisplayShift, tsiOpen, tsiOpenAndFill, TsiStream }
 export type { TsiOptions, TsiResult } from '../func/tsi.ts';
 export { typprice, typpriceLookback, typpriceDisplayShift, typpriceOpen, typpriceOpenAndFill, TyppriceStream } from '../func/typprice.ts';
 export type { TyppriceOptions, TyppriceResult } from '../func/typprice.ts';
+export { ulcer, ulcerLookback, ulcerDisplayShift, ulcerOpen, ulcerOpenAndFill, UlcerStream } from '../func/ulcer.ts';
+export type { UlcerOptions, UlcerResult } from '../func/ulcer.ts';
 export { ulcerRoll, ulcerRollLookback, ulcerRollDisplayShift, ulcerRollOpen, ulcerRollOpenAndFill, UlcerRollStream } from '../func/ulcerRoll.ts';
 export type { UlcerRollOptions, UlcerRollResult } from '../func/ulcerRoll.ts';
 export { ultosc, ultoscLookback, ultoscDisplayShift, ultoscOpen, ultoscOpenAndFill, UltoscStream } from '../func/ultosc.ts';

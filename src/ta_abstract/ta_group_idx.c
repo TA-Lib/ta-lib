@@ -273,6 +273,7 @@ extern const TA_FuncDef TA_DEF_TRIX;
 extern const TA_FuncDef TA_DEF_TSF;
 extern const TA_FuncDef TA_DEF_TSI;
 extern const TA_FuncDef TA_DEF_TYPPRICE;
+extern const TA_FuncDef TA_DEF_ULCER;
 extern const TA_FuncDef TA_DEF_ULCER_ROLL;
 extern const TA_FuncDef TA_DEF_ULTOSC;
 extern const TA_FuncDef TA_DEF_VAR;
@@ -379,6 +380,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_RVI,
 &TA_DEF_RVIR,
 &TA_DEF_TRANGE,
+&TA_DEF_ULCER,
 &TA_DEF_ULCER_ROLL,
 NULL };
 #define SIZE_GROUP_3 ((sizeof(TA_PerGroupFunc_3)/sizeof(const TA_FuncDef *))-1)

@@ -38,6 +38,54 @@
 #include "ta_abstract.h"
 #include "ta_def_ui.h"
 
+/* ULCER BEGIN */
+static const TA_IntegerRange TA_DEF_ULCER_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_ULCER_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_ULCER_TimePeriod,
+   14,
+   "Time period",
+
+   NULL
+};
+
+static const TA_InputParameterInfo    *TA_ULCER_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_ULCER_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_ULCER_OptInputs[] =
+{ &TA_DEF_UI_D_ULCER_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION( ULCER,
+              TA_GroupId_VolatilityIndicators,
+              "Ulcer Index",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* ULCER END */
+
 /* ULCER_ROLL BEGIN */
 static const TA_IntegerRange TA_DEF_ULCER_ROLL_TimePeriod =
 {
@@ -165,6 +213,7 @@ DEF_FUNCTION_ATTRIBUTES( ULTOSC,
  ****************************************************************************/
 const TA_FuncDef *TA_DEF_TableU[] =
 {
+   ADD_TO_TABLE(ULCER),
    ADD_TO_TABLE(ULCER_ROLL),
    ADD_TO_TABLE(ULTOSC),
    NULL

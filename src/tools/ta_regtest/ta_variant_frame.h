@@ -10028,6 +10028,45 @@ static TA_RetCode TA_TYPPRICE_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_TYPPRICE[] = { TA_VIN_HIGH, TA_VIN_LOW, TA_VIN_CLOSE };
 static const int TA_VOutIsInt_TYPPRICE[] = { 0 };
 
+static TA_RetCode TA_ULCER_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ULCER(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ULCER_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_ULCER(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_ULCER[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_ULCER[] = { 0 };
+static const TA_VOptSpec TA_VOpt_ULCER[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 14.0 },
+};
+
 static TA_RetCode TA_ULCER_ROLL_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11132,6 +11171,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_TSI, 2, TA_VOpt_TSI, 1, TA_VOutIsInt_TSI, 0 },
    { "TYPPRICE", TA_TYPPRICE_VFrameD, TA_TYPPRICE_VFrameS,
      3, TA_VIn_TYPPRICE, 0, NULL, 1, TA_VOutIsInt_TYPPRICE, 0 },
+   { "ULCER", TA_ULCER_VFrameD, TA_ULCER_VFrameS,
+     1, TA_VIn_ULCER, 1, TA_VOpt_ULCER, 1, TA_VOutIsInt_ULCER, 0 },
    { "ULCER_ROLL", TA_ULCER_ROLL_VFrameD, TA_ULCER_ROLL_VFrameS,
      1, TA_VIn_ULCER_ROLL, 1, TA_VOpt_ULCER_ROLL, 1, TA_VOutIsInt_ULCER_ROLL, 0 },
    { "ULTOSC", TA_ULTOSC_VFrameD, TA_ULTOSC_VFrameS,
@@ -11164,6 +11205,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 248
+#define TA_VARIANT_TABLE_SIZE 249
 
 #endif /* TA_VARIANT_FRAME_H */

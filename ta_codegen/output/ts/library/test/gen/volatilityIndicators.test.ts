@@ -42,8 +42,8 @@ import {
   massiOpenAndFill, natr, natrOpen, natrOpenAndFill, percentb, percentbOpen,
   percentbOpenAndFill, rogerssatchell, rogerssatchellOpen,
   rogerssatchellOpenAndFill, rvi, rviOpen, rviOpenAndFill, rvir, rvirOpen,
-  rvirOpenAndFill, trange, trangeOpen, trangeOpenAndFill, ulcerRoll,
-  ulcerRollOpen, ulcerRollOpenAndFill
+  rvirOpenAndFill, trange, trangeOpen, trangeOpenAndFill, ulcer, ulcerOpen,
+  ulcerOpenAndFill, ulcerRoll, ulcerRollOpen, ulcerRollOpenAndFill
 } from 'ta-lib';
 
 test('ADR: adr example', () => {
@@ -657,6 +657,48 @@ test('TRANGE: trangeOpenAndFill example', () => {
 
   const range = stream.outRange();
   const batch = trange({ high, low, close });
+  assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
+  assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
+  assert.ok(values.length > 0);
+  for (let k = 0; k < values.length; k++) {
+    assert.ok(Object.is(values[k], batch.values[k]));
+  }
+});
+
+test('ULCER: ulcer example', () => {
+  const series = new Float64Array(252); // your data, oldest first
+  for (let i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+
+  const { begIdx, values } = ulcer(series, { timePeriod: 14 });
+  console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
+
+  const count = values.length;
+  assert.ok(count > 2);
+  assert.equal(begIdx + count, series.length);
+  assert.ok(values.every(Number.isFinite));
+});
+
+test('ULCER: ulcerOpen example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const stream = ulcerOpen(series, { timePeriod: 14 });
+  const peeked = stream.peek(100.9); // a forming bar: commits nothing
+  const updated = stream.update(100.9); // the bar closes
+
+  assert.ok(Object.is(peeked, updated));
+  assert.ok(Object.is(stream.value(), updated));
+  const range = stream.outRange();
+  assert.equal(range.begIdx + range.count, series.length + 1);
+});
+
+test('ULCER: ulcerOpenAndFill example', () => {
+  const series = Float64Array.from({ length: 252 }, (_, i) =>
+    90 + (i % 40 - 20) * (i % 40 - 20) / 20.0);
+  const { stream, begIdx, values } = ulcerOpenAndFill(series, { timePeriod: 14 });
+  // values[k] is the value at bar begIdx + k
+
+  const range = stream.outRange();
+  const batch = ulcer(series, { timePeriod: 14 });
   assert.deepEqual([begIdx, values.length], [range.begIdx, range.count]);
   assert.deepEqual([begIdx, values.length], [batch.begIdx, batch.values.length]);
   assert.ok(values.length > 0);

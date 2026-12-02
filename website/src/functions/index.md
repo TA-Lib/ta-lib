@@ -264,6 +264,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [RVI](/functions/rvi.md) — Relative Volatility Index
 - [RVIR](/functions/rvir.md) — Relative Volatility Index, refined high/low form
 - [TRANGE](/functions/trange.md) — True Range
+- [ULCER](/functions/ulcer.md) — Ulcer Index
 - [ULCER_ROLL](/functions/ulcer_roll.md) — Ulcer Index, rolling high
 
 ## Volume Indicators

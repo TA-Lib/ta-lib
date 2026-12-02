@@ -6355,6 +6355,30 @@ int TA_TYPPRICE_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
    (void)params;
    return TA_TYPPRICE_DisplayShift( outputIdx );
 }
+TA_RetCode TA_ULCER_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_ULCER(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_ULCER_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_ULCER_Lookback(params->optIn[0].data.optInInteger /* optInTimePeriod*/ );
+}
+int TA_ULCER_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_ULCER_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_ULCER_ROLL_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

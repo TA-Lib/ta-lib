@@ -2639,6 +2639,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackTYPPRICE, displayShiftTYPPRICE, callTYPPRICE},
+	{"ULCER", GroupVolatilityIndicators, "Ulcer Index", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000000, nil},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000001},
+		},
+		"{}", lookbackULCER, displayShiftULCER, callULCER},
 	{"ULCER_ROLL", GroupVolatilityIndicators, "Ulcer Index, rolling high", 0x02000008, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000000, nil},
@@ -5606,6 +5617,18 @@ func displayShiftTYPPRICE(c *talib.Core, h *ParamHolder, outputIdx int) (int, er
 
 func callTYPPRICE(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.TYPPRICE(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.realOuts[0])
+}
+
+func lookbackULCER(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.ULCERLookback(h.intOpts[0])
+}
+
+func displayShiftULCER(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.ULCERDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callULCER(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.ULCER(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackULCER_ROLL(c *talib.Core, h *ParamHolder) (int, error) {

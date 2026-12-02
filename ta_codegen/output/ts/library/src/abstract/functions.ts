@@ -2624,6 +2624,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
       '{}', dispatch),
+    FuncInfo.of('ULCER', 'Volatility Indicators', 'Ulcer Index', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+      ],
+      '{}', dispatch),
     FuncInfo.of('ULCER_ROLL', 'Volatility Indicators', 'Ulcer Index, rolling high', 0x02000008,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
