@@ -580,7 +580,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	var x_inReal1 []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peakX2 := sp.peakX2
 	peakY2 := sp.peakY2
 	shiftX := sp.shiftX
@@ -590,7 +590,7 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	sumXY := sp.sumXY
 	sumY := sp.sumY
 	sumY2 := sp.sumY2
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	pkSlot0 = sp.today & sp.xMask
@@ -622,7 +622,6 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 	spXY = sumXY - float64(float64(sumX*sumY)*sp.invPeriod)
 	barsSinceReseed -= 1
 	if ssX < float64(1e-6*peakX2) || ssY < float64(1e-6*peakY2) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.today - sp.lookbackTotal
 		tempReal = 0.0
 		shiftY = 0.0
@@ -734,8 +733,6 @@ func (sp *CORRELStream) Peek(inReal0, inReal1 float64) (float64, error) {
 			ssY = sumY2 - float64(float64(sumY*sumY)*sp.invPeriod)
 			spXY = sumXY - float64(float64(sumX*sumY)*sp.invPeriod)
 		}
-		peakX2 = sumX2
-		peakY2 = sumY2
 		if ssX < 0.0 {
 			ssX = 0.0
 		}

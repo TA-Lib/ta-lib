@@ -817,7 +817,7 @@ export class RviStream {
     let total = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakTotal2 = sp.peakTotal2;
     let periodTotal1 = sp.periodTotal1;
     let periodTotal2 = sp.periodTotal2;
@@ -825,7 +825,7 @@ export class RviStream {
     let prevUp = sp.prevUp;
     let shift = sp.shift;
     let trailingIdx = sp.trailingIdx;
-    let windowStart = sp.windowStart;
+    let windowStart = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
@@ -844,7 +844,6 @@ export class RviStream {
     trailingIdx += 1;
     barsSinceReseed -= 1;
     if (variance < 1e-6 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInStdDevPeriod) | 0);
       windowStart = sp.today - sp.nbInitialElementNeeded;
       tempReal = 0.0;
       for (j = windowStart; j <= sp.today; j += 1) {
@@ -874,7 +873,6 @@ export class RviStream {
         meanValue1 = periodTotal1 * sp.invPeriod;
         variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
       }
-      peakTotal2 = periodTotal2;
       if (variance < 1e-12 * (periodTotal2 * sp.invPeriod)) {
         variance = 0.0;
       }

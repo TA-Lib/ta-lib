@@ -62,16 +62,16 @@
                                     int outInteger[] )
    {
       double[] ShadowVeryShortPeriodTotal = new double[4];
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange2 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange2 = 0;
-      double ShadowVeryShortPeriodTotalRange3 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange2;
+      double ShadowVeryShortPeriodTotalTrailRange2;
+      double ShadowVeryShortPeriodTotalRange3;
+      double ShadowVeryShortPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int ShadowVeryShort_rangeType = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].rangeType.ordinal();
       int ShadowVeryShort_avgPeriod = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].avgPeriod;
       double ShadowVeryShort_factor = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].factor;
@@ -174,16 +174,16 @@
                                     int outInteger[] )
    {
       double[] ShadowVeryShortPeriodTotal = new double[4];
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange2 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange2 = 0;
-      double ShadowVeryShortPeriodTotalRange3 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange2;
+      double ShadowVeryShortPeriodTotalTrailRange2;
+      double ShadowVeryShortPeriodTotalRange3;
+      double ShadowVeryShortPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int ShadowVeryShort_rangeType = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].rangeType.ordinal();
       int ShadowVeryShort_avgPeriod = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].avgPeriod;
       double ShadowVeryShort_factor = this.candleSettings[CandleSettingType.SHADOW_VERY_SHORT.ordinal()].factor;
@@ -535,7 +535,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLCONCEALBABYSWALL peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlconcealbabyswallStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
          int ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
          double ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
@@ -588,9 +588,9 @@
    }
    private void cdlconcealbabyswallStepImpl( CdlconcealbabyswallStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double ShadowVeryShortPeriodTotalRange1 = 0.0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0.0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
       int ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
       double ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
@@ -647,14 +647,14 @@
       double[] ShadowVeryShortPeriodTotal = new double[4];
       double ShadowVeryShortPeriodTotalRange1 = 0;
       double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange2 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange2 = 0;
-      double ShadowVeryShortPeriodTotalRange3 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double ShadowVeryShortPeriodTotalRange2;
+      double ShadowVeryShortPeriodTotalTrailRange2;
+      double ShadowVeryShortPeriodTotalRange3;
+      double ShadowVeryShortPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -792,16 +792,16 @@
    private RetCode cdlconcealbabyswallOpenSinkFrame( CdlconcealbabyswallStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
       double[] ShadowVeryShortPeriodTotal = new double[4];
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange2 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange2 = 0;
-      double ShadowVeryShortPeriodTotalRange3 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange2;
+      double ShadowVeryShortPeriodTotalTrailRange2;
+      double ShadowVeryShortPeriodTotalRange3;
+      double ShadowVeryShortPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

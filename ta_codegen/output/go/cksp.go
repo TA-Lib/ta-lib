@@ -835,17 +835,11 @@ func (sp *CKSPStream) Peek(inHigh, inLow, inClose float64) (float64, float64, er
 		highest = tempHT
 		lowest = tempLT
 	}
-	hhPre = highest
-	llPre = lowest
 	if hhBuf_Idx < sp.lastP {
 		tempReal = sp.cb_hhBuf[hhBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_llBuf[hhBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hhBuf_Idx = hhBuf_Idx + 1
-	if hhBuf_Idx > sp.maxIdx_hhBuf {
-		hhBuf_Idx = 0
 	}
 	band = float64(sp.optInMultiplier * prevATR)
 	highStop = highest - band
@@ -858,17 +852,11 @@ func (sp *CKSPStream) Peek(inHigh, inLow, inClose float64) (float64, float64, er
 		highest = highStop
 		lowest = lowStop
 	}
-	hsPre = highest
-	lsPre = lowest
 	if hsBuf_Idx < sp.lastQ {
 		tempReal = sp.cb_hsBuf[hsBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_lsBuf[hsBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hsBuf_Idx = hsBuf_Idx + 1
-	if hsBuf_Idx > sp.maxIdx_hsBuf {
-		hsBuf_Idx = 0
 	}
 	cur_outHighStop = highest
 	cur_outLowStop = lowest

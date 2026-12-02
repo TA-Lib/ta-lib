@@ -107,31 +107,31 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double dev = 0;
-      double dev2 = 0;
-      double residue = 0;
-      double residueSq = 0;
-      double moment2 = 0;
-      double moment3 = 0;
-      double dPeriod = 0;
-      double coef = 0;
-      double invPeriod = 0;
-      double skewness = 0;
-      double peak2 = 0;
-      double denominator = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      double tempReal;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment3;
+      double dPeriod;
+      double coef;
+      double invPeriod;
+      double skewness;
+      double peak2;
+      double denominator;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -284,31 +284,31 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double dev = 0;
-      double dev2 = 0;
-      double residue = 0;
-      double residueSq = 0;
-      double moment2 = 0;
-      double moment3 = 0;
-      double dPeriod = 0;
-      double coef = 0;
-      double invPeriod = 0;
-      double skewness = 0;
-      double peak2 = 0;
-      double denominator = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      double tempReal;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment3;
+      double dPeriod;
+      double coef;
+      double invPeriod;
+      double skewness;
+      double peak2;
+      double denominator;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -745,27 +745,27 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SKEW", "peek", nameof(inReal));
          SkewStream sp = this;
-         double tempReal = 0.0;
-         double dev = 0.0;
-         double dev2 = 0.0;
-         double residue = 0.0;
-         double residueSq = 0.0;
-         double moment2 = 0.0;
-         double moment3 = 0.0;
-         double skewness = 0.0;
-         double denominator = 0.0;
-         int windowStart = 0;
+         double tempReal;
+         double dev;
+         double dev2;
+         double residue;
+         double residueSq;
+         double moment2;
+         double moment3;
+         double skewness;
+         double denominator;
+         int windowStart;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peak2 = sp.peak2;
          double shift = sp.shift;
          double total1 = sp.total1;
          double total2 = sp.total2;
          double total3 = sp.total3;
          int trailingIdx = sp.trailingIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
          dev = (((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0) - shift;
@@ -784,7 +784,6 @@ public partial class Core
           */
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peak2 || barsSinceReseed <= 0 ) {
-            barsSinceReseed = sp.reseedPeriod;
             windowStart = sp.i - sp.nbInitialElementNeeded;
             tempReal = 0.0;
             for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -828,7 +827,6 @@ public partial class Core
                moment2 = total2 - sp.dPeriod * residueSq;
                moment3 = Math.FusedMultiplyAdd(2.0 * sp.dPeriod * residueSq, residue, total3 - 3.0 * residue * total2);
             }
-            peak2 = total2;
          }
          /* A window of equal values is symmetric, and reaches here with every
           * deviation exactly 0. The bound is the smallest normal double, not a
@@ -873,16 +871,16 @@ public partial class Core
 
    private void SkewStepImpl( SkewStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double dev = 0.0;
-      double dev2 = 0.0;
-      double residue = 0.0;
-      double residueSq = 0.0;
-      double moment2 = 0.0;
-      double moment3 = 0.0;
-      double skewness = 0.0;
-      double denominator = 0.0;
-      int windowStart = 0;
+      double tempReal;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment3;
+      double skewness;
+      double denominator;
+      int windowStart;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
       dev = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
       dev2 = dev * dev;
@@ -975,30 +973,30 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
       double dev = 0;
       double dev2 = 0;
       double residue = 0;
       double residueSq = 0;
       double moment2 = 0;
       double moment3 = 0;
-      double dPeriod = 0;
-      double coef = 0;
-      double invPeriod = 0;
+      double dPeriod;
+      double coef;
+      double invPeriod;
       double skewness = 0;
-      double peak2 = 0;
+      double peak2;
       double denominator = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
       int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

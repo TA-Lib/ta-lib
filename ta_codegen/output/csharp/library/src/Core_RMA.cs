@@ -113,15 +113,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -206,15 +206,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -594,7 +594,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("RMA", "peek", nameof(inReal));
          RmaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevRMA = sp.prevRMA;
          prevRMA = Math.FusedMultiplyAdd(sp.wBeta, prevRMA, sp.wAlpha * inReal);
          cur_outReal = prevRMA;
@@ -628,15 +628,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

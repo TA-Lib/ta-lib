@@ -62,13 +62,13 @@
                             MInteger outNBElement,
                             int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -150,13 +150,13 @@
                             MInteger outNBElement,
                             int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -477,7 +477,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLLONGLINE peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdllonglineStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -520,8 +520,8 @@
    }
    private void cdllonglineStepImpl( CdllonglineStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyTrailingIdx = 0;
-      int ringPosL_ShadowTrailingIdx = 0;
+      int ringPosL_BodyTrailingIdx;
+      int ringPosL_ShadowTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -557,13 +557,13 @@
    }
    private RetCode cdllonglineOpenImpl( CdllonglineStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -678,13 +678,13 @@
    }
    private RetCode cdllonglineOpenSinkFrame( CdllonglineStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

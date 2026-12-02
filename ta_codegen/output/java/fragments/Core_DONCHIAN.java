@@ -67,17 +67,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -196,17 +196,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmpLow = 0;
-      double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmpLow;
+      double tmpHigh;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -573,19 +573,19 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("DONCHIAN peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          DonchianStream sp = this;
-         double tmpLow = 0.0;
-         double tmpHigh = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double tmpLow;
+         double tmpHigh;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -603,7 +603,6 @@
                }
             }
          } else if( tmpHigh >= highest ) {
-            highestIdx = sp.today;
             highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
@@ -618,7 +617,6 @@
                }
             }
          } else if( tmpLow <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmpLow;
          }
          cur_outRealUpperBand = highest;
@@ -684,8 +682,8 @@
    }
    private void donchianStepImpl( DonchianStream sp, double inHigh, double inLow )
    {
-      double tmpLow = 0.0;
-      double tmpHigh = 0.0;
+      double tmpLow;
+      double tmpHigh;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       tmpHigh = sp.x_inHigh[sp.today & sp.xMask];
@@ -728,16 +726,16 @@
    }
    private RetCode donchianOpenImpl( DonchianStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmpLow = 0;
       double tmpHigh = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;

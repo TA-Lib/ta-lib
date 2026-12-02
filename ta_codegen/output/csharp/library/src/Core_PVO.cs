@@ -141,15 +141,15 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      double tempReal = 0;
-      int tempInteger = 0;
+      double tempReal;
+      int tempInteger;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -478,14 +478,14 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      double tempReal = 0;
-      int tempInteger = 0;
+      double tempReal;
+      int tempInteger;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1137,11 +1137,11 @@ public partial class Core
       int tempInteger = 0;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int slowLookback = 0;
-      int windowed = 0;
-      int zeroRun = 0;
-      int i = 0;
+      int offset;
+      int slowLookback;
+      int windowed;
+      int zeroRun;
+      int i;
       int historyLen = inVolume.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

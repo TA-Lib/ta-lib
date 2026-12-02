@@ -425,15 +425,9 @@ func (sp *TRIMAStream) Peek(inReal float64) (float64, error) {
 		tempReal := sp.tempReal
 		pkSlot0 := int32(-1)
 		var pkVal0 float64
-		pkSlot1 := int32(-1)
-		var pkVal1 float64
 		if sp.ringCap_middleIdx == 0 {
 			pkSlot0 = 0
 			pkVal0 = inReal
-		}
-		if sp.ringCap_trailingIdx == 0 {
-			pkSlot1 = 0
-			pkVal1 = inReal
 		}
 		numerator -= numeratorSub
 		numeratorSub -= tempReal
@@ -450,13 +444,6 @@ func (sp *TRIMAStream) Peek(inReal float64) (float64, error) {
 		tempReal = inReal
 		numeratorAdd += tempReal
 		numerator += tempReal
-		var _T1 float64
-		if sp.ringPos_trailingIdx != pkSlot1 {
-			_T1 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
-		} else {
-			_T1 = pkVal1
-		}
-		tempReal = _T1
 		cur_outReal = float64(numerator * sp.factor)
 	} else {
 		numerator := sp.numerator
@@ -472,7 +459,6 @@ func (sp *TRIMAStream) Peek(inReal float64) (float64, error) {
 		tempReal = inReal
 		numeratorAdd += tempReal
 		numerator += tempReal
-		tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx]
 		cur_outReal = float64(numerator * sp.factor)
 	}
 	return cur_outReal, nil
@@ -810,32 +796,25 @@ func trimaPeekTape(sp *TRIMAStream, tape []float64, tapeBase, tapeMask int32, in
 		numeratorAdd := sp.numeratorAdd
 		numeratorSub := sp.numeratorSub
 		tempReal := sp.tempReal
-		pkSlot0 := int32(-1)
+		var pkSlot0 int32
 		var pkVal0 float64
 		pkSlot0 = tapeBase & tapeMask
 		pkVal0 = inReal
 		numerator -= numeratorSub
 		numeratorSub -= tempReal
-		var _T2 float64
+		var _T1 float64
 		if (tapeBase-sp.ringCap_middleIdx)&tapeMask != pkSlot0 {
-			_T2 = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
+			_T1 = tape[(tapeBase-sp.ringCap_middleIdx)&tapeMask]
 		} else {
-			_T2 = pkVal0
+			_T1 = pkVal0
 		}
-		tempReal = _T2
+		tempReal = _T1
 		numeratorSub += tempReal
 		numerator += numeratorAdd
 		numeratorAdd -= tempReal
 		tempReal = inReal
 		numeratorAdd += tempReal
 		numerator += tempReal
-		var _T3 float64
-		if (tapeBase-sp.ringCap_trailingIdx)&tapeMask != pkSlot0 {
-			_T3 = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
-		} else {
-			_T3 = pkVal0
-		}
-		tempReal = _T3
 		cur_outReal = float64(numerator * sp.factor)
 	} else {
 		numerator := sp.numerator
@@ -851,7 +830,6 @@ func trimaPeekTape(sp *TRIMAStream, tape []float64, tapeBase, tapeMask int32, in
 		tempReal = inReal
 		numeratorAdd += tempReal
 		numerator += tempReal
-		tempReal = tape[(tapeBase-sp.ringCap_trailingIdx)&tapeMask]
 		cur_outReal = float64(numerator * sp.factor)
 	}
 	return cur_outReal, nil

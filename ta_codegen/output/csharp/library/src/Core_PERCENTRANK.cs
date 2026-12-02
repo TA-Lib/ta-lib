@@ -107,12 +107,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int count = 0;
-      double current = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double current;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -166,12 +166,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int count = 0;
-      double current = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double current;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -518,13 +518,13 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("PERCENTRANK", "peek", nameof(inReal));
          PercentrankStream sp = this;
-         int i = 0;
-         int count = 0;
-         double current = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkIdx0 = 0;
+         int i;
+         int count;
+         double current;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          current = inReal;
@@ -559,9 +559,9 @@ public partial class Core
 
    private void PercentrankStepImpl( PercentrankStream sp, double inReal )
    {
-      int i = 0;
-      int count = 0;
-      double current = 0.0;
+      int i;
+      int count;
+      double current;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       current = inReal;
       count = 0;
@@ -582,9 +582,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       int count = 0;
       double current = 0;

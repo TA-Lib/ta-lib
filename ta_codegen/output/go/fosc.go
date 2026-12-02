@@ -403,11 +403,10 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 	SumY := sp.SumY
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	sumAbs := sp.sumAbs
-	trailingIdx := sp.trailingIdx
 	trailingValue := sp.trailingValue
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
@@ -429,7 +428,6 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 	sumAbs = sumAbs - math.Abs(trailingValue) + math.Abs(_T1)
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 || math.Abs(weightedTrailing) > float64(100.0*sumAbs) {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.today - sp.lookbackTotal
 		SumY = 0.0
 		SumXY = 0.0
@@ -455,20 +453,12 @@ func (sp *FOSCStream) Peek(inReal float64) (float64, error) {
 	m = (float64(float64(sp.optInTimePeriod)*SumXY) - float64(sp.SumX*SumY)) / sp.Divisor
 	b = (SumY - float64(m*sp.SumX)) / float64(sp.optInTimePeriod)
 	var _T3 float64
-	if trailingIdx&sp.xMask != pkSlot0 {
-		_T3 = sp.x_inReal[trailingIdx&sp.xMask]
+	if sp.today&sp.xMask != pkSlot0 {
+		_T3 = sp.x_inReal[sp.today&sp.xMask]
 	} else {
 		_T3 = pkVal0
 	}
-	trailingValue = _T3
-	trailingIdx += 1
-	var _T4 float64
-	if sp.today&sp.xMask != pkSlot0 {
-		_T4 = sp.x_inReal[sp.today&sp.xMask]
-	} else {
-		_T4 = pkVal0
-	}
-	closeValue = _T4
+	closeValue = _T3
 	if closeValue != 0.0 {
 		cur_outReal = float64(100.0*(closeValue-math.FMA(m, float64(sp.optInTimePeriod), b))) / closeValue
 	} else {
@@ -546,9 +536,9 @@ func (c *Core) foscOpenImpl(sp *FOSCStream, inReal []float64, startIdx, optInTim
 	SumY = 0.0
 	sumAbs = 0.0
 	for i = optInTimePeriod; ; {
-		_C5 := i != 0
+		_C4 := i != 0
 		i--
-		if !_C5 {
+		if !_C4 {
 			break
 		}
 		tempValue1 = inReal[today-1-i]

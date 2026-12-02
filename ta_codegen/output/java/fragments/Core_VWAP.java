@@ -57,14 +57,14 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double sumPV = 0;
-      double sumV = 0;
-      double typPrice = 0;
-      double volume = 0;
-      double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double sumPV;
+      double sumV;
+      double typPrice;
+      double volume;
+      double tempReal;
+      double vwap;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -188,14 +188,14 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double sumPV = 0;
-      double sumV = 0;
-      double typPrice = 0;
-      double volume = 0;
-      double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double sumPV;
+      double sumV;
+      double typPrice;
+      double volume;
+      double tempReal;
+      double vwap;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -497,10 +497,10 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("VWAP peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          VwapStream sp = this;
-         double typPrice = 0.0;
-         double volume = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double typPrice;
+         double volume;
+         double tempReal;
+         double cur_outReal;
          double sumPV = sp.sumPV;
          double sumV = sp.sumV;
          double vwap = sp.vwap;
@@ -620,9 +620,9 @@
    }
    private void vwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double typPrice = 0.0;
-      double volume = 0.0;
-      double tempReal = 0.0;
+      double typPrice;
+      double volume;
+      double tempReal;
       /* The typical price is written exactly as in ta_TYPPRICE.c so that the
        * two agree bit for bit and this stays a true composite of it.
        */
@@ -711,14 +711,14 @@
    }
    private RetCode vwapOpenImpl( VwapStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sumPV = 0;
-      double sumV = 0;
+      double sumPV;
+      double sumV;
       double typPrice = 0;
       double volume = 0;
       double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double vwap;
+      int outIdx;
+      int i;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

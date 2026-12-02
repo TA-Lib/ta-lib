@@ -578,10 +578,6 @@ export class Swak2phpStream {
      */
     x0 = inReal;
     y = fma(sp.a1, y1, fma(sp.a2, y2, sp.c0 * (x0 - 2.0 * x1 + x2)));
-    x2 = x1;
-    x1 = x0;
-    y2 = y1;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

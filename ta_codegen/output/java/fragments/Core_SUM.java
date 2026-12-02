@@ -63,12 +63,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -130,12 +130,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -401,8 +401,8 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SUM peek", "inReal");
          SumStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          periodTotal += inReal;
          tempReal = periodTotal;
@@ -439,9 +439,9 @@
    }
    private void sumStepImpl( SumStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       sp.periodTotal += inReal;
       tempReal = sp.periodTotal;
       sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
@@ -455,12 +455,12 @@
    }
    private RetCode sumOpenImpl( SumStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double periodTotal = 0;
+      double periodTotal;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -80,16 +80,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double prevMid = 0;
-      double mid = 0;
-      double range = 0;
-      double boxRatio = 0;
-      double raw = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      double periodTotal;
+      double prevMid;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
       int maxIdx_rawBuffer;
@@ -192,16 +192,16 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double prevMid = 0;
-      double mid = 0;
-      double range = 0;
-      double boxRatio = 0;
-      double raw = 0;
-      double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      double periodTotal;
+      double prevMid;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
       int maxIdx_rawBuffer;
@@ -571,17 +571,17 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("EMV peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
          EmvStream sp = this;
-         double mid = 0.0;
-         double range = 0.0;
-         double boxRatio = 0.0;
-         double raw = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double mid;
+         double range;
+         double boxRatio;
+         double raw;
+         double tempReal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          double prevMid = sp.prevMid;
          int rawBuffer_Idx = sp.rawBuffer_Idx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          mid = (inHigh + inLow) / 2.0;
          range = inHigh - inLow;
          raw = 0.0;
@@ -591,7 +591,6 @@
                raw = (mid - prevMid) / boxRatio;
             }
          }
-         prevMid = mid;
          pkSlot0 = rawBuffer_Idx;
          pkVal0 = raw;
          periodTotal += raw;
@@ -633,11 +632,11 @@
    }
    private void emvStepImpl( EmvStream sp, double inHigh, double inLow, double inVolume )
    {
-      double mid = 0.0;
-      double range = 0.0;
-      double boxRatio = 0.0;
-      double raw = 0.0;
-      double tempReal = 0.0;
+      double mid;
+      double range;
+      double boxRatio;
+      double raw;
+      double tempReal;
       mid = (inHigh + inLow) / 2.0;
       range = inHigh - inLow;
       raw = 0.0;
@@ -660,16 +659,16 @@
    }
    private RetCode emvOpenImpl( EmvStream sp, double inHigh[], double inLow[], double inVolume[], int startIdx, int optInTimePeriod, double optInVolumeDivisor, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double periodTotal = 0;
-      double prevMid = 0;
+      double periodTotal;
+      double prevMid;
       double mid = 0;
       double range = 0;
       double boxRatio = 0;
       double raw = 0;
       double tempReal = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       double[] rawBuffer;
       int rawBuffer_Idx = 0;
       int maxIdx_rawBuffer = 0;

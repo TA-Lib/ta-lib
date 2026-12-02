@@ -83,28 +83,28 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double kFirst = 0;
-      double kSecond = 0;
-      double betaFirst = 0;
-      double betaSecond = 0;
-      double emaFirstNum = 0;
-      double emaFirstDen = 0;
-      double emaSecondNum = 0;
-      double emaSecondDen = 0;
-      double sumFirstNum = 0;
-      double sumFirstDen = 0;
-      double sumSecondNum = 0;
-      double sumSecondDen = 0;
-      double prevClose = 0;
-      double mom = 0;
-      double absMom = 0;
-      double tsiValue = 0;
-      int lookbackTotal = 0;
-      int lookbackFirst = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int nSecond = 0;
+      double kFirst;
+      double kSecond;
+      double betaFirst;
+      double betaSecond;
+      double emaFirstNum;
+      double emaFirstDen;
+      double emaSecondNum;
+      double emaSecondDen;
+      double sumFirstNum;
+      double sumFirstDen;
+      double sumSecondNum;
+      double sumSecondDen;
+      double prevClose;
+      double mom;
+      double absMom;
+      double tsiValue;
+      int lookbackTotal;
+      int lookbackFirst;
+      int today;
+      int outIdx;
+      int nBar;
+      int nSecond;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -297,28 +297,28 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double kFirst = 0;
-      double kSecond = 0;
-      double betaFirst = 0;
-      double betaSecond = 0;
-      double emaFirstNum = 0;
-      double emaFirstDen = 0;
-      double emaSecondNum = 0;
-      double emaSecondDen = 0;
-      double sumFirstNum = 0;
-      double sumFirstDen = 0;
-      double sumSecondNum = 0;
-      double sumSecondDen = 0;
-      double prevClose = 0;
-      double mom = 0;
-      double absMom = 0;
-      double tsiValue = 0;
-      int lookbackTotal = 0;
-      int lookbackFirst = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int nSecond = 0;
+      double kFirst;
+      double kSecond;
+      double betaFirst;
+      double betaSecond;
+      double emaFirstNum;
+      double emaFirstDen;
+      double emaSecondNum;
+      double emaSecondDen;
+      double sumFirstNum;
+      double sumFirstDen;
+      double sumSecondNum;
+      double sumSecondDen;
+      double prevClose;
+      double mom;
+      double absMom;
+      double tsiValue;
+      int lookbackTotal;
+      int lookbackFirst;
+      int today;
+      int outIdx;
+      int nBar;
+      int nSecond;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -745,17 +745,16 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TSI peek", "inReal");
          TsiStream sp = this;
-         double mom = 0.0;
-         double absMom = 0.0;
-         double tsiValue = 0.0;
-         double cur_outReal = 0.0;
+         double mom;
+         double absMom;
+         double tsiValue;
+         double cur_outReal;
          double emaFirstDen = sp.emaFirstDen;
          double emaFirstNum = sp.emaFirstNum;
          double emaSecondDen = sp.emaSecondDen;
          double emaSecondNum = sp.emaSecondNum;
          double prevClose = sp.prevClose;
          mom = inReal - prevClose;
-         prevClose = inReal;
          absMom = Math.abs(mom);
          emaFirstNum = Math.fma(sp.betaFirst, emaFirstNum, sp.kFirst * mom);
          emaFirstDen = Math.fma(sp.betaFirst, emaFirstDen, sp.kFirst * absMom);
@@ -798,9 +797,9 @@
    }
    private void tsiStepImpl( TsiStream sp, double inReal )
    {
-      double mom = 0.0;
-      double absMom = 0.0;
-      double tsiValue = 0.0;
+      double mom;
+      double absMom;
+      double tsiValue;
       mom = inReal - sp.prevClose;
       sp.prevClose = inReal;
       absMom = Math.abs(mom);
@@ -817,27 +816,27 @@
    }
    private RetCode tsiOpenImpl( TsiStream sp, double inReal[], int startIdx, int optInFirstPeriod, int optInSecondPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double kFirst = 0;
-      double kSecond = 0;
-      double betaFirst = 0;
-      double betaSecond = 0;
-      double emaFirstNum = 0;
-      double emaFirstDen = 0;
-      double emaSecondNum = 0;
-      double emaSecondDen = 0;
-      double sumFirstNum = 0;
-      double sumFirstDen = 0;
-      double sumSecondNum = 0;
-      double sumSecondDen = 0;
-      double prevClose = 0;
+      double kFirst;
+      double kSecond;
+      double betaFirst;
+      double betaSecond;
+      double emaFirstNum;
+      double emaFirstDen;
+      double emaSecondNum;
+      double emaSecondDen;
+      double sumFirstNum;
+      double sumFirstDen;
+      double sumSecondNum;
+      double sumSecondDen;
+      double prevClose;
       double mom = 0;
       double absMom = 0;
-      double tsiValue = 0;
-      int lookbackTotal = 0;
-      int lookbackFirst = 0;
-      int today = 0;
-      int outIdx = 0;
-      int nBar = 0;
+      double tsiValue;
+      int lookbackTotal;
+      int lookbackFirst;
+      int today;
+      int outIdx;
+      int nBar;
       int nSecond = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;

@@ -52,11 +52,11 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -90,11 +90,11 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -372,8 +372,8 @@
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVT peek", !Double.isFinite(inClose) ? "inClose" : "inVolume");
          PvtStream sp = this;
-         double tempClose = 0.0;
-         double cur_outReal = 0.0;
+         double tempClose;
+         double cur_outReal;
          double prevPVT = sp.prevPVT;
          tempClose = inClose;
          /* Exact test, never an epsilon band: a band carries the quote unit and
@@ -415,7 +415,7 @@
    }
    private void pvtStepImpl( PvtStream sp, double inClose, double inVolume )
    {
-      double tempClose = 0.0;
+      double tempClose;
       tempClose = inClose;
       /* Exact test, never an epsilon band: a band carries the quote unit and
        * would zero the indicator for every instrument priced under it (#253).
@@ -429,10 +429,10 @@
    }
    private RetCode pvtOpenImpl( PvtStream sp, double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
       double tempClose = 0;
       int historyLen = inClose.length;
       int endIdx = historyLen - 1;

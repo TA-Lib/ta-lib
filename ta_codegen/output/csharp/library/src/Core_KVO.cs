@@ -88,7 +88,7 @@ public partial class Core
       } else if( optInSignalPeriod < 2 || optInSignalPeriod > 100000 ) {
          return -1;
       }
-      int longestPeriod = 0;
+      int longestPeriod;
       /* The three EMAs seed on one bar, so one EMA lookback of the longest
        * covers all three. The 1 is the reference bar before it.
        */
@@ -144,27 +144,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -359,27 +359,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -914,14 +914,14 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("KVO", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          KvoStream sp = this;
-         double hlc = 0.0;
-         double dmToday = 0.0;
-         double vf = 0.0;
-         double trend = 0.0;
-         double kvoValue = 0.0;
+         double hlc;
+         double dmToday;
+         double vf;
+         double trend;
+         double kvoValue;
          double cm = sp.cm;
-         double cur_outKVO = 0.0;
-         double cur_outKVOSignal = 0.0;
+         double cur_outKVO;
+         double cur_outKVOSignal;
          double emaFast = sp.emaFast;
          double emaSlow = sp.emaSlow;
          double signalValue = sp.signalValue;
@@ -972,11 +972,11 @@ public partial class Core
 
    private void KvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double hlc = 0.0;
-      double dmToday = 0.0;
-      double vf = 0.0;
-      double trend = 0.0;
-      double kvoValue = 0.0;
+      double hlc;
+      double dmToday;
+      double vf;
+      double trend;
+      double kvoValue;
       hlc = inHigh + inLow + inClose;
       dmToday = inHigh - inLow;
       if( hlc > sp.prevHlc ) {
@@ -1011,27 +1011,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

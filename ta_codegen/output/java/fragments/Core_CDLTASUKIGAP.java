@@ -60,11 +60,11 @@
                              MInteger outNBElement,
                              int outInteger[] )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -164,11 +164,11 @@
                              MInteger outNBElement,
                              int outInteger[] )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -496,7 +496,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTASUKIGAP peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdltasukigapStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int Near_rangeType = sp.cs_Near_rangeType;
          int Near_avgPeriod = sp.cs_Near_avgPeriod;
          double Near_factor = sp.cs_Near_factor;
@@ -562,7 +562,7 @@
    }
    private void cdltasukigapStepImpl( CdltasukigapStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_NearTrailingIdx = 0;
+      int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
       int Near_avgPeriod = sp.cs_Near_avgPeriod;
       double Near_factor = sp.cs_Near_factor;
@@ -615,11 +615,11 @@
    }
    private RetCode cdltasukigapOpenImpl( CdltasukigapStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -744,11 +744,11 @@
    }
    private RetCode cdltasukigapOpenSinkFrame( CdltasukigapStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

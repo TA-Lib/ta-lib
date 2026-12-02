@@ -146,11 +146,11 @@
                        double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       double[] tempBuffer1;
       double[] tempBuffer2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -452,11 +452,11 @@
                        double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       double[] tempBuffer1;
       double[] tempBuffer2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -1065,9 +1065,9 @@
    private RetCode bbandsOpenImpl( BbandsStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
       double tempReal = 0;
       double tempReal2 = 0;
       double[] tempBuffer1;

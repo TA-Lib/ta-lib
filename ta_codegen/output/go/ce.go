@@ -572,17 +572,11 @@ func (sp *CEStream) Peek(inHigh, inLow, inClose float64) (float64, float64, erro
 		highest = tempHT
 		lowest = tempLT
 	}
-	hhPre = highest
-	llPre = lowest
 	if hhBuf_Idx < sp.lastP {
 		tempReal = sp.cb_hhBuf[hhBuf_Idx+1]
 		highest = selF(tempReal > highest, tempReal, highest)
 		tempReal = sp.cb_llBuf[hhBuf_Idx+1]
 		lowest = selF(tempReal < lowest, tempReal, lowest)
-	}
-	hhBuf_Idx = hhBuf_Idx + 1
-	if hhBuf_Idx > sp.maxIdx_hhBuf {
-		hhBuf_Idx = 0
 	}
 	band = float64(sp.optInMultiplier * prevATR)
 	cur_outRealLong = highest - band

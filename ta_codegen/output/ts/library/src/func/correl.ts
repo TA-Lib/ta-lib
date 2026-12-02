@@ -710,7 +710,7 @@ export class CorrelStream {
     let windowStart = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakX2 = sp.peakX2;
     let peakY2 = sp.peakY2;
     let shiftX = sp.shiftX;
@@ -761,7 +761,6 @@ export class CorrelStream {
      */
     barsSinceReseed -= 1;
     if (ssX < 1e-6 * peakX2 || ssY < 1e-6 * peakY2 || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.today - sp.lookbackTotal;
       /* Both means in one pass over the window: the rebuild below is the
        * only O(period) work on this function's hot path, so it is walked
@@ -823,8 +822,6 @@ export class CorrelStream {
         ssY = sumY2 - sumY * sumY * sp.invPeriod;
         spXY = sumXY - sumX * sumY * sp.invPeriod;
       }
-      peakX2 = sumX2;
-      peakY2 = sumY2;
       /* A sum of squares is non-negative by definition, but this one is
        * extracted as a difference, so its SIGN is not guaranteed on a window
        * sitting inside a flat stretch. Enforce the invariant HERE and not at

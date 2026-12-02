@@ -464,7 +464,7 @@ func smaPeekTape(sp *SMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 	var tempReal float64
 	var cur_outReal float64
 	periodTotal := sp.periodTotal
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal

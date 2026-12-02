@@ -583,13 +583,13 @@ export class VarStream {
     let variance = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakTotal2 = sp.peakTotal2;
     let periodTotal1 = sp.periodTotal1;
     let periodTotal2 = sp.periodTotal2;
     let shift = sp.shift;
     let trailingIdx = sp.trailingIdx;
-    let windowStart = sp.windowStart;
+    let windowStart = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     pkSlot0 = sp.i & sp.xMask;
@@ -619,7 +619,6 @@ export class VarStream {
      */
     barsSinceReseed -= 1;
     if (variance < 1e-6 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.i - sp.nbInitialElementNeeded;
       tempReal = 0.0;
       for (j = windowStart; j <= sp.i; j += 1) {
@@ -655,7 +654,6 @@ export class VarStream {
         variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
       }
       /* Before the re-remove below: the peak must hold the whole window. */
-      peakTotal2 = periodTotal2;
       /* After the re-anchor a window with any spread sits orders above this
        * floor, so it catches only a variance that rounding left at or below
        * 0. That keeps the output non-negative, which lets STDDEV and BBANDS

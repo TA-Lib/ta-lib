@@ -420,7 +420,6 @@ func (sp *TSIStream) Peek(inReal float64) (float64, error) {
 	emaSecondNum := sp.emaSecondNum
 	prevClose := sp.prevClose
 	mom = inReal - prevClose
-	prevClose = inReal
 	absMom = math.Abs(mom)
 	emaFirstNum = math.FMA(sp.betaFirst, emaFirstNum, float64(sp.kFirst*mom))
 	emaFirstDen = math.FMA(sp.betaFirst, emaFirstDen, float64(sp.kFirst*absMom))

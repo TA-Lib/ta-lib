@@ -580,7 +580,6 @@ func (sp *DOSCStream) Peek(inReal float64) (float64, error) {
 	sumSignal := sp.sumSignal
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - prevValue
-	prevValue = tempValue1
 	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
 	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)

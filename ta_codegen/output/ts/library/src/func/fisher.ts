@@ -669,7 +669,7 @@ export class FisherStream {
     let cur_outTrigger = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let smoothed = sp.smoothed;
@@ -702,7 +702,6 @@ export class FisherStream {
         }
       }
     } else if (price >= highest) {
-      highestIdx = sp.today;
       highest = price;
     }
     if (lowestIdx < sp.trailingIdx) {
@@ -721,7 +720,6 @@ export class FisherStream {
         }
       }
     } else if (price <= lowest) {
-      lowestIdx = sp.today;
       lowest = price;
     }
     /* A flat window answers the neutral position rather than dividing by

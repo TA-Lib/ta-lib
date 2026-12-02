@@ -100,14 +100,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double ad = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double ad;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -164,14 +164,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double ad = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double ad;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -489,12 +489,12 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("AD", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          AdStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
          double ad = sp.ad;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          high = inHigh;
          low = inLow;
          tmp = high - low;
@@ -525,10 +525,10 @@ public partial class Core
 
    private void AdStepImpl( AdStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
+      double high;
+      double low;
+      double close;
+      double tmp;
       high = inHigh;
       low = inLow;
       tmp = high - low;
@@ -543,14 +543,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
       double high = 0;
       double low = 0;
       double close = 0;
       double tmp = 0;
-      double ad = 0;
+      double ad;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

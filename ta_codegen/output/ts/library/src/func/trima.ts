@@ -683,15 +683,9 @@ export class TrimaStream {
       let tempReal = sp.tempReal;
       let pkSlot0 = -1;
       let pkVal0 = 0;
-      let pkSlot1 = -1;
-      let pkVal1 = 0;
       if (sp.ringCap_middleIdx === 0) {
         pkSlot0 = 0;
         pkVal0 = inReal;
-      }
-      if (sp.ringCap_trailingIdx === 0) {
-        pkSlot1 = 0;
-        pkVal1 = inReal;
       }
       /* Step (1) */
       numerator -= numeratorSub;
@@ -706,7 +700,6 @@ export class TrimaStream {
       /* Step (3) */
       numerator += tempReal;
       /* Step (4) */
-      tempReal = (sp.ringPos_trailingIdx !== pkSlot1) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal1;
       cur_outReal = numerator * sp.factor;
     } else {
       let numerator = sp.numerator;
@@ -726,7 +719,6 @@ export class TrimaStream {
       /* Step (3) */
       numerator += tempReal;
       /* Step (4) */
-      tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       cur_outReal = numerator * sp.factor;
     }
     return cur_outReal;
@@ -1513,7 +1505,6 @@ export function trimaPeekTape(sp: TrimaStream, tape: Float64Array, tapeBase: num
     /* Step (3) */
     numerator += tempReal;
     /* Step (4) */
-    tempReal = (((tapeBase - sp.ringCap_trailingIdx) & tapeMask) !== pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0;
     cur_outReal = numerator * sp.factor;
   } else {
     let numerator = sp.numerator;
@@ -1533,7 +1524,6 @@ export function trimaPeekTape(sp: TrimaStream, tape: Float64Array, tapeBase: num
     /* Step (3) */
     numerator += tempReal;
     /* Step (4) */
-    tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
     cur_outReal = numerator * sp.factor;
   }
   return cur_outReal;

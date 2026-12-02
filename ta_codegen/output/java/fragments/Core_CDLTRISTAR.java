@@ -60,11 +60,11 @@
                            MInteger outNBElement,
                            int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -149,11 +149,11 @@
                            MInteger outNBElement,
                            int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -482,7 +482,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTRISTAR peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdltristarStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
          int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
          double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -535,7 +535,7 @@
    }
    private void cdltristarStepImpl( CdltristarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyTrailingIdx = 0;
+      int ringPosL_BodyTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
       int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
       double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -580,11 +580,11 @@
    }
    private RetCode cdltristarOpenImpl( CdltristarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -694,11 +694,11 @@
    }
    private RetCode cdltristarOpenSinkFrame( CdltristarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -19,6 +19,7 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 int dx_lookback(int optInTimePeriod)
 {
@@ -158,11 +159,6 @@ TA_RetCode dx(int startIdx, int endIdx,
       *outNBElement = 0;
       return TA_SUCCESS;
    }
-
-   /* Indicate where the next output should be put
-    * in the outReal.
-    */
-   outIdx = 0;
 
    /* Process the initial DM and TR */
    *outBegIdx = today = startIdx;

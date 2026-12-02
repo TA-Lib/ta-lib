@@ -1127,6 +1127,9 @@ fn no_java_peek_copies_the_handle() {
             // A comment carries these operators too, so the write sweep reads
             // code lines only — as the allocation checks below already do.
             let code = l.starts_with("//") || l.starts_with("/*") || l.starts_with("*");
+            if let Some(n) = bare_decl(l).filter(|_| !code) {
+                locals.insert(n);
+            }
             let targets = if code { Vec::new() } else { write_targets(l) };
             for (t, declared) in targets {
                 if declared {
@@ -1299,4 +1302,14 @@ fn java_identity_fast_path_short_circuits_at_stride_zero() {
         s.contains("outReal[fillIdx] = inReal[fillLb + fillIdx];"),
         "fill arm indexes plainly"
     );
+}
+
+/// The name a bare `<type> <name>;` declaration introduces, a local with no
+/// value of its own.
+fn bare_decl(l: &str) -> Option<&str> {
+    let body = l.strip_suffix(';')?;
+    let mut words = body.split_whitespace();
+    let (ty, name) = (words.next()?, words.next()?);
+    let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '[' || c == ']');
+    (words.next().is_none() && word(ty) && word(name) && !["return", "throw", "goto", "case", "else"].contains(&ty)).then_some(name)
 }

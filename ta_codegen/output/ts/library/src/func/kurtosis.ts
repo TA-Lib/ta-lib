@@ -678,7 +678,7 @@ export class KurtosisStream {
     let windowStart = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peak2 = sp.peak2;
     let peak4 = sp.peak4;
     let shift = sp.shift;
@@ -732,7 +732,6 @@ export class KurtosisStream {
      */
     barsSinceReseed -= 1;
     if (moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0) {
-      barsSinceReseed = sp.reseedPeriod;
       windowStart = sp.i - sp.nbInitialElementNeeded;
       tempReal = 0.0;
       for (j = windowStart; j <= sp.i; j += 1) {
@@ -812,8 +811,6 @@ export class KurtosisStream {
         }
         moment4 = _fma2 - 3.0 * sp.dPeriod * residueSq * residueSq;
       }
-      peak2 = total2;
-      peak4 = total4;
     }
     /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
      * A flat window reaches here with every deviation exactly 0, so this is

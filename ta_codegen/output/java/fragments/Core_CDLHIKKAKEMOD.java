@@ -63,15 +63,15 @@
                               MInteger outNBElement,
                               int outInteger[] )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -208,15 +208,15 @@
                               MInteger outNBElement,
                               int outInteger[] )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -579,7 +579,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLHIKKAKEMOD peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlhikkakemodStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int patternCount = sp.patternCount;
          double patternHigh = sp.patternHigh;
          double patternLow = sp.patternLow;
@@ -599,9 +599,6 @@
                sp.lag2_inClose >= sp.lag2_inHigh - ((Near_factor * (((Near_avgPeriod != 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType == 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType == 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType == 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType == 2) ? 2.0 : 1.0))))) ) /* (bull) 2nd: close near the top */
          {
             patternResult = 100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1);
-            patternHigh = sp.lag1_inHigh;
-            patternLow = sp.lag1_inLow;
-            patternCount = 4;
             cur_outInteger = patternResult;
          } else if( patternCount > 0 &&
              (patternResult > 0 &&      /* search for confirmation if modified hikkake was no more than 3 bars ago */
@@ -610,7 +607,6 @@
                inClose < patternLow) )  /* close lower than the low of 3rd */
          {
             cur_outInteger = patternResult + 100 * ((patternResult > 0) ? 1 : -1);
-            patternCount = 0;
          } else {
             cur_outInteger = 0;
          }
@@ -645,7 +641,7 @@
    }
    private void cdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_NearTrailingIdx = 0;
+      int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
       int Near_avgPeriod = sp.cs_Near_avgPeriod;
       double Near_factor = sp.cs_Near_factor;
@@ -698,15 +694,15 @@
    }
    private RetCode cdlhikkakemodOpenImpl( CdlhikkakemodStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

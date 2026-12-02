@@ -355,7 +355,6 @@ func (sp *RSIStream) Peek(inReal float64) (float64, error) {
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - prevValue
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
-	prevValue = tempValue1
 	prevLoss = float64(prevLoss * float64(sp.optInTimePeriod-1))
 	prevGain = float64(prevGain * float64(sp.optInTimePeriod-1))
 	prevGain += gainDelta

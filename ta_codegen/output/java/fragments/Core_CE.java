@@ -89,30 +89,30 @@
       double[] llBuf;
       int llBuf_Idx = 0;
       int maxIdx_llBuf;
-      int i = 0;
-      int ip = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
-      double sufHi = 0;
-      double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
+      int i;
+      int ip;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double hhPre;
+      double llPre;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -349,30 +349,30 @@
       double[] llBuf;
       int llBuf_Idx = 0;
       int maxIdx_llBuf;
-      int i = 0;
-      int ip = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
-      double sufHi = 0;
-      double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
+      int i;
+      int ip;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double hhPre;
+      double llPre;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -869,18 +869,18 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CE peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CeStream sp = this;
-         double val2 = 0.0;
-         double val3 = 0.0;
-         double greatest = 0.0;
-         double tempCY = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double tempReal = 0.0;
-         double highest = 0.0;
-         double lowest = 0.0;
-         double band = 0.0;
-         double cur_outRealLong = 0.0;
-         double cur_outRealShort = 0.0;
+         double val2;
+         double val3;
+         double greatest;
+         double tempCY;
+         double tempLT;
+         double tempHT;
+         double tempReal;
+         double highest;
+         double lowest;
+         double band;
+         double cur_outRealLong;
+         double cur_outRealShort;
          int hhBuf_Idx = sp.hhBuf_Idx;
          double hhPre = sp.hhPre;
          double llPre = sp.llPre;
@@ -917,8 +917,6 @@
             highest = tempHT;
             lowest = tempLT;
          }
-         hhPre = highest;
-         llPre = lowest;
          if( hhBuf_Idx < sp.lastP ) {
             tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
             if( tempReal > highest ) {
@@ -928,10 +926,6 @@
             if( tempReal < lowest ) {
                lowest = tempReal;
             }
-         }
-         hhBuf_Idx = hhBuf_Idx + 1;
-         if( hhBuf_Idx > sp.maxIdx_hhBuf ) {
-            hhBuf_Idx = 0;
          }
          band = sp.optInMultiplier * prevATR;
          cur_outRealLong = highest - band;
@@ -992,19 +986,19 @@
    }
    private void ceStepImpl( CeStream sp, double inHigh, double inLow, double inClose )
    {
-      int ip = 0;
-      double val2 = 0.0;
-      double val3 = 0.0;
-      double greatest = 0.0;
-      double tempCY = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
-      double tempReal = 0.0;
-      double sufHi = 0.0;
-      double sufLo = 0.0;
-      double highest = 0.0;
-      double lowest = 0.0;
-      double band = 0.0;
+      int ip;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
       tempLT = inLow;
       tempHT = inHigh;
       tempCY = sp.lag1_inClose;
@@ -1090,16 +1084,16 @@
       double[] llBuf;
       int llBuf_Idx = 0;
       int maxIdx_llBuf = 0;
-      int i = 0;
-      int ip = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int ip;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       double val2 = 0;
       double val3 = 0;
       double greatest = 0;
@@ -1107,13 +1101,13 @@
       double tempLT = 0;
       double tempHT = 0;
       double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
+      double hhPre;
+      double llPre;
       double sufHi = 0;
       double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
+      double highest;
+      double lowest;
+      double band;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

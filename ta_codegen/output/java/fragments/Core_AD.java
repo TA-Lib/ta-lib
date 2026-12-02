@@ -56,14 +56,14 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double ad = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double ad;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -115,14 +115,14 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double ad = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double ad;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -385,12 +385,12 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("AD peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          AdStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
          double ad = sp.ad;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          high = inHigh;
          low = inLow;
          tmp = high - low;
@@ -430,10 +430,10 @@
    }
    private void adStepImpl( AdStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
+      double high;
+      double low;
+      double close;
+      double tmp;
       high = inHigh;
       low = inLow;
       tmp = high - low;
@@ -445,14 +445,14 @@
    }
    private RetCode adOpenImpl( AdStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int nbBar = 0;
-      int currentBar = 0;
-      int outIdx = 0;
+      int nbBar;
+      int currentBar;
+      int outIdx;
       double high = 0;
       double low = 0;
       double close = 0;
       double tmp = 0;
-      double ad = 0;
+      double ad;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

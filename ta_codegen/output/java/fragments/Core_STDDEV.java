@@ -78,7 +78,7 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int i = 0;
+      int i;
       RetCode retCode;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -149,7 +149,7 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int i = 0;
+      int i;
       RetCode retCode;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -480,7 +480,7 @@
    }
    private RetCode stddevOpenImpl( StddevStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
+      int i;
       RetCode retCode;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;

@@ -75,17 +75,17 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -264,17 +264,17 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -613,7 +613,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("TEMA peek", "inReal");
          TemaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevEMA1 = sp.prevEMA1;
          double prevEMA2 = sp.prevEMA2;
          double prevEMA3 = sp.prevEMA3;
@@ -667,17 +667,17 @@
    }
    private RetCode temaOpenImpl( TemaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

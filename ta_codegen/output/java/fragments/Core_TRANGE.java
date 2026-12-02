@@ -53,14 +53,14 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
+      int today;
+      int outIdx;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -125,14 +125,14 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
+      int today;
+      int outIdx;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -407,13 +407,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("TRANGE peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          TrangeStream sp = this;
-         double val2 = 0.0;
-         double val3 = 0.0;
-         double greatest = 0.0;
-         double tempCY = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double cur_outReal = 0.0;
+         double val2;
+         double val3;
+         double greatest;
+         double tempCY;
+         double tempLT;
+         double tempHT;
+         double cur_outReal;
          /* Find the greatest of the 3 values. */
          tempLT = inLow;
          tempHT = inHigh;
@@ -460,12 +460,12 @@
    }
    private void trangeStepImpl( TrangeStream sp, double inHigh, double inLow, double inClose )
    {
-      double val2 = 0.0;
-      double val3 = 0.0;
-      double greatest = 0.0;
-      double tempCY = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       /* Find the greatest of the 3 values. */
       tempLT = inLow;
       tempHT = inHigh;
@@ -485,8 +485,8 @@
    }
    private RetCode trangeOpenImpl( TrangeStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
+      int today;
+      int outIdx;
       double val2 = 0;
       double val3 = 0;
       double greatest = 0;

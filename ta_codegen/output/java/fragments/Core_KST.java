@@ -169,27 +169,27 @@
                     double outKST[],
                     double outKSTSignal[] )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
-      double prior = 0;
-      double roc = 0;
-      double kst = 0;
-      double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -466,27 +466,27 @@
                     double outKST[],
                     double outKSTSignal[] )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
-      double prior = 0;
-      double roc = 0;
-      double kst = 0;
-      double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
-      double rcma1 = 0;
-      double rcma2 = 0;
-      double rcma3 = 0;
-      double rcma4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
       double[] ring1;
       int ring1_Idx = 0;
       int maxIdx_ring1;
@@ -1147,16 +1147,16 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KST peek", "inReal");
          KstStream sp = this;
-         double prior = 0.0;
-         double roc = 0.0;
-         double kst = 0.0;
-         double sig = 0.0;
-         double rcma1 = 0.0;
-         double rcma2 = 0.0;
-         double rcma3 = 0.0;
-         double rcma4 = 0.0;
-         double cur_outKST = 0.0;
-         double cur_outKSTSignal = 0.0;
+         double prior;
+         double roc;
+         double kst;
+         double sig;
+         double rcma1;
+         double rcma2;
+         double rcma3;
+         double rcma4;
+         double cur_outKST;
+         double cur_outKSTSignal;
          int ring1_Idx = sp.ring1_Idx;
          int ring2_Idx = sp.ring2_Idx;
          int ring3_Idx = sp.ring3_Idx;
@@ -1175,16 +1175,16 @@
          double pkVal2 = 0.0;
          int pkSlot3 = -1;
          double pkVal3 = 0.0;
-         int pkSlot4 = -1;
-         double pkVal4 = 0.0;
-         int pkSlot5 = -1;
-         double pkVal5 = 0.0;
-         int pkSlot6 = -1;
-         double pkVal6 = 0.0;
-         int pkSlot7 = -1;
-         double pkVal7 = 0.0;
-         int pkSlot8 = -1;
-         double pkVal8 = 0.0;
+         int pkSlot4;
+         double pkVal4;
+         int pkSlot5;
+         double pkVal5;
+         int pkSlot6;
+         double pkVal6;
+         int pkSlot7;
+         double pkVal7;
+         int pkSlot8;
+         double pkVal8;
          if( sp.ringCap_den1 == 0 ) {
             pkSlot0 = 0;
             pkVal0 = inReal;
@@ -1313,18 +1313,18 @@
    }
    private void kstStepImpl( KstStream sp, double inReal )
    {
-      double prior = 0.0;
-      double roc = 0.0;
-      double kst = 0.0;
-      double sig = 0.0;
-      double rcma1 = 0.0;
-      double rcma2 = 0.0;
-      double rcma3 = 0.0;
-      double rcma4 = 0.0;
-      int ringPosL_den1 = 0;
-      int ringPosL_den2 = 0;
-      int ringPosL_den3 = 0;
-      int ringPosL_den4 = 0;
+      double prior;
+      double roc;
+      double kst;
+      double sig;
+      double rcma1;
+      double rcma2;
+      double rcma3;
+      double rcma4;
+      int ringPosL_den1;
+      int ringPosL_den2;
+      int ringPosL_den3;
+      int ringPosL_den4;
       if( sp.ringCap_den1 == 0 ) {
          sp.ring_den1_inReal[0] = inReal;
       }
@@ -1411,23 +1411,23 @@
    }
    private RetCode kstOpenImpl( KstStream sp, double inReal[], int startIdx, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKST[], double outKSTSignal[], int outStride )
    {
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int sigStart = 0;
-      int den1 = 0;
-      int den2 = 0;
-      int den3 = 0;
-      int den4 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int sigStart;
+      int den1;
+      int den2;
+      int den3;
+      int den4;
       double prior = 0;
       double roc = 0;
       double kst = 0;
       double sig = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double sigTotal = 0;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double sigTotal;
       double rcma1 = 0;
       double rcma2 = 0;
       double rcma3 = 0;

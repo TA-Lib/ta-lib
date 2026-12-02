@@ -1096,8 +1096,6 @@ export class CkspStream {
       highest = tempHT;
       lowest = tempLT;
     }
-    hhPre = highest;
-    llPre = lowest;
     if (hhBuf_Idx < sp.lastP) {
       tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
@@ -1107,10 +1105,6 @@ export class CkspStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hhBuf_Idx = hhBuf_Idx + 1;
-    if (hhBuf_Idx > sp.maxIdx_hhBuf) {
-      hhBuf_Idx = 0;
     }
     band = sp.optInMultiplier * prevATR;
     highStop = highest - band;
@@ -1127,8 +1121,6 @@ export class CkspStream {
       highest = highStop;
       lowest = lowStop;
     }
-    hsPre = highest;
-    lsPre = lowest;
     if (hsBuf_Idx < sp.lastQ) {
       tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
       if (tempReal > highest) {
@@ -1138,10 +1130,6 @@ export class CkspStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hsBuf_Idx = hsBuf_Idx + 1;
-    if (hsBuf_Idx > sp.maxIdx_hsBuf) {
-      hsBuf_Idx = 0;
     }
     cur_outHighStop = highest;
     cur_outLowStop = lowest;

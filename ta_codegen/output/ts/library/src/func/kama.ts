@@ -750,8 +750,6 @@ export class KamaStream {
     live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
-      sumROC1 = 0.0;
       tempReal = 1.0;
     } else if (sumROC1 <= 0.0 ||
         sumROC1 <= periodROC) /* Calculate the efficiency ratio */
@@ -766,7 +764,6 @@ export class KamaStream {
     /* Save the trailing value. Do this because inReal
      * and outReal can be pointers to the same buffer.
      */
-    trailingValue = tempReal2;
     /* Calculate the smoothing constant */
     tempReal = fma(tempReal, sp.constDiff, sp.constMax);
     tempReal *= tempReal;
@@ -1441,8 +1438,6 @@ export function kamaPeekTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
   live = (!(Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 1 : 0);
   nullRun = (nullRun + 1) & (live - 1);
   if (nullRun >= sp.optInTimePeriod) {
-    nullRun = sp.optInTimePeriod;
-    sumROC1 = 0.0;
     tempReal = 1.0;
   } else if (sumROC1 <= 0.0 ||
       sumROC1 <= periodROC) /* Calculate the efficiency ratio */
@@ -1457,7 +1452,6 @@ export function kamaPeekTape(sp: KamaStream, tape: Float64Array, tapeBase: numbe
   /* Save the trailing value. Do this because inReal
    * and outReal can be pointers to the same buffer.
    */
-  trailingValue = tempReal2;
   /* Calculate the smoothing constant */
   tempReal = fma(tempReal, sp.constDiff, sp.constMax);
   tempReal *= tempReal;

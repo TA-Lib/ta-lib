@@ -845,7 +845,7 @@ export class PsoStream {
     let ema2 = sp.ema2;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -870,7 +870,6 @@ export class PsoStream {
         }
       }
     } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmp;
     }
     /* Set the highest high */
@@ -887,7 +886,6 @@ export class PsoStream {
         }
       }
     } else if (tmp >= highest) {
-      highestIdx = sp.today;
       highest = tmp;
     }
     if (!(Math.abs(highest - lowest) <= 0.00000000000001 * (Math.abs(highest) + Math.abs(lowest)))) {

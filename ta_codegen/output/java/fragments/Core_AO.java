@@ -78,15 +78,15 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      double sumFast = 0;
-      double sumSlow = 0;
-      double medianPrice = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double medianPrice;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -211,15 +211,15 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      double sumFast = 0;
-      double sumSlow = 0;
-      double medianPrice = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double medianPrice;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -558,9 +558,9 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AO peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AoStream sp = this;
-         double medianPrice = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double medianPrice;
+         double tempReal;
+         double cur_outReal;
          double sumFast = sp.sumFast;
          double sumSlow = sp.sumSlow;
          medianPrice = (inHigh + inLow) / 2.0;
@@ -610,12 +610,12 @@
    }
    private void aoStepImpl( AoStream sp, double inHigh, double inLow )
    {
-      double medianPrice = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingFastIdx = 0;
-      int ringPosL_trailingSlowIdx = 0;
-      int ringCapL_trailingFastIdx = 0;
-      int ringCapL_trailingSlowIdx = 0;
+      double medianPrice;
+      double tempReal;
+      int ringPosL_trailingFastIdx;
+      int ringPosL_trailingSlowIdx;
+      int ringCapL_trailingFastIdx;
+      int ringCapL_trailingSlowIdx;
       medianPrice = (inHigh + inLow) / 2.0;
       sp.sumFast += medianPrice;
       sp.sumSlow += medianPrice;
@@ -647,15 +647,15 @@
    }
    private RetCode aoOpenImpl( AoStream sp, double inHigh[], double inLow[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sumFast = 0;
-      double sumSlow = 0;
+      double sumFast;
+      double sumSlow;
       double medianPrice = 0;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

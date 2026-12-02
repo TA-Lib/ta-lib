@@ -440,7 +440,7 @@ func (sp *ALMAStream) Peek(inReal float64) (float64, error) {
 	var winPos_j int32
 	var win_j_inReal []float64
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	if sp.optInTimePeriod == 1 {
 		cur_outReal = inReal
@@ -738,7 +738,7 @@ func almaPeekTape(sp *ALMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	var cb_weights []float64
 	var lookbackTotal int32
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal

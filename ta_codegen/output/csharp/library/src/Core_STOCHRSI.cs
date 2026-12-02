@@ -101,8 +101,8 @@ public partial class Core
       } else if( (int)optInFastD_MAType < MATypes.Min || (int)optInFastD_MAType > MATypes.Max ) {
          return -1;
       }
-      int retValue = 0;
-      int stochfLookback = 0;
+      int retValue;
+      int stochfLookback;
       /* Below 0 a callee lookback rejected its parameters: an MA type whose period
        * range is narrower than this function's (SSF).
        */
@@ -161,9 +161,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -279,9 +279,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> tempRSIBuffer;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outNbElement1 = 0;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -749,9 +749,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempRSIBuffer;
-      int lookbackTotal = 0;
-      int lookbackSTOCHF = 0;
-      int tempArraySize = 0;
+      int lookbackTotal;
+      int lookbackSTOCHF;
+      int tempArraySize;
       int outBegIdx1 = 0;
       int outBegIdx2 = 0;
       int outNbElement1 = 0;

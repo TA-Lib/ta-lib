@@ -84,7 +84,7 @@ public partial class Core
       } else if( optInCMOPeriod < 2 || optInCMOPeriod > 100000 ) {
          return -1;
       }
-      int root = 0;
+      int root;
       root = (int)Math.Sqrt((double)optInCMOPeriod);
       if( optInTimePeriod == 1 ) {
          return this.UnstableCount((int)FuncUnstId.VIDYA, 0, 0) ;
@@ -127,24 +127,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
-      double k = 0;
-      double prevVIDYA = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
+      double k;
+      double prevVIDYA;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -334,24 +334,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
-      double k = 0;
-      double prevVIDYA = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
+      double k;
+      double prevVIDYA;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -836,13 +836,13 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("VIDYA", "peek", nameof(inReal));
          VidyaStream sp = this;
-         int live = 0;
-         double sum = 0.0;
-         double diff = 0.0;
-         double up = 0.0;
-         double tempReal = 0.0;
-         double k = 0.0;
-         double cur_outReal = 0.0;
+         int live;
+         double sum;
+         double diff;
+         double up;
+         double tempReal;
+         double k;
+         double cur_outReal;
          double downSum = sp.downSum;
          int nullRun = sp.nullRun;
          double prevVIDYA = sp.prevVIDYA;
@@ -861,9 +861,6 @@ public partial class Core
          live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInCMOPeriod ) {
-            nullRun = sp.optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
             k = 0.0;
          } else {
             sum = upSum + downSum;
@@ -897,14 +894,14 @@ public partial class Core
 
    private void VidyaStepImpl( VidyaStream sp, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -952,24 +949,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
       int live = 0;
-      double upSum = 0;
-      double downSum = 0;
+      double upSum;
+      double downSum;
       double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
       double k = 0;
-      double prevVIDYA = 0;
+      double prevVIDYA;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1274,12 +1271,12 @@ public partial class Core
 
    private double VidyaStepTape( VidyaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
       tempReal = inReal;
       diff = tempReal - sp.prevValue;
       sp.prevValue = tempReal;
@@ -1315,13 +1312,13 @@ public partial class Core
 
    private double VidyaPeekTape( VidyaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
-      double cur_outReal = 0.0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
+      double cur_outReal;
       double downSum = sp.downSum;
       int nullRun = sp.nullRun;
       double prevVIDYA = sp.prevVIDYA;
@@ -1336,9 +1333,6 @@ public partial class Core
       live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
       if( nullRun >= sp.optInCMOPeriod ) {
-         nullRun = sp.optInCMOPeriod;
-         upSum = 0.0;
-         downSum = 0.0;
          k = 0.0;
       } else {
          sum = upSum + downSum;

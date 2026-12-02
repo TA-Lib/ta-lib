@@ -53,6 +53,7 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 
 import { FuncUnstId } from '../enums.ts';
@@ -244,10 +245,6 @@ export function dxImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* Indicate where the next output should be put
-   * in the outReal.
-   */
-  outIdx = 0;
   /* Process the initial DM and TR */
   today = startIdx;
   outBegIdx.value = today;
@@ -750,7 +747,6 @@ export class DxStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
-    const inClose = close;
     let tempReal = 0;
     let diffP = 0;
     let diffM = 0;
@@ -798,7 +794,6 @@ export class DxStream {
     _true_range_0 = range_0;
     tempReal = _true_range_0;
     prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-    prevClose = inClose;
     /* Calculate the DX. The value is rounded (see Wilder book). */
     if (prevTR > 0.0) {
       minusDI = (100.0 * (prevMinusDM / prevTR));
@@ -1065,10 +1060,6 @@ function dxOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* Indicate where the next output should be put
-   * in the outReal.
-   */
-  outIdx = 0;
   /* Process the initial DM and TR */
   today = startIdx;
   outBegIdx.value = today;

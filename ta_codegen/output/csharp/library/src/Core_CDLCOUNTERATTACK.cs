@@ -105,17 +105,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double EqualPeriodTotal = 0;
+      double EqualPeriodTotal;
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyLong]._rangeType;
       int BodyLong_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyLong]._avgPeriod;
       double BodyLong_factor = this._candleSettings[(int)CandleSettingType.BodyLong]._factor;
@@ -277,17 +277,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double EqualPeriodTotal = 0;
+      double EqualPeriodTotal;
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyLong]._rangeType;
       int BodyLong_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyLong]._avgPeriod;
       double BodyLong_factor = this._candleSettings[(int)CandleSettingType.BodyLong]._factor;
@@ -741,7 +741,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLCOUNTERATTACK", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdlcounterattackStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -780,10 +780,10 @@ public partial class Core
 
    private void CdlcounterattackStepImpl( CdlcounterattackStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double BodyLongPeriodTotalRange0 = 0.0;
-      double BodyLongPeriodTotalTrailRange0 = 0.0;
-      int ringPosL_BodyLongTrailingIdx = 0;
-      int ringPosL_EqualTrailingIdx = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      int ringPosL_BodyLongTrailingIdx;
+      int ringPosL_EqualTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -837,17 +837,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double EqualPeriodTotal = 0;
+      double EqualPeriodTotal;
       double[] BodyLongPeriodTotal = new double[2];
       double BodyLongPeriodTotalRange0 = 0;
       double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1089,17 +1089,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double EqualPeriodTotal = 0;
+      double EqualPeriodTotal;
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

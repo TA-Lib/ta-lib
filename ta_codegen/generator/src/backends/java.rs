@@ -1263,6 +1263,7 @@ fn gen_func_inner(
     for name in &double_address_of_vars {
         address_of_vars.remove(name);
     }
+    let unassigned = super::local_init::read_unassigned(body, &std::collections::BTreeSet::new(), &std::collections::BTreeSet::new());
 
     // Declare local variables
     for stmt in body {
@@ -1286,8 +1287,9 @@ fn gen_func_inner(
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let java_decl = if is_key(name) {
-                format!("long {name} = 0")
+                format!("long {name}{zero}")
             } else if matype_vars.contains(name) {
                 format!("MAType {name}")
             } else if address_of_vars.contains(name)
@@ -1298,8 +1300,8 @@ fn gen_func_inner(
                 format!("double[] {name} = new double[1]")
             } else {
                 match var_type {
-                    VarType::Real => format!("double {name} = 0"),
-                    VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                    VarType::Real => format!("double {name}{zero}"),
+                    VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                     VarType::RealArray(size) => {
                         format!("double[] {name} = new double[{size}]")
                     }

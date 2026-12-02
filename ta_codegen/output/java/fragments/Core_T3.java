@@ -97,23 +97,23 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int i = 0;
-      double k = 0;
-      double one_minus_k = 0;
-      double e1 = 0;
-      double e2 = 0;
-      double e3 = 0;
-      double e4 = 0;
-      double e5 = 0;
-      double e6 = 0;
-      double c1 = 0;
-      double c2 = 0;
-      double c3 = 0;
-      double c4 = 0;
-      double tempReal = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int i;
+      double k;
+      double one_minus_k;
+      double e1;
+      double e2;
+      double e3;
+      double e4;
+      double e5;
+      double e6;
+      double c1;
+      double c2;
+      double c3;
+      double c4;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -270,23 +270,23 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int i = 0;
-      double k = 0;
-      double one_minus_k = 0;
-      double e1 = 0;
-      double e2 = 0;
-      double e3 = 0;
-      double e4 = 0;
-      double e5 = 0;
-      double e6 = 0;
-      double c1 = 0;
-      double c2 = 0;
-      double c3 = 0;
-      double c4 = 0;
-      double tempReal = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int i;
+      double k;
+      double one_minus_k;
+      double e1;
+      double e2;
+      double e3;
+      double e4;
+      double e5;
+      double e6;
+      double c1;
+      double c2;
+      double c3;
+      double c4;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -666,7 +666,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("T3 peek", "inReal");
          T3Stream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double e1 = sp.e1;
          double e2 = sp.e2;
          double e3 = sp.e3;
@@ -729,23 +729,23 @@
    }
    private RetCode t3OpenImpl( T3Stream sp, double inReal[], int startIdx, int optInTimePeriod, double optInVFactor, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int i = 0;
-      double k = 0;
-      double one_minus_k = 0;
-      double e1 = 0;
-      double e2 = 0;
-      double e3 = 0;
-      double e4 = 0;
-      double e5 = 0;
-      double e6 = 0;
-      double c1 = 0;
-      double c2 = 0;
-      double c3 = 0;
-      double c4 = 0;
-      double tempReal = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int i;
+      double k;
+      double one_minus_k;
+      double e1;
+      double e2;
+      double e3;
+      double e4;
+      double e5;
+      double e6;
+      double c1;
+      double c2;
+      double c3;
+      double c4;
+      double tempReal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

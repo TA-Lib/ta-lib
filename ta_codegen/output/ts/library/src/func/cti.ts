@@ -620,7 +620,7 @@ export class CtiStream {
     let windowStart = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peakX2 = sp.peakX2;
     let shift = sp.shift;
     let sumX = sp.sumX;
@@ -653,7 +653,6 @@ export class CtiStream {
      */
     barsSinceReseed -= 1;
     if (ssX < 1e-6 * peakX2 || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.today - sp.lookbackTotal;
       tempReal = 0.0;
       for (j = windowStart; j <= sp.today; j += 1) {
@@ -687,7 +686,6 @@ export class CtiStream {
           sumXY += x * (sp.today - j);
         }
       }
-      peakX2 = sumX2;
       ssX = sumX2 - sumX * sumX * sp.invPeriod;
       spXY = sumXY - sumX * sp.sumY * sp.invPeriod;
     }

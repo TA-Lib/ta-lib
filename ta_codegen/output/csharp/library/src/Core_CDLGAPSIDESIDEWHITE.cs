@@ -105,13 +105,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int Equal_rangeType = (int)this._candleSettings[(int)CandleSettingType.Equal]._rangeType;
       int Equal_avgPeriod = this._candleSettings[(int)CandleSettingType.Equal]._avgPeriod;
       double Equal_factor = this._candleSettings[(int)CandleSettingType.Equal]._factor;
@@ -271,13 +271,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int Equal_rangeType = (int)this._candleSettings[(int)CandleSettingType.Equal]._rangeType;
       int Equal_avgPeriod = this._candleSettings[(int)CandleSettingType.Equal]._avgPeriod;
       double Equal_factor = this._candleSettings[(int)CandleSettingType.Equal]._factor;
@@ -716,7 +716,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLGAPSIDESIDEWHITE", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdlgapsidesidewhiteStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int Equal_rangeType = sp.cs_Equal_rangeType;
          int Equal_avgPeriod = sp.cs_Equal_avgPeriod;
          double Equal_factor = sp.cs_Equal_factor;
@@ -760,8 +760,8 @@ public partial class Core
 
    private void CdlgapsidesidewhiteStepImpl( CdlgapsidesidewhiteStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_EqualTrailingIdx = 0;
-      int ringPosL_NearTrailingIdx = 0;
+      int ringPosL_EqualTrailingIdx;
+      int ringPosL_NearTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
       int Equal_avgPeriod = sp.cs_Equal_avgPeriod;
       double Equal_factor = sp.cs_Equal_factor;
@@ -814,13 +814,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1064,13 +1064,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotal;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -102,9 +102,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -180,9 +180,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -525,7 +525,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLENGULFING", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdlengulfingStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          if( ((inClose >= inOpen) ? 1 : -1) == 1 &&
               ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
               (inClose >= sp.lag1_inOpen &&
@@ -598,9 +598,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -677,9 +677,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

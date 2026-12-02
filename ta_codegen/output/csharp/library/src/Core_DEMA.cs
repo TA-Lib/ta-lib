@@ -115,16 +115,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -300,16 +300,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -685,7 +685,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DEMA", "peek", nameof(inReal));
          DemaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevEMA1 = sp.prevEMA1;
          double prevEMA2 = sp.prevEMA2;
          if( sp.optInTimePeriod == 1 ) {
@@ -730,16 +730,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
+      double prevEMA1;
+      double prevEMA2;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

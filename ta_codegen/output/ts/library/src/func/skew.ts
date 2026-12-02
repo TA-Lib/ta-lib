@@ -637,7 +637,7 @@ export class SkewStream {
     let windowStart = 0;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let peak2 = sp.peak2;
     let shift = sp.shift;
     let total1 = sp.total1;
@@ -680,7 +680,6 @@ export class SkewStream {
      */
     barsSinceReseed -= 1;
     if (moment2 < 0.01 * peak2 || barsSinceReseed <= 0) {
-      barsSinceReseed = sp.reseedPeriod;
       windowStart = sp.i - sp.nbInitialElementNeeded;
       tempReal = 0.0;
       for (j = windowStart; j <= sp.i; j += 1) {
@@ -752,7 +751,6 @@ export class SkewStream {
             : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
         }
       }
-      peak2 = total2;
     }
     /* A window of equal values is symmetric, and reaches here with every
      * deviation exactly 0. The bound is the smallest normal double, not a

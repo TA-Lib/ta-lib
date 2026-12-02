@@ -108,18 +108,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -225,18 +225,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -687,16 +687,16 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("HA", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          HaStream sp = this;
-         double haHigh = 0.0;
-         double haLow = 0.0;
-         double tempOpen = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double tempClose = 0.0;
-         double cur_outHAClose = 0.0;
-         double cur_outHAHigh = 0.0;
-         double cur_outHALow = 0.0;
-         double cur_outHAOpen = 0.0;
+         double haHigh;
+         double haLow;
+         double tempOpen;
+         double tempHigh;
+         double tempLow;
+         double tempClose;
+         double cur_outHAClose;
+         double cur_outHAHigh;
+         double cur_outHALow;
+         double cur_outHAOpen;
          double haClose = sp.haClose;
          double haOpen = sp.haOpen;
          /* Every price of the bar is read into a local before any output is
@@ -741,12 +741,12 @@ public partial class Core
 
    private void HaStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double haHigh = 0.0;
-      double haLow = 0.0;
-      double tempOpen = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
-      double tempClose = 0.0;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       /* Every price of the bar is read into a local before any output is
        * written, which is what lets an output alias any input: at startIdx 0
        * the store lands on the very slot the high and low were just read from.
@@ -773,17 +773,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
       double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      double tempHigh;
+      double tempLow;
       double tempClose = 0;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;

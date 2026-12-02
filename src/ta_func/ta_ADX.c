@@ -65,6 +65,7 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 
 TA_NOINLINE TA_LIB_API int TA_ADX_Lookback( int optInTimePeriod )
@@ -264,10 +265,6 @@ TA_LIB_API TA_RetCode TA_ADX( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Indicate where the next output should be put
-    * in the outReal.
-    */
-   outIdx = 0;
    /* Process the initial DM and TR */
    today = startIdx;
    *outBegIdx= today;
@@ -567,7 +564,6 @@ TA_RetCode TA_S_ADX( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   outIdx = 0;
    today = startIdx;
    *outBegIdx= today;
    prevMinusDM = 0.0;
@@ -998,10 +994,6 @@ static TA_OPEN_INLINE TA_RetCode TA_ADX_OpenBody( struct TA_ADX_Stream **stream,
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Indicate where the next output should be put
-       * in the outReal.
-       */
-      outIdx = 0;
       /* Process the initial DM and TR */
       today = startIdx;
       *outBegIdx= today;

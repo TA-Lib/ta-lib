@@ -79,9 +79,9 @@
                      double outReal[] )
    {
       double[] adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       RetCode retCode;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -151,9 +151,9 @@
                      double outReal[] )
    {
       double[] adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       RetCode retCode;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -508,9 +508,9 @@
    private RetCode adxrOpenImpl( AdxrStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double[] adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       RetCode retCode;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;

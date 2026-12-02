@@ -830,7 +830,6 @@ export class TsiStream {
     let emaSecondNum = sp.emaSecondNum;
     let prevClose = sp.prevClose;
     mom = inReal - prevClose;
-    prevClose = inReal;
     absMom = Math.abs(mom);
     {
       const _a: number = sp.betaFirst, _b: number = emaFirstNum, _c: number = sp.kFirst * mom;

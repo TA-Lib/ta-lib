@@ -66,16 +66,16 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
-      double tempMD = 0;
-      double tempReal = 0;
-      double ratio = 0;
-      double period = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
+      double tempMD;
+      double tempReal;
+      double ratio;
+      double period;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -143,16 +143,16 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
-      double tempMD = 0;
-      double tempReal = 0;
-      double ratio = 0;
-      double period = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
+      double tempMD;
+      double tempReal;
+      double ratio;
+      double period;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -459,10 +459,10 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MCGD peek", "inReal");
          McgdStream sp = this;
-         double tempMD = 0.0;
-         double tempReal = 0.0;
-         double ratio = 0.0;
-         double cur_outReal = 0.0;
+         double tempMD;
+         double tempReal;
+         double ratio;
+         double cur_outReal;
          double prevMD = sp.prevMD;
          tempReal = inReal;
          ratio = tempReal / prevMD;
@@ -502,9 +502,9 @@
    }
    private void mcgdStepImpl( McgdStream sp, double inReal )
    {
-      double tempMD = 0.0;
-      double tempReal = 0.0;
-      double ratio = 0.0;
+      double tempMD;
+      double tempReal;
+      double ratio;
       tempReal = inReal;
       ratio = tempReal / sp.prevMD;
       tempMD = sp.prevMD + (tempReal - sp.prevMD) / (sp.period * (ratio * ratio * (ratio * ratio)));
@@ -515,16 +515,16 @@
    }
    private RetCode mcgdOpenImpl( McgdStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
       double tempMD = 0;
       double tempReal = 0;
       double ratio = 0;
-      double period = 0;
+      double period;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

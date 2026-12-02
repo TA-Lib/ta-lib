@@ -101,14 +101,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
-      double typPrice = 0;
-      double volume = 0;
-      double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double sumPV;
+      double sumV;
+      double typPrice;
+      double volume;
+      double tempReal;
+      double vwap;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -237,14 +237,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
-      double typPrice = 0;
-      double volume = 0;
-      double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double sumPV;
+      double sumV;
+      double typPrice;
+      double volume;
+      double tempReal;
+      double vwap;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -597,10 +597,10 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("VWAP", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          VwapStream sp = this;
-         double typPrice = 0.0;
-         double volume = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double typPrice;
+         double volume;
+         double tempReal;
+         double cur_outReal;
          double sumPV = sp.sumPV;
          double sumV = sp.sumV;
          double vwap = sp.vwap;
@@ -711,9 +711,9 @@ public partial class Core
 
    private void VwapStepImpl( VwapStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double typPrice = 0.0;
-      double volume = 0.0;
-      double tempReal = 0.0;
+      double typPrice;
+      double volume;
+      double tempReal;
       /* The typical price is written exactly as in ta_TYPPRICE.c so that the
        * two agree bit for bit and this stays a true composite of it.
        */
@@ -805,14 +805,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
+      double sumPV;
+      double sumV;
       double typPrice = 0;
       double volume = 0;
       double tempReal = 0;
-      double vwap = 0;
-      int outIdx = 0;
-      int i = 0;
+      double vwap;
+      int outIdx;
+      int i;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

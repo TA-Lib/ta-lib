@@ -93,7 +93,7 @@ public partial class Core
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return -1;
       }
-      int root = 0;
+      int root;
       root = (int)Math.Sqrt((double)optInTimePeriod);
       if( optInTimePeriod == 1 ) {
          return this.UnstableCount((int)FuncUnstId.KAMA, 0, 0) ;
@@ -133,21 +133,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
-      int live = 0;
-      double trailingValue = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
+      int live;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -383,21 +383,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
-      int live = 0;
-      double trailingValue = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
+      int live;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -838,11 +838,11 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KAMA", "peek", nameof(inReal));
          KamaStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double periodROC = 0.0;
-         int live = 0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double tempReal2;
+         double periodROC;
+         int live;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          double prevKAMA = sp.prevKAMA;
          double sumROC1 = sp.sumROC1;
@@ -867,8 +867,6 @@ public partial class Core
          live = (Math.Abs(tempReal - sp.lag1_inReal) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            sumROC1 = 0.0;
             tempReal = 1.0;
          } else if( sumROC1 <= 0.0 ||
              sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
@@ -881,7 +879,6 @@ public partial class Core
          /* Save the trailing value. Do this because inReal
           * and outReal can be pointers to the same buffer.
           */
-         trailingValue = tempReal2;
          /* Calculate the smoothing constant */
          tempReal = Math.FusedMultiplyAdd(tempReal, sp.constDiff, sp.constMax);
          tempReal *= tempReal;
@@ -912,12 +909,12 @@ public partial class Core
 
    private void KamaStepImpl( KamaStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -976,21 +973,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
       int live = 0;
-      double trailingValue = 0;
+      double trailingValue;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1333,10 +1330,10 @@ public partial class Core
 
    private double KamaStepTape( KamaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
       tempReal = inReal;
       tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
       periodROC = tempReal - tempReal2;
@@ -1383,11 +1380,11 @@ public partial class Core
 
    private double KamaPeekTape( KamaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
-      double cur_outReal = 0.0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
+      double cur_outReal;
       int nullRun = sp.nullRun;
       double prevKAMA = sp.prevKAMA;
       double sumROC1 = sp.sumROC1;
@@ -1408,8 +1405,6 @@ public partial class Core
       live = (Math.Abs(tempReal - sp.lag1_inReal) <= 0.0) ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
       if( nullRun >= sp.optInTimePeriod ) {
-         nullRun = sp.optInTimePeriod;
-         sumROC1 = 0.0;
          tempReal = 1.0;
       } else if( sumROC1 <= 0.0 ||
           sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
@@ -1422,7 +1417,6 @@ public partial class Core
       /* Save the trailing value. Do this because inReal
        * and outReal can be pointers to the same buffer.
        */
-      trailingValue = tempReal2;
       /* Calculate the smoothing constant */
       tempReal = Math.FusedMultiplyAdd(tempReal, sp.constDiff, sp.constMax);
       tempReal *= tempReal;

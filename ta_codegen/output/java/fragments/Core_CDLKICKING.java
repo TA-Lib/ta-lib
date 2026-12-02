@@ -66,19 +66,19 @@
    {
       double[] ShadowVeryShortPeriodTotal = new double[2];
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange0 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange0 = 0;
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange0;
+      double ShadowVeryShortPeriodTotalTrailRange0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -193,19 +193,19 @@
    {
       double[] ShadowVeryShortPeriodTotal = new double[2];
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange0 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange0 = 0;
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange0;
+      double ShadowVeryShortPeriodTotalTrailRange0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -567,7 +567,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLKICKING peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlkickingStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -621,12 +621,12 @@
    }
    private void cdlkickingStepImpl( CdlkickingStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double BodyLongPeriodTotalRange0 = 0.0;
-      double BodyLongPeriodTotalTrailRange0 = 0.0;
-      double ShadowVeryShortPeriodTotalRange0 = 0.0;
-      double ShadowVeryShortPeriodTotalTrailRange0 = 0.0;
-      int ringPosL_BodyLongTrailingIdx = 0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double ShadowVeryShortPeriodTotalRange0;
+      double ShadowVeryShortPeriodTotalTrailRange0;
+      int ringPosL_BodyLongTrailingIdx;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -691,17 +691,17 @@
       double[] BodyLongPeriodTotal = new double[2];
       double BodyLongPeriodTotalRange0 = 0;
       double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
       double ShadowVeryShortPeriodTotalRange0 = 0;
       double ShadowVeryShortPeriodTotalTrailRange0 = 0;
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -857,19 +857,19 @@
    {
       double[] ShadowVeryShortPeriodTotal = new double[2];
       double[] BodyLongPeriodTotal = new double[2];
-      double BodyLongPeriodTotalRange0 = 0;
-      double BodyLongPeriodTotalTrailRange0 = 0;
-      double BodyLongPeriodTotalRange1 = 0;
-      double BodyLongPeriodTotalTrailRange1 = 0;
-      double ShadowVeryShortPeriodTotalRange0 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange0 = 0;
-      double ShadowVeryShortPeriodTotalRange1 = 0;
-      double ShadowVeryShortPeriodTotalTrailRange1 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyLongPeriodTotalRange0;
+      double BodyLongPeriodTotalTrailRange0;
+      double BodyLongPeriodTotalRange1;
+      double BodyLongPeriodTotalTrailRange1;
+      double ShadowVeryShortPeriodTotalRange0;
+      double ShadowVeryShortPeriodTotalTrailRange0;
+      double ShadowVeryShortPeriodTotalRange1;
+      double ShadowVeryShortPeriodTotalTrailRange1;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

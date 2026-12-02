@@ -552,7 +552,7 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
 	downTotal := sp.downTotal
-	j := sp.j
+	var j int32
 	nbAbove := sp.nbAbove
 	nbBelow := sp.nbBelow
 	peakAbs := sp.peakAbs
@@ -560,8 +560,8 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	periodTotal := sp.periodTotal
 	prevPrice := sp.prevPrice
 	trailingIdx := sp.trailingIdx
-	windowStart := sp.windowStart
-	pkSlot0 := int32(-1)
+	var windowStart int32
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
@@ -576,7 +576,6 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	if prevPrice != 0.0 {
 		ret = (price - prevPrice) / prevPrice
 	}
-	prevPrice = price
 	periodTotal += ret
 	absTotal += math.Abs(ret)
 	dev = ret - sp.optInMAR
@@ -623,7 +622,6 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 	}
 	barsSinceReseed -= 1
 	if windowDown < float64(0.01*peakDown) || windowAbs < float64(0.01*peakAbs) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.i - sp.optInTimePeriod + 1
 		var _T3 float64
 		if (windowStart-1)&sp.xMask != pkSlot0 {
@@ -659,8 +657,6 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 				windowDown += float64(dev * dev)
 			}
 		}
-		peakDown = windowDown
-		peakAbs = windowAbs
 		var _T5 float64
 		if windowStart&sp.xMask != pkSlot0 {
 			_T5 = sp.x_inReal[windowStart&sp.xMask]
@@ -690,7 +686,6 @@ func (sp *SORTINOStream) Peek(inReal float64) (float64, error) {
 			}
 			ret = (price - _T7) / _T8
 		}
-		periodTotal = windowTotal - ret
 		absTotal = windowAbs - math.Abs(ret)
 		downTotal = windowDown
 		dev = ret - sp.optInMAR

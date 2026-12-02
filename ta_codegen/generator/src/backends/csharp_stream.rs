@@ -1594,20 +1594,25 @@ fn peek_frame_arm_named(
         fields.iter().map(|(n, t, _)| (n.as_str(), t.as_str())).collect();
 
     let mut out = String::new();
+    // A peek commits nothing, so the previous bar's output is never an input
+    // to the transition (issue #343): only what the frame may read before
+    // writing it takes a value here.
+    let outputs: BTreeSet<String> = func.outputs.iter().map(|o| format!("cur_{}", o.name)).collect();
+    let frame_locals: BTreeSet<String> = model.temps.iter().map(|(n, _)| n.clone())
+        .chain(locals.iter().filter(|n| !predeclared.contains(*n)).cloned())
+        .chain(pt.shadows.iter().flat_map(|sh| [sh.slot_var.clone(), sh.val_var.clone()]))
+        .chain(pt.slot_temps.iter().cloned())
+        .collect();
+    let body_ir = super::local_init::drop_dead_stores(&body_ir, &frame_locals, &outputs.union(predeclared).cloned().collect());
+    let mentioned = super::local_init::names_in(&body_ir);
+    let unassigned = super::local_init::read_unassigned(&body_ir, &outputs, &outputs);
+    let value = |name: &str, v: &str| if unassigned.contains(name) { format!(" = {v}") } else { String::new() };
     for (name, ty) in &streaming::temps_used(&model.temps, &body_ir) {
         let (cty, default) = field_type_and_default(ty);
-        let _ = writeln!(out, "{pad}{cty} {name} = {default};");
+        let _ = writeln!(out, "{pad}{cty} {name}{};", value(name, &default));
     }
-    // A peek commits nothing, so the previous bar's output is never an input
-    // to the transition (issue #343) and seeding it is a dead field load.
-    let dead_seeds: BTreeSet<String> = func
-        .outputs
-        .iter()
-        .map(|o| format!("cur_{}", o.name))
-        .filter(|n| locals.contains(n) && streaming::peek_seed_is_dead(&body_ir, n))
-        .collect();
     for name in &locals {
-        if predeclared.contains(name) {
+        if predeclared.contains(name) || !(mentioned.contains(name) || outputs.contains(name)) {
             continue;
         }
         let cty = types.get(name.as_str()).copied()?;
@@ -1617,22 +1622,19 @@ fn peek_frame_arm_named(
         if let Some(elem) = cty.strip_suffix("[]") {
             let _ = writeln!(out, "{pad}{cty} {name} = new {elem}[sp.{name}.Length];");
             let _ = writeln!(out, "{pad}Array.Copy( sp.{name}, {name}, sp.{name}.Length );");
-        } else if dead_seeds.contains(name) {
-            let zero = if cty == "int" { "0" } else { "0.0" };
-            let _ = writeln!(out, "{pad}{cty} {name} = {zero};");
         } else {
-            let _ = writeln!(out, "{pad}{cty} {name} = sp.{name};");
+            let _ = writeln!(out, "{pad}{cty} {name}{};", value(name, &format!("sp.{name}")));
         }
     }
     for (k, sh) in pt.shadows.iter().enumerate() {
         let (t, z) = if sh.int_elem { ("int", "0") } else { ("double", "0.0") };
         if streaming::declares_slot(&pt.shadows, k) {
-            let _ = writeln!(out, "{pad}int {} = -1;", sh.slot_var);
+            let _ = writeln!(out, "{pad}int {}{};", sh.slot_var, value(&sh.slot_var, "-1"));
         }
-        let _ = writeln!(out, "{pad}{t} {} = {z};", sh.val_var);
+        let _ = writeln!(out, "{pad}{t} {}{};", sh.val_var, value(&sh.val_var, z));
     }
     for t in &pt.slot_temps {
-        let _ = writeln!(out, "{pad}int {t} = 0;");
+        let _ = writeln!(out, "{pad}int {t}{};", value(t, "0"));
     }
     for s in step_settings {
         let _ = writeln!(out, "{pad}int {s}_rangeType = sp.cs_{s}_rangeType;");
@@ -1701,9 +1703,13 @@ fn emit_step_body(
     indent: usize,
 ) {
     let pad = " ".repeat(indent);
+    let transition = streaming::build_transition(model, names)
+        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
+    let unassigned = super::local_init::read_unassigned(&transition, &BTreeSet::new(), &BTreeSet::new());
     for (name, ty) in &streaming::step_temps(model, names.tape().as_ref()) {
         let (cty, default) = field_type_and_default(ty);
-        let _ = writeln!(o, "{pad}{cty} {name} = {default};");
+        let value = if unassigned.contains(name) { format!(" = {default}") } else { String::new() };
+        let _ = writeln!(o, "{pad}{cty} {name}{value};");
     }
     // Candle settings from the open-time snapshot (never the live table). The
     // local NAMES are load-bearing: `fma::expr_is_float_typed` types an operand
@@ -1717,8 +1723,6 @@ fn emit_step_body(
         let _ = writeln!(o, "{pad}double {s}_factor = sp.cs_{s}_factor;");
     }
 
-    let transition = streaming::build_transition(model, names)
-        .unwrap_or_else(|e| panic!("streaming transition: {e}"));
     let empty = HashSet::new();
     let ctx = stream_ctx(&empty, counter, stream_fma, enums);
     for s in &transition {
@@ -2148,6 +2152,10 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
     let matype_vars = collect_matype_vars(open_body, &matype_params);
     let double_address_of_vars = collect_double_address_of_vars(open_body, &address_of_vars);
 
+    // Every local may be copied into the handle once the body is done.
+    let declared: std::collections::BTreeSet<String> =
+        open_body.iter().filter_map(|s| if let Statement::VarDecl { name, .. } = s { Some(name.clone()) } else { None }).collect();
+    let unassigned = super::local_init::read_unassigned(open_body, &declared, &std::collections::BTreeSet::new());
     for stmt in open_body {
         if let Statement::CircBuf(CircBuf::Prolog { id, layout, static_size }) = stmt {
             for (arr, t) in circbuf_arrays(id, layout) {
@@ -2169,14 +2177,15 @@ fn emit_body_decls(o: &mut String, func: &FuncDef, open_body: &[Statement]) {
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let cs_decl = if matype_vars.contains(name) {
                 format!("MAType {name}")
             } else if double_address_of_vars.contains(name) {
                 format!("double[] {name} = new double[1]")
             } else {
                 match var_type {
-                    VarType::Real => format!("double {name} = 0"),
-                    VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                    VarType::Real => format!("double {name}{zero}"),
+                    VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                     VarType::RealArray(size) => format!("double[] {name} = new double[{size}]"),
                     VarType::IntArray(size) => format!("int[] {name} = new int[{size}]"),
                     _ => format!("{} {name}", cs_type_str(var_type)),

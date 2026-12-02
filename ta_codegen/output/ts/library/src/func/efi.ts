@@ -543,14 +543,12 @@ export class EfiStream {
       let force = 0;
       let prevClose = sp.prevClose;
       force = (inClose - prevClose) * inVolume;
-      prevClose = inClose;
       cur_outReal = force;
     } else {
       let force = 0;
       let prevClose = sp.prevClose;
       let prevMA = sp.prevMA;
       force = (inClose - prevClose) * inVolume;
-      prevClose = inClose;
       prevMA = fma(sp.emaBeta, prevMA, sp.optInK_1 * force);
       cur_outReal = prevMA;
     }

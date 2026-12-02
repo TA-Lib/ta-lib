@@ -443,10 +443,7 @@ func (sp *MASSIStream) Peek(inHigh, inLow float64) (float64, error) {
 	var cur_outReal float64
 	ema1 := sp.ema1
 	ema2 := sp.ema2
-	ratioRing_Idx := sp.ratioRing_Idx
 	total := sp.total
-	pkSlot0 := int32(-1)
-	var pkVal0 float64
 	hl = inHigh - inLow
 	ema1 = math.FMA(sp.emaBeta, ema1, float64(sp.optInK_1*hl))
 	ema2 = math.FMA(sp.emaBeta, ema2, float64(sp.optInK_1*ema1))
@@ -455,21 +452,8 @@ func (sp *MASSIStream) Peek(inHigh, inLow float64) (float64, error) {
 	} else {
 		ratio = ema1 / ema2
 	}
-	pkSlot0 = ratioRing_Idx
-	pkVal0 = ratio
 	total = total + ratio
-	ratioRing_Idx = ratioRing_Idx + 1
-	if ratioRing_Idx > sp.maxIdx_ratioRing {
-		ratioRing_Idx = 0
-	}
 	tempReal = total
-	var _T0 float64
-	if ratioRing_Idx != pkSlot0 {
-		_T0 = sp.cb_ratioRing[ratioRing_Idx]
-	} else {
-		_T0 = pkVal0
-	}
-	total = total - _T0
 	cur_outReal = tempReal
 	return cur_outReal, nil
 }

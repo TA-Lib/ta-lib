@@ -64,10 +64,10 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      double tempReal = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -148,10 +148,10 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      double tempReal = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -429,8 +429,8 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ROCP peek", "inReal");
          RocpStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          if( tempReal != 0.0 ) {
             cur_outReal = (inReal - tempReal) / tempReal;
@@ -468,9 +468,9 @@
    }
    private void rocpStepImpl( RocpStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       if( tempReal != 0.0 ) {
          sp.cur_outReal = (inReal - tempReal) / tempReal;
@@ -486,9 +486,9 @@
    }
    private RetCode rocpOpenImpl( RocpStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       double tempReal = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;

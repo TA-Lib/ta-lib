@@ -89,20 +89,20 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -231,20 +231,20 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -586,12 +586,12 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("ADOSC peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          AdoscStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
          double ad = sp.ad;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double fastEMA = sp.fastEMA;
          double slowEMA = sp.slowEMA;
          high = inHigh;
@@ -635,10 +635,10 @@
    }
    private void adoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
+      double high;
+      double low;
+      double close;
+      double tmp;
       high = inHigh;
       low = inLow;
       tmp = high - low;
@@ -652,20 +652,20 @@
    }
    private RetCode adoscOpenImpl( AdoscStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

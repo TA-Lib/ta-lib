@@ -63,6 +63,7 @@ public partial class Core
     *               the fixed TA_IS_ZERO band, which zeroed the index for any
     *               instrument quoted small enough to fall under it.
     *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+    *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
     */
    /// <summary>
    /// Number of leading input bars <c>Adx</c> consumes before it can produce its
@@ -124,28 +125,28 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
-      double tempReal = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusSel = 0;
-      double plusSel = 0;
-      double minusDM1 = 0;
-      double plusDM1 = 0;
-      double minusDI = 0;
-      double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
+      double sumDX;
+      double prevADX;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -284,10 +285,6 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
-      /* Indicate where the next output should be put
-       * in the outReal.
-       */
-      outIdx = 0;
       /* Process the initial DM and TR */
       today = startIdx;
       outBegIdx = today;
@@ -326,7 +323,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_0 = 0;
+         double _true_range_0;
          double range_0 = prevHigh - prevLow;
          double tmp_0 = Math.Abs(prevHigh - prevClose);
          range_0 = MaxGt(tmp_0, range_0);
@@ -360,7 +357,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_1 = 0;
+         double _true_range_1;
          double range_1 = prevHigh - prevLow;
          double tmp_1 = Math.Abs(prevHigh - prevClose);
          range_1 = MaxGt(tmp_1, range_1);
@@ -415,7 +412,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_2 = 0;
+         double _true_range_2;
          double range_2 = prevHigh - prevLow;
          double tmp_2 = Math.Abs(prevHigh - prevClose);
          range_2 = MaxGt(tmp_2, range_2);
@@ -461,7 +458,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_3 = 0;
+         double _true_range_3;
          double range_3 = prevHigh - prevLow;
          double tmp_3 = Math.Abs(prevHigh - prevClose);
          range_3 = MaxGt(tmp_3, range_3);
@@ -500,28 +497,28 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
-      double tempReal = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusSel = 0;
-      double plusSel = 0;
-      double minusDM1 = 0;
-      double plusDM1 = 0;
-      double minusDI = 0;
-      double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
+      double sumDX;
+      double prevADX;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -545,7 +542,6 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
-      outIdx = 0;
       today = startIdx;
       outBegIdx = today;
       prevMinusDM = 0.0;
@@ -571,7 +567,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_0 = 0;
+         double _true_range_0;
          double range_0 = prevHigh - prevLow;
          double tmp_0 = Math.Abs(prevHigh - prevClose);
          range_0 = MaxGt(tmp_0, range_0);
@@ -600,7 +596,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_1 = 0;
+         double _true_range_1;
          double range_1 = prevHigh - prevLow;
          double tmp_1 = Math.Abs(prevHigh - prevClose);
          range_1 = MaxGt(tmp_1, range_1);
@@ -637,7 +633,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_2 = 0;
+         double _true_range_2;
          double range_2 = prevHigh - prevLow;
          double tmp_2 = Math.Abs(prevHigh - prevClose);
          range_2 = MaxGt(tmp_2, range_2);
@@ -675,7 +671,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_3 = 0;
+         double _true_range_3;
          double range_3 = prevHigh - prevLow;
          double tmp_3 = Math.Abs(prevHigh - prevClose);
          range_3 = MaxGt(tmp_3, range_3);
@@ -1019,16 +1015,16 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ADX", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          AdxStream sp = this;
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double minusSel = 0.0;
-         double plusSel = 0.0;
-         double minusDM1 = 0.0;
-         double plusDM1 = 0.0;
-         double minusDI = 0.0;
-         double plusDI = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double minusSel;
+         double plusSel;
+         double minusDM1;
+         double plusDM1;
+         double minusDI;
+         double plusDI;
+         double cur_outReal;
          double prevADX = sp.prevADX;
          double prevClose = sp.prevClose;
          double prevHigh = sp.prevHigh;
@@ -1054,7 +1050,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_0 = 0;
+         double _true_range_0;
          double range_0 = prevHigh - prevLow;
          double tmp_0 = Math.Abs(prevHigh - prevClose);
          range_0 = MaxGt(tmp_0, range_0);
@@ -1063,7 +1059,6 @@ public partial class Core
          _true_range_0 = range_0;
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-         prevClose = inClose;
          if( prevTR > 0.0 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
@@ -1099,15 +1094,15 @@ public partial class Core
 
    private void AdxStepImpl( AdxStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
-      double diffP = 0.0;
-      double diffM = 0.0;
-      double minusSel = 0.0;
-      double plusSel = 0.0;
-      double minusDM1 = 0.0;
-      double plusDM1 = 0.0;
-      double minusDI = 0.0;
-      double plusDI = 0.0;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
       /* Calculate the prevMinusDM and prevPlusDM */
       tempReal = inHigh;
       diffP = tempReal - sp.prevHigh;
@@ -1126,7 +1121,7 @@ public partial class Core
       sp.prevMinusDM += minusDM1;
       sp.prevPlusDM += plusDM1;
       /* Calculate the prevTR */
-      double _true_range_1 = 0;
+      double _true_range_1;
       double range_1 = sp.prevHigh - sp.prevLow;
       double tmp_1 = Math.Abs(sp.prevHigh - sp.prevClose);
       range_1 = MaxGt(tmp_1, range_1);
@@ -1155,16 +1150,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
       double tempReal = 0;
       double diffP = 0;
       double diffM = 0;
@@ -1174,9 +1169,9 @@ public partial class Core
       double plusDM1 = 0;
       double minusDI = 0;
       double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      double sumDX;
+      double prevADX;
+      int i;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1319,10 +1314,6 @@ public partial class Core
          outNBElement = 0;
          return RetCode.InsufficientHistory ;
       }
-      /* Indicate where the next output should be put
-       * in the outReal.
-       */
-      outIdx = 0;
       /* Process the initial DM and TR */
       today = startIdx;
       outBegIdx = today;
@@ -1361,7 +1352,7 @@ public partial class Core
          plusDM1 = KeepIfGt(diffP, 0.0, plusSel);
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
-         double _true_range_2 = 0;
+         double _true_range_2;
          double range_2 = prevHigh - prevLow;
          double tmp_2 = Math.Abs(prevHigh - prevClose);
          range_2 = MaxGt(tmp_2, range_2);
@@ -1395,7 +1386,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_3 = 0;
+         double _true_range_3;
          double range_3 = prevHigh - prevLow;
          double tmp_3 = Math.Abs(prevHigh - prevClose);
          range_3 = MaxGt(tmp_3, range_3);
@@ -1450,7 +1441,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_4 = 0;
+         double _true_range_4;
          double range_4 = prevHigh - prevLow;
          double tmp_4 = Math.Abs(prevHigh - prevClose);
          range_4 = MaxGt(tmp_4, range_4);
@@ -1496,7 +1487,7 @@ public partial class Core
          prevMinusDM += minusDM1;
          prevPlusDM += plusDM1;
          /* Calculate the prevTR */
-         double _true_range_5 = 0;
+         double _true_range_5;
          double range_5 = prevHigh - prevLow;
          double tmp_5 = Math.Abs(prevHigh - prevClose);
          range_5 = MaxGt(tmp_5, range_5);

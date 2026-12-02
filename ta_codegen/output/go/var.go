@@ -441,14 +441,14 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 	var x_inReal []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peakTotal2 := sp.peakTotal2
 	periodTotal1 := sp.periodTotal1
 	periodTotal2 := sp.periodTotal2
 	shift := sp.shift
 	trailingIdx := sp.trailingIdx
-	windowStart := sp.windowStart
-	pkSlot0 := int32(-1)
+	var windowStart int32
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
@@ -478,7 +478,6 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 	trailingIdx += 1
 	barsSinceReseed -= 1
 	if variance < float64(1e-6*float64(peakTotal2*sp.invPeriod)) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.i - sp.nbInitialElementNeeded
 		tempReal = 0.0
 		i = sp.i
@@ -541,7 +540,6 @@ func (sp *VARStream) Peek(inReal float64) (float64, error) {
 			meanValue1 = float64(periodTotal1 * sp.invPeriod)
 			variance = float64(periodTotal2*sp.invPeriod) - float64(meanValue1*meanValue1)
 		}
-		peakTotal2 = periodTotal2
 		variance = selF(variance < float64(1e-12*float64(periodTotal2*sp.invPeriod)), 0.0, variance)
 		var _T6 float64
 		if windowStart&sp.xMask != pkSlot0 {

@@ -603,9 +603,8 @@ export class LinearregAngleStream {
     let SumY = sp.SumY;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let sumAbs = sp.sumAbs;
-    let trailingIdx = sp.trailingIdx;
     let trailingValue = sp.trailingValue;
     let pkSlot0 = -1;
     let pkVal0 = 0;
@@ -675,7 +674,6 @@ export class LinearregAngleStream {
      */
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sumAbs) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.today - sp.lookbackTotal;
       SumY = 0;
       SumXY = 0;
@@ -690,8 +688,6 @@ export class LinearregAngleStream {
       }
     }
     m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-    trailingValue = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    trailingIdx += 1;
     cur_outReal = Math.atan(m) * (180.0 / 3.141592653589793);
     return cur_outReal;
   }

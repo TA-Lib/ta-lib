@@ -535,7 +535,6 @@ export class UlcerRollStream {
       }
     } else if (value >= highest) {
       highest = value;
-      highestAge = 0;
     } else {
       highestAge += 1;
     }

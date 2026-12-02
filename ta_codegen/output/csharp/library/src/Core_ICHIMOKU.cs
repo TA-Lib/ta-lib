@@ -88,7 +88,7 @@ public partial class Core
       } else if( optInSenkouBPeriod < 2 || optInSenkouBPeriod > 100000 ) {
          return -1;
       }
-      int longest = 0;
+      int longest;
       /* Nothing orders the three periods: any of them can be the longest. */
       longest = optInTenkanPeriod;
       if( optInKijunPeriod > longest ) {
@@ -165,9 +165,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       Span<double> tempT;
       Span<double> tempK;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -269,9 +269,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       Span<double> tempT;
       Span<double> tempK;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -796,9 +796,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       Span<double> tempT;

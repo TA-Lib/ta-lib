@@ -106,14 +106,14 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = (int)this._candleSettings[(int)CandleSettingType.Near]._rangeType;
       int Near_avgPeriod = this._candleSettings[(int)CandleSettingType.Near]._avgPeriod;
       double Near_factor = this._candleSettings[(int)CandleSettingType.Near]._factor;
@@ -409,14 +409,14 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = (int)this._candleSettings[(int)CandleSettingType.Near]._rangeType;
       int Near_avgPeriod = this._candleSettings[(int)CandleSettingType.Near]._avgPeriod;
       double Near_factor = this._candleSettings[(int)CandleSettingType.Near]._factor;
@@ -918,7 +918,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3LINESTRIKE", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          Cdl3linestrikeStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int Near_rangeType = sp.cs_Near_rangeType;
          int Near_avgPeriod = sp.cs_Near_avgPeriod;
          double Near_factor = sp.cs_Near_factor;
@@ -966,9 +966,9 @@ public partial class Core
 
    private void Cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double NearPeriodTotalRange2 = 0.0;
-      double NearPeriodTotalTrailRange2 = 0.0;
-      int ringPosL_NearTrailingIdx = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
       int Near_avgPeriod = sp.cs_Near_avgPeriod;
       double Near_factor = sp.cs_Near_factor;
@@ -1031,12 +1031,12 @@ public partial class Core
       double[] NearPeriodTotal = new double[4];
       double NearPeriodTotalRange2 = 0;
       double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1462,14 +1462,14 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

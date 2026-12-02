@@ -94,7 +94,7 @@ public partial class Core
       } else if( optInSignalPeriod < 1 || optInSignalPeriod > 100000 ) {
          return -1;
       }
-      int tempInteger = 0;
+      int tempInteger;
       /* The lookback is driven by the signal line output.
        *
        * (must also account for the initial data consume
@@ -152,25 +152,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
-      double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
-      int fastToday = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
+      double tempReal;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
+      int i;
+      int today;
+      int outIdx;
+      int tempInteger;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
+      int fastToday;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -398,25 +398,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
-      double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
-      int fastToday = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
+      double tempReal;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
+      int i;
+      int today;
+      int outIdx;
+      int tempInteger;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
+      int fastToday;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -925,11 +925,11 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MACD", "peek", nameof(inReal));
          MacdStream sp = this;
-         double macdValue = 0.0;
-         double tempReal = 0.0;
-         double cur_outMACD = 0.0;
-         double cur_outMACDHist = 0.0;
-         double cur_outMACDSignal = 0.0;
+         double macdValue;
+         double tempReal;
+         double cur_outMACD;
+         double cur_outMACDHist;
+         double cur_outMACDSignal;
          double prevFast = sp.prevFast;
          double prevSignal = sp.prevSignal;
          double prevSlow = sp.prevSlow;
@@ -967,8 +967,8 @@ public partial class Core
 
    private void MacdStepImpl( MacdStream sp, double inReal )
    {
-      double macdValue = 0.0;
-      double tempReal = 0.0;
+      double macdValue;
+      double tempReal;
       tempReal = inReal;
       sp.prevFast = Math.FusedMultiplyAdd(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
       sp.prevSlow = Math.FusedMultiplyAdd(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
@@ -987,24 +987,24 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
       double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
+      int today;
+      int outIdx;
       int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
       int fastToday = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

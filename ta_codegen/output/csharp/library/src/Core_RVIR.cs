@@ -123,8 +123,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -210,8 +210,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -606,8 +606,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempHigh;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       int historyLen = inHigh.Length;

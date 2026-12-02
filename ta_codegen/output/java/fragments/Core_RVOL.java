@@ -68,16 +68,16 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double periodTotal = 0;
-      double baseline = 0;
-      double todayVolume = 0;
-      double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int nullRun = 0;
-      int liveIn = 0;
+      double periodTotal;
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int nullRun;
+      int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -156,16 +156,16 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double periodTotal = 0;
-      double baseline = 0;
-      double todayVolume = 0;
-      double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int nullRun = 0;
-      int liveIn = 0;
+      double periodTotal;
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int nullRun;
+      int liveIn;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -479,9 +479,9 @@
          if( !Double.isFinite(inVolume) )
             throw nonFiniteBar("RVOL peek", "inVolume");
          RvolStream sp = this;
-         double baseline = 0.0;
-         double todayVolume = 0.0;
-         double cur_outReal = 0.0;
+         double baseline;
+         double todayVolume;
+         double cur_outReal;
          /* Drop the trailing bar BEFORE adding today's. Up to the first dead
           * window, that order makes each baseline bit-identical to the moving
           * average of the same period at the previous bar; the reverse order
@@ -524,12 +524,12 @@
    }
    private void rvolStepImpl( RvolStream sp, double inVolume )
    {
-      double baseline = 0.0;
-      double todayVolume = 0.0;
-      double trailingVolume = 0.0;
-      int liveIn = 0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double baseline;
+      double todayVolume;
+      double trailingVolume;
+      int liveIn;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       /* Drop the trailing bar BEFORE adding today's. Up to the first dead
        * window, that order makes each baseline bit-identical to the moving
        * average of the same period at the previous bar; the reverse order
@@ -558,15 +558,15 @@
    }
    private RetCode rvolOpenImpl( RvolStream sp, double inVolume[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double periodTotal = 0;
+      double periodTotal;
       double baseline = 0;
       double todayVolume = 0;
       double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int nullRun = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int nullRun;
       int liveIn = 0;
       int historyLen = inVolume.length;
       int endIdx = historyLen - 1;

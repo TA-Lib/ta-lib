@@ -55,11 +55,11 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
-      double tempReal = 0;
-      double prevOBV = 0;
+      int i;
+      int outIdx;
+      double prevReal;
+      double tempReal;
+      double prevOBV;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -87,11 +87,11 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
-      double tempReal = 0;
-      double prevOBV = 0;
+      int i;
+      int outIdx;
+      double prevReal;
+      double tempReal;
+      double prevOBV;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -329,8 +329,8 @@
          if( !Double.isFinite(inReal) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("OBV peek", !Double.isFinite(inReal) ? "inReal" : "inVolume");
          ObvStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double prevOBV = sp.prevOBV;
          tempReal = inReal;
          if( tempReal > sp.prevReal ) {
@@ -370,7 +370,7 @@
    }
    private void obvStepImpl( ObvStream sp, double inReal, double inVolume )
    {
-      double tempReal = 0.0;
+      double tempReal;
       tempReal = inReal;
       sp.prevOBV = sp.prevOBV + Double.longBitsToDouble(((Double.doubleToRawLongBits(inVolume) ^ Long.MIN_VALUE) & ((sp.prevReal < tempReal) ? -1L : 0L)) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits(inVolume) & ((tempReal < sp.prevReal) ? -1L : 0L));
       sp.cur_outReal = sp.prevOBV;
@@ -378,11 +378,11 @@
    }
    private RetCode obvOpenImpl( ObvStream sp, double inReal[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
+      int i;
+      int outIdx;
+      double prevReal;
       double tempReal = 0;
-      double prevOBV = 0;
+      double prevOBV;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

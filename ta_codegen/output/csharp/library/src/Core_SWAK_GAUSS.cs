@@ -121,20 +121,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -219,20 +219,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -595,8 +595,8 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_GAUSS", "peek", nameof(inReal));
          SwakGaussStream sp = this;
-         double y = 0.0;
-         double cur_outReal = 0.0;
+         double y;
+         double cur_outReal;
          double y1 = sp.y1;
          double y2 = sp.y2;
          /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
@@ -605,8 +605,6 @@ public partial class Core
           * bit moves with it.
           */
          y = Math.FusedMultiplyAdd(sp.a1, y1, Math.FusedMultiplyAdd(sp.a2, y2, sp.c0 * inReal));
-         y2 = y1;
-         y1 = y;
          cur_outReal = y;
          return cur_outReal;
       }
@@ -630,7 +628,7 @@ public partial class Core
 
    private void SwakGaussStepImpl( SwakGaussStream sp, double inReal )
    {
-      double y = 0.0;
+      double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
        * rate is the latency of whatever y1 crosses to become y: outermost, that
        * is one fused step. Nested inside, it is three, and every backend's last
@@ -646,20 +644,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
       double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      double y1;
+      double y2;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

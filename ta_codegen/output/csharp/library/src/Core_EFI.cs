@@ -109,16 +109,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      double prevClose = 0;
-      double force = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      double prevClose;
+      double force;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -257,16 +257,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      double prevClose = 0;
-      double force = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      double prevClose;
+      double force;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -661,17 +661,15 @@ public partial class Core
          EfiStream sp = this;
          double cur_outReal = 0.0;
          if( sp.optInTimePeriod == 1 ) {
-            double force = 0.0;
+            double force;
             double prevClose = sp.prevClose;
             force = (inClose - prevClose) * inVolume;
-            prevClose = inClose;
             cur_outReal = force;
          } else {
-            double force = 0.0;
+            double force;
             double prevClose = sp.prevClose;
             double prevMA = sp.prevMA;
             force = (inClose - prevClose) * inVolume;
-            prevClose = inClose;
             prevMA = Math.FusedMultiplyAdd(sp.emaBeta, prevMA, sp.optInK_1 * force);
             cur_outReal = prevMA;
          }
@@ -698,12 +696,12 @@ public partial class Core
    private void EfiStepImpl( EfiStream sp, double inClose, double inVolume )
    {
       if( sp.optInTimePeriod == 1 ) {
-         double force = 0.0;
+         double force;
          force = (inClose - sp.prevClose) * inVolume;
          sp.prevClose = inClose;
          sp.cur_outReal = force;
       } else {
-         double force = 0.0;
+         double force;
          force = (inClose - sp.prevClose) * inVolume;
          sp.prevClose = inClose;
          sp.prevMA = Math.FusedMultiplyAdd(sp.emaBeta, sp.prevMA, sp.optInK_1 * force);
@@ -729,14 +727,14 @@ public partial class Core
          return RetCode.BadParam;
       }
       if( optInTimePeriod == 1 ) {
-         double emaBeta = 0;
-         double optInK_1 = 0;
+         double emaBeta;
+         double optInK_1;
          double prevMA = 0;
-         double prevClose = 0;
+         double prevClose;
          double force = 0;
-         int today = 0;
-         int outIdx = 0;
-         int lookbackTotal = 0;
+         int today;
+         int outIdx;
+         int lookbackTotal;
          /* Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
           * close-to-close move weighted by that bar's volume, then smoothed with an
           * EMA. Elder's 2-period reading is the short-term form and 13 the
@@ -813,16 +811,16 @@ public partial class Core
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;
       } else {
-         double emaBeta = 0;
-         double optInK_1 = 0;
+         double emaBeta;
+         double optInK_1;
          double tempReal = 0;
-         double prevMA = 0;
-         double prevClose = 0;
+         double prevMA;
+         double prevClose;
          double force = 0;
          int i = 0;
-         int today = 0;
-         int outIdx = 0;
-         int lookbackTotal = 0;
+         int today;
+         int outIdx;
+         int lookbackTotal;
          /* Alexander Elder's Force Index (Trading for a Living, 1993): the one-bar
           * close-to-close move weighted by that bar's volume, then smoothed with an
           * EMA. Elder's 2-period reading is the short-term form and 13 the

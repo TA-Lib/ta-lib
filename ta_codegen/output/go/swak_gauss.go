@@ -291,8 +291,6 @@ func (sp *SWAK_GAUSSStream) Peek(inReal float64) (float64, error) {
 	y1 := sp.y1
 	y2 := sp.y2
 	y = math.FMA(sp.a1, y1, math.FMA(sp.a2, y2, float64(sp.c0*inReal)))
-	y2 = y1
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

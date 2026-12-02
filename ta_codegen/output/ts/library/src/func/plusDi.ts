@@ -755,7 +755,6 @@ export class PlusDiStream {
     const sp = this;
     const inHigh = high;
     const inLow = low;
-    const inClose = close;
     let cur_outReal = 0;
     if (sp.optInTimePeriod <= 1) {
       let tempReal = 0;
@@ -831,7 +830,6 @@ export class PlusDiStream {
       _true_range_1 = range_1;
       tempReal = _true_range_1;
       prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-      prevClose = inClose;
       /* Calculate the DI. The value is rounded (see Wilder book). */
       if (prevTR > 0.0) {
         cur_outReal = (100.0 * (prevPlusDM / prevTR));

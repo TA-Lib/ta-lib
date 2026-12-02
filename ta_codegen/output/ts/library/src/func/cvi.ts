@@ -580,10 +580,6 @@ export class CviStream {
     tempReal = inHigh - inLow;
     prevEMA = fma(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
     laggedEMA = sp.cb_emaRing[emaRing_Idx];
-    emaRing_Idx = emaRing_Idx + 1;
-    if (emaRing_Idx > sp.maxIdx_emaRing) {
-      emaRing_Idx = 0;
-    }
     if (laggedEMA !== 0.0) {
       cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
     } else {

@@ -108,25 +108,25 @@
                      double outMACDSignal[],
                      double outMACDHist[] )
    {
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
-      double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
-      int fastToday = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
+      double tempReal;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
+      int i;
+      int today;
+      int outIdx;
+      int tempInteger;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
+      int fastToday;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -349,25 +349,25 @@
                      double outMACDSignal[],
                      double outMACDHist[] )
    {
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
-      double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
-      int fastToday = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
+      double tempReal;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
+      int i;
+      int today;
+      int outIdx;
+      int tempInteger;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
+      int fastToday;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -815,11 +815,11 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MACD peek", "inReal");
          MacdStream sp = this;
-         double macdValue = 0.0;
-         double tempReal = 0.0;
-         double cur_outMACD = 0.0;
-         double cur_outMACDHist = 0.0;
-         double cur_outMACDSignal = 0.0;
+         double macdValue;
+         double tempReal;
+         double cur_outMACD;
+         double cur_outMACDHist;
+         double cur_outMACDSignal;
          double prevFast = sp.prevFast;
          double prevSignal = sp.prevSignal;
          double prevSlow = sp.prevSlow;
@@ -895,8 +895,8 @@
    }
    private void macdStepImpl( MacdStream sp, double inReal )
    {
-      double macdValue = 0.0;
-      double tempReal = 0.0;
+      double macdValue;
+      double tempReal;
       tempReal = inReal;
       sp.prevFast = Math.fma(sp.fastBeta, sp.prevFast, sp.fastK * tempReal);
       sp.prevSlow = Math.fma(sp.slowBeta, sp.prevSlow, sp.slowK * tempReal);
@@ -912,24 +912,24 @@
    }
    private RetCode macdOpenImpl( MacdStream sp, double inReal[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outMACD[], double outMACDSignal[], double outMACDHist[], int outStride )
    {
-      double prevFast = 0;
-      double prevSlow = 0;
-      double prevSignal = 0;
-      double macdValue = 0;
+      double prevFast;
+      double prevSlow;
+      double prevSignal;
+      double macdValue;
       double tempReal = 0;
-      double slowK = 0;
-      double fastK = 0;
-      double signalK = 0;
-      double slowBeta = 0;
-      double fastBeta = 0;
-      double signalBeta = 0;
+      double slowK;
+      double fastK;
+      double signalK;
+      double slowBeta;
+      double fastBeta;
+      double signalBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
+      int today;
+      int outIdx;
       int tempInteger = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackSlow = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackSlow;
       int fastToday = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;

@@ -870,7 +870,6 @@ export class HmaStream {
       periodSumFull += tempReal * sp.optInTimePeriod;
       barsSinceReseedFull -= 1;
       if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
@@ -882,7 +881,6 @@ export class HmaStream {
           rw += 1;
         }
       }
-      trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull];
       fullOut = periodSumFull / sp.dividerFull;
       periodSumFull -= periodSubFull;
       cur_outReal = 2.0 * tempReal - fullOut;
@@ -923,7 +921,6 @@ export class HmaStream {
       periodSumFull += tempReal * sp.optInTimePeriod;
       barsSinceReseedFull -= 1;
       if (barsSinceReseedFull <= 0) {
-        barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
         periodSubFull = 0.0;
         periodSumFull = 0.0;
         rw = 1.0;
@@ -943,7 +940,6 @@ export class HmaStream {
       periodSumHalf += tempReal * sp.halfPeriod;
       barsSinceReseedHalf -= 1;
       if (barsSinceReseedHalf <= 0) {
-        barsSinceReseedHalf = ((8 * sp.halfPeriod) | 0);
         subHalf = 0.0;
         periodSumHalf = 0.0;
         rw = 1.0;
@@ -967,7 +963,6 @@ export class HmaStream {
        */
       barsSinceReseedSqrt -= 1;
       if (barsSinceReseedSqrt <= 0) {
-        barsSinceReseedSqrt = ((8 * sp.sqrtPeriod) | 0);
         periodSumSqrt = 0.0;
         rw = 1.0;
         ringWalk = dRing_Idx;
@@ -981,10 +976,6 @@ export class HmaStream {
           rw += 1;
         }
         periodSumSqrt += diffReal * sp.sqrtPeriod;
-      }
-      dRing_Idx = dRing_Idx + 1;
-      if (dRing_Idx > sp.maxIdx_dRing) {
-        dRing_Idx = 0;
       }
       cur_outReal = periodSumSqrt / sp.dividerSqrt;
     }
@@ -2130,7 +2121,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumFull += tempReal * sp.optInTimePeriod;
     barsSinceReseedFull -= 1;
     if (barsSinceReseedFull <= 0) {
-      barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
       periodSubFull = 0.0;
       periodSumFull = 0.0;
       rw = 1.0;
@@ -2141,7 +2131,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
         rw += 1;
       }
     }
-    trailingFull = tape[(tapeBase - sp.ringCap_trailingIdxFull) & tapeMask];
     fullOut = periodSumFull / sp.dividerFull;
     periodSumFull -= periodSubFull;
     cur_outReal = 2.0 * tempReal - fullOut;
@@ -2176,7 +2165,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumFull += tempReal * sp.optInTimePeriod;
     barsSinceReseedFull -= 1;
     if (barsSinceReseedFull <= 0) {
-      barsSinceReseedFull = ((8 * sp.optInTimePeriod) | 0);
       periodSubFull = 0.0;
       periodSumFull = 0.0;
       rw = 1.0;
@@ -2195,7 +2183,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
     periodSumHalf += tempReal * sp.halfPeriod;
     barsSinceReseedHalf -= 1;
     if (barsSinceReseedHalf <= 0) {
-      barsSinceReseedHalf = ((8 * sp.halfPeriod) | 0);
       subHalf = 0.0;
       periodSumHalf = 0.0;
       rw = 1.0;
@@ -2218,7 +2205,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
      */
     barsSinceReseedSqrt -= 1;
     if (barsSinceReseedSqrt <= 0) {
-      barsSinceReseedSqrt = ((8 * sp.sqrtPeriod) | 0);
       periodSumSqrt = 0.0;
       rw = 1.0;
       ringWalk = dRing_Idx;
@@ -2232,10 +2218,6 @@ export function hmaPeekTape(sp: HmaStream, tape: Float64Array, tapeBase: number,
         rw += 1;
       }
       periodSumSqrt += diffReal * sp.sqrtPeriod;
-    }
-    dRing_Idx = dRing_Idx + 1;
-    if (dRing_Idx > sp.maxIdx_dRing) {
-      dRing_Idx = 0;
     }
     cur_outReal = periodSumSqrt / sp.dividerSqrt;
   }

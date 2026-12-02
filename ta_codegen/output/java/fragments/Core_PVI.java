@@ -53,14 +53,14 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
-      double tempClose = 0;
-      double tempVolume = 0;
-      double tempPVI = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -115,14 +115,14 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
-      double tempClose = 0;
-      double tempVolume = 0;
-      double tempPVI = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -385,10 +385,10 @@
          if( !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("PVI peek", !Double.isFinite(inClose) ? "inClose" : "inVolume");
          PviStream sp = this;
-         double tempClose = 0.0;
-         double tempVolume = 0.0;
-         double tempPVI = 0.0;
-         double cur_outReal = 0.0;
+         double tempClose;
+         double tempVolume;
+         double tempPVI;
+         double cur_outReal;
          double prevPVI = sp.prevPVI;
          tempClose = inClose;
          tempVolume = inVolume;
@@ -446,9 +446,9 @@
    }
    private void pviStepImpl( PviStream sp, double inClose, double inVolume )
    {
-      double tempClose = 0.0;
-      double tempVolume = 0.0;
-      double tempPVI = 0.0;
+      double tempClose;
+      double tempVolume;
+      double tempPVI;
       tempClose = inClose;
       tempVolume = inVolume;
       /* prevClose != 0 guards the percentage-change division: a zero previous
@@ -479,11 +479,11 @@
    }
    private RetCode pviOpenImpl( PviStream sp, double inClose[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevPVI = 0;
-      double prevClose = 0;
-      double prevVolume = 0;
+      int i;
+      int outIdx;
+      double prevPVI;
+      double prevClose;
+      double prevVolume;
       double tempClose = 0;
       double tempVolume = 0;
       double tempPVI = 0;

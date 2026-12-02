@@ -56,9 +56,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -95,9 +95,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -345,8 +345,8 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("BOP peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          BopStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          /* BOP is a fraction of the bar's own range, so it is scale-free and the
           * divisor only has to be positive. An exact test, not the fixed
           * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
@@ -390,7 +390,7 @@
    }
    private void bopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
+      double tempReal;
       /* BOP is a fraction of the bar's own range, so it is scale-free and the
        * divisor only has to be positive. An exact test, not the fixed
        * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
@@ -406,8 +406,8 @@
    }
    private RetCode bopOpenImpl( BopStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       double tempReal = 0;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;

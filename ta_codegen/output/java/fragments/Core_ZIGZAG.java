@@ -90,17 +90,17 @@
                        int outTrend[],
                        int outPivotIdx[] )
    {
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
-      int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
+      int isExt;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -209,17 +209,17 @@
                        int outTrend[],
                        int outPivotIdx[] )
    {
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
-      int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
+      int isExt;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -634,12 +634,12 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ZIGZAG peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          ZigzagStream sp = this;
-         int isExt = 0;
+         int isExt;
          int barIdx = sp.barIdx;
          int barsSincePivot = sp.barsSincePivot;
-         int cur_outPivotIdx = 0;
-         int cur_outTrend = 0;
-         double cur_outZigZag = 0.0;
+         int cur_outPivotIdx;
+         int cur_outTrend;
+         double cur_outZigZag;
          double pivot = sp.pivot;
          int trend = sp.trend;
          /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -741,7 +741,7 @@
    }
    private void zigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
    {
-      int isExt = 0;
+      int isExt;
       /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
        * has no cursor to read a bar number from.
        */
@@ -784,17 +784,17 @@
    }
    private RetCode zigzagOpenImpl( ZigzagStream sp, double inHigh[], double inLow[], int startIdx, double optInSensitivity, int optInMinTrendLength, MInteger outBegIdx, MInteger outNBElement, double outZigZag[], int outTrend[], int outPivotIdx[], int outStride )
    {
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
       int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -395,7 +395,7 @@ func (sp *CHOPTRStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	var win_i_inHigh []float64
 	var win_i_inLow []float64
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	var pkVal2 float64

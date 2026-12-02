@@ -58,9 +58,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      double range = 0;
+      int outIdx;
+      int i;
+      double range;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -99,9 +99,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      double range = 0;
+      int outIdx;
+      int i;
+      double range;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -351,8 +351,8 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IBS peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          IbsStream sp = this;
-         double range = 0.0;
-         double cur_outReal = 0.0;
+         double range;
+         double cur_outReal;
          /* An exact test: the range of one bar carries the quote unit, so any
           * band would flip every bar of a small enough instrument to 0.5. Spelled
           * <= so a NaN input keeps the quotient's NaN.
@@ -396,7 +396,7 @@
    }
    private void ibsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
    {
-      double range = 0.0;
+      double range;
       /* An exact test: the range of one bar carries the quote unit, so any
        * band would flip every bar of a small enough instrument to 0.5. Spelled
        * <= so a NaN input keeps the quotient's NaN.
@@ -412,8 +412,8 @@
    }
    private RetCode ibsOpenImpl( IbsStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       double range = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;

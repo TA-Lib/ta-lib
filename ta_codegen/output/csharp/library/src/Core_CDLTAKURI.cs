@@ -106,15 +106,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyDoji]._rangeType;
       int BodyDoji_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyDoji]._avgPeriod;
       double BodyDoji_factor = this._candleSettings[(int)CandleSettingType.BodyDoji]._factor;
@@ -271,15 +271,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyDoji]._rangeType;
       int BodyDoji_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyDoji]._avgPeriod;
       double BodyDoji_factor = this._candleSettings[(int)CandleSettingType.BodyDoji]._factor;
@@ -734,7 +734,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLTAKURI", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdltakuriStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
          int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
          double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -771,9 +771,9 @@ public partial class Core
 
    private void CdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyDojiTrailingIdx = 0;
-      int ringPosL_ShadowVeryLongTrailingIdx = 0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      int ringPosL_BodyDojiTrailingIdx;
+      int ringPosL_ShadowVeryLongTrailingIdx;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
       int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
       double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -830,15 +830,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1091,15 +1091,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -119,8 +119,8 @@ public partial class Core
       } else if( (int)optInMAType < MATypes.Min || (int)optInMAType > MATypes.Max ) {
          return -1;
       }
-      int maLookback = 0;
-      int stddevLookback = 0;
+      int maLookback;
+      int stddevLookback;
       /* A band value needs BOTH the middle-band moving average and the standard
        * deviation of the outer bands, so the first valid output is the later of the
        * two lookbacks. For every MA type whose lookback is at least
@@ -191,11 +191,11 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       Span<double> tempBuffer1;
       Span<double> tempBuffer2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -510,11 +510,11 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
+      double tempReal;
+      double tempReal2;
       Span<double> tempBuffer1;
       Span<double> tempBuffer2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -1144,9 +1144,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int maBegIdx = 0;
-      int shiftIdx = 0;
+      int i;
+      int maBegIdx;
+      int shiftIdx;
       double tempReal = 0;
       double tempReal2 = 0;
       Span<double> tempBuffer1;

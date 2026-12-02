@@ -75,31 +75,31 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      double sumXY = 0;
-      double sumX = 0;
-      double sumY = 0;
-      double sumX2 = 0;
-      double sumY2 = 0;
-      double x = 0;
-      double y = 0;
-      double trailingX = 0;
-      double trailingY = 0;
-      double shiftX = 0;
-      double shiftY = 0;
-      double ssX = 0;
-      double ssY = 0;
-      double spXY = 0;
-      double peakX2 = 0;
-      double peakY2 = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
+      double sumXY;
+      double sumX;
+      double sumY;
+      double sumX2;
+      double sumY2;
+      double x;
+      double y;
+      double trailingX;
+      double trailingY;
+      double shiftX;
+      double shiftY;
+      double ssX;
+      double ssY;
+      double spXY;
+      double peakX2;
+      double peakY2;
+      double tempReal;
+      double invPeriod;
+      int lookbackTotal;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -351,31 +351,31 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      double sumXY = 0;
-      double sumX = 0;
-      double sumY = 0;
-      double sumX2 = 0;
-      double sumY2 = 0;
-      double x = 0;
-      double y = 0;
-      double trailingX = 0;
-      double trailingY = 0;
-      double shiftX = 0;
-      double shiftY = 0;
-      double ssX = 0;
-      double ssY = 0;
-      double spXY = 0;
-      double peakX2 = 0;
-      double peakY2 = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
+      double sumXY;
+      double sumX;
+      double sumY;
+      double sumX2;
+      double sumY2;
+      double x;
+      double y;
+      double trailingX;
+      double trailingY;
+      double shiftX;
+      double shiftY;
+      double ssX;
+      double ssY;
+      double spXY;
+      double peakX2;
+      double peakY2;
+      double tempReal;
+      double invPeriod;
+      int lookbackTotal;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -796,16 +796,16 @@
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("CORREL peek", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
          CorrelStream sp = this;
-         double x = 0.0;
-         double y = 0.0;
-         double ssX = 0.0;
-         double ssY = 0.0;
-         double spXY = 0.0;
-         double tempReal = 0.0;
-         int windowStart = 0;
+         double x;
+         double y;
+         double ssX;
+         double ssY;
+         double spXY;
+         double tempReal;
+         int windowStart;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peakX2 = sp.peakX2;
          double peakY2 = sp.peakY2;
          double shiftX = sp.shiftX;
@@ -816,9 +816,9 @@
          double sumY = sp.sumY;
          double sumY2 = sp.sumY2;
          int trailingIdx = sp.trailingIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal0;
          pkVal1 = inReal1;
@@ -857,7 +857,6 @@
           */
          barsSinceReseed -= 1;
          if( ssX < 0.000001 * peakX2 || ssY < 0.000001 * peakY2 || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = sp.today - sp.lookbackTotal;
             /* Both means in one pass over the window: the rebuild below is the
              * only O(period) work on this function's hot path, so it is walked
@@ -919,8 +918,6 @@
                ssY = sumY2 - sumY * sumY * sp.invPeriod;
                spXY = sumXY - sumX * sumY * sp.invPeriod;
             }
-            peakX2 = sumX2;
-            peakY2 = sumY2;
             /* A sum of squares is non-negative by definition, but this one is
              * extracted as a difference, so its SIGN is not guaranteed on a window
              * sitting inside a flat stretch. Enforce the invariant HERE and not at
@@ -1012,15 +1009,15 @@
    }
    private void correlStepImpl( CorrelStream sp, double inReal0, double inReal1 )
    {
-      double x = 0.0;
-      double y = 0.0;
-      double trailingX = 0.0;
-      double trailingY = 0.0;
-      double ssX = 0.0;
-      double ssY = 0.0;
-      double spXY = 0.0;
-      double tempReal = 0.0;
-      int windowStart = 0;
+      double x;
+      double y;
+      double trailingX;
+      double trailingY;
+      double ssX;
+      double ssY;
+      double spXY;
+      double tempReal;
+      int windowStart;
       sp.x_inReal0[sp.today & sp.xMask] = inReal0;
       sp.x_inReal1[sp.today & sp.xMask] = inReal1;
       /* Add the incoming value, measured against the shift. */
@@ -1197,31 +1194,31 @@
    }
    private RetCode correlOpenImpl( CorrelStream sp, double inReal0[], double inReal1[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sumXY = 0;
-      double sumX = 0;
-      double sumY = 0;
-      double sumX2 = 0;
-      double sumY2 = 0;
+      double sumXY;
+      double sumX;
+      double sumY;
+      double sumX2;
+      double sumY2;
       double x = 0;
       double y = 0;
       double trailingX = 0;
       double trailingY = 0;
-      double shiftX = 0;
-      double shiftY = 0;
+      double shiftX;
+      double shiftY;
       double ssX = 0;
       double ssY = 0;
       double spXY = 0;
-      double peakX2 = 0;
-      double peakY2 = 0;
+      double peakX2;
+      double peakY2;
       double tempReal = 0;
-      double invPeriod = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int j = 0;
+      double invPeriod;
+      int lookbackTotal;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int j;
       int windowStart = 0;
-      int barsSinceReseed = 0;
+      int barsSinceReseed;
       int historyLen = inReal0.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

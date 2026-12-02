@@ -108,10 +108,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      double tempReal = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -197,10 +197,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      double tempReal = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -526,8 +526,8 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ROCR100", "peek", nameof(inReal));
          Rocr100Stream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          if( tempReal != 0.0 ) {
             cur_outReal = inReal / tempReal * 100.0;
@@ -556,9 +556,9 @@ public partial class Core
 
    private void Rocr100StepImpl( Rocr100Stream sp, double inReal )
    {
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       if( tempReal != 0.0 ) {
          sp.cur_outReal = inReal / tempReal * 100.0;
@@ -579,9 +579,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       double tempReal = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

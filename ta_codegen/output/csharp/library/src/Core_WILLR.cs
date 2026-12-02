@@ -119,19 +119,19 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -321,19 +321,19 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
-      int blockNext = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double tempReal;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
+      int blockNext;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -764,18 +764,18 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("WILLR", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          WillrStream sp = this;
-         double tmp = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double tempReal;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -794,7 +794,6 @@ public partial class Core
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -811,7 +810,6 @@ public partial class Core
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Same rule, band and clamp as the block scan above. */
@@ -848,8 +846,8 @@ public partial class Core
 
    private void WillrStepImpl( WillrStream sp, double inHigh, double inLow, double inClose )
    {
-      double tmp = 0.0;
-      double tempReal = 0.0;
+      double tmp;
+      double tempReal;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       sp.x_inClose[sp.today & sp.xMask] = inClose;
@@ -907,16 +905,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       double tempReal = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;

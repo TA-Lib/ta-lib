@@ -598,9 +598,6 @@ export class CdlhikkakemodStream {
           sp.lag2_inClose >= sp.lag2_inHigh - ((Near_factor * (((Near_avgPeriod !== 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType === 0) ? (Math.abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType === 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType === 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType === 2) ? 2.0 : 1.0)))))) /* (bull) 2nd: close near the top */
     {
       patternResult = ((100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1)) | 0);
-      patternHigh = sp.lag1_inHigh;
-      patternLow = sp.lag1_inLow;
-      patternCount = 4;
       cur_outInteger = patternResult;
     } else if (patternCount > 0 &&
         (patternResult > 0 &&      /* search for confirmation if modified hikkake was no more than 3 bars ago */
@@ -609,7 +606,6 @@ export class CdlhikkakemodStream {
           inClose < patternLow))   /* close lower than the low of 3rd */
     {
       cur_outInteger = patternResult + ((100 * ((patternResult > 0) ? 1 : -1)) | 0);
-      patternCount = 0;
     } else {
       cur_outInteger = 0;
     }

@@ -113,16 +113,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double prevMA = 0;
-      double tempReal = 0;
-      double k = 0;
-      double beta = 0;
-      double tempHT = 0;
-      double tempLT = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double prevMA;
+      double tempReal;
+      double k;
+      double beta;
+      double tempHT;
+      double tempLT;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -277,16 +277,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double prevMA = 0;
-      double tempReal = 0;
-      double k = 0;
-      double beta = 0;
-      double tempHT = 0;
-      double tempLT = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double prevMA;
+      double tempReal;
+      double k;
+      double beta;
+      double tempHT;
+      double tempLT;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -732,17 +732,17 @@ public partial class Core
          double cur_outBullPower = 0.0;
          double cur_outBearPower = 0.0;
          if( sp.optInTimePeriod == 1 ) {
-            double tempReal = 0.0;
-            double tempHT = 0.0;
-            double tempLT = 0.0;
+            double tempReal;
+            double tempHT;
+            double tempLT;
             tempHT = inHigh;
             tempLT = inLow;
             tempReal = inClose;
             cur_outBullPower = tempHT - tempReal;
             cur_outBearPower = tempLT - tempReal;
          } else {
-            double tempHT = 0.0;
-            double tempLT = 0.0;
+            double tempHT;
+            double tempLT;
             double prevMA = sp.prevMA;
             prevMA = Math.FusedMultiplyAdd(sp.beta, prevMA, sp.k * inClose);
             tempHT = inHigh;
@@ -773,17 +773,17 @@ public partial class Core
    private void EriStepImpl( EriStream sp, double inHigh, double inLow, double inClose )
    {
       if( sp.optInTimePeriod == 1 ) {
-         double tempReal = 0.0;
-         double tempHT = 0.0;
-         double tempLT = 0.0;
+         double tempReal;
+         double tempHT;
+         double tempLT;
          tempHT = inHigh;
          tempLT = inLow;
          tempReal = inClose;
          sp.cur_outBullPower = tempHT - tempReal;
          sp.cur_outBearPower = tempLT - tempReal;
       } else {
-         double tempHT = 0.0;
-         double tempLT = 0.0;
+         double tempHT;
+         double tempLT;
          sp.prevMA = Math.FusedMultiplyAdd(sp.beta, sp.prevMA, sp.k * inClose);
          tempHT = inHigh;
          tempLT = inLow;
@@ -810,9 +810,9 @@ public partial class Core
          return RetCode.BadParam;
       }
       if( optInTimePeriod == 1 ) {
-         int outIdx = 0;
-         int today = 0;
-         int lookbackTotal = 0;
+         int outIdx;
+         int today;
+         int lookbackTotal;
          double prevMA = 0;
          double tempReal = 0;
          double k = 0;
@@ -873,16 +873,16 @@ public partial class Core
          sp.cur_outBearPower = outBearPower[(outNBElement - 1) * outStride];
          return RetCode.Success;
       } else {
-         int outIdx = 0;
-         int today = 0;
-         int lookbackTotal = 0;
+         int outIdx;
+         int today;
+         int lookbackTotal;
          int i = 0;
-         double prevMA = 0;
+         double prevMA;
          double tempReal = 0;
-         double k = 0;
-         double beta = 0;
-         double tempHT = 0;
-         double tempLT = 0;
+         double k;
+         double beta;
+         double tempHT;
+         double tempLT;
          /* Elder Ray Index (Alexander Elder, Trading for a Living, 1993): how far
           * the bar's extremes sit from one shared EMA of close.
           *

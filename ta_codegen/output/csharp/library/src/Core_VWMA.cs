@@ -113,17 +113,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
-      double tempPV = 0;
-      double tempV = 0;
-      double tempReal = 0;
-      double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int zeroCount = 0;
+      double sumPV;
+      double sumV;
+      double tempPV;
+      double tempV;
+      double tempReal;
+      double trailingVolume;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int zeroCount;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -255,17 +255,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
-      double tempPV = 0;
-      double tempV = 0;
-      double tempReal = 0;
-      double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int zeroCount = 0;
+      double sumPV;
+      double sumV;
+      double tempPV;
+      double tempV;
+      double tempReal;
+      double trailingVolume;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int zeroCount;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -661,11 +661,11 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("VWMA", "peek", !double.IsFinite(inReal) ? nameof(inReal) : nameof(inVolume));
          VwmaStream sp = this;
-         double tempPV = 0.0;
-         double tempV = 0.0;
-         double tempReal = 0.0;
-         double trailingVolume = 0.0;
-         double cur_outReal = 0.0;
+         double tempPV;
+         double tempV;
+         double tempReal;
+         double trailingVolume;
+         double cur_outReal;
          double sumPV = sp.sumPV;
          double sumV = sp.sumV;
          int zeroCount = sp.zeroCount;
@@ -691,8 +691,6 @@ public partial class Core
              */
             tempPV = 0.0;
             tempV = 0.0;
-            sumPV = 0.0 - tempReal;
-            sumV = 0.0 - trailingVolume;
             cur_outReal = tempPV / (double)sp.optInTimePeriod / (tempV / (double)sp.optInTimePeriod);
          } else {
             /* Snapshot both sums before removing the trailing bar, mirroring the
@@ -728,12 +726,12 @@ public partial class Core
 
    private void VwmaStepImpl( VwmaStream sp, double inReal, double inVolume )
    {
-      double tempPV = 0.0;
-      double tempV = 0.0;
-      double tempReal = 0.0;
-      double trailingVolume = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempPV;
+      double tempV;
+      double tempReal;
+      double trailingVolume;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -787,17 +785,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumPV = 0;
-      double sumV = 0;
+      double sumPV;
+      double sumV;
       double tempPV = 0;
       double tempV = 0;
       double tempReal = 0;
       double trailingVolume = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int zeroCount = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
+      int zeroCount;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

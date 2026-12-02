@@ -82,24 +82,24 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
-      double k = 0;
-      double prevVIDYA = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
+      double k;
+      double prevVIDYA;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -270,24 +270,24 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
-      double k = 0;
-      double prevVIDYA = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
+      double k;
+      double prevVIDYA;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -710,13 +710,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VIDYA peek", "inReal");
          VidyaStream sp = this;
-         int live = 0;
-         double sum = 0.0;
-         double diff = 0.0;
-         double up = 0.0;
-         double tempReal = 0.0;
-         double k = 0.0;
-         double cur_outReal = 0.0;
+         int live;
+         double sum;
+         double diff;
+         double up;
+         double tempReal;
+         double k;
+         double cur_outReal;
          double downSum = sp.downSum;
          int nullRun = sp.nullRun;
          double prevVIDYA = sp.prevVIDYA;
@@ -735,9 +735,6 @@
          live = (Math.abs(diff) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInCMOPeriod ) {
-            nullRun = sp.optInCMOPeriod;
-            upSum = 0.0;
-            downSum = 0.0;
             k = 0.0;
          } else {
             sum = upSum + downSum;
@@ -780,14 +777,14 @@
    }
    private void vidyaStepImpl( VidyaStream sp, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -830,24 +827,24 @@
    }
    private RetCode vidyaOpenImpl( VidyaStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInCMOPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
       int live = 0;
-      double upSum = 0;
-      double downSum = 0;
+      double upSum;
+      double downSum;
       double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
-      double alpha = 0;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
+      double alpha;
       double k = 0;
-      double prevVIDYA = 0;
+      double prevVIDYA;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1120,12 +1117,12 @@
    }
    private double vidyaStepTape( VidyaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
       tempReal = inReal;
       diff = tempReal - sp.prevValue;
       sp.prevValue = tempReal;
@@ -1160,13 +1157,13 @@
    }
    private double vidyaPeekTape( VidyaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      double k = 0.0;
-      double cur_outReal = 0.0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double k;
+      double cur_outReal;
       double downSum = sp.downSum;
       int nullRun = sp.nullRun;
       double prevVIDYA = sp.prevVIDYA;
@@ -1181,9 +1178,6 @@
       live = (Math.abs(diff) <= 0.0) ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
       if( nullRun >= sp.optInCMOPeriod ) {
-         nullRun = sp.optInCMOPeriod;
-         upSum = 0.0;
-         downSum = 0.0;
          k = 0.0;
       } else {
          sum = upSum + downSum;

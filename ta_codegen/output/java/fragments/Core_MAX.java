@@ -72,16 +72,16 @@
       double[] preHighest;
       int preHighest_Idx = 0;
       int maxIdx_preHighest;
-      double highest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double highest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -224,16 +224,16 @@
       long[] preHighest;
       int preHighest_Idx = 0;
       int maxIdx_preHighest;
-      long highest = 0;
-      long tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      long highest;
+      long tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -315,16 +315,16 @@
       double[] preHighest;
       int preHighest_Idx = 0;
       int maxIdx_preHighest;
-      double highest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double highest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -427,16 +427,16 @@
       long[] preHighest;
       int preHighest_Idx = 0;
       int maxIdx_preHighest;
-      long highest = 0;
-      long tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      long highest;
+      long tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       nbInitialElementNeeded = optInTimePeriod - 1;
       if( startIdx < nbInitialElementNeeded ) {
          startIdx = nbInitialElementNeeded;
@@ -742,13 +742,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAX peek", "inReal");
          MaxStream sp = this;
-         double tmp = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int i;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -764,7 +764,6 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          cur_outReal = highest;
@@ -799,7 +798,7 @@
    }
    private void maxStepImpl( MaxStream sp, double inReal )
    {
-      double tmp = 0.0;
+      double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmp = sp.x_inReal[sp.today & sp.xMask];
       if( sp.highestIdx < sp.trailingIdx ) {
@@ -823,14 +822,14 @@
    }
    private RetCode maxOpenImpl( MaxStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double highest = 0;
+      double highest;
       double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
       int i = 0;
-      int highestIdx = 0;
+      int highestIdx;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

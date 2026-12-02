@@ -121,15 +121,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int BodyLongTrailingIdx;
+      int BodyShortTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyDoji]._rangeType;
       int BodyDoji_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyDoji]._avgPeriod;
       double BodyDoji_factor = this._candleSettings[(int)CandleSettingType.BodyDoji]._factor;
@@ -312,15 +312,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int BodyLongTrailingIdx;
+      int BodyShortTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyDoji]._rangeType;
       int BodyDoji_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyDoji]._avgPeriod;
       double BodyDoji_factor = this._candleSettings[(int)CandleSettingType.BodyDoji]._factor;
@@ -808,7 +808,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLEVENINGDOJISTAR", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdleveningdojistarStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
          int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
          double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -852,9 +852,9 @@ public partial class Core
 
    private void CdleveningdojistarStepImpl( CdleveningdojistarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyDojiTrailingIdx = 0;
-      int ringPosL_BodyLongTrailingIdx = 0;
-      int ringPosL_BodyShortTrailingIdx = 0;
+      int ringPosL_BodyDojiTrailingIdx;
+      int ringPosL_BodyLongTrailingIdx;
+      int ringPosL_BodyShortTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
       int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
       double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -926,15 +926,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int BodyLongTrailingIdx;
+      int BodyShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1230,15 +1230,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyDojiPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int BodyLongTrailingIdx;
+      int BodyShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

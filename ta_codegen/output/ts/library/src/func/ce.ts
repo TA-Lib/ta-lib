@@ -825,8 +825,6 @@ export class CeStream {
       highest = tempHT;
       lowest = tempLT;
     }
-    hhPre = highest;
-    llPre = lowest;
     if (hhBuf_Idx < sp.lastP) {
       tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
       if (tempReal > highest) {
@@ -836,10 +834,6 @@ export class CeStream {
       if (tempReal < lowest) {
         lowest = tempReal;
       }
-    }
-    hhBuf_Idx = hhBuf_Idx + 1;
-    if (hhBuf_Idx > sp.maxIdx_hhBuf) {
-      hhBuf_Idx = 0;
     }
     band = sp.optInMultiplier * prevATR;
     cur_outRealLong = highest - band;

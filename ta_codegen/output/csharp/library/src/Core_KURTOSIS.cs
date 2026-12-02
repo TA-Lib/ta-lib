@@ -109,35 +109,35 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double dev = 0;
-      double dev2 = 0;
-      double residue = 0;
-      double residueSq = 0;
-      double moment2 = 0;
-      double moment4 = 0;
-      double sampleVar = 0;
-      double varSquared = 0;
-      double dPeriod = 0;
-      double coefA = 0;
-      double coefB = 0;
-      double invPeriod = 0;
-      double kurt = 0;
-      double peak2 = 0;
-      double peak4 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      double tempReal;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment4;
+      double sampleVar;
+      double varSquared;
+      double dPeriod;
+      double coefA;
+      double coefB;
+      double invPeriod;
+      double kurt;
+      double peak2;
+      double peak4;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -309,35 +309,35 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
-      double dev = 0;
-      double dev2 = 0;
-      double residue = 0;
-      double residueSq = 0;
-      double moment2 = 0;
-      double moment4 = 0;
-      double sampleVar = 0;
-      double varSquared = 0;
-      double dPeriod = 0;
-      double coefA = 0;
-      double coefB = 0;
-      double invPeriod = 0;
-      double kurt = 0;
-      double peak2 = 0;
-      double peak4 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      double tempReal;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment4;
+      double sampleVar;
+      double varSquared;
+      double dPeriod;
+      double coefA;
+      double coefB;
+      double invPeriod;
+      double kurt;
+      double peak2;
+      double peak4;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -793,20 +793,20 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("KURTOSIS", "peek", nameof(inReal));
          KurtosisStream sp = this;
-         double tempReal = 0.0;
-         double dev = 0.0;
-         double dev2 = 0.0;
-         double residue = 0.0;
-         double residueSq = 0.0;
-         double moment2 = 0.0;
-         double moment4 = 0.0;
-         double sampleVar = 0.0;
-         double varSquared = 0.0;
-         double kurt = 0.0;
-         int windowStart = 0;
+         double tempReal;
+         double dev;
+         double dev2;
+         double residue;
+         double residueSq;
+         double moment2;
+         double moment4;
+         double sampleVar;
+         double varSquared;
+         double kurt;
+         int windowStart;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peak2 = sp.peak2;
          double peak4 = sp.peak4;
          double shift = sp.shift;
@@ -815,8 +815,8 @@ public partial class Core
          double total3 = sp.total3;
          double total4 = sp.total4;
          int trailingIdx = sp.trailingIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
          dev = (((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0) - shift;
@@ -840,7 +840,6 @@ public partial class Core
           */
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peak2 || moment4 < 0.01 * peak4 || barsSinceReseed <= 0 ) {
-            barsSinceReseed = sp.reseedPeriod;
             windowStart = sp.i - sp.nbInitialElementNeeded;
             tempReal = 0.0;
             for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -888,8 +887,6 @@ public partial class Core
                moment2 = total2 - sp.dPeriod * residueSq;
                moment4 = Math.FusedMultiplyAdd(6.0 * residueSq, total2, total4 - 4.0 * residue * total3) - 3.0 * sp.dPeriod * residueSq * residueSq;
             }
-            peak2 = total2;
-            peak4 = total4;
          }
          /* No spread, no kurtosis: 0 would assert normality and -1.2 uniformity.
           * A flat window reaches here with every deviation exactly 0, so this is
@@ -932,17 +929,17 @@ public partial class Core
 
    private void KurtosisStepImpl( KurtosisStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double dev = 0.0;
-      double dev2 = 0.0;
-      double residue = 0.0;
-      double residueSq = 0.0;
-      double moment2 = 0.0;
-      double moment4 = 0.0;
-      double sampleVar = 0.0;
-      double varSquared = 0.0;
-      double kurt = 0.0;
-      int windowStart = 0;
+      double tempReal;
+      double dev;
+      double dev2;
+      double residue;
+      double residueSq;
+      double moment2;
+      double moment4;
+      double sampleVar;
+      double varSquared;
+      double kurt;
+      int windowStart;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
       dev = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
       dev2 = dev * dev;
@@ -1043,11 +1040,11 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double tempReal = 0;
-      double shift = 0;
-      double total1 = 0;
-      double total2 = 0;
-      double total3 = 0;
-      double total4 = 0;
+      double shift;
+      double total1;
+      double total2;
+      double total3;
+      double total4;
       double dev = 0;
       double dev2 = 0;
       double residue = 0;
@@ -1056,21 +1053,21 @@ public partial class Core
       double moment4 = 0;
       double sampleVar = 0;
       double varSquared = 0;
-      double dPeriod = 0;
-      double coefA = 0;
-      double coefB = 0;
-      double invPeriod = 0;
+      double dPeriod;
+      double coefA;
+      double coefB;
+      double invPeriod;
       double kurt = 0;
-      double peak2 = 0;
-      double peak4 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      double peak2;
+      double peak4;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
       int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
-      int reseedPeriod = 0;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
+      int reseedPeriod;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

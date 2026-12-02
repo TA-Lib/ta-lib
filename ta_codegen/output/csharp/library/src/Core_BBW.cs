@@ -143,15 +143,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
+      int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int offset = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
+      int offset;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
       Span<double> tempBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -401,15 +401,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
+      int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int offset = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
+      int offset;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
       Span<double> tempBuffer;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -1039,10 +1039,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
+      int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int offset = 0;
+      int offset;
       double middle = 0;
       double deviation = 0;
       double tempReal = 0;

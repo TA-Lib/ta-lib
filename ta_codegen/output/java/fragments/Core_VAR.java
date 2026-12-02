@@ -81,21 +81,21 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double meanValue1 = 0;
-      double variance = 0;
-      double invPeriod = 0;
-      double peakTotal2 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
+      double tempReal;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double meanValue1;
+      double variance;
+      double invPeriod;
+      double peakTotal2;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -247,21 +247,21 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double meanValue1 = 0;
-      double variance = 0;
-      double invPeriod = 0;
-      double peakTotal2 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
+      double tempReal;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double meanValue1;
+      double variance;
+      double invPeriod;
+      double peakTotal2;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -629,20 +629,20 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("VAR peek", "inReal");
          VarStream sp = this;
-         double tempReal = 0.0;
-         double meanValue1 = 0.0;
-         double variance = 0.0;
+         double tempReal;
+         double meanValue1;
+         double variance;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peakTotal2 = sp.peakTotal2;
          double periodTotal1 = sp.periodTotal1;
          double periodTotal2 = sp.periodTotal2;
          double shift = sp.shift;
          int trailingIdx = sp.trailingIdx;
-         int windowStart = sp.windowStart;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int windowStart;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
          /* Add the incoming value, measured against the shift. */
@@ -670,7 +670,6 @@
           */
          barsSinceReseed -= 1;
          if( variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = sp.i - sp.nbInitialElementNeeded;
             tempReal = 0.0;
             for( j = windowStart; j <= sp.i; j += 1 ) {
@@ -706,7 +705,6 @@
                variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
             }
             /* Before the re-remove below: the peak must hold the whole window. */
-            peakTotal2 = periodTotal2;
             /* After the re-anchor a window with any spread sits orders above this
              * floor, so it catches only a variance that rounding left at or below
              * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
@@ -756,9 +754,9 @@
    }
    private void varStepImpl( VarStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double meanValue1 = 0.0;
-      double variance = 0.0;
+      double tempReal;
+      double meanValue1;
+      double variance;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
       /* Add the incoming value, measured against the shift. */
       tempReal = sp.x_inReal[sp.i & sp.xMask] - sp.shift;
@@ -845,20 +843,20 @@
    private RetCode varOpenImpl( VarStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
       double meanValue1 = 0;
       double variance = 0;
-      double invPeriod = 0;
-      double peakTotal2 = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      double invPeriod;
+      double peakTotal2;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
       int windowStart = 0;
-      int nbInitialElementNeeded = 0;
-      int barsSinceReseed = 0;
+      int nbInitialElementNeeded;
+      int barsSinceReseed;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

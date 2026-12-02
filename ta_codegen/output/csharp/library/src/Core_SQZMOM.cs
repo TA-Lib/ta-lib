@@ -113,8 +113,8 @@ public partial class Core
       } else if( !(optInFactorNarrow >= 0e0 && optInFactorNarrow <= RealMax) ) {
          return -1;
       }
-      int lookbackTotal = 0;
-      int leg = 0;
+      int lookbackTotal;
+      int leg;
       /* The range check cannot order the three factors; without this the lookback
        * answers a usable number for a call that cannot run.
        */
@@ -200,25 +200,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       int kcmNb = 0;
       int sdNb = 0;
-      int kcmShift = 0;
+      int kcmShift;
       Span<double> tempDev;
       Span<double> tempWork;
       Span<double> tempKCM;
       Span<double> tempMid;
       Span<double> tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -423,25 +423,25 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       int kcmNb = 0;
       int sdNb = 0;
-      int kcmShift = 0;
+      int kcmShift;
       Span<double> tempDev;
       Span<double> tempWork;
       Span<double> tempKCM;
       Span<double> tempMid;
       Span<double> tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1094,17 +1094,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       int kcmNb = 0;
       int sdNb = 0;
-      int kcmShift = 0;
+      int kcmShift;
       Span<double> tempDev;
       Span<double> tempWork;
       Span<double> tempKCM;

@@ -328,9 +328,6 @@ func (sp *CDLHIKKAKEStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32,
 			_T0 = -1
 		}
 		patternResult = 100 * _T0
-		savedHigh = sp.lag1_inHigh
-		savedLow = sp.lag1_inLow
-		cd = 4
 		cur_outInteger = patternResult
 	} else if cd > 0 && (patternResult > 0 && inClose > savedHigh || patternResult < 0 && inClose < savedLow) {
 		var _T1 int32
@@ -340,7 +337,6 @@ func (sp *CDLHIKKAKEStream) Peek(inOpen, inHigh, inLow, inClose float64) (int32,
 			_T1 = -1
 		}
 		cur_outInteger = patternResult + 100*_T1
-		cd = 0
 	} else {
 		cur_outInteger = 0
 	}

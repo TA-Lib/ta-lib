@@ -87,8 +87,8 @@ public partial class Core
       } else if( !(optInNbDev >= RealMin && optInNbDev <= RealMax) ) {
          return -1;
       }
-      int emaLookback = 0;
-      int atrLookback = 0;
+      int emaLookback;
+      int atrLookback;
       /* A band value needs BOTH the centre line and the ATR at the same bar, so the
        * first valid output is the later of the two lookbacks. Each term is exactly
        * the lookback of the function it comes from and is never restated here, which
@@ -144,12 +144,12 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
-      double tempReal = 0;
-      double middle = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
+      double tempReal;
+      double middle;
       Span<double> tempTP;
       Span<double> tempATR;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -262,12 +262,12 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
-      double tempReal = 0;
-      double middle = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
+      double tempReal;
+      double middle;
       Span<double> tempTP;
       Span<double> tempATR;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -777,10 +777,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       double tempReal = 0;

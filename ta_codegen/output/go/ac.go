@@ -423,7 +423,7 @@ func (sp *ACStream) Peek(inHigh, inLow float64) (float64, error) {
 	sumFast := sp.sumFast
 	sumSignal := sp.sumSignal
 	sumSlow := sp.sumSlow
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	medianPrice = (inHigh + inLow) / 2.0
 	sumFast += medianPrice

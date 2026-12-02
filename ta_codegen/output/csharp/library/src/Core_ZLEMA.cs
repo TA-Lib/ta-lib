@@ -113,16 +113,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      int i = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int lag = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      int i;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int lag;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -243,16 +243,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      int i = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int lag = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      int i;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int lag;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -672,7 +672,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ZLEMA", "peek", nameof(inReal));
          ZlemaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevMA = sp.prevMA;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
@@ -708,7 +708,7 @@ public partial class Core
 
    private void ZlemaStepImpl( ZlemaStream sp, double inReal )
    {
-      int ringPosL_trailingIdx = 0;
+      int ringPosL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -731,16 +731,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaBeta = 0;
-      double optInK_1 = 0;
+      double emaBeta;
+      double optInK_1;
       double tempReal = 0;
-      double prevMA = 0;
+      double prevMA;
       int i = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int outIdx = 0;
-      int lag = 0;
-      int lookbackTotal = 0;
+      int today;
+      int trailingIdx;
+      int outIdx;
+      int lag;
+      int lookbackTotal;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -975,10 +975,10 @@ public partial class Core
 
    private double ZlemaPeekTape( ZlemaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double cur_outReal = 0.0;
+      double cur_outReal;
       double prevMA = sp.prevMA;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
+      int pkSlot0;
+      double pkVal0;
       pkSlot0 = tapeBase & tapeMask;
       pkVal0 = inReal;
       prevMA = Math.FusedMultiplyAdd(sp.emaBeta, prevMA, sp.optInK_1 * (2.0 * inReal - ((((tapeBase - sp.ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0)));

@@ -132,17 +132,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
-      int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
+      int isExt;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -256,17 +256,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
-      int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
+      int isExt;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -742,12 +742,12 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("ZIGZAG", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          ZigzagStream sp = this;
-         int isExt = 0;
+         int isExt;
          int barIdx = sp.barIdx;
          int barsSincePivot = sp.barsSincePivot;
-         int cur_outPivotIdx = 0;
-         int cur_outTrend = 0;
-         double cur_outZigZag = 0.0;
+         int cur_outPivotIdx;
+         int cur_outTrend;
+         double cur_outZigZag;
          double pivot = sp.pivot;
          int trend = sp.trend;
          /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
@@ -811,7 +811,7 @@ public partial class Core
 
    private void ZigzagStepImpl( ZigzagStream sp, double inHigh, double inLow )
    {
-      int isExt = 0;
+      int isExt;
       /* The pivot's bar is barIdx - barsSincePivot. Both are carried: a stream
        * has no cursor to read a bar number from.
        */
@@ -857,17 +857,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
-      int trend = 0;
-      int barsSincePivot = 0;
-      int barIdx = 0;
+      int lookbackTotal;
+      int today;
+      int outIdx;
+      int trend;
+      int barsSincePivot;
+      int barIdx;
       int isExt = 0;
-      double s = 0;
-      double up = 0;
-      double dn = 0;
-      double pivot = 0;
+      double s;
+      double up;
+      double dn;
+      double pivot;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

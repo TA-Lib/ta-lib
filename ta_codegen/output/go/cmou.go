@@ -379,7 +379,6 @@ func (sp *CMOUStream) Peek(inReal float64) (float64, error) {
 	upSum := sp.upSum
 	tempReal = inReal
 	diff = tempReal - prevValue
-	prevValue = tempReal
 	_e3 := math.Abs(diff)
 	up = float64((diff + _e3) * 0.5)
 	upSum += up
@@ -387,9 +386,6 @@ func (sp *CMOUStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e3 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		upSum = 0.0
-		downSum = 0.0
 		cur_outReal = 0.0
 	} else {
 		sum = upSum + downSum

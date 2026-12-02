@@ -129,26 +129,26 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double price = 0;
-      double highest = 0;
-      double lowest = 0;
-      double ratio = 0;
-      double smoothed = 0;
-      double fish = 0;
-      double prevFish = 0;
-      double tempReal = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
+      double price;
+      double highest;
+      double lowest;
+      double ratio;
+      double smoothed;
+      double fish;
+      double prevFish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -301,26 +301,26 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double price = 0;
-      double highest = 0;
-      double lowest = 0;
-      double ratio = 0;
-      double smoothed = 0;
-      double fish = 0;
-      double prevFish = 0;
-      double tempReal = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
+      double price;
+      double highest;
+      double lowest;
+      double ratio;
+      double smoothed;
+      double fish;
+      double prevFish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -795,23 +795,23 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FISHER", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          FisherStream sp = this;
-         double price = 0.0;
-         double ratio = 0.0;
-         double fish = 0.0;
-         double tempReal = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double cur_outFisher = 0.0;
-         double cur_outTrigger = 0.0;
+         double price;
+         double ratio;
+         double fish;
+         double tempReal;
+         double tempHigh;
+         double tempLow;
+         double cur_outFisher;
+         double cur_outTrigger;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          double smoothed = sp.smoothed;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -838,7 +838,6 @@ public partial class Core
                }
             }
          } else if( price >= highest ) {
-            highestIdx = sp.today;
             highest = price;
          }
          if( lowestIdx < sp.trailingIdx ) {
@@ -857,7 +856,6 @@ public partial class Core
                }
             }
          } else if( price <= lowest ) {
-            lowestIdx = sp.today;
             lowest = price;
          }
          /* A flat window answers the neutral position rather than dividing by
@@ -916,12 +914,12 @@ public partial class Core
 
    private void FisherStepImpl( FisherStream sp, double inHigh, double inLow )
    {
-      double price = 0.0;
-      double ratio = 0.0;
-      double fish = 0.0;
-      double tempReal = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
+      double price;
+      double ratio;
+      double fish;
+      double tempReal;
+      double tempHigh;
+      double tempLow;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* The channel, over the midpoints rather than over the highs and the
@@ -1013,23 +1011,23 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double price = 0;
-      double highest = 0;
-      double lowest = 0;
+      double highest;
+      double lowest;
       double ratio = 0;
-      double smoothed = 0;
+      double smoothed;
       double fish = 0;
-      double prevFish = 0;
+      double prevFish;
       double tempReal = 0;
       double tempHigh = 0;
       double tempLow = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int unstablePeriod = 0;
-      int nbInitialElementNeeded = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      int outIdx;
+      int lookbackTotal;
+      int unstablePeriod;
+      int nbInitialElementNeeded;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
       int i = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;

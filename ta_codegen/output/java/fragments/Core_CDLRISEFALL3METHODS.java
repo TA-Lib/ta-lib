@@ -66,17 +66,17 @@
                                     int outInteger[] )
    {
       double[] BodyPeriodTotal = new double[5];
-      double BodyPeriodTotalRange1 = 0;
-      double BodyPeriodTotalTrailRange1 = 0;
-      double BodyPeriodTotalRange2 = 0;
-      double BodyPeriodTotalTrailRange2 = 0;
-      double BodyPeriodTotalRange3 = 0;
-      double BodyPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotalRange1;
+      double BodyPeriodTotalTrailRange1;
+      double BodyPeriodTotalRange2;
+      double BodyPeriodTotalTrailRange2;
+      double BodyPeriodTotalRange3;
+      double BodyPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -202,17 +202,17 @@
                                     int outInteger[] )
    {
       double[] BodyPeriodTotal = new double[5];
-      double BodyPeriodTotalRange1 = 0;
-      double BodyPeriodTotalTrailRange1 = 0;
-      double BodyPeriodTotalRange2 = 0;
-      double BodyPeriodTotalTrailRange2 = 0;
-      double BodyPeriodTotalRange3 = 0;
-      double BodyPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotalRange1;
+      double BodyPeriodTotalTrailRange1;
+      double BodyPeriodTotalRange2;
+      double BodyPeriodTotalTrailRange2;
+      double BodyPeriodTotalRange3;
+      double BodyPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -611,7 +611,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLRISEFALL3METHODS peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          Cdlrisefall3methodsStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -673,10 +673,10 @@
    }
    private void cdlrisefall3methodsStepImpl( Cdlrisefall3methodsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double BodyPeriodTotalRange1 = 0.0;
-      double BodyPeriodTotalTrailRange1 = 0.0;
-      int ringPosL_BodyLongTrailingIdx = 0;
-      int ringPosL_BodyShortTrailingIdx = 0;
+      double BodyPeriodTotalRange1;
+      double BodyPeriodTotalTrailRange1;
+      int ringPosL_BodyLongTrailingIdx;
+      int ringPosL_BodyShortTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -753,15 +753,15 @@
       double[] BodyPeriodTotal = new double[5];
       double BodyPeriodTotalRange1 = 0;
       double BodyPeriodTotalTrailRange1 = 0;
-      double BodyPeriodTotalRange2 = 0;
-      double BodyPeriodTotalTrailRange2 = 0;
-      double BodyPeriodTotalRange3 = 0;
-      double BodyPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotalRange2;
+      double BodyPeriodTotalTrailRange2;
+      double BodyPeriodTotalRange3;
+      double BodyPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -943,17 +943,17 @@
    private RetCode cdlrisefall3methodsOpenSinkFrame( Cdlrisefall3methodsStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
       double[] BodyPeriodTotal = new double[5];
-      double BodyPeriodTotalRange1 = 0;
-      double BodyPeriodTotalTrailRange1 = 0;
-      double BodyPeriodTotalRange2 = 0;
-      double BodyPeriodTotalTrailRange2 = 0;
-      double BodyPeriodTotalRange3 = 0;
-      double BodyPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotalRange1;
+      double BodyPeriodTotalTrailRange1;
+      double BodyPeriodTotalRange2;
+      double BodyPeriodTotalTrailRange2;
+      double BodyPeriodTotalRange3;
+      double BodyPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

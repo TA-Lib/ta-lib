@@ -72,12 +72,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -160,12 +160,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -487,8 +487,8 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("ADR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AdrStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
@@ -531,8 +531,8 @@
    }
    private void adrStepImpl( AdrStream sp, double inHigh, double inLow )
    {
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
+      double tempReal;
+      int ringPosL_trailingIdx;
       if( sp.ringCap_trailingIdx == 0 ) {
          sp.ring_trailingIdx_derived[0] = (double)(inHigh - inLow);
       }
@@ -548,12 +548,12 @@
    }
    private RetCode adrOpenImpl( AdrStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double periodTotal = 0;
+      double periodTotal;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

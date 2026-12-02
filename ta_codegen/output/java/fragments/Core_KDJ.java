@@ -123,8 +123,8 @@
                     double outJ[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -202,8 +202,8 @@
                     double outJ[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -690,8 +690,8 @@
    private RetCode kdjOpenImpl( KdjStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outK[], double outD[], double outJ[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

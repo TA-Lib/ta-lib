@@ -64,9 +64,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -144,9 +144,9 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -408,7 +408,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MOM peek", "inReal");
          MomStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          return cur_outReal;
       }
@@ -441,8 +441,8 @@
    }
    private void momStepImpl( MomStream sp, double inReal )
    {
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       sp.cur_outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
@@ -453,9 +453,9 @@
    }
    private RetCode momOpenImpl( MomStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

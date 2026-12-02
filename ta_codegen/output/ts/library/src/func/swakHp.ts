@@ -504,8 +504,6 @@ export class SwakHpStream {
      */
     x0 = inReal;
     y = fma(sp.a1, y1, sp.c0 * (x0 - x1));
-    x1 = x0;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

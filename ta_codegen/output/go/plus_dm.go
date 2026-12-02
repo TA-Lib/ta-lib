@@ -413,10 +413,8 @@ func (sp *PLUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevLow := sp.prevLow
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		plusDM1 = selF(diffP > 0.0, diffP, 0.0)
 		plusDM1 = selF(diffP > diffM, plusDM1, 0.0)
 		cur_outReal = plusDM1
@@ -430,10 +428,8 @@ func (sp *PLUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevPlusDM := sp.prevPlusDM
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		tempReal = diffP - diffM
 		plusDM1 = selF(tempReal > 0.0, diffP, 0.0)
 		tempReal = prevPlusDM - float64(prevPlusDM*sp.invPeriod)

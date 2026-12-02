@@ -70,18 +70,18 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double sumROC1;
+      double periodROC;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -222,18 +222,18 @@
                    MInteger outNBElement,
                    double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double sumROC1;
+      double periodROC;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -571,11 +571,11 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("ER peek", "inReal");
          ErStream sp = this;
-         int live = 0;
-         double periodROC = 0.0;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double cur_outReal = 0.0;
+         int live;
+         double periodROC;
+         double tempReal;
+         double tempReal2;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          double sumROC1 = sp.sumROC1;
          tempReal = inReal;
@@ -591,8 +591,6 @@
          live = (Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            sumROC1 = 0.0;
             cur_outReal = 1.0;
          } else if( sumROC1 <= 0.0 || sumROC1 <= periodROC ) {
             cur_outReal = 1.0;
@@ -634,12 +632,12 @@
    }
    private void erStepImpl( ErStream sp, double inReal )
    {
-      int live = 0;
-      double periodROC = 0.0;
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int live;
+      double periodROC;
+      double tempReal;
+      double tempReal2;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       tempReal = inReal;
       tempReal2 = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       periodROC = tempReal - tempReal2;
@@ -680,18 +678,18 @@
    }
    private RetCode erOpenImpl( ErStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
       int live = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
+      double sumROC1;
+      double periodROC;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

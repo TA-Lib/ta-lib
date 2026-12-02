@@ -68,27 +68,27 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sumX = 0;
-      double sumX2 = 0;
-      double sumXY = 0;
-      double x = 0;
-      double trailingX = 0;
-      double peakX2 = 0;
-      double shift = 0;
-      double ssX = 0;
-      double spXY = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double dPeriod = 0;
-      double sumY = 0;
-      double ssY = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int j = 0;
-      int barsSinceReseed = 0;
+      double sumX;
+      double sumX2;
+      double sumXY;
+      double x;
+      double trailingX;
+      double peakX2;
+      double shift;
+      double ssX;
+      double spXY;
+      double tempReal;
+      double invPeriod;
+      double dPeriod;
+      double sumY;
+      double ssY;
+      int lookbackTotal;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int windowStart;
+      int j;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -273,27 +273,27 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sumX = 0;
-      double sumX2 = 0;
-      double sumXY = 0;
-      double x = 0;
-      double trailingX = 0;
-      double peakX2 = 0;
-      double shift = 0;
-      double ssX = 0;
-      double spXY = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double dPeriod = 0;
-      double sumY = 0;
-      double ssY = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int j = 0;
-      int barsSinceReseed = 0;
+      double sumX;
+      double sumX2;
+      double sumXY;
+      double x;
+      double trailingX;
+      double peakX2;
+      double shift;
+      double ssX;
+      double spXY;
+      double tempReal;
+      double invPeriod;
+      double dPeriod;
+      double sumY;
+      double ssY;
+      int lookbackTotal;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int windowStart;
+      int j;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -680,22 +680,22 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CTI peek", "inReal");
          CtiStream sp = this;
-         double x = 0.0;
-         double ssX = 0.0;
-         double spXY = 0.0;
-         double tempReal = 0.0;
-         int windowStart = 0;
+         double x;
+         double ssX;
+         double spXY;
+         double tempReal;
+         int windowStart;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peakX2 = sp.peakX2;
          double shift = sp.shift;
          double sumX = sp.sumX;
          double sumX2 = sp.sumX2;
          double sumXY = sp.sumXY;
          int trailingIdx = sp.trailingIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
@@ -721,7 +721,6 @@
           */
          barsSinceReseed -= 1;
          if( ssX < 0.000001 * peakX2 || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = sp.today - sp.lookbackTotal;
             tempReal = 0.0;
             for( j = windowStart; j <= sp.today; j += 1 ) {
@@ -755,7 +754,6 @@
                   sumXY += x * (double)(sp.today - j);
                }
             }
-            peakX2 = sumX2;
             ssX = sumX2 - sumX * sumX * sp.invPeriod;
             spXY = sumXY - sumX * sp.sumY * sp.invPeriod;
          }
@@ -821,12 +819,12 @@
    }
    private void ctiStepImpl( CtiStream sp, double inReal )
    {
-      double x = 0.0;
-      double trailingX = 0.0;
-      double ssX = 0.0;
-      double spXY = 0.0;
-      double tempReal = 0.0;
-      int windowStart = 0;
+      double x;
+      double trailingX;
+      double ssX;
+      double spXY;
+      double tempReal;
+      int windowStart;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       /* The incoming bar is zero bars ago, so it moves sumX and sumX2 and
        * leaves sumXY alone.
@@ -939,27 +937,27 @@
    }
    private RetCode ctiOpenImpl( CtiStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sumX = 0;
-      double sumX2 = 0;
-      double sumXY = 0;
+      double sumX;
+      double sumX2;
+      double sumXY;
       double x = 0;
       double trailingX = 0;
-      double peakX2 = 0;
-      double shift = 0;
+      double peakX2;
+      double shift;
       double ssX = 0;
       double spXY = 0;
       double tempReal = 0;
-      double invPeriod = 0;
-      double dPeriod = 0;
-      double sumY = 0;
-      double ssY = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
+      double invPeriod;
+      double dPeriod;
+      double sumY;
+      double ssY;
+      int lookbackTotal;
+      int outIdx;
+      int today;
+      int trailingIdx;
       int windowStart = 0;
-      int j = 0;
-      int barsSinceReseed = 0;
+      int j;
+      int barsSinceReseed;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -79,7 +79,7 @@ public partial class Core
       } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
          return -1;
       }
-      int root = 0;
+      int root;
       root = (int)Math.Sqrt((double)optInTimePeriod);
       /* The range check cannot demand an even period; without this the lookback
        * answers a usable number for a call that cannot run.
@@ -123,34 +123,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh;
       double[] slot_sufLow;
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
       int maxIdx_slot;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
-      double hi1 = 0;
-      double lo1 = 0;
-      double hi2 = 0;
-      double lo2 = 0;
-      double r1 = 0;
-      double r2 = 0;
-      double r = 0;
-      double price = 0;
-      double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double tmpHigh;
+      double tmpLow;
+      double preHigh;
+      double preLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -329,34 +329,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh;
       double[] slot_sufLow;
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
       int maxIdx_slot;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
-      double hi1 = 0;
-      double lo1 = 0;
-      double hi2 = 0;
-      double lo2 = 0;
-      double r1 = 0;
-      double r2 = 0;
-      double r = 0;
-      double price = 0;
-      double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double tmpHigh;
+      double tmpLow;
+      double preHigh;
+      double preLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -820,18 +820,18 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FRAMA", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          FramaStream sp = this;
-         double tmpHigh = 0.0;
-         double tmpLow = 0.0;
-         double hi1 = 0.0;
-         double lo1 = 0.0;
-         double hi2 = 0.0;
-         double lo2 = 0.0;
-         double r1 = 0.0;
-         double r2 = 0.0;
-         double r = 0.0;
-         double price = 0.0;
-         double alpha = 0.0;
-         double cur_outReal = 0.0;
+         double tmpHigh;
+         double tmpLow;
+         double hi1;
+         double lo1;
+         double hi2;
+         double lo2;
+         double r1;
+         double r2;
+         double r;
+         double price;
+         double alpha;
+         double cur_outReal;
          double preHigh = sp.preHigh;
          double preLow = sp.preLow;
          double prevFRAMA = sp.prevFRAMA;
@@ -893,18 +893,18 @@ public partial class Core
 
    private void FramaStepImpl( FramaStream sp, double inHigh, double inLow )
    {
-      double tmpHigh = 0.0;
-      double tmpLow = 0.0;
-      double hi1 = 0.0;
-      double lo1 = 0.0;
-      double hi2 = 0.0;
-      double lo2 = 0.0;
-      double r1 = 0.0;
-      double r2 = 0.0;
-      double r = 0.0;
-      double price = 0.0;
-      double alpha = 0.0;
-      int i = 0;
+      double tmpHigh;
+      double tmpLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      int i;
       tmpHigh = inHigh;
       tmpLow = inLow;
       price = (tmpHigh + tmpLow) / 2.0;
@@ -967,7 +967,7 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh = [];
       double[] slot_sufLow = [];
       double[] slot_oldHigh = [];
@@ -976,8 +976,8 @@ public partial class Core
       int maxIdx_slot = 0;
       double tmpHigh = 0;
       double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
+      double preHigh;
+      double preLow;
       double hi1 = 0;
       double lo1 = 0;
       double hi2 = 0;
@@ -987,14 +987,14 @@ public partial class Core
       double r = 0;
       double price = 0;
       double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -118,18 +118,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double prevMinusDM = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusDM1 = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double tempReal;
+      double invPeriod;
+      double prevMinusDM;
+      double diffP;
+      double diffM;
+      double minusDM1;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -332,18 +332,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double prevMinusDM = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusDM1 = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double tempReal;
+      double invPeriod;
+      double prevMinusDM;
+      double diffP;
+      double diffM;
+      double minusDM1;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -737,39 +737,35 @@ public partial class Core
          MinusDmStream sp = this;
          double cur_outReal = 0.0;
          if( sp.optInTimePeriod <= 1 ) {
-            double tempReal = 0.0;
-            double diffP = 0.0;
-            double diffM = 0.0;
-            double minusDM1 = 0.0;
+            double tempReal;
+            double diffP;
+            double diffM;
+            double minusDM1;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
             tempReal = inHigh;
             diffP = tempReal - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
             tempReal = inLow;
             diffM = prevLow - tempReal;
             /* Minus Delta */
-            prevLow = tempReal;
             minusDM1 = MaxGt(diffM, 0.0);
             minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
             cur_outReal = minusDM1;
          } else {
-            double tempReal = 0.0;
-            double diffP = 0.0;
-            double diffM = 0.0;
-            double minusDM1 = 0.0;
+            double tempReal;
+            double diffP;
+            double diffM;
+            double minusDM1;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
             double prevMinusDM = sp.prevMinusDM;
             tempReal = inHigh;
             diffP = tempReal - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
             tempReal = inLow;
             diffM = prevLow - tempReal;
             /* Minus Delta */
-            prevLow = tempReal;
             tempReal = diffM - diffP;
             minusDM1 = KeepIfGt(tempReal, 0.0, diffM);
             tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;
@@ -800,10 +796,10 @@ public partial class Core
    private void MinusDmStepImpl( MinusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double minusDM1 = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double minusDM1;
          tempReal = inHigh;
          diffP = tempReal - sp.prevHigh;
          /* Plus Delta */
@@ -816,10 +812,10 @@ public partial class Core
          minusDM1 = KeepIfLt(diffP, diffM, minusDM1);
          sp.cur_outReal = minusDM1;
       } else {
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double minusDM1 = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double minusDM1;
          tempReal = inHigh;
          diffP = tempReal - sp.prevHigh;
          /* Plus Delta */
@@ -855,11 +851,11 @@ public partial class Core
          return RetCode.BadParam;
       }
       if( optInTimePeriod <= 1 ) {
-         int today = 0;
-         int lookbackTotal = 0;
-         int outIdx = 0;
-         double prevHigh = 0;
-         double prevLow = 0;
+         int today;
+         int lookbackTotal;
+         int outIdx;
+         double prevHigh;
+         double prevLow;
          double tempReal = 0;
          double invPeriod = 0;
          double prevMinusDM = 0;
@@ -978,18 +974,18 @@ public partial class Core
          sp.cur_outReal = outReal[(outNBElement - 1) * outStride];
          return RetCode.Success;
       } else {
-         int today = 0;
-         int lookbackTotal = 0;
-         int outIdx = 0;
-         double prevHigh = 0;
-         double prevLow = 0;
+         int today;
+         int lookbackTotal;
+         int outIdx;
+         double prevHigh;
+         double prevLow;
          double tempReal = 0;
-         double invPeriod = 0;
-         double prevMinusDM = 0;
+         double invPeriod;
+         double prevMinusDM;
          double diffP = 0;
          double diffM = 0;
          double minusDM1 = 0;
-         int i = 0;
+         int i;
          /*
           * The DM1 (one period) is base on the largest part of
           * today's range that is outside of yesterdays range.

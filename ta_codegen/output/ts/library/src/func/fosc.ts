@@ -560,9 +560,8 @@ export class FoscStream {
     let SumY = sp.SumY;
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
-    let j = sp.j;
+    let j = 0;
     let sumAbs = sp.sumAbs;
-    let trailingIdx = sp.trailingIdx;
     let trailingValue = sp.trailingValue;
     let pkSlot0 = -1;
     let pkVal0 = 0;
@@ -574,7 +573,6 @@ export class FoscStream {
     sumAbs = sumAbs - Math.abs(trailingValue) + Math.abs((((sp.today - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(sp.today - 1) & sp.xMask] : pkVal0);
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sumAbs) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.today - sp.lookbackTotal;
       SumY = 0;
       SumXY = 0;
@@ -590,8 +588,6 @@ export class FoscStream {
     }
     m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
     b = (SumY - m * sp.SumX) / sp.optInTimePeriod;
-    trailingValue = ((trailingIdx & sp.xMask) !== pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
-    trailingIdx += 1;
     closeValue = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
     if (closeValue !== 0.0) {
       cur_outReal = 100.0 * (closeValue - (fma(m, sp.optInTimePeriod, b))) / closeValue;

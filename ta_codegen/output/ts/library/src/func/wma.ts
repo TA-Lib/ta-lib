@@ -668,7 +668,6 @@ export class WmaStream {
      */
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
       periodSum = 0.0;
       rw = 1;
       for (j = sp.lookbackWin; j >= 0; j -= 1) {
@@ -1367,7 +1366,6 @@ export function wmaPeekTape(sp: WmaStream, tape: Float64Array, tapeBase: number,
    */
   barsSinceReseed -= 1;
   if (barsSinceReseed <= 0) {
-    barsSinceReseed = ((8 * sp.optInTimePeriod) | 0);
     periodSum = 0.0;
     rw = 1;
     for (j = sp.lookbackWin; j >= 0; j -= 1) {

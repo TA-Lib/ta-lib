@@ -76,20 +76,20 @@
                           MInteger outNBElement,
                           double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -169,20 +169,20 @@
                           MInteger outNBElement,
                           double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -496,8 +496,8 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_GAUSS peek", "inReal");
          SwakGaussStream sp = this;
-         double y = 0.0;
-         double cur_outReal = 0.0;
+         double y;
+         double cur_outReal;
          double y1 = sp.y1;
          double y2 = sp.y2;
          /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
@@ -506,8 +506,6 @@
           * bit moves with it.
           */
          y = Math.fma(sp.a1, y1, Math.fma(sp.a2, y2, sp.c0 * inReal));
-         y2 = y1;
-         y1 = y;
          cur_outReal = y;
          return cur_outReal;
       }
@@ -540,7 +538,7 @@
    }
    private void swakGaussStepImpl( SwakGaussStream sp, double inReal )
    {
-      double y = 0.0;
+      double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
        * rate is the latency of whatever y1 crosses to become y: outermost, that
        * is one fused step. Nested inside, it is three, and every backend's last
@@ -553,20 +551,20 @@
    }
    private RetCode swakGaussOpenImpl( SwakGaussStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
       double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      double y1;
+      double y2;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

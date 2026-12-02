@@ -14,6 +14,7 @@ mod eager_entry_tests;
 #[cfg(test)]
 mod eager_guard_matrix;
 pub mod ir_cleanup;
+pub mod local_init;
 pub mod csharp;
 pub mod csharp_doc;
 pub mod csharp_enums;

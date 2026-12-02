@@ -448,7 +448,6 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	} else {
 		flatRun = 0
 	}
-	prevValue = lastValue
 	if sp.circBuffer_Idx != sp.optInTimePeriod-1 && lastValue != sp.cb_circBuffer[sp.circBuffer_Idx] {
 		periodTotal += lastValue - sp.cb_circBuffer[sp.circBuffer_Idx]
 		sumDirty = 1
@@ -471,7 +470,6 @@ func (sp *CCIStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		}
 		periodTotal = tempReal
 		periodPeak = math.Abs(tempReal)
-		sumDirty = 0
 	}
 	theAverage = periodTotal / float64(sp.optInTimePeriod)
 	tempReal2 = 0.0

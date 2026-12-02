@@ -78,14 +78,14 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double BodyShortPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal2 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyShortPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal2;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -188,14 +188,14 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double BodyShortPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal2 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyShortPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal2;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].rangeType.ordinal();
       int BodyLong_avgPeriod = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].avgPeriod;
       double BodyLong_factor = this.candleSettings[CandleSettingType.BODY_LONG.ordinal()].factor;
@@ -569,7 +569,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMORNINGSTAR peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlmorningstarStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -619,8 +619,8 @@
    }
    private void cdlmorningstarStepImpl( CdlmorningstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyLongTrailingIdx = 0;
-      int ringPosL_BodyShortTrailingIdx = 0;
+      int ringPosL_BodyLongTrailingIdx;
+      int ringPosL_BodyShortTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -669,14 +669,14 @@
    }
    private RetCode cdlmorningstarOpenImpl( CdlmorningstarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyShortPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal2 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyShortPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal2;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -823,14 +823,14 @@
    }
    private RetCode cdlmorningstarOpenSinkFrame( CdlmorningstarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInPenetration, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyShortPeriodTotal = 0;
-      double BodyLongPeriodTotal = 0;
-      double BodyShortPeriodTotal2 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyShortTrailingIdx = 0;
-      int BodyLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyShortPeriodTotal;
+      double BodyLongPeriodTotal;
+      double BodyShortPeriodTotal2;
+      int i;
+      int outIdx;
+      int BodyShortTrailingIdx;
+      int BodyLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

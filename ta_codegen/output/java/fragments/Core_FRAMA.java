@@ -80,34 +80,34 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh;
       double[] slot_sufLow;
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
       int maxIdx_slot;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
-      double hi1 = 0;
-      double lo1 = 0;
-      double hi2 = 0;
-      double lo2 = 0;
-      double r1 = 0;
-      double r2 = 0;
-      double r = 0;
-      double price = 0;
-      double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double tmpHigh;
+      double tmpLow;
+      double preHigh;
+      double preLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -297,34 +297,34 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh;
       double[] slot_sufLow;
       double[] slot_oldHigh;
       double[] slot_oldLow;
       int slot_Idx = 0;
       int maxIdx_slot;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
-      double hi1 = 0;
-      double lo1 = 0;
-      double hi2 = 0;
-      double lo2 = 0;
-      double r1 = 0;
-      double r2 = 0;
-      double r = 0;
-      double price = 0;
-      double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double tmpHigh;
+      double tmpLow;
+      double preHigh;
+      double preLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -753,18 +753,18 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("FRAMA peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          FramaStream sp = this;
-         double tmpHigh = 0.0;
-         double tmpLow = 0.0;
-         double hi1 = 0.0;
-         double lo1 = 0.0;
-         double hi2 = 0.0;
-         double lo2 = 0.0;
-         double r1 = 0.0;
-         double r2 = 0.0;
-         double r = 0.0;
-         double price = 0.0;
-         double alpha = 0.0;
-         double cur_outReal = 0.0;
+         double tmpHigh;
+         double tmpLow;
+         double hi1;
+         double lo1;
+         double hi2;
+         double lo2;
+         double r1;
+         double r2;
+         double r;
+         double price;
+         double alpha;
+         double cur_outReal;
          double preHigh = sp.preHigh;
          double preLow = sp.preLow;
          double prevFRAMA = sp.prevFRAMA;
@@ -843,18 +843,18 @@
    }
    private void framaStepImpl( FramaStream sp, double inHigh, double inLow )
    {
-      double tmpHigh = 0.0;
-      double tmpLow = 0.0;
-      double hi1 = 0.0;
-      double lo1 = 0.0;
-      double hi2 = 0.0;
-      double lo2 = 0.0;
-      double r1 = 0.0;
-      double r2 = 0.0;
-      double r = 0.0;
-      double price = 0.0;
-      double alpha = 0.0;
-      int i = 0;
+      double tmpHigh;
+      double tmpLow;
+      double hi1;
+      double lo1;
+      double hi2;
+      double lo2;
+      double r1;
+      double r2;
+      double r;
+      double price;
+      double alpha;
+      int i;
       tmpHigh = inHigh;
       tmpLow = inLow;
       price = (tmpHigh + tmpLow) / 2.0;
@@ -922,7 +922,7 @@
    }
    private RetCode framaOpenImpl( FramaStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double expScale = 0;
+      double expScale;
       double[] slot_sufHigh;
       double[] slot_sufLow;
       double[] slot_oldHigh;
@@ -931,8 +931,8 @@
       int maxIdx_slot = 0;
       double tmpHigh = 0;
       double tmpLow = 0;
-      double preHigh = 0;
-      double preLow = 0;
+      double preHigh;
+      double preLow;
       double hi1 = 0;
       double lo1 = 0;
       double hi2 = 0;
@@ -942,14 +942,14 @@
       double r = 0;
       double price = 0;
       double alpha = 0;
-      double prevFRAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int half = 0;
-      int lastSlot = 0;
-      int seedIdx = 0;
+      double prevFRAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int half;
+      int lastSlot;
+      int seedIdx;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

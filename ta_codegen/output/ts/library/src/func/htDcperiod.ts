@@ -931,9 +931,7 @@ export class HtDcperiodStream {
     let Q2 = 0;
     let I2 = 0;
     let todayValue = 0;
-    let I1ForEvenPrev2 = sp.I1ForEvenPrev2;
     let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-    let I1ForOddPrev2 = sp.I1ForOddPrev2;
     let I1ForOddPrev3 = sp.I1ForOddPrev3;
     let Im = sp.Im;
     let Re = sp.Re;
@@ -981,7 +979,6 @@ export class HtDcperiodStream {
     periodWMASub += todayValue;
     periodWMASub -= trailingWMAValue;
     periodWMASum += todayValue * 4.0;
-    trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
     smoothedValue = periodWMASum * 0.1;
     periodWMASum -= periodWMASub;
     if (sp.streamParity === 0) {
@@ -992,7 +989,6 @@ export class HtDcperiodStream {
       detrender -= prev_detrender_Even;
       prev_detrender_Even = sp.b * prev_detrender_input_Even;
       detrender += prev_detrender_Even;
-      prev_detrender_input_Even = smoothedValue;
       detrender *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * detrender;
       Q1 = -sp.Q1_Even[hilbertIdx];
@@ -1000,7 +996,6 @@ export class HtDcperiodStream {
       Q1 -= prev_Q1_Even;
       prev_Q1_Even = sp.b * prev_Q1_input_Even;
       Q1 += prev_Q1_Even;
-      prev_Q1_input_Even = detrender;
       Q1 *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * I1ForEvenPrev3;
       jI = -sp.jI_Even[hilbertIdx];
@@ -1008,7 +1003,6 @@ export class HtDcperiodStream {
       jI -= prev_jI_Even;
       prev_jI_Even = sp.b * prev_jI_input_Even;
       jI += prev_jI_Even;
-      prev_jI_input_Even = I1ForEvenPrev3;
       jI *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * Q1;
       jQ = -sp.jQ_Even[hilbertIdx];
@@ -1016,11 +1010,7 @@ export class HtDcperiodStream {
       jQ -= prev_jQ_Even;
       prev_jQ_Even = sp.b * prev_jQ_input_Even;
       jQ += prev_jQ_Even;
-      prev_jQ_input_Even = Q1;
       jQ *= adjustedPrevPeriod;
-      if (++hilbertIdx === 3) {
-        hilbertIdx = 0;
-      }
       {
         const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * prevQ2;
         const _p = _a * _b;
@@ -1057,8 +1047,6 @@ export class HtDcperiodStream {
        * Save the current detrender value for being
        * used by the "odd" logic later.
        */
-      I1ForOddPrev3 = I1ForOddPrev2;
-      I1ForOddPrev2 = detrender;
     } else {
       /* Do the Hilbert Transforms for odd price bar */
       hilbertTempReal = sp.a * smoothedValue;
@@ -1067,7 +1055,6 @@ export class HtDcperiodStream {
       detrender -= prev_detrender_Odd;
       prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
       detrender += prev_detrender_Odd;
-      prev_detrender_input_Odd = smoothedValue;
       detrender *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * detrender;
       Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -1075,7 +1062,6 @@ export class HtDcperiodStream {
       Q1 -= prev_Q1_Odd;
       prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
       Q1 += prev_Q1_Odd;
-      prev_Q1_input_Odd = detrender;
       Q1 *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * I1ForOddPrev3;
       jI = -sp.jI_Odd[hilbertIdx];
@@ -1083,7 +1069,6 @@ export class HtDcperiodStream {
       jI -= prev_jI_Odd;
       prev_jI_Odd = sp.b * prev_jI_input_Odd;
       jI += prev_jI_Odd;
-      prev_jI_input_Odd = I1ForOddPrev3;
       jI *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * Q1;
       jQ = -sp.jQ_Odd[hilbertIdx];
@@ -1091,7 +1076,6 @@ export class HtDcperiodStream {
       jQ -= prev_jQ_Odd;
       prev_jQ_Odd = sp.b * prev_jQ_input_Odd;
       jQ += prev_jQ_Odd;
-      prev_jQ_input_Odd = Q1;
       jQ *= adjustedPrevPeriod;
       {
         const _a: number = 0.2, _b: number = Q1 + jI, _c: number = 0.8 * prevQ2;
@@ -1129,8 +1113,6 @@ export class HtDcperiodStream {
        * Save the current detrender value for being
        * used by the "even" logic later.
        */
-      I1ForEvenPrev3 = I1ForEvenPrev2;
-      I1ForEvenPrev2 = detrender;
     }
     /* Adjust the period for next price bar */
     let _fma5: number;
@@ -1179,8 +1161,6 @@ export class HtDcperiodStream {
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    prevQ2 = Q2;
-    prevI2 = I2;
     tempReal = period;
     if (Im !== 0.0 && Re !== 0.0) {
       period = 360.0 / (Math.atan(Im / Re) * sp.rad2Deg);

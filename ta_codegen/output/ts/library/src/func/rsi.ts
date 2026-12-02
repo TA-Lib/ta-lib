@@ -552,7 +552,6 @@ export class RsiStream {
     tempValue1 = inReal;
     tempValue2 = tempValue1 - prevValue;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
-    prevValue = tempValue1;
     prevLoss *= (sp.optInTimePeriod - 1);
     prevGain *= (sp.optInTimePeriod - 1);
     prevGain += gainDelta;

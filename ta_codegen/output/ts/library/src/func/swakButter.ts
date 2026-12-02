@@ -615,10 +615,6 @@ export class SwakButterStream {
         : _w && _v2 !== (_th + _v2) - _th ? _th + _v
         : _a === 0 || _b === 0 ? _p + _c : fmaSlow(_a, _b, _c, _th, _tl, _pl);
     }
-    x2 = x1;
-    x1 = x0;
-    y2 = y1;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

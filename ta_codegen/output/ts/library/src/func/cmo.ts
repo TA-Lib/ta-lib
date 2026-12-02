@@ -520,7 +520,6 @@ export class CmoStream {
     let prevValue = sp.prevValue;
     tempValue1 = inReal;
     tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;
     prevGain += gainDelta * sp.invPeriod - prevGain * sp.invPeriod;
     prevLoss += (gainDelta - tempValue2) * sp.invPeriod - prevLoss * sp.invPeriod;

@@ -523,7 +523,7 @@ export class MinStream {
     const inReal = real;
     let tmp = 0;
     let cur_outReal = 0;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -543,7 +543,6 @@ export class MinStream {
         }
       }
     } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmp;
     }
     cur_outReal = lowest;

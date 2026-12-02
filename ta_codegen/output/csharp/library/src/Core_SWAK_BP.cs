@@ -86,8 +86,8 @@ public partial class Core
       } else if( !(optInDelta >= 5e-2 && optInDelta <= 5e-1) ) {
          return -1;
       }
-      int count4 = 0;
-      int count8 = 0;
+      int count4;
+      int count8;
       /* ceil( (K+1)*P / (6*delta) ) per level, in this order of operations: the
        * count is defined as this double expression, not as the real quotient.
        */
@@ -136,23 +136,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double w = 0;
-      double beta = 0;
-      double t = 0;
-      double abp = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double w;
+      double beta;
+      double t;
+      double abp;
+      double c0;
+      double a1;
+      double a2;
+      double x0;
+      double x1;
+      double x2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -258,23 +258,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double w = 0;
-      double beta = 0;
-      double t = 0;
-      double abp = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double w;
+      double beta;
+      double t;
+      double abp;
+      double c0;
+      double a1;
+      double a2;
+      double x0;
+      double x1;
+      double x2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -654,10 +654,9 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SWAK_BP", "peek", nameof(inReal));
          SwakBpStream sp = this;
-         double x0 = 0.0;
-         double y = 0.0;
-         double cur_outReal = 0.0;
-         double x1 = sp.x1;
+         double x0;
+         double y;
+         double cur_outReal;
          double x2 = sp.x2;
          double y1 = sp.y1;
          double y2 = sp.y2;
@@ -668,10 +667,6 @@ public partial class Core
           */
          x0 = inReal;
          y = Math.FusedMultiplyAdd(sp.a1, y1, Math.FusedMultiplyAdd(sp.a2, y2, sp.c0 * (x0 - x2)));
-         x2 = x1;
-         x1 = x0;
-         y2 = y1;
-         y1 = y;
          cur_outReal = y;
          return cur_outReal;
       }
@@ -695,8 +690,8 @@ public partial class Core
 
    private void SwakBpStepImpl( SwakBpStream sp, double inReal )
    {
-      double x0 = 0.0;
-      double y = 0.0;
+      double x0;
+      double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
        * rate is the latency of whatever y1 crosses to become y: outermost, that
        * is one fused step. Nested inside, it is three, and every backend's last
@@ -715,23 +710,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double w = 0;
-      double beta = 0;
-      double t = 0;
-      double abp = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double w;
+      double beta;
+      double t;
+      double abp;
+      double c0;
+      double a1;
+      double a2;
       double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
+      double x1;
+      double x2;
       double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      double y1;
+      double y2;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

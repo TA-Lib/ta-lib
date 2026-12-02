@@ -565,8 +565,6 @@ export class SwakGaussStream {
      * bit moves with it.
      */
     y = fma(sp.a1, y1, fma(sp.a2, y2, sp.c0 * inReal));
-    y2 = y1;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

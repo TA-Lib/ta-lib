@@ -79,7 +79,7 @@ public partial class Core
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return -1;
       }
-      int emaLookback = 0;
+      int emaLookback;
       emaLookback = EmaLookback(optInTimePeriod);
       return emaLookback * 3 + RocrLookback(1) ;
 
@@ -116,17 +116,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -270,17 +270,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -667,8 +667,8 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TRIX", "peek", nameof(inReal));
          TrixStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double prevEMA1 = sp.prevEMA1;
          double prevEMA2 = sp.prevEMA2;
          double prevEMA3 = sp.prevEMA3;
@@ -703,7 +703,7 @@ public partial class Core
 
    private void TrixStepImpl( TrixStream sp, double inReal )
    {
-      double tempReal = 0.0;
+      double tempReal;
       tempReal = sp.prevEMA3;
       sp.prevEMA1 = Math.FusedMultiplyAdd(sp.emaBeta, sp.prevEMA1, sp.optInK_1 * inReal);
       sp.prevEMA2 = Math.FusedMultiplyAdd(sp.emaBeta, sp.prevEMA2, sp.optInK_1 * sp.prevEMA1);
@@ -719,17 +719,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

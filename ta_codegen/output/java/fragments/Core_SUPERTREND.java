@@ -83,29 +83,29 @@
                            double outSupertrend[],
                            int outTrend[] )
    {
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int isUptrend = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double medianPrice = 0;
-      double band = 0;
-      double basicUpper = 0;
-      double basicLower = 0;
-      double finalUpper = 0;
-      double finalLower = 0;
-      double closeToday = 0;
-      double prevClose = 0;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int isUptrend;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double medianPrice;
+      double band;
+      double basicUpper;
+      double basicLower;
+      double finalUpper;
+      double finalLower;
+      double closeToday;
+      double prevClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -279,29 +279,29 @@
                            double outSupertrend[],
                            int outTrend[] )
    {
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int isUptrend = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double medianPrice = 0;
-      double band = 0;
-      double basicUpper = 0;
-      double basicLower = 0;
-      double finalUpper = 0;
-      double finalLower = 0;
-      double closeToday = 0;
-      double prevClose = 0;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int isUptrend;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double medianPrice;
+      double band;
+      double basicUpper;
+      double basicLower;
+      double finalUpper;
+      double finalLower;
+      double closeToday;
+      double prevClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -731,19 +731,19 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SUPERTREND peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          SupertrendStream sp = this;
-         double val2 = 0.0;
-         double val3 = 0.0;
-         double greatest = 0.0;
-         double tempCY = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double medianPrice = 0.0;
-         double band = 0.0;
-         double basicUpper = 0.0;
-         double basicLower = 0.0;
-         double closeToday = 0.0;
-         double cur_outSupertrend = 0.0;
-         int cur_outTrend = 0;
+         double val2;
+         double val3;
+         double greatest;
+         double tempCY;
+         double tempLT;
+         double tempHT;
+         double medianPrice;
+         double band;
+         double basicUpper;
+         double basicLower;
+         double closeToday;
+         double cur_outSupertrend;
+         int cur_outTrend;
          double finalLower = sp.finalLower;
          double finalUpper = sp.finalUpper;
          int isUptrend = sp.isUptrend;
@@ -858,17 +858,17 @@
    }
    private void supertrendStepImpl( SupertrendStream sp, double inHigh, double inLow, double inClose )
    {
-      double val2 = 0.0;
-      double val3 = 0.0;
-      double greatest = 0.0;
-      double tempCY = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
-      double medianPrice = 0.0;
-      double band = 0.0;
-      double basicUpper = 0.0;
-      double basicLower = 0.0;
-      double closeToday = 0.0;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double medianPrice;
+      double band;
+      double basicUpper;
+      double basicLower;
+      double closeToday;
       tempLT = inLow;
       tempHT = inHigh;
       tempCY = sp.lag1_inClose;
@@ -928,29 +928,29 @@
    }
    private RetCode supertrendOpenImpl( SupertrendStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, double optInMultiplier, MInteger outBegIdx, MInteger outNBElement, double outSupertrend[], int outTrend[], int outStride )
    {
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int isUptrend = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int isUptrend;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       double val2 = 0;
       double val3 = 0;
       double greatest = 0;
       double tempCY = 0;
       double tempLT = 0;
       double tempHT = 0;
-      double medianPrice = 0;
-      double band = 0;
+      double medianPrice;
+      double band;
       double basicUpper = 0;
       double basicLower = 0;
-      double finalUpper = 0;
-      double finalLower = 0;
+      double finalUpper;
+      double finalLower;
       double closeToday = 0;
-      double prevClose = 0;
+      double prevClose;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

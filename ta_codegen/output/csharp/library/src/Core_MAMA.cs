@@ -85,9 +85,9 @@ public partial class Core
       } else if( !(optInSlowLimit >= 1e-2 && optInSlowLimit <= 9.9e-1) ) {
          return -1;
       }
-      double limit = 0;
-      int count4 = 0;
-      int count8 = 0;
+      double limit;
+      int count4;
+      int count8;
       /* ceil( 2*K / max(fast, slow) ) per level, in this order of operations: the
        * count is defined as this double expression, not as the real quotient.
        */
@@ -149,66 +149,66 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
-      double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
-      double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
+      double smoothedValue;
+      double a;
+      double b;
+      double hilbertTempReal;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
-      double Q2 = 0;
-      double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
-      double todayValue = 0;
-      double prevPhase = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
+      double Q2;
+      double I2;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
+      double todayValue;
+      double prevPhase;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -542,66 +542,66 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
-      double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
-      double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
+      double smoothedValue;
+      double a;
+      double b;
+      double hilbertTempReal;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
-      double Q2 = 0;
-      double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
-      double todayValue = 0;
-      double prevPhase = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
+      double Q2;
+      double I2;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
+      double todayValue;
+      double prevPhase;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1275,20 +1275,18 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAMA", "peek", nameof(inReal));
          MamaStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double adjustedPrevPeriod = 0.0;
-         double smoothedValue = 0.0;
-         double hilbertTempReal = 0.0;
-         double detrender = 0.0;
-         double Q1 = 0.0;
-         double todayValue = 0.0;
-         double I1ForEvenPrev2 = sp.I1ForEvenPrev2;
+         double tempReal;
+         double tempReal2;
+         double adjustedPrevPeriod;
+         double smoothedValue;
+         double hilbertTempReal;
+         double detrender;
+         double Q1;
+         double todayValue;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-         double I1ForOddPrev2 = sp.I1ForOddPrev2;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
-         double cur_outFAMA = 0.0;
-         double cur_outMAMA = 0.0;
+         double cur_outFAMA;
+         double cur_outMAMA;
          double fama = sp.fama;
          int hilbertIdx = sp.hilbertIdx;
          double mama = sp.mama;
@@ -1309,7 +1307,6 @@ public partial class Core
          periodWMASub += todayValue;
          periodWMASub -= trailingWMAValue;
          periodWMASum += todayValue * 4.0;
-         trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
          smoothedValue = periodWMASum * 0.1;
          periodWMASum -= periodWMASub;
          if( sp.streamParity == 0 ) {
@@ -1320,7 +1317,6 @@ public partial class Core
             detrender -= prev_detrender_Even;
             prev_detrender_Even = sp.b * prev_detrender_input_Even;
             detrender += prev_detrender_Even;
-            prev_detrender_input_Even = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
             Q1 = -sp.Q1_Even[hilbertIdx];
@@ -1328,21 +1324,13 @@ public partial class Core
             Q1 -= prev_Q1_Even;
             prev_Q1_Even = sp.b * prev_Q1_input_Even;
             Q1 += prev_Q1_Even;
-            prev_Q1_input_Even = detrender;
             Q1 *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * I1ForEvenPrev3;
-            hilbertTempReal = sp.a * Q1;
-            if( ++hilbertIdx == 3 ) {
-               hilbertIdx = 0;
-            }
             /* The variable I1 is the detrender delayed for
              * 3 price bars.
              *
              * Save the current detrender value for being
              * used by the "odd" logic later.
              */
-            I1ForOddPrev3 = I1ForOddPrev2;
-            I1ForOddPrev2 = detrender;
             /* Put Alpha in tempReal2 */
             if( I1ForEvenPrev3 != 0.0 ) {
                tempReal2 = Math.Atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
@@ -1357,7 +1345,6 @@ public partial class Core
             detrender -= prev_detrender_Odd;
             prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
             detrender += prev_detrender_Odd;
-            prev_detrender_input_Odd = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
             Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -1365,18 +1352,13 @@ public partial class Core
             Q1 -= prev_Q1_Odd;
             prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
             Q1 += prev_Q1_Odd;
-            prev_Q1_input_Odd = detrender;
             Q1 *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * I1ForOddPrev3;
-            hilbertTempReal = sp.a * Q1;
             /* The varaiable I1 is the detrender delayed for
              * 3 price bars.
              *
              * Save the current detrender value for being
              * used by the "odd" logic later.
              */
-            I1ForEvenPrev3 = I1ForEvenPrev2;
-            I1ForEvenPrev2 = detrender;
             /* Put Alpha in tempReal2 */
             if( I1ForOddPrev3 != 0.0 ) {
                tempReal2 = Math.Atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
@@ -1386,7 +1368,6 @@ public partial class Core
          }
          /* Put Delta Phase into tempReal */
          tempReal = prevPhase - tempReal2;
-         prevPhase = tempReal2;
          tempReal = MaxGt(1.0, tempReal);
          /* Put Alpha into tempReal */
          if( tempReal > 1.0 ) {
@@ -1423,20 +1404,20 @@ public partial class Core
 
    private void MamaStepImpl( MamaStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double jI = 0.0;
-      double jQ = 0.0;
-      double Q2 = 0.0;
-      double I2 = 0.0;
-      double todayValue = 0.0;
-      int ringPosL_trailingWMAIdx = 0;
-      int ringCapL_trailingWMAIdx = 0;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double jI;
+      double jQ;
+      double Q2;
+      double I2;
+      double todayValue;
+      int ringPosL_trailingWMAIdx;
+      int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -1613,66 +1594,66 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
       double tempReal2 = 0;
       double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
       double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
+      double a;
+      double b;
       double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
       double Q2 = 0;
       double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
       double todayValue = 0;
-      double prevPhase = 0;
+      double prevPhase;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -2161,18 +2142,18 @@ public partial class Core
 
    private MamaValue MamaStepTape( MamaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double jI = 0.0;
-      double jQ = 0.0;
-      double Q2 = 0.0;
-      double I2 = 0.0;
-      double todayValue = 0.0;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double jI;
+      double jQ;
+      double Q2;
+      double I2;
+      double todayValue;
       adjustedPrevPeriod = Math.FusedMultiplyAdd(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -2341,20 +2322,18 @@ public partial class Core
 
    private MamaValue MamaPeekTape( MamaStream sp, ReadOnlySpan<double> tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double todayValue = 0.0;
-      double I1ForEvenPrev2 = sp.I1ForEvenPrev2;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double todayValue;
       double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-      double I1ForOddPrev2 = sp.I1ForOddPrev2;
       double I1ForOddPrev3 = sp.I1ForOddPrev3;
-      double cur_outFAMA = 0.0;
-      double cur_outMAMA = 0.0;
+      double cur_outFAMA;
+      double cur_outMAMA;
       double fama = sp.fama;
       int hilbertIdx = sp.hilbertIdx;
       double mama = sp.mama;
@@ -2375,7 +2354,6 @@ public partial class Core
       periodWMASub += todayValue;
       periodWMASub -= trailingWMAValue;
       periodWMASum += todayValue * 4.0;
-      trailingWMAValue = tape[(tapeBase - sp.ringCap_trailingWMAIdx) & tapeMask];
       smoothedValue = periodWMASum * 0.1;
       periodWMASum -= periodWMASub;
       if( sp.streamParity == 0 ) {
@@ -2386,7 +2364,6 @@ public partial class Core
          detrender -= prev_detrender_Even;
          prev_detrender_Even = sp.b * prev_detrender_input_Even;
          detrender += prev_detrender_Even;
-         prev_detrender_input_Even = smoothedValue;
          detrender *= adjustedPrevPeriod;
          hilbertTempReal = sp.a * detrender;
          Q1 = -sp.Q1_Even[hilbertIdx];
@@ -2394,21 +2371,13 @@ public partial class Core
          Q1 -= prev_Q1_Even;
          prev_Q1_Even = sp.b * prev_Q1_input_Even;
          Q1 += prev_Q1_Even;
-         prev_Q1_input_Even = detrender;
          Q1 *= adjustedPrevPeriod;
-         hilbertTempReal = sp.a * I1ForEvenPrev3;
-         hilbertTempReal = sp.a * Q1;
-         if( ++hilbertIdx == 3 ) {
-            hilbertIdx = 0;
-         }
          /* The variable I1 is the detrender delayed for
           * 3 price bars.
           *
           * Save the current detrender value for being
           * used by the "odd" logic later.
           */
-         I1ForOddPrev3 = I1ForOddPrev2;
-         I1ForOddPrev2 = detrender;
          /* Put Alpha in tempReal2 */
          if( I1ForEvenPrev3 != 0.0 ) {
             tempReal2 = Math.Atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
@@ -2423,7 +2392,6 @@ public partial class Core
          detrender -= prev_detrender_Odd;
          prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
          detrender += prev_detrender_Odd;
-         prev_detrender_input_Odd = smoothedValue;
          detrender *= adjustedPrevPeriod;
          hilbertTempReal = sp.a * detrender;
          Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -2431,18 +2399,13 @@ public partial class Core
          Q1 -= prev_Q1_Odd;
          prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
          Q1 += prev_Q1_Odd;
-         prev_Q1_input_Odd = detrender;
          Q1 *= adjustedPrevPeriod;
-         hilbertTempReal = sp.a * I1ForOddPrev3;
-         hilbertTempReal = sp.a * Q1;
          /* The varaiable I1 is the detrender delayed for
           * 3 price bars.
           *
           * Save the current detrender value for being
           * used by the "odd" logic later.
           */
-         I1ForEvenPrev3 = I1ForEvenPrev2;
-         I1ForEvenPrev2 = detrender;
          /* Put Alpha in tempReal2 */
          if( I1ForOddPrev3 != 0.0 ) {
             tempReal2 = Math.Atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
@@ -2452,7 +2415,6 @@ public partial class Core
       }
       /* Put Delta Phase into tempReal */
       tempReal = prevPhase - tempReal2;
-      prevPhase = tempReal2;
       tempReal = MaxGt(1.0, tempReal);
       /* Put Alpha into tempReal */
       if( tempReal > 1.0 ) {

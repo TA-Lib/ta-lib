@@ -98,8 +98,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -156,8 +156,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -476,7 +476,7 @@ public partial class Core
       public double Peek( double inHigh, double inLow, double inVolume )
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MARKETFI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inVolume));
-         double cur_outReal = 0.0;
+         double cur_outReal;
          /* A zero-volume bar would divide by zero. Neither reference guards
           * it -- they emit +/-Inf, or NaN when the range is zero too -- but
           * issue #112 settled that a successful call never emits NaN or Inf,
@@ -535,8 +535,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -100,9 +100,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -144,9 +144,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -450,8 +450,8 @@ public partial class Core
       public double Peek( double inOpen, double inHigh, double inLow, double inClose )
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("BOP", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          /* BOP is a fraction of the bar's own range, so it is scale-free and the
           * divisor only has to be positive. An exact test, not the fixed
           * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
@@ -486,7 +486,7 @@ public partial class Core
 
    private void BopStepImpl( BopStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
+      double tempReal;
       /* BOP is a fraction of the bar's own range, so it is scale-free and the
        * divisor only has to be positive. An exact test, not the fixed
        * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
@@ -505,8 +505,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       double tempReal = 0;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;

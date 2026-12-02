@@ -594,8 +594,6 @@ export class VwmaStream {
        */
       tempPV = 0.0;
       tempV = 0.0;
-      sumPV = 0.0 - tempReal;
-      sumV = 0.0 - trailingVolume;
       cur_outReal = tempPV / sp.optInTimePeriod / (tempV / sp.optInTimePeriod);
     } else {
       /* Snapshot both sums before removing the trailing bar, mirroring the

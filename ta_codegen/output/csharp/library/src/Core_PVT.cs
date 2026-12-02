@@ -96,11 +96,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -139,11 +139,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -470,8 +470,8 @@ public partial class Core
       {
          if( !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("PVT", "peek", !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          PvtStream sp = this;
-         double tempClose = 0.0;
-         double cur_outReal = 0.0;
+         double tempClose;
+         double cur_outReal;
          double prevPVT = sp.prevPVT;
          tempClose = inClose;
          /* Exact test, never an epsilon band: a band carries the quote unit and
@@ -504,7 +504,7 @@ public partial class Core
 
    private void PvtStepImpl( PvtStream sp, double inClose, double inVolume )
    {
-      double tempClose = 0.0;
+      double tempClose;
       tempClose = inClose;
       /* Exact test, never an epsilon band: a band carries the quote unit and
        * would zero the indicator for every instrument priced under it (#253).
@@ -521,10 +521,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevPVT = 0;
-      double prevClose = 0;
+      int i;
+      int outIdx;
+      double prevPVT;
+      double prevClose;
       double tempClose = 0;
       int historyLen = inClose.Length;
       int endIdx = historyLen - 1;

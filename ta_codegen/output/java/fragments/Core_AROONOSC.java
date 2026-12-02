@@ -69,17 +69,17 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      double aroon;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -195,17 +195,17 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      double aroon;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -530,17 +530,17 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("AROONOSC peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          AroonoscStream sp = this;
-         double tmp = 0.0;
-         double aroon = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double aroon;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -559,7 +559,6 @@
             }
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
-            lowest = tmp;
          }
          /* Keep track of the highestIdx */
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
@@ -576,7 +575,6 @@
             }
          } else if( tmp >= highest ) {
             highestIdx = sp.today;
-            highest = tmp;
          }
          /* The oscillator is the following:
           *  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));
@@ -622,8 +620,8 @@
    }
    private void aroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
    {
-      double tmp = 0.0;
-      double aroon = 0.0;
+      double tmp;
+      double aroon;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* Keep track of the lowestIdx */
@@ -678,16 +676,16 @@
    }
    private RetCode aroonoscOpenImpl( AroonoscStream sp, double inHigh[], double inLow[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
-      double factor = 0;
+      double factor;
       double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;

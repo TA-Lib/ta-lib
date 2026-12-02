@@ -118,21 +118,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -285,21 +285,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
-      int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
+      int live;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -686,12 +686,12 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CMOU", "peek", nameof(inReal));
          CmouStream sp = this;
-         int live = 0;
-         double sum = 0.0;
-         double diff = 0.0;
-         double up = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         int live;
+         double sum;
+         double diff;
+         double up;
+         double tempReal;
+         double cur_outReal;
          double downSum = sp.downSum;
          int nullRun = sp.nullRun;
          double prevValue = sp.prevValue;
@@ -699,7 +699,6 @@ public partial class Core
          /* Add the newest change: inReal[today] - inReal[today-1]. */
          tempReal = inReal;
          diff = tempReal - prevValue;
-         prevValue = tempReal;
          up = (diff + Math.Abs(diff)) * 0.5;
          upSum += up;
          downSum += up - diff;
@@ -710,9 +709,6 @@ public partial class Core
          live = (Math.Abs(diff) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            upSum = 0.0;
-            downSum = 0.0;
             cur_outReal = 0.0;
          } else {
             sum = upSum + downSum;
@@ -744,13 +740,13 @@ public partial class Core
 
    private void CmouStepImpl( CmouStream sp, double inReal )
    {
-      int live = 0;
-      double sum = 0.0;
-      double diff = 0.0;
-      double up = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int live;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       /* Add the newest change: inReal[today] - inReal[today-1]. */
       tempReal = inReal;
       diff = tempReal - sp.prevValue;
@@ -797,21 +793,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int nullRun = 0;
+      int outIdx;
+      int today;
+      int trailingIdx;
+      int lookbackTotal;
+      int i;
+      int nullRun;
       int live = 0;
-      double upSum = 0;
-      double downSum = 0;
-      double sum = 0;
-      double diff = 0;
-      double up = 0;
-      double tempReal = 0;
-      double prevValue = 0;
-      double trailingValue = 0;
+      double upSum;
+      double downSum;
+      double sum;
+      double diff;
+      double up;
+      double tempReal;
+      double prevValue;
+      double trailingValue;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

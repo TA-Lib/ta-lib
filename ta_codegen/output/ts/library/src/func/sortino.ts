@@ -691,7 +691,7 @@ export class SortinoStream {
     let barsSinceReseed = sp.barsSinceReseed;
     let cur_outReal = 0;
     let downTotal = sp.downTotal;
-    let j = sp.j;
+    let j = 0;
     let nbAbove = sp.nbAbove;
     let nbBelow = sp.nbBelow;
     let peakAbs = sp.peakAbs;
@@ -699,7 +699,7 @@ export class SortinoStream {
     let periodTotal = sp.periodTotal;
     let prevPrice = sp.prevPrice;
     let trailingIdx = sp.trailingIdx;
-    let windowStart = sp.windowStart;
+    let windowStart = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     pkSlot0 = sp.i & sp.xMask;
@@ -709,7 +709,6 @@ export class SortinoStream {
     if (prevPrice !== 0.0) {
       ret = (price - prevPrice) / prevPrice;
     }
-    prevPrice = price;
     periodTotal += ret;
     absTotal += Math.abs(ret);
     dev = ret - sp.optInMAR;
@@ -754,7 +753,6 @@ export class SortinoStream {
      */
     barsSinceReseed -= 1;
     if (windowDown < 0.01 * peakDown || windowAbs < 0.01 * peakAbs || barsSinceReseed <= 0) {
-      barsSinceReseed = ((32 * sp.optInTimePeriod) | 0);
       windowStart = sp.i - sp.optInTimePeriod + 1;
       windowPrevPrice = (((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
       windowTotal = 0.0;
@@ -774,8 +772,6 @@ export class SortinoStream {
           windowDown += dev * dev;
         }
       }
-      peakDown = windowDown;
-      peakAbs = windowAbs;
       /* Re-remove the trailing return so the carried state matches the
        * path without a rebuild; the counts never drift.
        */
@@ -784,7 +780,6 @@ export class SortinoStream {
       if (((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0) !== 0.0) {
         ret = (price - ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0)) / ((((windowStart - 1) & sp.xMask) !== pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0);
       }
-      periodTotal = windowTotal - ret;
       absTotal = windowAbs - Math.abs(ret);
       downTotal = windowDown;
       dev = ret - sp.optInMAR;

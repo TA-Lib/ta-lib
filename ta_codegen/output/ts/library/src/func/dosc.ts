@@ -906,7 +906,6 @@ export class DoscStream {
     let sumSignal = sp.sumSignal;
     tempValue1 = inReal;
     tempValue2 = tempValue1 - prevValue;
-    prevValue = tempValue1;
     prevLoss *= (sp.optInTimePeriod - 1);
     prevGain *= (sp.optInTimePeriod - 1);
     gainDelta = (tempValue2 > 0.0) ? tempValue2 : 0.0;

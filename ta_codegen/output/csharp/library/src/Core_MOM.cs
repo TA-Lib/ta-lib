@@ -108,9 +108,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -209,9 +209,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -539,7 +539,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MOM", "peek", nameof(inReal));
          MomStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          return cur_outReal;
       }
@@ -563,8 +563,8 @@ public partial class Core
 
    private void MomStepImpl( MomStream sp, double inReal )
    {
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       sp.cur_outReal = inReal - sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
       ringCapL_trailingIdx = sp.ringCap_trailingIdx;
       ringPosL_trailingIdx = sp.ringPos_trailingIdx;
@@ -580,9 +580,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int inIdx = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int trailingIdx;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

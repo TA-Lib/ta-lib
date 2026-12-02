@@ -54,8 +54,8 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -107,8 +107,8 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -375,7 +375,7 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("MARKETFI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inVolume");
          MarketfiStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          /* A zero-volume bar would divide by zero. Neither reference guards
           * it -- they emit +/-Inf, or NaN when the range is zero too -- but
           * issue #112 settled that a successful call never emits NaN or Inf,
@@ -440,8 +440,8 @@
    }
    private RetCode marketfiOpenImpl( MarketfiStream sp, double inHigh[], double inLow[], double inVolume[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

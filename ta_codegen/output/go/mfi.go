@@ -485,7 +485,6 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	tempValue1 = (inHigh + inLow + inClose) / 3.0
 	tempValue2 = tempValue1 - prevValue
 	tempValue3 = math.Abs(tempValue1) + math.Abs(prevValue)
-	prevValue = tempValue1
 	tempValue1 = float64(tempValue1 * inVolume)
 	var _T0 float64
 	if isZeroScaled(tempValue2, tempValue3) {
@@ -506,7 +505,6 @@ func (sp *MFIStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	}
 	nullRun = _T1
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
 		posSumMF = 0.0
 		negSumMF = 0.0
 	}

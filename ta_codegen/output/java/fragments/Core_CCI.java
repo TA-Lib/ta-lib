@@ -90,21 +90,21 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer;
@@ -272,21 +272,21 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer;
@@ -643,13 +643,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CCI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CciStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double tempReal3 = 0.0;
-         double theAverage = 0.0;
-         double lastValue = 0.0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double tempReal2;
+         double tempReal3;
+         double theAverage;
+         double lastValue;
+         int j;
+         double cur_outReal;
          int flatRun = sp.flatRun;
          double periodPeak = sp.periodPeak;
          double periodTotal = sp.periodTotal;
@@ -663,7 +663,6 @@
          } else {
             flatRun = 0;
          }
-         prevValue = lastValue;
          /* A running sum carries the rounding of every bar it took and gave
           * back, at the scale of the sum when it did. The full pass on the bar
           * that stores into the last slot, and whenever the sum falls below 2/3
@@ -689,7 +688,6 @@
             }
             periodTotal = tempReal;
             periodPeak = Math.abs(tempReal);
-            sumDirty = 0;
          }
          theAverage = periodTotal / sp.optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
@@ -759,12 +757,12 @@
    }
    private void cciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double tempReal3 = 0.0;
-      double theAverage = 0.0;
-      double lastValue = 0.0;
-      int j = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      int j;
       lastValue = (inHigh + inLow + inClose) / 3;
       if( lastValue == sp.prevValue ) {
          if( sp.flatRun < sp.optInTimePeriod ) {
@@ -852,16 +850,16 @@
       double tempReal3 = 0;
       double theAverage = 0;
       double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
       int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer = 0;

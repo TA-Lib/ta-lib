@@ -127,29 +127,29 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double peakTotal2 = 0;
-      double price = 0;
-      double prevPrice = 0;
-      double trailingPrevPrice = 0;
-      double windowPrevPrice = 0;
-      double ret = 0;
-      double dev = 0;
-      double dPeriod = 0;
-      double invPeriod = 0;
-      double meanDev = 0;
-      double moment2 = 0;
-      double excess = 0;
-      double sqrtAnnual = 0;
-      double ratio = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double excess;
+      double sqrtAnnual;
+      double ratio;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -352,29 +352,29 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double peakTotal2 = 0;
-      double price = 0;
-      double prevPrice = 0;
-      double trailingPrevPrice = 0;
-      double windowPrevPrice = 0;
-      double ret = 0;
-      double dev = 0;
-      double dPeriod = 0;
-      double invPeriod = 0;
-      double meanDev = 0;
-      double moment2 = 0;
-      double excess = 0;
-      double sqrtAnnual = 0;
-      double ratio = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double dPeriod;
+      double invPeriod;
+      double meanDev;
+      double moment2;
+      double excess;
+      double sqrtAnnual;
+      double ratio;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -867,27 +867,27 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SHARPE", "peek", nameof(inReal));
          SharpeStream sp = this;
-         double price = 0.0;
-         double trailingPrevPrice = 0.0;
-         double windowPrevPrice = 0.0;
-         double ret = 0.0;
-         double dev = 0.0;
-         double meanDev = 0.0;
-         double moment2 = 0.0;
-         double excess = 0.0;
-         double ratio = 0.0;
+         double price;
+         double trailingPrevPrice;
+         double windowPrevPrice;
+         double ret;
+         double dev;
+         double meanDev;
+         double moment2;
+         double excess;
+         double ratio;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peakTotal2 = sp.peakTotal2;
          double periodTotal1 = sp.periodTotal1;
          double periodTotal2 = sp.periodTotal2;
          double prevPrice = sp.prevPrice;
          double shift = sp.shift;
          int trailingIdx = sp.trailingIdx;
-         int windowStart = sp.windowStart;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int windowStart;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.i & sp.xMask;
          pkVal0 = inReal;
          price = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
@@ -895,7 +895,6 @@ public partial class Core
          if( prevPrice != 0.0 ) {
             ret = (price - prevPrice) / prevPrice;
          }
-         prevPrice = price;
          dev = ret - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
@@ -926,7 +925,6 @@ public partial class Core
           */
          barsSinceReseed -= 1;
          if( moment2 < 0.01 * peakTotal2 || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = sp.i - sp.optInTimePeriod + 1;
             windowPrevPrice = (((windowStart - 1) & sp.xMask) != pkSlot0) ? sp.x_inReal[(windowStart - 1) & sp.xMask] : pkVal0;
             dev = 0.0;
@@ -980,7 +978,6 @@ public partial class Core
                meanDev = periodTotal1 * sp.invPeriod;
                moment2 = periodTotal2 - meanDev * periodTotal1;
             }
-            peakTotal2 = periodTotal2;
             /* Re-remove the trailing return under the new shift so the carried
              * state matches the path without a rebuild.
              */
@@ -1023,15 +1020,15 @@ public partial class Core
 
    private void SharpeStepImpl( SharpeStream sp, double inReal )
    {
-      double price = 0.0;
-      double trailingPrevPrice = 0.0;
-      double windowPrevPrice = 0.0;
-      double ret = 0.0;
-      double dev = 0.0;
-      double meanDev = 0.0;
-      double moment2 = 0.0;
-      double excess = 0.0;
-      double ratio = 0.0;
+      double price;
+      double trailingPrevPrice;
+      double windowPrevPrice;
+      double ret;
+      double dev;
+      double meanDev;
+      double moment2;
+      double excess;
+      double ratio;
       sp.x_inReal[sp.i & sp.xMask] = inReal;
       price = sp.x_inReal[sp.i & sp.xMask];
       ret = 0.0;
@@ -1151,29 +1148,29 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double peakTotal2 = 0;
-      double price = 0;
-      double prevPrice = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double peakTotal2;
+      double price;
+      double prevPrice;
       double trailingPrevPrice = 0;
       double windowPrevPrice = 0;
-      double ret = 0;
+      double ret;
       double dev = 0;
-      double dPeriod = 0;
-      double invPeriod = 0;
+      double dPeriod;
+      double invPeriod;
       double meanDev = 0;
       double moment2 = 0;
       double excess = 0;
-      double sqrtAnnual = 0;
+      double sqrtAnnual;
       double ratio = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
+      int i;
+      int j;
+      int outIdx;
+      int trailingIdx;
       int windowStart = 0;
-      int barsSinceReseed = 0;
+      int barsSinceReseed;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

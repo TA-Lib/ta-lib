@@ -754,9 +754,7 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 	var winCap_i int32
 	var winPos_i int32
 	var win_i_inReal []float64
-	I1ForEvenPrev2 := sp.I1ForEvenPrev2
 	I1ForEvenPrev3 := sp.I1ForEvenPrev3
-	I1ForOddPrev2 := sp.I1ForOddPrev2
 	I1ForOddPrev3 := sp.I1ForOddPrev3
 	Im := sp.Im
 	Re := sp.Re
@@ -788,7 +786,7 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 	prev_jQ_input_Odd := sp.prev_jQ_input_Odd
 	smoothPeriod := sp.smoothPeriod
 	trailingWMAValue := sp.trailingWMAValue
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
@@ -797,7 +795,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 	periodWMASub += todayValue
 	periodWMASub -= trailingWMAValue
 	periodWMASum += float64(todayValue * 4.0)
-	trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx]
 	smoothedValue = float64(periodWMASum * 0.1)
 	periodWMASum -= periodWMASub
 	if sp.streamParity == 0 {
@@ -807,7 +804,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		detrender -= prev_detrender_Even
 		prev_detrender_Even = float64(sp.b * prev_detrender_input_Even)
 		detrender += prev_detrender_Even
-		prev_detrender_input_Even = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Even[hilbertIdx]
@@ -815,7 +811,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		Q1 -= prev_Q1_Even
 		prev_Q1_Even = float64(sp.b * prev_Q1_input_Even)
 		Q1 += prev_Q1_Even
-		prev_Q1_input_Even = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * I1ForEvenPrev3)
 		jI = -sp.jI_Even[hilbertIdx]
@@ -823,7 +818,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		jI -= prev_jI_Even
 		prev_jI_Even = float64(sp.b * prev_jI_input_Even)
 		jI += prev_jI_Even
-		prev_jI_input_Even = I1ForEvenPrev3
 		jI = float64(jI * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * Q1)
 		jQ = -sp.jQ_Even[hilbertIdx]
@@ -831,16 +825,9 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		jQ -= prev_jQ_Even
 		prev_jQ_Even = float64(sp.b * prev_jQ_input_Even)
 		jQ += prev_jQ_Even
-		prev_jQ_input_Even = Q1
 		jQ = float64(jQ * adjustedPrevPeriod)
-		hilbertIdx++
-		if hilbertIdx == 3 {
-			hilbertIdx = 0
-		}
 		Q2 = math.FMA(0.2, Q1+jI, float64(0.8*prevQ2))
 		I2 = math.FMA(0.2, I1ForEvenPrev3-jQ, float64(0.8*prevI2))
-		I1ForOddPrev3 = I1ForOddPrev2
-		I1ForOddPrev2 = detrender
 	} else {
 		hilbertTempReal = float64(sp.a * smoothedValue)
 		detrender = -sp.detrender_Odd[hilbertIdx]
@@ -848,7 +835,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		detrender -= prev_detrender_Odd
 		prev_detrender_Odd = float64(sp.b * prev_detrender_input_Odd)
 		detrender += prev_detrender_Odd
-		prev_detrender_input_Odd = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Odd[hilbertIdx]
@@ -856,7 +842,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		Q1 -= prev_Q1_Odd
 		prev_Q1_Odd = float64(sp.b * prev_Q1_input_Odd)
 		Q1 += prev_Q1_Odd
-		prev_Q1_input_Odd = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * I1ForOddPrev3)
 		jI = -sp.jI_Odd[hilbertIdx]
@@ -864,7 +849,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		jI -= prev_jI_Odd
 		prev_jI_Odd = float64(sp.b * prev_jI_input_Odd)
 		jI += prev_jI_Odd
-		prev_jI_input_Odd = I1ForOddPrev3
 		jI = float64(jI * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * Q1)
 		jQ = -sp.jQ_Odd[hilbertIdx]
@@ -872,17 +856,12 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		jQ -= prev_jQ_Odd
 		prev_jQ_Odd = float64(sp.b * prev_jQ_input_Odd)
 		jQ += prev_jQ_Odd
-		prev_jQ_input_Odd = Q1
 		jQ = float64(jQ * adjustedPrevPeriod)
 		Q2 = math.FMA(0.2, Q1+jI, float64(0.8*prevQ2))
 		I2 = math.FMA(0.2, I1ForOddPrev3-jQ, float64(0.8*prevI2))
-		I1ForEvenPrev3 = I1ForEvenPrev2
-		I1ForEvenPrev2 = detrender
 	}
 	Re = math.FMA(0.8, Re, float64(0.2*math.FMA(I2, prevI2, float64(Q2*prevQ2))))
 	Im = math.FMA(0.8, Im, float64(0.2*(float64(I2*prevQ2)-float64(Q2*prevI2))))
-	prevQ2 = Q2
-	prevI2 = I2
 	tempReal = period
 	if Im != 0.0 && Re != 0.0 {
 		period = 360.0 / float64(math.Atan(Im/Re)*sp.rad2Deg)
@@ -938,9 +917,6 @@ func (sp *HT_TRENDLINEStream) Peek(inReal float64) (float64, error) {
 		tempReal = tempReal / float64(DCPeriodInt)
 	}
 	tempReal2 = (float64(4.0*tempReal) + float64(3.0*iTrend1) + float64(2.0*iTrend2) + iTrend3) / 10.0
-	iTrend3 = iTrend2
-	iTrend2 = iTrend1
-	iTrend1 = tempReal
 	cur_outReal = tempReal2
 	return cur_outReal, nil
 }

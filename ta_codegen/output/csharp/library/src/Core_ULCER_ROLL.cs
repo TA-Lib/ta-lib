@@ -107,18 +107,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
       int maxIdx_sqDrawdown;
@@ -215,18 +215,18 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double value = 0;
-      double highest = 0;
-      double tmp = 0;
-      double drawdown = 0;
-      double square = 0;
-      double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double highest;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
+      int i;
+      int j;
       double[] sqDrawdown;
       int sqDrawdown_Idx = 0;
       int maxIdx_sqDrawdown;
@@ -610,19 +610,19 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("ULCER_ROLL", "peek", nameof(inReal));
          UlcerRollStream sp = this;
-         double value = 0.0;
-         double tmp = 0.0;
-         double drawdown = 0.0;
-         double square = 0.0;
-         double sumSq = 0.0;
-         int i = 0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double value;
+         double tmp;
+         double drawdown;
+         double square;
+         double sumSq;
+         int i;
+         int j;
+         double cur_outReal;
          double highest = sp.highest;
          int highestAge = sp.highestAge;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkIdx0 = 0;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          value = inReal;
@@ -639,7 +639,6 @@ public partial class Core
             }
          } else if( value >= highest ) {
             highest = value;
-            highestAge = 0;
          } else {
             highestAge += 1;
          }
@@ -685,13 +684,13 @@ public partial class Core
 
    private void UlcerRollStepImpl( UlcerRollStream sp, double inReal )
    {
-      double value = 0.0;
-      double tmp = 0.0;
-      double drawdown = 0.0;
-      double square = 0.0;
-      double sumSq = 0.0;
-      int i = 0;
-      int j = 0;
+      double value;
+      double tmp;
+      double drawdown;
+      double square;
+      double sumSq;
+      int i;
+      int j;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       value = inReal;
       if( sp.highestAge >= sp.optInTimePeriod - 1 ) {
@@ -746,15 +745,15 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double value = 0;
-      double highest = 0;
+      double highest;
       double tmp = 0;
       double drawdown = 0;
       double square = 0;
       double sumSq = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int highestAge = 0;
+      int outIdx;
+      int lookbackTotal;
+      int today;
+      int highestAge;
       int i = 0;
       int j = 0;
       double[] sqDrawdown = [];

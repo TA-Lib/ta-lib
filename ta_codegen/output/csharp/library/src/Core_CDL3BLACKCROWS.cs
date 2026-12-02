@@ -106,16 +106,16 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] ShadowVeryShortPeriodTotal = new double[3];
-      double range1 = 0;
-      double range2 = 0;
-      double trailRange1 = 0;
-      double trailRange2 = 0;
-      double range0 = 0;
-      double trailRange0 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double range1;
+      double range2;
+      double trailRange1;
+      double trailRange2;
+      double range0;
+      double trailRange0;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int ShadowVeryShort_rangeType = (int)this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._rangeType;
       int ShadowVeryShort_avgPeriod = this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._avgPeriod;
       double ShadowVeryShort_factor = this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._factor;
@@ -431,16 +431,16 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] ShadowVeryShortPeriodTotal = new double[3];
-      double range1 = 0;
-      double range2 = 0;
-      double trailRange1 = 0;
-      double trailRange2 = 0;
-      double range0 = 0;
-      double trailRange0 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double range1;
+      double range2;
+      double trailRange1;
+      double trailRange2;
+      double range0;
+      double trailRange0;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int ShadowVeryShort_rangeType = (int)this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._rangeType;
       int ShadowVeryShort_avgPeriod = this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._avgPeriod;
       double ShadowVeryShort_factor = this._candleSettings[(int)CandleSettingType.ShadowVeryShort]._factor;
@@ -962,7 +962,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDL3BLACKCROWS", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          Cdl3blackcrowsStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
          int ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
          double ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
@@ -1007,9 +1007,9 @@ public partial class Core
 
    private void Cdl3blackcrowsStepImpl( Cdl3blackcrowsStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double range0 = 0.0;
-      double trailRange0 = 0.0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      double range0;
+      double trailRange0;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int ShadowVeryShort_rangeType = sp.cs_ShadowVeryShort_rangeType;
       int ShadowVeryShort_avgPeriod = sp.cs_ShadowVeryShort_avgPeriod;
       double ShadowVeryShort_factor = sp.cs_ShadowVeryShort_factor;
@@ -1073,16 +1073,16 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] ShadowVeryShortPeriodTotal = new double[3];
-      double range1 = 0;
-      double range2 = 0;
-      double trailRange1 = 0;
-      double trailRange2 = 0;
+      double range1;
+      double range2;
+      double trailRange1;
+      double trailRange2;
       double range0 = 0;
       double trailRange0 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -1524,16 +1524,16 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       double[] ShadowVeryShortPeriodTotal = new double[3];
-      double range1 = 0;
-      double range2 = 0;
-      double trailRange1 = 0;
-      double trailRange2 = 0;
-      double range0 = 0;
-      double trailRange0 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double range1;
+      double range2;
+      double trailRange1;
+      double trailRange2;
+      double range0;
+      double trailRange0;
+      int i;
+      int outIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

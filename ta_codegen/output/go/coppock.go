@@ -548,7 +548,6 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 	periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
 	barsSinceReseed -= 1
 	if barsSinceReseed <= 0 {
-		barsSinceReseed = 8 * sp.optInWMAPeriod
 		periodSum = 0.0
 		rw = 1
 		ringWalk = sRing_Idx
@@ -564,10 +563,6 @@ func (sp *COPPOCKStream) Peek(inReal float64) (float64, error) {
 			}
 		}
 		periodSum += float64(tempReal * float64(sp.optInWMAPeriod))
-	}
-	sRing_Idx = sRing_Idx + 1
-	if sRing_Idx > sp.maxIdx_sRing {
-		sRing_Idx = 0
 	}
 	if sp.optInWMAPeriod == 1 {
 		cur_outReal = tempReal

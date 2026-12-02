@@ -788,7 +788,6 @@ export class VortexStream {
      * of its per-bar terms; VORTEX's covers only the denominator's.
      */
     if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
       sTR = 0.0;
     }
     /* Record the current window sums, then retire the trailing bar's

@@ -65,12 +65,12 @@
                             MInteger outNBElement,
                             double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int count = 0;
-      double current = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double current;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -121,12 +121,12 @@
                             MInteger outNBElement,
                             double outReal[] )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int count = 0;
-      double current = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      int count;
+      double current;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -429,13 +429,13 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTRANK peek", "inReal");
          PercentrankStream sp = this;
-         int i = 0;
-         int count = 0;
-         double current = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkIdx0 = 0;
+         int i;
+         int count;
+         double current;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inReal;
          current = inReal;
@@ -481,9 +481,9 @@
    }
    private void percentrankStepImpl( PercentrankStream sp, double inReal )
    {
-      int i = 0;
-      int count = 0;
-      double current = 0.0;
+      int i;
+      int count;
+      double current;
       sp.win_i_inReal[sp.winPos_i] = inReal;
       current = inReal;
       count = 0;
@@ -503,9 +503,9 @@
    }
    private RetCode percentrankOpenImpl( PercentrankStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       int count = 0;
       double current = 0;

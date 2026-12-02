@@ -75,23 +75,23 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double x0;
+      double x1;
+      double x2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -184,23 +184,23 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
+      double x0;
+      double x1;
+      double x2;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -514,9 +514,9 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("SWAK_2PHP peek", "inReal");
          Swak2phpStream sp = this;
-         double x0 = 0.0;
-         double y = 0.0;
-         double cur_outReal = 0.0;
+         double x0;
+         double y;
+         double cur_outReal;
          double x1 = sp.x1;
          double x2 = sp.x2;
          double y1 = sp.y1;
@@ -528,10 +528,6 @@
           */
          x0 = inReal;
          y = Math.fma(sp.a1, y1, Math.fma(sp.a2, y2, sp.c0 * (x0 - 2.0 * x1 + x2)));
-         x2 = x1;
-         x1 = x0;
-         y2 = y1;
-         y1 = y;
          cur_outReal = y;
          return cur_outReal;
       }
@@ -564,8 +560,8 @@
    }
    private void swak2phpStepImpl( Swak2phpStream sp, double inReal )
    {
-      double x0 = 0.0;
-      double y = 0.0;
+      double x0;
+      double y;
       /* a1*y1 stays the outermost term. y1 is the newest output, so the bar
        * rate is the latency of whatever y1 crosses to become y: outermost, that
        * is one fused step. Nested inside, it is three, and every backend's last
@@ -581,23 +577,23 @@
    }
    private RetCode swak2phpOpenImpl( Swak2phpStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double s = 0;
-      double b2p = 0;
-      double a2p = 0;
-      double om = 0;
-      double c0 = 0;
-      double a1 = 0;
-      double a2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double s;
+      double b2p;
+      double a2p;
+      double om;
+      double c0;
+      double a1;
+      double a2;
       double x0 = 0;
-      double x1 = 0;
-      double x2 = 0;
+      double x1;
+      double x2;
       double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      double y1;
+      double y2;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

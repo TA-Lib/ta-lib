@@ -66,15 +66,15 @@
                                 MInteger outNBElement,
                                 int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int BodyShort_rangeType = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].rangeType.ordinal();
       int BodyShort_avgPeriod = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].avgPeriod;
       double BodyShort_factor = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].factor;
@@ -174,15 +174,15 @@
                                 MInteger outNBElement,
                                 int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int BodyShort_rangeType = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].rangeType.ordinal();
       int BodyShort_avgPeriod = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].avgPeriod;
       double BodyShort_factor = this.candleSettings[CandleSettingType.BODY_SHORT.ordinal()].factor;
@@ -543,7 +543,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLSHOOTINGSTAR peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlshootingstarStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyShort_rangeType = sp.cs_BodyShort_rangeType;
          int BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
          double BodyShort_factor = sp.cs_BodyShort_factor;
@@ -593,9 +593,9 @@
    }
    private void cdlshootingstarStepImpl( CdlshootingstarStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyTrailingIdx = 0;
-      int ringPosL_ShadowLongTrailingIdx = 0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      int ringPosL_BodyTrailingIdx;
+      int ringPosL_ShadowLongTrailingIdx;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int BodyShort_rangeType = sp.cs_BodyShort_rangeType;
       int BodyShort_avgPeriod = sp.cs_BodyShort_avgPeriod;
       double BodyShort_factor = sp.cs_BodyShort_factor;
@@ -649,15 +649,15 @@
    }
    private RetCode cdlshootingstarOpenImpl( CdlshootingstarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -808,15 +808,15 @@
    }
    private RetCode cdlshootingstarOpenSinkFrame( CdlshootingstarStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

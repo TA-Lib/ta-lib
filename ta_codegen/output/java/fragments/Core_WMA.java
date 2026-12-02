@@ -66,20 +66,20 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int i = 0;
-      int trailingIdx = 0;
-      int j = 0;
-      int rw = 0;
-      int lookbackWin = 0;
-      int barsSinceReseed = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      int lookbackTotal = 0;
+      int inIdx;
+      int outIdx;
+      int i;
+      int trailingIdx;
+      int j;
+      int rw;
+      int lookbackWin;
+      int barsSinceReseed;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double trailingValue;
+      double divider;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -261,20 +261,20 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int i = 0;
-      int trailingIdx = 0;
-      int j = 0;
-      int rw = 0;
-      int lookbackWin = 0;
-      int barsSinceReseed = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      int lookbackTotal = 0;
+      int inIdx;
+      int outIdx;
+      int i;
+      int trailingIdx;
+      int j;
+      int rw;
+      int lookbackWin;
+      int barsSinceReseed;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double trailingValue;
+      double divider;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -609,17 +609,17 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("WMA peek", "inReal");
          WmaStream sp = this;
-         int j = 0;
-         int rw = 0;
-         double tempReal = 0.0;
+         int j;
+         int rw;
+         double tempReal;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double periodSub = sp.periodSub;
          double periodSum = sp.periodSum;
          double trailingValue = sp.trailingValue;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         int pkIdx0 = 0;
+         int pkSlot0;
+         double pkVal0;
+         int pkIdx0;
          if( sp.optInTimePeriod == 1 ) {
             cur_outReal = inReal;
             return cur_outReal ;
@@ -678,7 +678,6 @@
           */
          barsSinceReseed -= 1;
          if( barsSinceReseed <= 0 ) {
-            barsSinceReseed = 8 * sp.optInTimePeriod;
             periodSub = (double)0.0;
             periodSum = (double)0.0;
             rw = 1;
@@ -695,7 +694,6 @@
           * (must be saved here just in case outReal and
           *  inReal are the same buffer).
           */
-         trailingValue = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
          /* Calculate the WMA for this price bar. */
          cur_outReal = periodSum / sp.divider;
          return cur_outReal;
@@ -729,11 +727,11 @@
    }
    private void wmaStepImpl( WmaStream sp, double inReal )
    {
-      int j = 0;
-      int rw = 0;
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      int j;
+      int rw;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -825,20 +823,20 @@
    }
    private RetCode wmaOpenImpl( WmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int inIdx = 0;
-      int outIdx = 0;
-      int i = 0;
-      int trailingIdx = 0;
+      int inIdx;
+      int outIdx;
+      int i;
+      int trailingIdx;
       int j = 0;
       int rw = 0;
-      int lookbackWin = 0;
-      int barsSinceReseed = 0;
-      double periodSum = 0;
-      double periodSub = 0;
+      int lookbackWin;
+      int barsSinceReseed;
+      double periodSum;
+      double periodSub;
       double tempReal = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      int lookbackTotal = 0;
+      double trailingValue;
+      double divider;
+      int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1133,9 +1131,9 @@
    }
    private double wmaStepTape( WmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      int j = 0;
-      int rw = 0;
-      double tempReal = 0.0;
+      int j;
+      int rw;
+      double tempReal;
       /* Add the current price bar to the sum
        * who are carried through the iterations.
        */
@@ -1214,16 +1212,16 @@
    }
    private double wmaPeekTape( WmaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      int j = 0;
-      int rw = 0;
-      double tempReal = 0.0;
+      int j;
+      int rw;
+      double tempReal;
       int barsSinceReseed = sp.barsSinceReseed;
-      double cur_outReal = 0.0;
+      double cur_outReal;
       double periodSub = sp.periodSub;
       double periodSum = sp.periodSum;
       double trailingValue = sp.trailingValue;
-      int pkSlot0 = -1;
-      double pkVal0 = 0.0;
+      int pkSlot0;
+      double pkVal0;
       pkSlot0 = tapeBase & tapeMask;
       pkVal0 = inReal;
       /* Add the current price bar to the sum
@@ -1278,7 +1276,6 @@
        */
       barsSinceReseed -= 1;
       if( barsSinceReseed <= 0 ) {
-         barsSinceReseed = 8 * sp.optInTimePeriod;
          periodSub = (double)0.0;
          periodSum = (double)0.0;
          rw = 1;
@@ -1294,7 +1291,6 @@
        * (must be saved here just in case outReal and
        *  inReal are the same buffer).
        */
-      trailingValue = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
       /* Calculate the WMA for this price bar. */
       cur_outReal = periodSum / sp.divider;
       return cur_outReal;

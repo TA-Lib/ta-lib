@@ -79,19 +79,19 @@
                            MInteger outNBElement,
                            double outReal[] )
    {
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int rank;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
       int maxIdx_ring;
@@ -278,19 +278,19 @@
                            MInteger outNBElement,
                            double outReal[] )
    {
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int rank;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
       int maxIdx_ring;
@@ -706,9 +706,9 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("PERCENTILE peek", "inReal");
          PercentileStream sp = this;
-         double newValue = 0.0;
-         double result = 0.0;
-         double cur_outReal = 0.0;
+         double newValue;
+         double result;
+         double cur_outReal;
          newValue = inReal;
          /* The full window is the retained values with newValue inserted after
           * its equals, so its rank-th value is newValue clamped to
@@ -755,14 +755,14 @@
    }
    private void percentileStepImpl( PercentileStream sp, double inReal )
    {
-      double newValue = 0.0;
-      double oldValue = 0.0;
-      double result = 0.0;
-      int j = 0;
-      int pos = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      int j;
+      int pos;
+      int lo;
+      int hi;
+      int mid;
       newValue = inReal;
       /* The full window is the retained values with newValue inserted after
        * its equals, so its rank-th value is newValue clamped to
@@ -860,13 +860,13 @@
       double newValue = 0;
       double oldValue = 0;
       double result = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       int j = 0;
       int pos = 0;
-      int nbSorted = 0;
-      int rank = 0;
+      int nbSorted;
+      int rank;
       int lo = 0;
       int hi = 0;
       int mid = 0;

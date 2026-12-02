@@ -532,7 +532,7 @@ export class AroonoscStream {
     let cur_outReal = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -556,7 +556,6 @@ export class AroonoscStream {
       }
     } else if (tmp <= lowest) {
       lowestIdx = sp.today;
-      lowest = tmp;
     }
     /* Keep track of the highestIdx */
     tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
@@ -573,7 +572,6 @@ export class AroonoscStream {
       }
     } else if (tmp >= highest) {
       highestIdx = sp.today;
-      highest = tmp;
     }
     /* The oscillator is the following:
      *  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));

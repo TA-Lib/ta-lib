@@ -81,7 +81,7 @@ public partial class Core
       } else if( optInTimePeriod < 1 || optInTimePeriod > 100000 ) {
          return -1;
       }
-      int retValue = 0;
+      int retValue;
       /* Get lookack for one EMA. */
       retValue = EmaLookback(optInTimePeriod);
       return retValue * 3 ;
@@ -119,17 +119,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -327,17 +327,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -737,7 +737,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("TEMA", "peek", nameof(inReal));
          TemaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevEMA1 = sp.prevEMA1;
          double prevEMA2 = sp.prevEMA2;
          double prevEMA3 = sp.prevEMA3;
@@ -785,17 +785,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA1 = 0;
-      double prevEMA2 = 0;
-      double prevEMA3 = 0;
+      double prevEMA1;
+      double prevEMA2;
+      double prevEMA3;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackEMA = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackEMA;
+      int lookbackTotal;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

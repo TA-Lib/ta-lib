@@ -333,14 +333,12 @@ func (sp *EFIStream) Peek(inClose, inVolume float64) (float64, error) {
 		var force float64
 		prevClose := sp.prevClose
 		force = float64((inClose - prevClose) * inVolume)
-		prevClose = inClose
 		cur_outReal = force
 	} else {
 		var force float64
 		prevClose := sp.prevClose
 		prevMA := sp.prevMA
 		force = float64((inClose - prevClose) * inVolume)
-		prevClose = inClose
 		prevMA = math.FMA(sp.emaBeta, prevMA, float64(sp.optInK_1*force))
 		cur_outReal = prevMA
 	}

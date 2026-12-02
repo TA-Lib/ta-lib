@@ -93,7 +93,6 @@ func (c *Core) adxImpl(startIdx, endIdx int32, inHigh, inLow, inClose []float64,
 		*outNBElement = 0
 		return Success
 	}
-	outIdx = 0
 	today = startIdx
 	*outBegIdx = today
 	prevMinusDM = 0.0
@@ -558,7 +557,6 @@ func (sp *ADXStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	_true_range_0 = range_0
 	tempReal = _true_range_0
 	prevTR = prevTR - float64(prevTR*sp.invPeriod) + tempReal
-	prevClose = inClose
 	if prevTR > 0.0 {
 		minusDI = float64(100.0 * (prevMinusDM / prevTR))
 		plusDI = float64(100.0 * (prevPlusDM / prevTR))
@@ -634,7 +632,6 @@ func (c *Core) adxOpenImpl(sp *ADXStream, inHigh, inLow, inClose []float64, star
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	outIdx = 0
 	today = startIdx
 	*outBegIdx = today
 	prevMinusDM = 0.0

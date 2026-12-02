@@ -112,16 +112,16 @@ public partial class Core
       outNBElement = 0;
       double[] sufLowest;
       double[] preLowest;
-      double lowest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double lowest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -250,16 +250,16 @@ public partial class Core
       outNBElement = 0;
       double[] sufLowest;
       double[] preLowest;
-      double lowest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double lowest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -620,13 +620,13 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MIN", "peek", nameof(inReal));
          MinStream sp = this;
-         double tmp = 0.0;
-         double cur_outReal = 0.0;
-         int i = sp.i;
+         double tmp;
+         double cur_outReal;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -642,7 +642,6 @@ public partial class Core
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          cur_outReal = lowest;
@@ -668,7 +667,7 @@ public partial class Core
 
    private void MinStepImpl( MinStream sp, double inReal )
    {
-      double tmp = 0.0;
+      double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmp = sp.x_inReal[sp.today & sp.xMask];
       if( sp.lowestIdx < sp.trailingIdx ) {
@@ -695,13 +694,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
+      double lowest;
       double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int lowestIdx;
+      int today;
       int i = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

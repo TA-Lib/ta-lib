@@ -103,11 +103,11 @@
    {
       double[] tempBuffer;
       RetCode retCode;
-      int tempInteger = 0;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -364,11 +364,11 @@
    {
       double[] tempBuffer;
       RetCode retCode;
-      int tempInteger = 0;
+      int tempInteger;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -871,8 +871,8 @@
       int tempInteger = 0;
       MInteger fastBeg = new MInteger();
       MInteger fastNb = new MInteger();
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

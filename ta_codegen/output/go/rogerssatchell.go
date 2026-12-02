@@ -441,7 +441,7 @@ func (sp *ROGERSSATCHELLStream) Peek(inOpen, inHigh, inLow, inClose float64) (fl
 	peakTotal := sp.peakTotal
 	periodTotal := sp.periodTotal
 	termRing_Idx := sp.termRing_Idx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	o = inOpen
 	h = inHigh
@@ -473,7 +473,6 @@ func (sp *ROGERSSATCHELLStream) Peek(inOpen, inHigh, inLow, inClose float64) (fl
 	periodTotal -= _T0
 	barsSinceRebuild -= 1
 	if windowMagnitude < float64(1e-6*peakTotal) || barsSinceRebuild <= 0 {
-		barsSinceRebuild = 32 * sp.optInTimePeriod
 		windowTotal = 0.0
 		cb_termRing = sp.cb_termRing
 		optInTimePeriod = sp.optInTimePeriod

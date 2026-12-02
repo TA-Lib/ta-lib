@@ -177,8 +177,8 @@
                           double outLips[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;
@@ -295,8 +295,8 @@
                           double outLips[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;
@@ -820,8 +820,8 @@
    private RetCode alligatorOpenImpl( AlligatorStream sp, double inHigh[], double inLow[], int startIdx, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, MInteger outBegIdx, MInteger outNBElement, double outJaw[], double outTeeth[], double outLips[], int outStride )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempMP;

@@ -123,9 +123,9 @@
                          double outSenkouSpanB[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempT;
@@ -211,9 +211,9 @@
                          double outSenkouSpanB[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempT;
@@ -707,9 +707,9 @@
    private RetCode ichimokuOpenImpl( IchimokuStream sp, double inHigh[], double inLow[], int startIdx, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, MInteger outBegIdx, MInteger outNBElement, double outTenkanSen[], double outKijunSen[], double outSenkouSpanA[], double outSenkouSpanB[], int outStride )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int n = 0;
-      int i = 0;
+      int lookbackTotal;
+      int n;
+      int i;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double[] tempT;

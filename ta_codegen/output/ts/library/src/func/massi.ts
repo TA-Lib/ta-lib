@@ -757,10 +757,7 @@ export class MassiStream {
     let cur_outReal = 0;
     let ema1 = sp.ema1;
     let ema2 = sp.ema2;
-    let ratioRing_Idx = sp.ratioRing_Idx;
     let total = sp.total;
-    let pkSlot0 = -1;
-    let pkVal0 = 0;
     hl = inHigh - inLow;
     ema1 = fma(sp.emaBeta, ema1, sp.optInK_1 * hl);
     ema2 = fma(sp.emaBeta, ema2, sp.optInK_1 * ema1);
@@ -769,15 +766,8 @@ export class MassiStream {
     } else {
       ratio = ema1 / ema2;
     }
-    pkSlot0 = ratioRing_Idx;
-    pkVal0 = ratio;
     total = total + ratio;
-    ratioRing_Idx = ratioRing_Idx + 1;
-    if (ratioRing_Idx > sp.maxIdx_ratioRing) {
-      ratioRing_Idx = 0;
-    }
     tempReal = total;
-    total = total - ((ratioRing_Idx !== pkSlot0) ? sp.cb_ratioRing[ratioRing_Idx] : pkVal0);
     cur_outReal = tempReal;
     return cur_outReal;
   }

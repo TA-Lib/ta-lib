@@ -423,9 +423,6 @@ func (sp *CMFStream) Peek(inHigh, inLow, inClose, inVolume float64) (float64, er
 	liveVol = b2i(!(math.Abs(inVolume) <= 0.0))
 	nullRun = (nullRun + 1) & (liveVol - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		sumMFV = 0.0
-		sumVol = 0.0
 		cur_outReal = 0.0
 	} else if sumVol > 0.0 {
 		cur_outReal = sumMFV / sumVol

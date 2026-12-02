@@ -75,18 +75,18 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double prevPlusDM = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double plusDM1 = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double tempReal;
+      double invPeriod;
+      double prevPlusDM;
+      double diffP;
+      double diffM;
+      double plusDM1;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -284,18 +284,18 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double tempReal = 0;
-      double invPeriod = 0;
-      double prevPlusDM = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double plusDM1 = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double tempReal;
+      double invPeriod;
+      double prevPlusDM;
+      double diffP;
+      double diffM;
+      double plusDM1;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -638,39 +638,35 @@
          PlusDmStream sp = this;
          double cur_outReal = 0.0;
          if( sp.optInTimePeriod <= 1 ) {
-            double tempReal = 0.0;
-            double diffP = 0.0;
-            double diffM = 0.0;
-            double plusDM1 = 0.0;
+            double tempReal;
+            double diffP;
+            double diffM;
+            double plusDM1;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
             tempReal = inHigh;
             diffP = tempReal - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
             tempReal = inLow;
             diffM = prevLow - tempReal;
             /* Minus Delta */
-            prevLow = tempReal;
             plusDM1 = (diffP > 0.0) ? diffP : 0.0;
             plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
             cur_outReal = plusDM1;
          } else {
-            double tempReal = 0.0;
-            double diffP = 0.0;
-            double diffM = 0.0;
-            double plusDM1 = 0.0;
+            double tempReal;
+            double diffP;
+            double diffM;
+            double plusDM1;
             double prevHigh = sp.prevHigh;
             double prevLow = sp.prevLow;
             double prevPlusDM = sp.prevPlusDM;
             tempReal = inHigh;
             diffP = tempReal - prevHigh;
             /* Plus Delta */
-            prevHigh = tempReal;
             tempReal = inLow;
             diffM = prevLow - tempReal;
             /* Minus Delta */
-            prevLow = tempReal;
             tempReal = diffP - diffM;
             plusDM1 = (tempReal > 0.0) ? diffP : 0.0;
             tempReal = prevPlusDM - prevPlusDM * sp.invPeriod;
@@ -710,10 +706,10 @@
    private void plusDmStepImpl( PlusDmStream sp, double inHigh, double inLow )
    {
       if( sp.optInTimePeriod <= 1 ) {
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double plusDM1 = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double plusDM1;
          tempReal = inHigh;
          diffP = tempReal - sp.prevHigh;
          /* Plus Delta */
@@ -726,10 +722,10 @@
          plusDM1 = (diffP > diffM) ? plusDM1 : 0.0;
          sp.cur_outReal = plusDM1;
       } else {
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double plusDM1 = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double plusDM1;
          tempReal = inHigh;
          diffP = tempReal - sp.prevHigh;
          /* Plus Delta */
@@ -762,11 +758,11 @@
          return RetCode.BAD_PARAM;
       }
       if( optInTimePeriod <= 1 ) {
-         int today = 0;
-         int lookbackTotal = 0;
-         int outIdx = 0;
-         double prevHigh = 0;
-         double prevLow = 0;
+         int today;
+         int lookbackTotal;
+         int outIdx;
+         double prevHigh;
+         double prevLow;
          double tempReal = 0;
          double invPeriod = 0;
          double prevPlusDM = 0;
@@ -886,18 +882,18 @@
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       } else {
-         int today = 0;
-         int lookbackTotal = 0;
-         int outIdx = 0;
-         double prevHigh = 0;
-         double prevLow = 0;
+         int today;
+         int lookbackTotal;
+         int outIdx;
+         double prevHigh;
+         double prevLow;
          double tempReal = 0;
-         double invPeriod = 0;
-         double prevPlusDM = 0;
+         double invPeriod;
+         double prevPlusDM;
          double diffP = 0;
          double diffM = 0;
          double plusDM1 = 0;
-         int i = 0;
+         int i;
          /*
           * The DM1 (one period) is base on the largest part of
           * today's range that is outside of yesterdays range.

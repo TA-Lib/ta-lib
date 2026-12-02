@@ -58,9 +58,9 @@
                              MInteger outNBElement,
                              int outInteger[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -131,9 +131,9 @@
                              MInteger outNBElement,
                              int outInteger[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -423,7 +423,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLENGULFING peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlengulfingStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          if( ((inClose >= inOpen) ? 1 : -1) == 1 &&
               ((sp.lag1_inClose >= sp.lag1_inOpen) ? 1 : -1) == -1 && /* white engulfs black */
               (inClose >= sp.lag1_inOpen &&
@@ -502,9 +502,9 @@
    }
    private RetCode cdlengulfingOpenImpl( CdlengulfingStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -578,9 +578,9 @@
    }
    private RetCode cdlengulfingOpenSinkFrame( CdlengulfingStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

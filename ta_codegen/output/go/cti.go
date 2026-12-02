@@ -462,13 +462,13 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 	var x_inReal []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peakX2 := sp.peakX2
 	shift := sp.shift
 	sumX := sp.sumX
 	sumX2 := sp.sumX2
 	sumXY := sp.sumXY
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
@@ -486,7 +486,6 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 	spXY = sumXY - float64(float64(sumX*sp.sumY)*sp.invPeriod)
 	barsSinceReseed -= 1
 	if ssX < float64(1e-6*peakX2) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.today - sp.lookbackTotal
 		tempReal = 0.0
 		today = sp.today
@@ -547,7 +546,6 @@ func (sp *CTIStream) Peek(inReal float64) (float64, error) {
 				sumXY += float64(x * float64(today-j))
 			}
 		}
-		peakX2 = sumX2
 		ssX = sumX2 - float64(float64(sumX*sumX)*sp.invPeriod)
 		spXY = sumXY - float64(float64(sumX*sp.sumY)*sp.invPeriod)
 	}

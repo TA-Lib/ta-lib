@@ -101,10 +101,10 @@
                       double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -164,10 +164,10 @@
                       double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -616,9 +616,9 @@
    private RetCode maenvOpenImpl( MaenvStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
       double middle = 0;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;

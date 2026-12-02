@@ -318,7 +318,7 @@ func (sp *IMIStream) Peek(inOpen, inClose float64) (float64, error) {
 	var win_i_inClose []float64
 	var win_i_inOpen []float64
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	pkSlot0 = sp.winPos_i

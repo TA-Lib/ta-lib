@@ -63,18 +63,18 @@
                    double outHALow[],
                    double outHAClose[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -191,18 +191,18 @@
                    double outHALow[],
                    double outHAClose[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -600,16 +600,16 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("HA peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          HaStream sp = this;
-         double haHigh = 0.0;
-         double haLow = 0.0;
-         double tempOpen = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double tempClose = 0.0;
-         double cur_outHAClose = 0.0;
-         double cur_outHAHigh = 0.0;
-         double cur_outHALow = 0.0;
-         double cur_outHAOpen = 0.0;
+         double haHigh;
+         double haLow;
+         double tempOpen;
+         double tempHigh;
+         double tempLow;
+         double tempClose;
+         double cur_outHAClose;
+         double cur_outHAHigh;
+         double cur_outHALow;
+         double cur_outHAOpen;
          double haClose = sp.haClose;
          double haOpen = sp.haOpen;
          /* Every price of the bar is read into a local before any output is
@@ -704,12 +704,12 @@
    }
    private void haStepImpl( HaStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double haHigh = 0.0;
-      double haLow = 0.0;
-      double tempOpen = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
-      double tempClose = 0.0;
+      double haHigh;
+      double haLow;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
       /* Every price of the bar is read into a local before any output is
        * written, which is what lets an output alias any input: at startIdx 0
        * the store lands on the very slot the high and low were just read from.
@@ -741,17 +741,17 @@
    }
    private RetCode haOpenImpl( HaStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outHAOpen[], double outHAHigh[], double outHALow[], double outHAClose[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double haOpen = 0;
-      double haClose = 0;
-      double haHigh = 0;
-      double haLow = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double haOpen;
+      double haClose;
+      double haHigh;
+      double haLow;
       double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      double tempHigh;
+      double tempLow;
       double tempClose = 0;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;

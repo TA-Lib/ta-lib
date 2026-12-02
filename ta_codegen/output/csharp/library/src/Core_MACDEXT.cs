@@ -121,8 +121,8 @@ public partial class Core
       } else if( (int)optInSignalMAType < MATypes.Min || (int)optInSignalMAType > MATypes.Max ) {
          return -1;
       }
-      int tempInteger = 0;
-      int lookbackLargest = 0;
+      int tempInteger;
+      int lookbackLargest;
       /* Below 0 a callee lookback rejected its parameters: an MA type whose period
        * range is narrower than this function's (SSF).
        */
@@ -204,15 +204,15 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      int tempInteger = 0;
+      int tempInteger;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
       int outBegIdx2 = 0;
       int outNbElement2 = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackLargest = 0;
-      int i = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackLargest;
+      int i;
       MAType tempMAType;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -418,15 +418,15 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      int tempInteger = 0;
+      int tempInteger;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
       int outBegIdx2 = 0;
       int outNbElement2 = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackLargest = 0;
-      int i = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackLargest;
+      int i;
       MAType tempMAType;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
@@ -1025,15 +1025,15 @@ public partial class Core
       outNBElement = 0;
       Span<double> slowMABuffer;
       Span<double> fastMABuffer;
-      int tempInteger = 0;
+      int tempInteger;
       int outBegIdx1 = 0;
       int outNbElement1 = 0;
       int outBegIdx2 = 0;
       int outNbElement2 = 0;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackLargest = 0;
-      int i = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackLargest;
+      int i;
       MAType tempMAType;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

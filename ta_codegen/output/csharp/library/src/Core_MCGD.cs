@@ -111,16 +111,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
-      double tempMD = 0;
-      double tempReal = 0;
-      double ratio = 0;
-      double period = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
+      double tempMD;
+      double tempReal;
+      double ratio;
+      double period;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -193,16 +193,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
-      double tempMD = 0;
-      double tempReal = 0;
-      double ratio = 0;
-      double period = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
+      double tempMD;
+      double tempReal;
+      double ratio;
+      double period;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -556,10 +556,10 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MCGD", "peek", nameof(inReal));
          McgdStream sp = this;
-         double tempMD = 0.0;
-         double tempReal = 0.0;
-         double ratio = 0.0;
-         double cur_outReal = 0.0;
+         double tempMD;
+         double tempReal;
+         double ratio;
+         double cur_outReal;
          double prevMD = sp.prevMD;
          tempReal = inReal;
          ratio = tempReal / prevMD;
@@ -590,9 +590,9 @@ public partial class Core
 
    private void McgdStepImpl( McgdStream sp, double inReal )
    {
-      double tempMD = 0.0;
-      double tempReal = 0.0;
-      double ratio = 0.0;
+      double tempMD;
+      double tempReal;
+      double ratio;
       tempReal = inReal;
       ratio = tempReal / sp.prevMD;
       tempMD = sp.prevMD + (tempReal - sp.prevMD) / (sp.period * (ratio * ratio * (ratio * ratio)));
@@ -606,16 +606,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbMCGD = 0;
-      double prevMD = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbMCGD;
+      double prevMD;
       double tempMD = 0;
       double tempReal = 0;
       double ratio = 0;
-      double period = 0;
+      double period;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

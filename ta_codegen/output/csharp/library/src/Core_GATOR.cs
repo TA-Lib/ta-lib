@@ -107,12 +107,12 @@ public partial class Core
       } else if( optInLipsShift < 0 || optInLipsShift > 100000 ) {
          return -1;
       }
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
-      int lookback = 0;
-      int legLookback = 0;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
+      int lookback;
+      int legLookback;
       /* Each histogram pairs its two lines as a chart draws them: the line drawn
        * further ahead is read back by the difference of the two shifts. Each term
        * is that leg's rma_lookback plus its read-back, so every leg inherits
@@ -231,17 +231,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       Span<double> tempMP;
       Span<double> tempA;
       Span<double> tempB;
@@ -408,17 +408,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       Span<double> tempMP;
       Span<double> tempA;
       Span<double> tempB;
@@ -1099,17 +1099,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int nbElement = 0;
-      int maxBack = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
-      int localStart = 0;
-      int localEnd = 0;
-      int backJaw = 0;
-      int backTeethUpper = 0;
-      int backTeethLower = 0;
-      int backLips = 0;
+      int i;
+      int nbElement;
+      int maxBack;
+      int lookbackTotal;
+      int mpStartIdx;
+      int localStart;
+      int localEnd;
+      int backJaw;
+      int backTeethUpper;
+      int backTeethLower;
+      int backLips;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       Span<double> tempMP;

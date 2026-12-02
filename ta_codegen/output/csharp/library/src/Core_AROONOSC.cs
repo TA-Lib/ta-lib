@@ -111,17 +111,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      double aroon;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -244,17 +244,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
-      double factor = 0;
-      double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
-      int i = 0;
+      double lowest;
+      double highest;
+      double tmp;
+      double factor;
+      double aroon;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -632,17 +632,17 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AROONOSC", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          AroonoscStream sp = this;
-         double tmp = 0.0;
-         double aroon = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double aroon;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -661,7 +661,6 @@ public partial class Core
             }
          } else if( tmp <= lowest ) {
             lowestIdx = sp.today;
-            lowest = tmp;
          }
          /* Keep track of the highestIdx */
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
@@ -678,7 +677,6 @@ public partial class Core
             }
          } else if( tmp >= highest ) {
             highestIdx = sp.today;
-            highest = tmp;
          }
          /* The oscillator is the following:
           *  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));
@@ -715,8 +713,8 @@ public partial class Core
 
    private void AroonoscStepImpl( AroonoscStream sp, double inHigh, double inLow )
    {
-      double tmp = 0.0;
-      double aroon = 0.0;
+      double tmp;
+      double aroon;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       /* Keep track of the lowestIdx */
@@ -774,16 +772,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
-      double factor = 0;
+      double factor;
       double aroon = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int today = 0;
+      int outIdx;
+      int trailingIdx;
+      int lowestIdx;
+      int highestIdx;
+      int today;
       int i = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;

@@ -132,21 +132,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer;
@@ -319,21 +319,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double tempReal3 = 0;
-      double theAverage = 0;
-      double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
-      int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
+      int j;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer;
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer;
@@ -742,13 +742,13 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CCI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CciStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double tempReal3 = 0.0;
-         double theAverage = 0.0;
-         double lastValue = 0.0;
-         int j = 0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double tempReal2;
+         double tempReal3;
+         double theAverage;
+         double lastValue;
+         int j;
+         double cur_outReal;
          int flatRun = sp.flatRun;
          double periodPeak = sp.periodPeak;
          double periodTotal = sp.periodTotal;
@@ -762,7 +762,6 @@ public partial class Core
          } else {
             flatRun = 0;
          }
-         prevValue = lastValue;
          /* A running sum carries the rounding of every bar it took and gave
           * back, at the scale of the sum when it did. The full pass on the bar
           * that stores into the last slot, and whenever the sum falls below 2/3
@@ -788,7 +787,6 @@ public partial class Core
             }
             periodTotal = tempReal;
             periodPeak = Math.Abs(tempReal);
-            sumDirty = 0;
          }
          theAverage = periodTotal / sp.optInTimePeriod;
          /* Do the summation of the ABS(TypePrice-average)
@@ -849,12 +847,12 @@ public partial class Core
 
    private void CciStepImpl( CciStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double tempReal3 = 0.0;
-      double theAverage = 0.0;
-      double lastValue = 0.0;
-      int j = 0;
+      double tempReal;
+      double tempReal2;
+      double tempReal3;
+      double theAverage;
+      double lastValue;
+      int j;
       lastValue = (inHigh + inLow + inClose) / 3;
       if( lastValue == sp.prevValue ) {
          if( sp.flatRun < sp.optInTimePeriod ) {
@@ -945,16 +943,16 @@ public partial class Core
       double tempReal3 = 0;
       double theAverage = 0;
       double lastValue = 0;
-      double periodTotal = 0;
-      double periodPeak = 0;
-      double prevValue = 0;
-      int i = 0;
+      double periodTotal;
+      double periodPeak;
+      double prevValue;
+      int i;
       int j = 0;
-      int k = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int sumDirty = 0;
-      int flatRun = 0;
+      int k;
+      int outIdx;
+      int lookbackTotal;
+      int sumDirty;
+      int flatRun;
       double[] circBuffer = [];
       int circBuffer_Idx = 0;
       int maxIdx_circBuffer = 0;

@@ -122,15 +122,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
-      double medianPrice = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double medianPrice;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -260,15 +260,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
-      double medianPrice = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      double sumFast;
+      double sumSlow;
+      double medianPrice;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -660,9 +660,9 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("AO", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          AoStream sp = this;
-         double medianPrice = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double medianPrice;
+         double tempReal;
+         double cur_outReal;
          double sumFast = sp.sumFast;
          double sumSlow = sp.sumSlow;
          medianPrice = (inHigh + inLow) / 2.0;
@@ -703,12 +703,12 @@ public partial class Core
 
    private void AoStepImpl( AoStream sp, double inHigh, double inLow )
    {
-      double medianPrice = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingFastIdx = 0;
-      int ringPosL_trailingSlowIdx = 0;
-      int ringCapL_trailingFastIdx = 0;
-      int ringCapL_trailingSlowIdx = 0;
+      double medianPrice;
+      double tempReal;
+      int ringPosL_trailingFastIdx;
+      int ringPosL_trailingSlowIdx;
+      int ringCapL_trailingFastIdx;
+      int ringCapL_trailingSlowIdx;
       medianPrice = (inHigh + inLow) / 2.0;
       sp.sumFast += medianPrice;
       sp.sumSlow += medianPrice;
@@ -747,15 +747,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double sumFast = 0;
-      double sumSlow = 0;
+      double sumFast;
+      double sumSlow;
       double medianPrice = 0;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingFastIdx = 0;
-      int trailingSlowIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingFastIdx;
+      int trailingSlowIdx;
+      int lookbackTotal;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

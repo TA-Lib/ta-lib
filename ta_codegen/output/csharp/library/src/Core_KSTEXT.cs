@@ -151,9 +151,9 @@ public partial class Core
       } else if( (int)optInSignalMAType < MATypes.Min || (int)optInSignalMAType > MATypes.Max ) {
          return -1;
       }
-      int legMax = 0;
-      int leg = 0;
-      int maLookback = 0;
+      int legMax;
+      int leg;
+      int maLookback;
       /* Below 0 a callee lookback rejected its parameters: an MA type whose period
        * range is narrower than this function's (SSF).
        */
@@ -264,23 +264,23 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int rocNb = 0;
       int kstNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -528,23 +528,23 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int rocNb = 0;
       int kstNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1268,25 +1268,25 @@ public partial class Core
       outNBElement = 0;
       Span<double> kstBuffer;
       Span<double> tempBuffer;
-      int lookbackTotal = 0;
-      int lookbackSignal = 0;
-      int lookbackMA = 0;
-      int sigStart = 0;
-      int rocStart1 = 0;
-      int rocStart2 = 0;
-      int rocStart3 = 0;
-      int rocStart4 = 0;
-      int lookbackMA1 = 0;
-      int lookbackMA2 = 0;
-      int lookbackMA3 = 0;
-      int lookbackMA4 = 0;
-      int tempInteger = 0;
+      int lookbackTotal;
+      int lookbackSignal;
+      int lookbackMA;
+      int sigStart;
+      int rocStart1;
+      int rocStart2;
+      int rocStart3;
+      int rocStart4;
+      int lookbackMA1;
+      int lookbackMA2;
+      int lookbackMA3;
+      int lookbackMA4;
+      int tempInteger;
       int tempBegIdx = 0;
       int rocNb = 0;
       int kstNb = 0;
       int legNb = 0;
       int sigNb = 0;
-      int i = 0;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

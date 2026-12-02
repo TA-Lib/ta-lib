@@ -68,23 +68,23 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevClose = 0;
-      double prevBody = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
-      double body = 0;
-      double n = 0;
-      double up = 0;
-      double dn = 0;
-      double rg = 0;
-      double k = 0;
-      double r = 0;
-      double swing = 0;
-      double sum = 0;
+      int i;
+      int outIdx;
+      double prevClose;
+      double prevBody;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
+      double sum;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -147,23 +147,23 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevClose = 0;
-      double prevBody = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
-      double body = 0;
-      double n = 0;
-      double up = 0;
-      double dn = 0;
-      double rg = 0;
-      double k = 0;
-      double r = 0;
-      double swing = 0;
-      double sum = 0;
+      int i;
+      int outIdx;
+      double prevClose;
+      double prevBody;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
+      double sum;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -479,19 +479,19 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ASI peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          AsiStream sp = this;
-         double tempOpen = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double tempClose = 0.0;
-         double body = 0.0;
-         double n = 0.0;
-         double up = 0.0;
-         double dn = 0.0;
-         double rg = 0.0;
-         double k = 0.0;
-         double r = 0.0;
-         double swing = 0.0;
-         double cur_outReal = 0.0;
+         double tempOpen;
+         double tempHigh;
+         double tempLow;
+         double tempClose;
+         double body;
+         double n;
+         double up;
+         double dn;
+         double rg;
+         double k;
+         double r;
+         double swing;
+         double cur_outReal;
          double sum = sp.sum;
          tempOpen = inOpen;
          tempHigh = inHigh;
@@ -546,18 +546,18 @@
    }
    private void asiStepImpl( AsiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double tempOpen = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
-      double tempClose = 0.0;
-      double body = 0.0;
-      double n = 0.0;
-      double up = 0.0;
-      double dn = 0.0;
-      double rg = 0.0;
-      double k = 0.0;
-      double r = 0.0;
-      double swing = 0.0;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
       tempOpen = inOpen;
       tempHigh = inHigh;
       tempLow = inLow;
@@ -585,10 +585,10 @@
    }
    private RetCode asiOpenImpl( AsiStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, double optInLimitMove, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      double prevClose = 0;
-      double prevBody = 0;
+      int i;
+      int outIdx;
+      double prevClose;
+      double prevBody;
       double tempOpen = 0;
       double tempHigh = 0;
       double tempLow = 0;
@@ -601,7 +601,7 @@
       double k = 0;
       double r = 0;
       double swing = 0;
-      double sum = 0;
+      double sum;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

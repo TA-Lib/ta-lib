@@ -102,14 +102,14 @@
                    double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
-      double tempReal = 0;
-      double middle = 0;
+      double tempReal;
+      double middle;
       double[] tempTP;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -213,14 +213,14 @@
                    double outRealLowerBand[] )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
-      double tempReal = 0;
-      double middle = 0;
+      double tempReal;
+      double middle;
       double[] tempTP;
       double[] tempATR;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -699,10 +699,10 @@
    private RetCode kcOpenImpl( KcStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInATRPeriod, double optInNbDev, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int emaLookback = 0;
-      int tpStartIdx = 0;
+      int i;
+      int lookbackTotal;
+      int emaLookback;
+      int tpStartIdx;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       double tempReal = 0;

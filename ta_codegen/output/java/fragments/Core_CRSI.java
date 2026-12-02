@@ -93,20 +93,20 @@
       double[] tempStreak;
       double[] tempStreakRSI;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       MInteger tempBegIdx = new MInteger();
       MInteger rsiNb = new MInteger();
       MInteger streakNb = new MInteger();
       MInteger rocNb = new MInteger();
-      double prevClose = 0;
-      double close = 0;
-      double streak = 0;
+      double prevClose;
+      double close;
+      double streak;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -201,20 +201,20 @@
       double[] tempStreak;
       double[] tempStreakRSI;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       MInteger tempBegIdx = new MInteger();
       MInteger rsiNb = new MInteger();
       MInteger streakNb = new MInteger();
       MInteger rocNb = new MInteger();
-      double prevClose = 0;
-      double close = 0;
-      double streak = 0;
+      double prevClose;
+      double close;
+      double streak;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -572,7 +572,7 @@
          double cur_tempStreakRSI = 0.0;
          double cur_tempRSI = 0.0;
          double cur_outReal = 0.0;
-         double close = 0.0;
+         double close;
          double streak = sp.streak;
          close = inReal;
          if( close > sp.prevClose ) {
@@ -651,20 +651,20 @@
       double[] tempStreak;
       double[] tempStreakRSI;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       MInteger tempBegIdx = new MInteger();
       MInteger rsiNb = new MInteger();
       MInteger streakNb = new MInteger();
       MInteger rocNb = new MInteger();
-      double prevClose = 0;
+      double prevClose;
       double close = 0;
-      double streak = 0;
+      double streak;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -359,8 +359,6 @@ func (sp *ERStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e3 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		sumROC1 = 0.0
 		cur_outReal = 1.0
 	} else if sumROC1 <= 0.0 || sumROC1 <= periodROC {
 		cur_outReal = 1.0

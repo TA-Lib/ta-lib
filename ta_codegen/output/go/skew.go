@@ -493,14 +493,14 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 	var x_inReal []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peak2 := sp.peak2
 	shift := sp.shift
 	total1 := sp.total1
 	total2 := sp.total2
 	total3 := sp.total3
 	trailingIdx := sp.trailingIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
@@ -522,7 +522,6 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 	moment3 = math.FMA(float64(float64(2.0*sp.dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peak2) || barsSinceReseed <= 0 {
-		barsSinceReseed = sp.reseedPeriod
 		windowStart = sp.i - sp.nbInitialElementNeeded
 		tempReal = 0.0
 		i = sp.i
@@ -587,7 +586,6 @@ func (sp *SKEWStream) Peek(inReal float64) (float64, error) {
 			moment2 = total2 - float64(sp.dPeriod*residueSq)
 			moment3 = math.FMA(float64(float64(2.0*sp.dPeriod)*residueSq), residue, total3-float64(float64(3.0*residue)*total2))
 		}
-		peak2 = total2
 	}
 	denominator = float64(moment2 * math.Sqrt(moment2))
 	if denominator < 2.2250738585072014e-308 {

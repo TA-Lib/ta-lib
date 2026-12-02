@@ -72,14 +72,14 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -175,14 +175,14 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double emaBeta = 0;
-      double optInK_1 = 0;
-      double tempReal = 0;
-      double prevMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double emaBeta;
+      double optInK_1;
+      double tempReal;
+      double prevMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -491,7 +491,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("EMA peek", "inReal");
          EmaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevMA = sp.prevMA;
          if( sp.optInTimePeriod == 1 ) {
             cur_outReal = inReal;
@@ -539,14 +539,14 @@
    }
    private RetCode emaOpenImpl( EmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double emaBeta = 0;
-      double optInK_1 = 0;
+      double emaBeta;
+      double optInK_1;
       double tempReal = 0;
-      double prevMA = 0;
+      double prevMA;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

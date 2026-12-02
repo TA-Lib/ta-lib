@@ -387,8 +387,6 @@ func (sp *VWMAStream) Peek(inReal, inVolume float64) (float64, error) {
 	if zeroCount >= sp.optInTimePeriod {
 		tempPV = 0.0
 		tempV = 0.0
-		sumPV = 0.0 - tempReal
-		sumV = 0.0 - trailingVolume
 		cur_outReal = tempPV / float64(sp.optInTimePeriod) / (tempV / float64(sp.optInTimePeriod))
 	} else {
 		tempPV = sumPV

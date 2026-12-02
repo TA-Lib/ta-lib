@@ -345,9 +345,6 @@ func (sp *SSFStream) Peek(inReal float64) (float64, error) {
 	}
 	x0 = inReal
 	y = math.FMA(sp.c2, y1, math.FMA(sp.c3, y2, float64(sp.c1h*(x0+x1))))
-	x1 = x0
-	y2 = y1
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

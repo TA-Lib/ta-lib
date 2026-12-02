@@ -93,9 +93,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -138,9 +138,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -437,7 +437,7 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("CUMSUM", "peek", nameof(inReal));
          CumsumStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double total = sp.total;
          total += inReal;
          cur_outReal = total;
@@ -471,9 +471,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

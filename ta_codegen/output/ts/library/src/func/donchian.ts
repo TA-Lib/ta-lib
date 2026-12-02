@@ -631,7 +631,7 @@ export class DonchianStream {
     let cur_outRealUpperBand = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -654,7 +654,6 @@ export class DonchianStream {
         }
       }
     } else if (tmpHigh >= highest) {
-      highestIdx = sp.today;
       highest = tmpHigh;
     }
     if (lowestIdx < sp.trailingIdx) {
@@ -669,7 +668,6 @@ export class DonchianStream {
         }
       }
     } else if (tmpLow <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmpLow;
     }
     cur_outRealUpperBand = highest;

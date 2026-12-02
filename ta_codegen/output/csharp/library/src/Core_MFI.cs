@@ -127,21 +127,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
@@ -309,21 +309,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double tempValue3 = 0;
-      double moneyFlow = 0;
-      double posFlow = 0;
-      double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive;
       double[] mflow_negative;
       int mflow_Idx = 0;
@@ -747,14 +747,14 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("MFI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          MfiStream sp = this;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double tempValue3 = 0.0;
-         double moneyFlow = 0.0;
-         double posFlow = 0.0;
-         double negFlow = 0.0;
-         double posClamped = 0.0;
-         double cur_outReal = 0.0;
+         double tempValue1;
+         double tempValue2;
+         double tempValue3;
+         double moneyFlow;
+         double posFlow;
+         double negFlow;
+         double posClamped;
+         double cur_outReal;
          double negSumMF = sp.negSumMF;
          int nullRun = sp.nullRun;
          double posSumMF = sp.posSumMF;
@@ -767,7 +767,6 @@ public partial class Core
           * Captured before prevValue/tempValue1 are repurposed below.
           */
          tempValue3 = Math.Abs(tempValue1) + Math.Abs(prevValue);
-         prevValue = tempValue1;
          tempValue1 *= inVolume;
          moneyFlow = (Math.Abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
          posFlow = ZeroIfLt(tempValue2, 0.0, moneyFlow);
@@ -776,7 +775,6 @@ public partial class Core
          negSumMF += negFlow;
          nullRun = (moneyFlow == 0.0) ? nullRun + 1 : 0;
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
             posSumMF = 0.0;
             negSumMF = 0.0;
          }
@@ -809,13 +807,13 @@ public partial class Core
 
    private void MfiStepImpl( MfiStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
-      double tempValue3 = 0.0;
-      double moneyFlow = 0.0;
-      double posFlow = 0.0;
-      double negFlow = 0.0;
-      double posClamped = 0.0;
+      double tempValue1;
+      double tempValue2;
+      double tempValue3;
+      double moneyFlow;
+      double posFlow;
+      double negFlow;
+      double posClamped;
       sp.posSumMF -= sp.cb_mflow_positive[sp.mflow_Idx];
       sp.negSumMF -= sp.cb_mflow_negative[sp.mflow_Idx];
       tempValue1 = (inHigh + inLow + inClose) / 3.0;
@@ -856,21 +854,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double posSumMF = 0;
-      double negSumMF = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
+      double posSumMF;
+      double negSumMF;
+      double prevValue;
+      double tempValue1;
       double tempValue2 = 0;
       double tempValue3 = 0;
       double moneyFlow = 0;
       double posFlow = 0;
       double negFlow = 0;
-      double posClamped = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int today = 0;
-      int nullRun = 0;
+      double posClamped;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int today;
+      int nullRun;
       double[] mflow_positive = [];
       double[] mflow_negative = [];
       int mflow_Idx = 0;

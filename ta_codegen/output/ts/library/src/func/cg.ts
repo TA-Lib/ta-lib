@@ -885,7 +885,6 @@ export class CgStream {
     let j = 0;
     let k = 0;
     let fits = 0;
-    let maxAt = 0;
     let failAt = 0;
     let fit2Mid = 0;
     let fit2Lo = 0;
@@ -987,14 +986,12 @@ export class CgStream {
        * window alone.
        */
       maxAbs = 0.0;
-      maxAt = 0;
       k = 0;
       for (j = sp.lookbackTotal; j >= 0; j -= 1) {
         pkIdx1 = (sp.winPos_j + sp.winCap_j - j >= sp.winCap_j) ? sp.winPos_j + sp.winCap_j - j - sp.winCap_j : sp.winPos_j + sp.winCap_j - j;
         x = Math.abs((pkIdx1 !== pkSlot0) ? sp.win_j_inReal[pkIdx1] : pkVal0);
         if (x >= maxAbs) {
           maxAbs = x;
-          maxAt = k;
         }
         k += 1;
       }
@@ -1071,16 +1068,10 @@ export class CgStream {
       }
       limbs = 0;
       if (failAt >= 0) {
-        if (failAt < maxAt) {
-          stickyBars = failAt;
-        } else {
-          stickyBars = maxAt;
-        }
       } else {
         if (fit2Mid === 1 || fit2Lo === 1) {
           limbs = 2;
           width = sp.width2;
-          ylim = sp.ylim2;
           if (fit2Mid === 1) {
             scale = scale2Mid;
           } else {
@@ -1089,7 +1080,6 @@ export class CgStream {
         } else {
           limbs = 3;
           width = sp.width3;
-          ylim = sp.ylim3;
           if (fit3Mid === 1) {
             scale = scale3Mid;
           } else {

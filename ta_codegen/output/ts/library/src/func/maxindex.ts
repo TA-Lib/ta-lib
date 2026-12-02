@@ -466,7 +466,7 @@ export class MaxindexStream {
     let cur_outInteger = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let pkSlot0 = -1;
     let pkVal0 = 0;
     pkSlot0 = sp.today & sp.xMask;
@@ -485,7 +485,6 @@ export class MaxindexStream {
       }
     } else if (tmp >= highest) {
       highestIdx = sp.today;
-      highest = tmp;
     }
     cur_outInteger = highestIdx;
     return cur_outInteger;

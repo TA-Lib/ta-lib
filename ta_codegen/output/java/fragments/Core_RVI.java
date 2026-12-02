@@ -81,35 +81,35 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double meanValue1 = 0;
-      double variance = 0;
-      double peakTotal2 = 0;
-      double invPeriod = 0;
-      double sigma = 0;
-      double delta = 0;
-      double upValue = 0;
-      double dnValue = 0;
-      double upTotal = 0;
-      double dnTotal = 0;
-      double prevUp = 0;
-      double prevDn = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double total = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int today = 0;
-      int anchorIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      int nbInitialElementNeeded = 0;
-      int lookbackTotal = 0;
+      double tempReal;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double meanValue1;
+      double variance;
+      double peakTotal2;
+      double invPeriod;
+      double sigma;
+      double delta;
+      double upValue;
+      double dnValue;
+      double upTotal;
+      double dnTotal;
+      double prevUp;
+      double prevDn;
+      double wAlpha;
+      double wBeta;
+      double total;
+      int i;
+      int j;
+      int outIdx;
+      int today;
+      int anchorIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
+      int nbInitialElementNeeded;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -395,35 +395,35 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
-      double meanValue1 = 0;
-      double variance = 0;
-      double peakTotal2 = 0;
-      double invPeriod = 0;
-      double sigma = 0;
-      double delta = 0;
-      double upValue = 0;
-      double dnValue = 0;
-      double upTotal = 0;
-      double dnTotal = 0;
-      double prevUp = 0;
-      double prevDn = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double total = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int today = 0;
-      int anchorIdx = 0;
-      int trailingIdx = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      int nbInitialElementNeeded = 0;
-      int lookbackTotal = 0;
+      double tempReal;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
+      double meanValue1;
+      double variance;
+      double peakTotal2;
+      double invPeriod;
+      double sigma;
+      double delta;
+      double upValue;
+      double dnValue;
+      double upTotal;
+      double dnTotal;
+      double prevUp;
+      double prevDn;
+      double wAlpha;
+      double wBeta;
+      double total;
+      int i;
+      int j;
+      int outIdx;
+      int today;
+      int anchorIdx;
+      int trailingIdx;
+      int windowStart;
+      int barsSinceReseed;
+      int nbInitialElementNeeded;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -977,17 +977,17 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RVI peek", "inReal");
          RviStream sp = this;
-         double tempReal = 0.0;
-         double meanValue1 = 0.0;
-         double variance = 0.0;
-         double sigma = 0.0;
-         double delta = 0.0;
-         double upValue = 0.0;
-         double dnValue = 0.0;
-         double total = 0.0;
+         double tempReal;
+         double meanValue1;
+         double variance;
+         double sigma;
+         double delta;
+         double upValue;
+         double dnValue;
+         double total;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double peakTotal2 = sp.peakTotal2;
          double periodTotal1 = sp.periodTotal1;
          double periodTotal2 = sp.periodTotal2;
@@ -995,9 +995,9 @@
          double prevUp = sp.prevUp;
          double shift = sp.shift;
          int trailingIdx = sp.trailingIdx;
-         int windowStart = sp.windowStart;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int windowStart;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tempReal = (((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0) - shift;
@@ -1014,7 +1014,6 @@
          trailingIdx += 1;
          barsSinceReseed -= 1;
          if( variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInStdDevPeriod;
             windowStart = sp.today - sp.nbInitialElementNeeded;
             tempReal = 0.0;
             for( j = windowStart; j <= sp.today; j += 1 ) {
@@ -1044,7 +1043,6 @@
                meanValue1 = periodTotal1 * sp.invPeriod;
                variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
             }
-            peakTotal2 = periodTotal2;
             if( variance < 0.000000000001 * (periodTotal2 * sp.invPeriod) ) {
                variance = 0.0;
             }
@@ -1097,14 +1095,14 @@
    }
    private void rviStepImpl( RviStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double meanValue1 = 0.0;
-      double variance = 0.0;
-      double sigma = 0.0;
-      double delta = 0.0;
-      double upValue = 0.0;
-      double dnValue = 0.0;
-      double total = 0.0;
+      double tempReal;
+      double meanValue1;
+      double variance;
+      double sigma;
+      double delta;
+      double upValue;
+      double dnValue;
+      double total;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tempReal = sp.x_inReal[sp.today & sp.xMask] - sp.shift;
       sp.periodTotal1 += tempReal;
@@ -1178,34 +1176,34 @@
    private RetCode rviOpenImpl( RviStream sp, double inReal[], int startIdx, int optInTimePeriod, int optInStdDevPeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       double tempReal = 0;
-      double shift = 0;
-      double periodTotal1 = 0;
-      double periodTotal2 = 0;
+      double shift;
+      double periodTotal1;
+      double periodTotal2;
       double meanValue1 = 0;
       double variance = 0;
-      double peakTotal2 = 0;
-      double invPeriod = 0;
+      double peakTotal2;
+      double invPeriod;
       double sigma = 0;
       double delta = 0;
       double upValue = 0;
       double dnValue = 0;
-      double upTotal = 0;
-      double dnTotal = 0;
-      double prevUp = 0;
-      double prevDn = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double total = 0;
-      int i = 0;
-      int j = 0;
-      int outIdx = 0;
-      int today = 0;
-      int anchorIdx = 0;
-      int trailingIdx = 0;
+      double upTotal;
+      double dnTotal;
+      double prevUp;
+      double prevDn;
+      double wAlpha;
+      double wBeta;
+      double total;
+      int i;
+      int j;
+      int outIdx;
+      int today;
+      int anchorIdx;
+      int trailingIdx;
       int windowStart = 0;
-      int barsSinceReseed = 0;
-      int nbInitialElementNeeded = 0;
-      int lookbackTotal = 0;
+      int barsSinceReseed;
+      int nbInitialElementNeeded;
+      int lookbackTotal;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -147,11 +147,11 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      int tempInteger = 0;
+      int tempInteger;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -415,10 +415,10 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> tempBuffer;
-      int tempInteger = 0;
+      int tempInteger;
       int fastNb = 0;
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -963,8 +963,8 @@ public partial class Core
       int tempInteger = 0;
       int fastBeg = 0;
       int fastNb = 0;
-      int offset = 0;
-      int i = 0;
+      int offset;
+      int i;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

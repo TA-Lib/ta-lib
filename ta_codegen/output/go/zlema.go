@@ -595,7 +595,7 @@ func zlemaStepTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, in
 func zlemaPeekTape(sp *ZLEMAStream, tape []float64, tapeBase, tapeMask int32, inReal float64) (float64, error) {
 	var cur_outReal float64
 	prevMA := sp.prevMA
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = tapeBase & tapeMask
 	pkVal0 = inReal

@@ -1010,7 +1010,6 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 	var j int32
 	var k int32
 	var fits int32
-	var maxAt int32
 	var failAt int32
 	var fit2Mid int32
 	var fit2Lo int32
@@ -1052,7 +1051,7 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 	width := sp.width
 	widthSq := sp.widthSq
 	ylim := sp.ylim
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.winPos_j
 	pkVal0 = inReal
@@ -1126,7 +1125,6 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 		}
 	} else if fits == 0 {
 		maxAbs = 0.0
-		maxAt = 0
 		k = 0
 		lookbackTotal = sp.lookbackTotal
 		winCap_j = sp.winCap_j
@@ -1154,7 +1152,6 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 			x = math.Abs(_T5)
 			if x >= maxAbs {
 				maxAbs = x
-				maxAt = k
 			}
 			k += 1
 		}
@@ -1237,16 +1234,10 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 		}
 		limbs = 0
 		if failAt >= 0 {
-			if failAt < maxAt {
-				stickyBars = failAt
-			} else {
-				stickyBars = maxAt
-			}
 		} else {
 			if fit2Mid == 1 || fit2Lo == 1 {
 				limbs = 2
 				width = sp.width2
-				ylim = sp.ylim2
 				if fit2Mid == 1 {
 					scale = scale2Mid
 				} else {
@@ -1255,7 +1246,6 @@ func (sp *CGStream) Peek(inReal float64) (float64, error) {
 			} else {
 				limbs = 3
 				width = sp.width3
-				ylim = sp.ylim3
 				if fit3Mid == 1 {
 					scale = scale3Mid
 				} else {

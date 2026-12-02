@@ -104,13 +104,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyLong]._rangeType;
       int BodyLong_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyLong]._avgPeriod;
       double BodyLong_factor = this._candleSettings[(int)CandleSettingType.BodyLong]._factor;
@@ -242,13 +242,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int BodyLong_rangeType = (int)this._candleSettings[(int)CandleSettingType.BodyLong]._rangeType;
       int BodyLong_avgPeriod = this._candleSettings[(int)CandleSettingType.BodyLong]._avgPeriod;
       double BodyLong_factor = this._candleSettings[(int)CandleSettingType.BodyLong]._factor;
@@ -659,7 +659,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLLONGLINE", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdllonglineStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
          int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
          double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -693,8 +693,8 @@ public partial class Core
 
    private void CdllonglineStepImpl( CdllonglineStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyTrailingIdx = 0;
-      int ringPosL_ShadowTrailingIdx = 0;
+      int ringPosL_BodyTrailingIdx;
+      int ringPosL_ShadowTrailingIdx;
       int BodyLong_rangeType = sp.cs_BodyLong_rangeType;
       int BodyLong_avgPeriod = sp.cs_BodyLong_avgPeriod;
       double BodyLong_factor = sp.cs_BodyLong_factor;
@@ -737,13 +737,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {
@@ -939,13 +939,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double BodyPeriodTotal = 0;
-      double ShadowPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyTrailingIdx = 0;
-      int ShadowTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyPeriodTotal;
+      double ShadowPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyTrailingIdx;
+      int ShadowTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -77,7 +77,7 @@ public partial class Core
       } else if( optInTimePeriod < 1 || optInTimePeriod > 10000 ) {
          return -1;
       }
-      int structural = 0;
+      int structural;
       if( optInTimePeriod == 1 ) {
          return this.UnstableCount((int)FuncUnstId.SSF, 0, 0) ;
       }
@@ -131,20 +131,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double a1 = 0;
-      double s = 0;
-      double c1h = 0;
-      double c2 = 0;
-      double c3 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double a1;
+      double s;
+      double c1h;
+      double c2;
+      double c3;
+      double x0;
+      double x1;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -258,20 +258,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double a1 = 0;
-      double s = 0;
-      double c1h = 0;
-      double c2 = 0;
-      double c3 = 0;
-      double x0 = 0;
-      double x1 = 0;
-      double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double a1;
+      double s;
+      double c1h;
+      double c2;
+      double c3;
+      double x0;
+      double x1;
+      double y;
+      double y1;
+      double y2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -664,9 +664,9 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("SSF", "peek", nameof(inReal));
          SsfStream sp = this;
-         double x0 = 0.0;
-         double y = 0.0;
-         double cur_outReal = 0.0;
+         double x0;
+         double y;
+         double cur_outReal;
          double x1 = sp.x1;
          double y1 = sp.y1;
          double y2 = sp.y2;
@@ -679,9 +679,6 @@ public partial class Core
           */
          x0 = inReal;
          y = Math.FusedMultiplyAdd(sp.c2, y1, Math.FusedMultiplyAdd(sp.c3, y2, sp.c1h * (x0 + x1)));
-         x1 = x0;
-         y2 = y1;
-         y1 = y;
          cur_outReal = y;
          return cur_outReal;
       }
@@ -705,8 +702,8 @@ public partial class Core
 
    private void SsfStepImpl( SsfStream sp, double inReal )
    {
-      double x0 = 0.0;
-      double y = 0.0;
+      double x0;
+      double y;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -726,20 +723,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      double a1 = 0;
-      double s = 0;
-      double c1h = 0;
-      double c2 = 0;
-      double c3 = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      double a1;
+      double s;
+      double c1h;
+      double c2;
+      double c3;
       double x0 = 0;
-      double x1 = 0;
+      double x1;
       double y = 0;
-      double y1 = 0;
-      double y2 = 0;
+      double y1;
+      double y2;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

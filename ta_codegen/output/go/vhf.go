@@ -320,7 +320,7 @@ func (sp *VHFStream) Peek(inReal float64) (float64, error) {
 	var winPos_i int32
 	var win_i_inReal []float64
 	var cur_outReal float64
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal

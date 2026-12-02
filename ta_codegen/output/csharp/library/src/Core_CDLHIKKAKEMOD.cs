@@ -107,15 +107,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int Near_rangeType = (int)this._candleSettings[(int)CandleSettingType.Near]._rangeType;
       int Near_avgPeriod = this._candleSettings[(int)CandleSettingType.Near]._avgPeriod;
       double Near_factor = this._candleSettings[(int)CandleSettingType.Near]._factor;
@@ -550,15 +550,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int Near_rangeType = (int)this._candleSettings[(int)CandleSettingType.Near]._rangeType;
       int Near_avgPeriod = this._candleSettings[(int)CandleSettingType.Near]._avgPeriod;
       double Near_factor = this._candleSettings[(int)CandleSettingType.Near]._factor;
@@ -1139,7 +1139,7 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHIKKAKEMOD", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdlhikkakemodStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int patternCount = sp.patternCount;
          double patternHigh = sp.patternHigh;
          double patternLow = sp.patternLow;
@@ -1159,9 +1159,6 @@ public partial class Core
                sp.lag2_inClose >= sp.lag2_inHigh - ((Near_factor * (((Near_avgPeriod != 0) ? (sp.NearPeriodTotal / Near_avgPeriod) : ((Near_rangeType == 0) ? (Math.Abs(sp.lag2_inClose - sp.lag2_inOpen)) : ((Near_rangeType == 1) ? (sp.lag2_inHigh - sp.lag2_inLow) : ((Near_rangeType == 2) ? ((sp.lag2_inHigh - (((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inClose) : (sp.lag2_inOpen))) + ((((sp.lag2_inClose) >= (sp.lag2_inOpen)) ? (sp.lag2_inOpen) : (sp.lag2_inClose)) - sp.lag2_inLow)) : 0.0)))) / ((Near_rangeType == 2) ? 2.0 : 1.0))))) ) /* (bull) 2nd: close near the top */
          {
             patternResult = 100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1);
-            patternHigh = sp.lag1_inHigh;
-            patternLow = sp.lag1_inLow;
-            patternCount = 4;
             cur_outInteger = patternResult;
          } else if( patternCount > 0 &&
              (patternResult > 0 &&      /* search for confirmation if modified hikkake was no more than 3 bars ago */
@@ -1170,7 +1167,6 @@ public partial class Core
                inClose < patternLow) )  /* close lower than the low of 3rd */
          {
             cur_outInteger = patternResult + 100 * ((patternResult > 0) ? 1 : -1);
-            patternCount = 0;
          } else {
             cur_outInteger = 0;
          }
@@ -1196,7 +1192,7 @@ public partial class Core
 
    private void CdlhikkakemodStepImpl( CdlhikkakemodStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_NearTrailingIdx = 0;
+      int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
       int Near_avgPeriod = sp.cs_Near_avgPeriod;
       double Near_factor = sp.cs_Near_factor;
@@ -1254,15 +1250,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int patternCount = 0;
-      double patternHigh = 0;
-      double patternLow = 0;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
+      int patternResult;
+      int patternCount;
+      double patternHigh;
+      double patternLow;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

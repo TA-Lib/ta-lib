@@ -602,7 +602,6 @@ export class SwakBpStream {
     let x0 = 0;
     let y = 0;
     let cur_outReal = 0;
-    let x1 = sp.x1;
     let x2 = sp.x2;
     let y1 = sp.y1;
     let y2 = sp.y2;
@@ -613,10 +612,6 @@ export class SwakBpStream {
      */
     x0 = inReal;
     y = fma(sp.a1, y1, fma(sp.a2, y2, sp.c0 * (x0 - x2)));
-    x2 = x1;
-    x1 = x0;
-    y2 = y1;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

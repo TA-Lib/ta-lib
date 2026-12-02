@@ -694,9 +694,6 @@ export class VidyaStream {
     live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInCMOPeriod) {
-      nullRun = sp.optInCMOPeriod;
-      upSum = 0.0;
-      downSum = 0.0;
       k = 0.0;
     } else {
       sum = upSum + downSum;
@@ -1300,9 +1297,6 @@ export function vidyaPeekTape(sp: VidyaStream, _tape: Float64Array, _tapeBase: n
   live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
   nullRun = (nullRun + 1) & (live - 1);
   if (nullRun >= sp.optInCMOPeriod) {
-    nullRun = sp.optInCMOPeriod;
-    upSum = 0.0;
-    downSum = 0.0;
     k = 0.0;
   } else {
     sum = upSum + downSum;

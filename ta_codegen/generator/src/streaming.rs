@@ -1036,20 +1036,9 @@ impl StreamModel<'_> {
 // IR walking helpers
 // ---------------------------------------------------------------------------
 
-/// What a linear scan of a statement list concluded about one scalar local.
-#[derive(PartialEq, Eq, Clone, Copy)]
-enum FirstUse {
-    NotMentioned,
-    WriteFirst,
-    ReadOrUnknown,
-}
-
 /// Whether the peek transition never reads `var` at all — a wholly dead local
 /// (issue #353), where the declaration and every store to it go together.
-/// Distinct from [`peek_seed_is_dead`] below: that proves only the SEED value
-/// unread and keeps a local the frame still writes and reads; this one holds
-/// only when the frame answers through something else entirely, so the local
-/// has no reason to exist. A compound store's self-read does not rescue it:
+/// A compound store's self-read does not rescue it:
 /// [`names_read`] counts only the RHS of the canonical `v op= e` shape, and a
 /// self-feeding chain nothing else reads is dead with the rest. Any mention
 /// shape the walker cannot model lands in the read set and keeps the local.
@@ -1059,73 +1048,6 @@ pub fn peek_local_is_never_read(body: &[Statement], var: &str) -> bool {
     let mut read = BTreeSet::new();
     names_read(body, &mut read);
     !read.contains(var)
-}
-
-/// Whether seeding `var` from the handle at the top of a peek frame is dead:
-/// every path that mentions it WRITES it before any read (issue #343). The
-/// analysis is deliberately conservative — a mention inside a loop or switch,
-/// a compound assignment, or an `if` whose arms disagree all answer `false`,
-/// which keeps the seed. `false` never mis-renders; it only leaves the one
-/// field load this exists to drop.
-pub fn peek_seed_is_dead(body: &[Statement], var: &str) -> bool {
-    // Any reference form counts, `*p` and `arr[i]` included: a mention this
-    // pass cannot model has to keep the seed, never drop it.
-    fn reads(e: &Expr, var: &str) -> bool {
-        let mut names = BTreeSet::new();
-        expr_var_names(e, &mut names);
-        names.contains(var)
-    }
-    fn mentions(st: &Statement, var: &str) -> bool {
-        let mut names = BTreeSet::new();
-        stmt_var_names(st, &mut names);
-        names.contains(var)
-    }
-    fn scan(list: &[Statement], var: &str) -> FirstUse {
-        for st in list {
-            match st {
-                Statement::Assign { target: Expr::Var(t), value, compound } if t == var => {
-                    if *compound || reads(value, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                    return FirstUse::WriteFirst;
-                }
-                Statement::If { condition, then_body, else_body, .. } => {
-                    if reads(condition, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                    let t = scan(then_body, var);
-                    let e = scan(else_body, var);
-                    // An arm that ends in `return` never rejoins the code
-                    // below the `if`; writing there settles that path for
-                    // good. This is the period-1 identity branch's exact
-                    // shape: `if( p == 1 ) { cur_x = in; return cur_x; }`.
-                    let t_exits = matches!(then_body.last(), Some(Statement::Return { .. }));
-                    let e_exits = matches!(else_body.last(), Some(Statement::Return { .. }));
-                    match (t, e) {
-                        (FirstUse::NotMentioned, FirstUse::NotMentioned) => {}
-                        (FirstUse::WriteFirst, FirstUse::WriteFirst) => {
-                            return FirstUse::WriteFirst;
-                        }
-                        (FirstUse::WriteFirst, FirstUse::NotMentioned) if t_exits => {}
-                        (FirstUse::NotMentioned, FirstUse::WriteFirst) if e_exits => {}
-                        // One arm writes without exiting and the other does not
-                        // touch it: the untouched path leaves the seed live
-                        // downstream.
-                        _ => return FirstUse::ReadOrUnknown,
-                    }
-                }
-                // A loop may run zero times and a switch arm is data-picked;
-                // any mention inside is treated as a read.
-                other => {
-                    if mentions(other, var) {
-                        return FirstUse::ReadOrUnknown;
-                    }
-                }
-            }
-        }
-        FirstUse::NotMentioned
-    }
-    scan(body, var) == FirstUse::WriteFirst
 }
 
 /// Visit every expression held by a statement tree (conditions, initializers,
@@ -13019,7 +12941,7 @@ mod tests {
     }
 
 
-    // ---- peek_seed_is_dead -------------------------------------------------
+    // ---- a peek frame's output seed ----------------------------------------
 
     fn out_local() -> &'static str {
         "cur_outReal"
@@ -13029,7 +12951,8 @@ mod tests {
     // lint is right that nothing consumes it, and wrong that it matters here.
     #[allow(clippy::needless_pass_by_value)]
     fn dead(body: Vec<Statement>) -> bool {
-        peek_seed_is_dead(&body, out_local())
+        let out = BTreeSet::from([out_local().to_owned()]);
+        !crate::backends::local_init::read_unassigned(&body, &out, &out).contains(out_local())
     }
 
     fn ret_it() -> Statement {

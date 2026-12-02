@@ -475,8 +475,6 @@ func (sp *KAMAStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e4 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		sumROC1 = 0.0
 		tempReal = 1.0
 	} else if sumROC1 <= 0.0 || sumROC1 <= periodROC {
 		tempReal = 1.0
@@ -486,7 +484,6 @@ func (sp *KAMAStream) Peek(inReal float64) (float64, error) {
 			tempReal = 1.0
 		}
 	}
-	trailingValue = tempReal2
 	tempReal = math.FMA(tempReal, sp.constDiff, sp.constMax)
 	tempReal = float64(tempReal * tempReal)
 	prevKAMA = math.FMA(inReal-prevKAMA, tempReal, prevKAMA)
@@ -837,8 +834,6 @@ func kamaPeekTape(sp *KAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	live = b2i(!(_e10 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
-		sumROC1 = 0.0
 		tempReal = 1.0
 	} else if sumROC1 <= 0.0 || sumROC1 <= periodROC {
 		tempReal = 1.0
@@ -848,7 +843,6 @@ func kamaPeekTape(sp *KAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 			tempReal = 1.0
 		}
 	}
-	trailingValue = tempReal2
 	tempReal = math.FMA(tempReal, sp.constDiff, sp.constMax)
 	tempReal = float64(tempReal * tempReal)
 	prevKAMA = math.FMA(inReal-prevKAMA, tempReal, prevKAMA)

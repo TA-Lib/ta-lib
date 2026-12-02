@@ -694,7 +694,6 @@ export class RogerssatchellStream {
      */
     barsSinceRebuild -= 1;
     if (windowMagnitude < 1e-6 * peakTotal || barsSinceRebuild <= 0) {
-      barsSinceRebuild = ((32 * sp.optInTimePeriod) | 0);
       windowTotal = 0.0;
       for (j = termRing_Idx; j < sp.optInTimePeriod; j += 1) {
         windowTotal += (j !== pkSlot0) ? sp.cb_termRing[j] : pkVal0;

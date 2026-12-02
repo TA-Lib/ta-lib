@@ -344,7 +344,6 @@ func (sp *CMOStream) Peek(inReal float64) (float64, error) {
 	prevValue := sp.prevValue
 	tempValue1 = inReal
 	tempValue2 = tempValue1 - prevValue
-	prevValue = tempValue1
 	gainDelta = selF(tempValue2 > 0.0, tempValue2, 0.0)
 	prevGain += float64(gainDelta*sp.invPeriod) - float64(prevGain*sp.invPeriod)
 	prevLoss += float64((gainDelta-tempValue2)*sp.invPeriod) - float64(prevLoss*sp.invPeriod)

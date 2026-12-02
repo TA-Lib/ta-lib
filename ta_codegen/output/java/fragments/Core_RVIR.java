@@ -84,8 +84,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -170,8 +170,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -531,8 +531,8 @@
    {
       double[] tempHigh;
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
+      int i;
+      int lookbackTotal;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       int historyLen = inHigh.length;

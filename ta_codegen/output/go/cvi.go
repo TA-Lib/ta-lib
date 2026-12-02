@@ -365,10 +365,6 @@ func (sp *CVIStream) Peek(inHigh, inLow float64) (float64, error) {
 	tempReal = inHigh - inLow
 	prevEMA = math.FMA(sp.emaBeta, prevEMA, float64(sp.optInK_1*tempReal))
 	laggedEMA = sp.cb_emaRing[emaRing_Idx]
-	emaRing_Idx = emaRing_Idx + 1
-	if emaRing_Idx > sp.maxIdx_emaRing {
-		emaRing_Idx = 0
-	}
 	if laggedEMA != 0.0 {
 		cur_outReal = float64(100.0 * ((prevEMA - laggedEMA) / laggedEMA))
 	} else {

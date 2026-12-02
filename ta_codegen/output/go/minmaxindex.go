@@ -399,10 +399,10 @@ func (sp *MINMAXINDEXStream) Peek(inReal float64) (int32, int32, error) {
 	var cur_outMinIdx int32
 	highest := sp.highest
 	highestIdx := sp.highestIdx
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
@@ -448,7 +448,6 @@ func (sp *MINMAXINDEXStream) Peek(inReal float64) (int32, int32, error) {
 		}
 	} else if tmpHigh >= highest {
 		highestIdx = sp.today
-		highest = tmpHigh
 	}
 	if lowestIdx < sp.trailingIdx {
 		lowestIdx = sp.trailingIdx
@@ -484,7 +483,6 @@ func (sp *MINMAXINDEXStream) Peek(inReal float64) (int32, int32, error) {
 		}
 	} else if tmpLow <= lowest {
 		lowestIdx = sp.today
-		lowest = tmpLow
 	}
 	cur_outMaxIdx = highestIdx
 	cur_outMinIdx = lowestIdx

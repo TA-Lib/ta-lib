@@ -148,9 +148,9 @@
    {
       double[] famaScratch;
       RetCode retCode;
-      int nbElement = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
+      int nbElement;
+      int outIdx;
+      int todayIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -322,9 +322,9 @@
    {
       double[] famaScratch;
       RetCode retCode;
-      int nbElement = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
+      int nbElement;
+      int outIdx;
+      int todayIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }

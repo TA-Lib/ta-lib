@@ -124,14 +124,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double tempReal = 0;
-      double dispVal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int dispIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      double dispVal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int dispIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -203,14 +203,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double tempReal = 0;
-      double dispVal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int dispIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      double dispVal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int dispIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -562,9 +562,9 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("DPO", "peek", nameof(inReal));
          DpoStream sp = this;
-         double tempReal = 0.0;
-         double dispVal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double dispVal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          periodTotal += inReal;
          tempReal = periodTotal;
@@ -599,12 +599,12 @@ public partial class Core
 
    private void DpoStepImpl( DpoStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double dispVal = 0.0;
-      int ringPosL_dispIdx = 0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_dispIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      double dispVal;
+      int ringPosL_dispIdx;
+      int ringPosL_trailingIdx;
+      int ringCapL_dispIdx;
+      int ringCapL_trailingIdx;
       sp.periodTotal += inReal;
       tempReal = sp.periodTotal;
       sp.periodTotal -= sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
@@ -638,14 +638,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
+      double periodTotal;
       double tempReal = 0;
       double dispVal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int dispIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int dispIdx;
+      int lookbackTotal;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

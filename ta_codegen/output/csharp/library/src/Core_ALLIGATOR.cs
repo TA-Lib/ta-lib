@@ -107,10 +107,10 @@ public partial class Core
       } else if( optInLipsShift < 0 || optInLipsShift > 100000 ) {
          return -1;
       }
-      int jawLookback = 0;
-      int teethLookback = 0;
-      int lipsLookback = 0;
-      int lookback = 0;
+      int jawLookback;
+      int teethLookback;
+      int lipsLookback;
+      int lookback;
       /* Each term is exactly its leg's rma_lookback, never restated, so all three
        * legs inherit TA_FUNC_UNST_RMA. Nothing orders the periods: any leg can be
        * the longest.
@@ -210,8 +210,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       int tempNbElement = 0;
       Span<double> tempMP;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -334,8 +334,8 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       int tempNbElement = 0;
       Span<double> tempMP;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
@@ -873,8 +873,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int lookbackTotal = 0;
-      int mpStartIdx = 0;
+      int lookbackTotal;
+      int mpStartIdx;
       int tempBegIdx = 0;
       int tempNbElement = 0;
       Span<double> tempMP;

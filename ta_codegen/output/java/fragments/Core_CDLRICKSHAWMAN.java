@@ -66,15 +66,15 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -175,15 +175,15 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -538,7 +538,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLRICKSHAWMAN peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlrickshawmanStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
          int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
          double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -589,9 +589,9 @@
    }
    private void cdlrickshawmanStepImpl( CdlrickshawmanStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyDojiTrailingIdx = 0;
-      int ringPosL_NearTrailingIdx = 0;
-      int ringPosL_ShadowLongTrailingIdx = 0;
+      int ringPosL_BodyDojiTrailingIdx;
+      int ringPosL_NearTrailingIdx;
+      int ringPosL_ShadowLongTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
       int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
       double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -644,15 +644,15 @@
    }
    private RetCode cdlrickshawmanOpenImpl( CdlrickshawmanStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -802,15 +802,15 @@
    }
    private RetCode cdlrickshawmanOpenSinkFrame( CdlrickshawmanStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowLongPeriodTotal = 0;
-      double NearPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowLongTrailingIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowLongPeriodTotal;
+      double NearPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowLongTrailingIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -413,10 +413,10 @@ func (sp *AROONStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 	var cur_outAroonUp float64
 	highest := sp.highest
 	highestIdx := sp.highestIdx
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	pkSlot0 = sp.today & sp.xMask
@@ -463,7 +463,6 @@ func (sp *AROONStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		}
 	} else if tmp <= lowest {
 		lowestIdx = sp.today
-		lowest = tmp
 	}
 	var _T3 float64
 	if sp.today&sp.xMask != pkSlot0 {
@@ -506,7 +505,6 @@ func (sp *AROONStream) Peek(inHigh, inLow float64) (float64, float64, error) {
 		}
 	} else if tmp >= highest {
 		highestIdx = sp.today
-		highest = tmp
 	}
 	cur_outAroonUp = float64(sp.factor * float64(sp.optInTimePeriod-(sp.today-highestIdx)))
 	cur_outAroonDown = float64(sp.factor * float64(sp.optInTimePeriod-(sp.today-lowestIdx)))

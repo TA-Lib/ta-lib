@@ -366,10 +366,10 @@ func (sp *MINStream) Peek(inReal float64) (float64, error) {
 	var xMask int32
 	var x_inReal []float64
 	var cur_outReal float64
-	i := sp.i
+	var i int32
 	lowest := sp.lowest
 	lowestIdx := sp.lowestIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.today & sp.xMask
 	pkVal0 = inReal
@@ -413,7 +413,6 @@ func (sp *MINStream) Peek(inReal float64) (float64, error) {
 			goto scan0
 		}
 	} else if tmp <= lowest {
-		lowestIdx = sp.today
 		lowest = tmp
 	}
 	cur_outReal = lowest

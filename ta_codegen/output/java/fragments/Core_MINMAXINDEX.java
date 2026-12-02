@@ -66,17 +66,17 @@
                             int outMinIdx[],
                             int outMaxIdx[] )
    {
-      double highest = 0;
-      double lowest = 0;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      double highest;
+      double lowest;
+      double tmpHigh;
+      double tmpLow;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int highestIdx;
+      int lowestIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -174,17 +174,17 @@
                             int outMinIdx[],
                             int outMaxIdx[] )
    {
-      double highest = 0;
-      double lowest = 0;
-      double tmpHigh = 0;
-      double tmpLow = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      double highest;
+      double lowest;
+      double tmpHigh;
+      double tmpLow;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int highestIdx;
+      int lowestIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -525,17 +525,17 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MINMAXINDEX peek", "inReal");
          MinmaxindexStream sp = this;
-         double tmpHigh = 0.0;
-         double tmpLow = 0.0;
-         int cur_outMaxIdx = 0;
-         int cur_outMinIdx = 0;
+         double tmpHigh;
+         double tmpLow;
+         int cur_outMaxIdx;
+         int cur_outMinIdx;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmpHigh = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -553,7 +553,6 @@
             }
          } else if( tmpHigh >= highest ) {
             highestIdx = sp.today;
-            highest = tmpHigh;
          }
          if( lowestIdx < sp.trailingIdx ) {
             lowestIdx = sp.trailingIdx;
@@ -568,7 +567,6 @@
             }
          } else if( tmpLow <= lowest ) {
             lowestIdx = sp.today;
-            lowest = tmpLow;
          }
          cur_outMaxIdx = highestIdx;
          cur_outMinIdx = lowestIdx;
@@ -628,8 +626,8 @@
    }
    private void minmaxindexStepImpl( MinmaxindexStream sp, double inReal )
    {
-      double tmpHigh = 0.0;
-      double tmpLow = 0.0;
+      double tmpHigh;
+      double tmpLow;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmpHigh = sp.x_inReal[sp.today & sp.xMask];
       tmpLow = tmpHigh;
@@ -670,17 +668,17 @@
    }
    private RetCode minmaxindexOpenImpl( MinmaxindexStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, int outMinIdx[], int outMaxIdx[], int outStride )
    {
-      double highest = 0;
-      double lowest = 0;
+      double highest;
+      double lowest;
       double tmpHigh = 0;
       double tmpLow = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
       int i = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      int highestIdx;
+      int lowestIdx;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

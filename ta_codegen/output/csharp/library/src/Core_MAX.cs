@@ -112,16 +112,16 @@ public partial class Core
       outNBElement = 0;
       double[] sufHighest;
       double[] preHighest;
-      double highest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double highest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -251,16 +251,16 @@ public partial class Core
       outNBElement = 0;
       double[] sufHighest;
       double[] preHighest;
-      double highest = 0;
-      double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int blockStart = 0;
-      int nAvail = 0;
-      int m = 0;
+      double highest;
+      double tmp;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
+      int i;
+      int blockStart;
+      int nAvail;
+      int m;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -623,13 +623,13 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MAX", "peek", nameof(inReal));
          MaxStream sp = this;
-         double tmp = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double cur_outReal;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int i;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          tmp = ((sp.today & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.today & sp.xMask] : pkVal0;
@@ -645,7 +645,6 @@ public partial class Core
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          cur_outReal = highest;
@@ -671,7 +670,7 @@ public partial class Core
 
    private void MaxStepImpl( MaxStream sp, double inReal )
    {
-      double tmp = 0.0;
+      double tmp;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       tmp = sp.x_inReal[sp.today & sp.xMask];
       if( sp.highestIdx < sp.trailingIdx ) {
@@ -698,14 +697,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double highest = 0;
+      double highest;
       double tmp = 0;
-      int outIdx = 0;
-      int nbInitialElementNeeded = 0;
-      int trailingIdx = 0;
-      int today = 0;
+      int outIdx;
+      int nbInitialElementNeeded;
+      int trailingIdx;
+      int today;
       int i = 0;
-      int highestIdx = 0;
+      int highestIdx;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

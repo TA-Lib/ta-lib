@@ -62,14 +62,14 @@
                                int outInteger[] )
    {
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -169,14 +169,14 @@
                                int outInteger[] )
    {
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int Near_rangeType = this.candleSettings[CandleSettingType.NEAR.ordinal()].rangeType.ordinal();
       int Near_avgPeriod = this.candleSettings[CandleSettingType.NEAR.ordinal()].avgPeriod;
       double Near_factor = this.candleSettings[CandleSettingType.NEAR.ordinal()].factor;
@@ -525,7 +525,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDL3LINESTRIKE peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          Cdl3linestrikeStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int Near_rangeType = sp.cs_Near_rangeType;
          int Near_avgPeriod = sp.cs_Near_avgPeriod;
          double Near_factor = sp.cs_Near_factor;
@@ -582,9 +582,9 @@
    }
    private void cdl3linestrikeStepImpl( Cdl3linestrikeStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double NearPeriodTotalRange2 = 0.0;
-      double NearPeriodTotalTrailRange2 = 0.0;
-      int ringPosL_NearTrailingIdx = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      int ringPosL_NearTrailingIdx;
       int Near_rangeType = sp.cs_Near_rangeType;
       int Near_avgPeriod = sp.cs_Near_avgPeriod;
       double Near_factor = sp.cs_Near_factor;
@@ -642,12 +642,12 @@
       double[] NearPeriodTotal = new double[4];
       double NearPeriodTotalRange2 = 0;
       double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -780,14 +780,14 @@
    private RetCode cdl3linestrikeOpenSinkFrame( Cdl3linestrikeStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
       double[] NearPeriodTotal = new double[4];
-      double NearPeriodTotalRange2 = 0;
-      double NearPeriodTotalTrailRange2 = 0;
-      double NearPeriodTotalRange3 = 0;
-      double NearPeriodTotalTrailRange3 = 0;
-      int i = 0;
-      int outIdx = 0;
-      int NearTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double NearPeriodTotalRange2;
+      double NearPeriodTotalTrailRange2;
+      double NearPeriodTotalRange3;
+      double NearPeriodTotalTrailRange3;
+      int i;
+      int outIdx;
+      int NearTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

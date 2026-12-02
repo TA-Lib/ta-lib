@@ -145,10 +145,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -213,10 +213,10 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
-      double middle = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
+      double middle;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -687,9 +687,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      double upFactor = 0;
-      double dnFactor = 0;
+      int i;
+      double upFactor;
+      double dnFactor;
       double middle = 0;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;

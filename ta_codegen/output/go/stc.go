@@ -846,9 +846,9 @@ func (sp *STCStream) Peek(inReal float64) (float64, error) {
 	pff := sp.pff
 	prevFast := sp.prevFast
 	prevSlow := sp.prevSlow
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
-	pkSlot1 := int32(-1)
+	var pkSlot1 int32
 	var pkVal1 float64
 	tempReal = inReal
 	prevFast = math.FMA(sp.fastBeta, prevFast, float64(sp.fastK*tempReal))

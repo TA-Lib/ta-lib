@@ -563,7 +563,6 @@ export class CmouStream {
     /* Add the newest change: inReal[today] - inReal[today-1]. */
     tempReal = inReal;
     diff = tempReal - prevValue;
-    prevValue = tempReal;
     up = (diff + Math.abs(diff)) * 0.5;
     upSum += up;
     downSum += up - diff;
@@ -574,9 +573,6 @@ export class CmouStream {
     live = (!(Math.abs(diff) <= 0.0) ? 1 : 0);
     nullRun = (nullRun + 1) & (live - 1);
     if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
-      upSum = 0.0;
-      downSum = 0.0;
       cur_outReal = 0.0;
     } else {
       sum = upSum + downSum;

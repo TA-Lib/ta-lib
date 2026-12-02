@@ -107,8 +107,8 @@ public partial class Core
       } else if( (int)optInFastD_MAType < MATypes.Min || (int)optInFastD_MAType > MATypes.Max ) {
          return -1;
       }
-      int retValue = 0;
-      int maLookback = 0;
+      int retValue;
+      int maLookback;
       /* Account for the initial data needed for Fast-K. */
       retValue = optInFastK_Period - 1;
       /* Below 0 a callee lookback rejected its parameters: an MA type whose period
@@ -167,21 +167,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -418,21 +418,21 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -928,16 +928,16 @@ public partial class Core
          double cur_tempBuffer = 0.0;
          double cur_outFastD = 0.0;
          double cur_outFastK = 0.0;
-         double tmp = 0.0;
+         double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -956,7 +956,6 @@ public partial class Core
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -973,7 +972,6 @@ public partial class Core
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Divide by the range itself and scale after: the guard has to test the
@@ -1083,20 +1081,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       Span<double> tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackFastD = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int fastDIdx = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackFastD;
+      int trailingIdx;
+      int today;
+      int i;
+      int fastDIdx;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

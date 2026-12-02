@@ -788,9 +788,7 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 	var detrender float64
 	var Q1 float64
 	var todayValue float64
-	I1ForEvenPrev2 := sp.I1ForEvenPrev2
 	I1ForEvenPrev3 := sp.I1ForEvenPrev3
-	I1ForOddPrev2 := sp.I1ForOddPrev2
 	I1ForOddPrev3 := sp.I1ForOddPrev3
 	var cur_outFAMA float64
 	var cur_outMAMA float64
@@ -814,7 +812,6 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 	periodWMASub += todayValue
 	periodWMASub -= trailingWMAValue
 	periodWMASum += float64(todayValue * 4.0)
-	trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx]
 	smoothedValue = float64(periodWMASum * 0.1)
 	periodWMASum -= periodWMASub
 	if sp.streamParity == 0 {
@@ -824,7 +821,6 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 		detrender -= prev_detrender_Even
 		prev_detrender_Even = float64(sp.b * prev_detrender_input_Even)
 		detrender += prev_detrender_Even
-		prev_detrender_input_Even = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Even[hilbertIdx]
@@ -832,16 +828,7 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 		Q1 -= prev_Q1_Even
 		prev_Q1_Even = float64(sp.b * prev_Q1_input_Even)
 		Q1 += prev_Q1_Even
-		prev_Q1_input_Even = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
-		hilbertTempReal = float64(sp.a * I1ForEvenPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		hilbertIdx++
-		if hilbertIdx == 3 {
-			hilbertIdx = 0
-		}
-		I1ForOddPrev3 = I1ForOddPrev2
-		I1ForOddPrev2 = detrender
 		if I1ForEvenPrev3 != 0.0 {
 			tempReal2 = float64(math.Atan(Q1/I1ForEvenPrev3) * sp.rad2Deg)
 		} else {
@@ -854,7 +841,6 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 		detrender -= prev_detrender_Odd
 		prev_detrender_Odd = float64(sp.b * prev_detrender_input_Odd)
 		detrender += prev_detrender_Odd
-		prev_detrender_input_Odd = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Odd[hilbertIdx]
@@ -862,12 +848,7 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 		Q1 -= prev_Q1_Odd
 		prev_Q1_Odd = float64(sp.b * prev_Q1_input_Odd)
 		Q1 += prev_Q1_Odd
-		prev_Q1_input_Odd = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
-		hilbertTempReal = float64(sp.a * I1ForOddPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		I1ForEvenPrev3 = I1ForEvenPrev2
-		I1ForEvenPrev2 = detrender
 		if I1ForOddPrev3 != 0.0 {
 			tempReal2 = float64(math.Atan(Q1/I1ForOddPrev3) * sp.rad2Deg)
 		} else {
@@ -875,7 +856,6 @@ func (sp *MAMAStream) Peek(inReal float64) (float64, float64, error) {
 		}
 	}
 	tempReal = prevPhase - tempReal2
-	prevPhase = tempReal2
 	if tempReal < 1.0 {
 		tempReal = 1.0
 	}
@@ -1555,9 +1535,7 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	var detrender float64
 	var Q1 float64
 	var todayValue float64
-	I1ForEvenPrev2 := sp.I1ForEvenPrev2
 	I1ForEvenPrev3 := sp.I1ForEvenPrev3
-	I1ForOddPrev2 := sp.I1ForOddPrev2
 	I1ForOddPrev3 := sp.I1ForOddPrev3
 	var cur_outFAMA float64
 	var cur_outMAMA float64
@@ -1581,7 +1559,6 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 	periodWMASub += todayValue
 	periodWMASub -= trailingWMAValue
 	periodWMASum += float64(todayValue * 4.0)
-	trailingWMAValue = tape[(tapeBase-sp.ringCap_trailingWMAIdx)&tapeMask]
 	smoothedValue = float64(periodWMASum * 0.1)
 	periodWMASum -= periodWMASub
 	if sp.streamParity == 0 {
@@ -1591,7 +1568,6 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		detrender -= prev_detrender_Even
 		prev_detrender_Even = float64(sp.b * prev_detrender_input_Even)
 		detrender += prev_detrender_Even
-		prev_detrender_input_Even = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Even[hilbertIdx]
@@ -1599,16 +1575,7 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		Q1 -= prev_Q1_Even
 		prev_Q1_Even = float64(sp.b * prev_Q1_input_Even)
 		Q1 += prev_Q1_Even
-		prev_Q1_input_Even = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
-		hilbertTempReal = float64(sp.a * I1ForEvenPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		hilbertIdx++
-		if hilbertIdx == 3 {
-			hilbertIdx = 0
-		}
-		I1ForOddPrev3 = I1ForOddPrev2
-		I1ForOddPrev2 = detrender
 		if I1ForEvenPrev3 != 0.0 {
 			tempReal2 = float64(math.Atan(Q1/I1ForEvenPrev3) * sp.rad2Deg)
 		} else {
@@ -1621,7 +1588,6 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		detrender -= prev_detrender_Odd
 		prev_detrender_Odd = float64(sp.b * prev_detrender_input_Odd)
 		detrender += prev_detrender_Odd
-		prev_detrender_input_Odd = smoothedValue
 		detrender = float64(detrender * adjustedPrevPeriod)
 		hilbertTempReal = float64(sp.a * detrender)
 		Q1 = -sp.Q1_Odd[hilbertIdx]
@@ -1629,12 +1595,7 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		Q1 -= prev_Q1_Odd
 		prev_Q1_Odd = float64(sp.b * prev_Q1_input_Odd)
 		Q1 += prev_Q1_Odd
-		prev_Q1_input_Odd = detrender
 		Q1 = float64(Q1 * adjustedPrevPeriod)
-		hilbertTempReal = float64(sp.a * I1ForOddPrev3)
-		hilbertTempReal = float64(sp.a * Q1)
-		I1ForEvenPrev3 = I1ForEvenPrev2
-		I1ForEvenPrev2 = detrender
 		if I1ForOddPrev3 != 0.0 {
 			tempReal2 = float64(math.Atan(Q1/I1ForOddPrev3) * sp.rad2Deg)
 		} else {
@@ -1642,7 +1603,6 @@ func mamaPeekTape(sp *MAMAStream, tape []float64, tapeBase, tapeMask int32, inRe
 		}
 	}
 	tempReal = prevPhase - tempReal2
-	prevPhase = tempReal2
 	if tempReal < 1.0 {
 		tempReal = 1.0
 	}

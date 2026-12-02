@@ -299,8 +299,6 @@ func (sp *SWAK_HPStream) Peek(inReal float64) (float64, error) {
 	y1 := sp.y1
 	x0 = inReal
 	y = math.FMA(sp.a1, y1, float64(sp.c0*(x0-x1)))
-	x1 = x0
-	y1 = y
 	cur_outReal = y
 	return cur_outReal, nil
 }

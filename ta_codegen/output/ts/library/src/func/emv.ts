@@ -577,7 +577,6 @@ export class EmvStream {
         raw = (mid - prevMid) / boxRatio;
       }
     }
-    prevMid = mid;
     pkSlot0 = rawBuffer_Idx;
     pkVal0 = raw;
     periodTotal += raw;

@@ -121,9 +121,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -199,9 +199,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -603,9 +603,9 @@ public partial class Core
       outBegIdx = 0;
       outNBElement = 0;
       Span<double> adx;
-      int adxrLookback = 0;
-      int outIdx = 0;
-      int nbElement = 0;
+      int adxrLookback;
+      int outIdx;
+      int nbElement;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

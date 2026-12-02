@@ -848,7 +848,7 @@ export class StochStream {
     let tmp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -873,7 +873,6 @@ export class StochStream {
         }
       }
     } else if (tmp <= lowest) {
-      lowestIdx = sp.today;
       lowest = tmp;
     }
     /* Set the highest high */
@@ -890,7 +889,6 @@ export class StochStream {
         }
       }
     } else if (tmp >= highest) {
-      highestIdx = sp.today;
       highest = tmp;
     }
     /* Divide by the range itself and scale after: the guard has to test the

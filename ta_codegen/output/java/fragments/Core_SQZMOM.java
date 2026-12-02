@@ -161,27 +161,27 @@
                        int outSqueeze[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;
       double[] tempMid;
       double[] tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -366,27 +366,27 @@
                        int outSqueeze[] )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;
       double[] tempMid;
       double[] tempSD;
-      double dev = 0;
-      double up = 0;
-      double lo = 0;
-      double centre = 0;
-      double band = 0;
+      double dev;
+      double up;
+      double lo;
+      double centre;
+      double band;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1000,17 +1000,17 @@
    private RetCode sqzmomOpenImpl( SqzmomStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, MInteger outBegIdx, MInteger outNBElement, double outMomentum[], int outSqueeze[], int outStride )
    {
       RetCode retCode;
-      int lookbackTotal = 0;
-      int stageLookback = 0;
-      int stageIdx = 0;
-      int stageLen = 0;
-      int i = 0;
-      int n = 0;
+      int lookbackTotal;
+      int stageLookback;
+      int stageIdx;
+      int stageLen;
+      int i;
+      int n;
       MInteger tempBegIdx = new MInteger();
       MInteger tempNbElement = new MInteger();
       MInteger kcmNb = new MInteger();
       MInteger sdNb = new MInteger();
-      int kcmShift = 0;
+      int kcmShift;
       double[] tempDev;
       double[] tempWork;
       double[] tempKCM;

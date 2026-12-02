@@ -642,7 +642,6 @@ export class MfiStream {
      * Captured before prevValue/tempValue1 are repurposed below.
      */
     tempValue3 = Math.abs(tempValue1) + Math.abs(prevValue);
-    prevValue = tempValue1;
     tempValue1 *= inVolume;
     moneyFlow = (Math.abs(tempValue2) <= 0.00000000000001 * (tempValue3)) ? 0.0 : tempValue1;
     posFlow = (tempValue2 < 0.0) ? 0.0 : moneyFlow;
@@ -651,7 +650,6 @@ export class MfiStream {
     negSumMF += negFlow;
     nullRun = (moneyFlow === 0.0) ? nullRun + 1 : 0;
     if (nullRun >= sp.optInTimePeriod) {
-      nullRun = sp.optInTimePeriod;
       posSumMF = 0.0;
       negSumMF = 0.0;
     }

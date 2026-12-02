@@ -60,7 +60,7 @@
 //!   with `Lang::CSharp` in `registry.rs` or every cross-indicator call targets
 //!   a method that does not exist.
 use std::cell::Cell;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 
 use crate::candle_settings::{detect_candle_settings, emit_csharp_unpacking};
@@ -937,6 +937,7 @@ fn gen_func_inner(
     let folded = super::ir_cleanup::drop_deallocation_keeping(&folded, &pooled.keys().cloned().collect());
     let folded = super::ir_cleanup::drop_inert_guards(&folded);
     let body: &[Statement] = &folded;
+    let unassigned = super::local_init::read_unassigned(body, &BTreeSet::new(), &BTreeSet::new());
 
     // Pre-scan for variables used in AddressOf contexts. Integer ones stay
     // plain `int` locals (their call sites render `out name`); Real ones need
@@ -984,14 +985,15 @@ fn gen_func_inner(
             continue;
         }
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let cs_decl = if matype_vars.contains(name) {
                 format!("MAType {name}")
             } else if double_address_of_vars.contains(name) {
                 format!("double[] {name} = new double[1]")
             } else {
                 match var_type {
-                    VarType::Real => format!("double {name} = 0"),
-                    VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                    VarType::Real => format!("double {name}{zero}"),
+                    VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                     VarType::RealArray(size) => {
                         format!("double[] {name} = new double[{size}]")
                     }
@@ -1251,11 +1253,13 @@ pub(crate) fn render_hoisted_blocks(
     let pad = " ".repeat(indent);
     let mut out = String::new();
     for (temp_name, var_type, body) in hoisted {
+        let read = super::local_init::read_unassigned(body, &BTreeSet::from([temp_name.clone()]), &BTreeSet::new());
+        let zero = if read.contains(temp_name) { " = 0" } else { "" };
         let cs_decl = match var_type {
             VarType::RealArray(size) => format!("double[] {temp_name} = new double[{size}]"),
             VarType::IntArray(size) => format!("int[] {temp_name} = new int[{size}]"),
-            VarType::Real => format!("double {temp_name} = 0"),
-            VarType::Integer | VarType::Index => format!("int {temp_name} = 0"),
+            VarType::Real => format!("double {temp_name}{zero}"),
+            VarType::Integer | VarType::Index => format!("int {temp_name}{zero}"),
             _ => format!("{} {temp_name}", cs_type_str(var_type)),
         };
         out.push_str(&format!("{pad}{cs_decl};\n"));
@@ -3338,13 +3342,13 @@ fn render_lookback_code(
         windows: None,
     };
 
-    // Declare local variables (initialized: locals assigned only inside a
-    // switch arm would otherwise trip C# definite assignment).
+    let unassigned = super::local_init::read_unassigned(stmts, &BTreeSet::new(), &BTreeSet::new());
     for stmt in stmts {
         if let Statement::VarDecl { var_type, name, .. } = stmt {
+            let zero = if unassigned.contains(name) { " = 0" } else { "" };
             let cs_decl = match var_type {
-                VarType::Real => format!("double {name} = 0"),
-                VarType::Integer | VarType::Index => format!("int {name} = 0"),
+                VarType::Real => format!("double {name}{zero}"),
+                VarType::Integer | VarType::Index => format!("int {name}{zero}"),
                 VarType::RealArray(size) => format!("double[] {name} = new double[{size}]"),
                 VarType::IntArray(size) => format!("int[] {name} = new int[{size}]"),
                 _ => format!("{} {name}", cs_type_str(var_type)),

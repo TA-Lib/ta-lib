@@ -119,34 +119,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double S_xx = 0;
-      double S_xy = 0;
-      double S_x = 0;
-      double S_y = 0;
-      double last_price_x = 0;
-      double last_price_y = 0;
-      double trailing_last_price_x = 0;
-      double trailing_last_price_y = 0;
-      double tmp_real = 0;
-      double shift_x = 0;
-      double shift_y = 0;
-      double denom = 0;
-      double denom_scale = 0;
-      double prev_x = 0;
-      double leaving_xx = 0;
-      double leaving_yy = 0;
-      double S_yy = 0;
-      double prev_y = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      double x = 0;
-      double y = 0;
-      double n = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int nbInitialElementNeeded = 0;
+      double S_xx;
+      double S_xy;
+      double S_x;
+      double S_y;
+      double last_price_x;
+      double last_price_y;
+      double trailing_last_price_x;
+      double trailing_last_price_y;
+      double tmp_real;
+      double shift_x;
+      double shift_y;
+      double denom;
+      double denom_scale;
+      double prev_x;
+      double leaving_xx;
+      double leaving_yy;
+      double S_yy;
+      double prev_y;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
+      double x;
+      double y;
+      double n;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int nbInitialElementNeeded;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -474,34 +474,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double S_xx = 0;
-      double S_xy = 0;
-      double S_x = 0;
-      double S_y = 0;
-      double last_price_x = 0;
-      double last_price_y = 0;
-      double trailing_last_price_x = 0;
-      double trailing_last_price_y = 0;
-      double tmp_real = 0;
-      double shift_x = 0;
-      double shift_y = 0;
-      double denom = 0;
-      double denom_scale = 0;
-      double prev_x = 0;
-      double leaving_xx = 0;
-      double leaving_yy = 0;
-      double S_yy = 0;
-      double prev_y = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      double x = 0;
-      double y = 0;
-      double n = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int nbInitialElementNeeded = 0;
+      double S_xx;
+      double S_xy;
+      double S_x;
+      double S_y;
+      double last_price_x;
+      double last_price_y;
+      double trailing_last_price_x;
+      double trailing_last_price_y;
+      double tmp_real;
+      double shift_x;
+      double shift_y;
+      double denom;
+      double denom_scale;
+      double prev_x;
+      double leaving_xx;
+      double leaving_yy;
+      double S_yy;
+      double prev_y;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
+      double x;
+      double y;
+      double n;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int nbInitialElementNeeded;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -1018,23 +1018,23 @@ public partial class Core
       {
          if( !double.IsFinite(inReal0) || !double.IsFinite(inReal1) ) throw Core.NonFiniteBar("BETA", "peek", !double.IsFinite(inReal0) ? nameof(inReal0) : nameof(inReal1));
          BetaStream sp = this;
-         double tmp_real = 0.0;
-         double denom = 0.0;
-         double denom_scale = 0.0;
-         double prev_x = 0.0;
-         double prev_y = 0.0;
-         int windowStart = 0;
-         double x = 0.0;
-         double y = 0.0;
+         double tmp_real;
+         double denom;
+         double denom_scale;
+         double prev_x;
+         double prev_y;
+         int windowStart;
+         double x;
+         double y;
          double S_x = sp.S_x;
          double S_xx = sp.S_xx;
          double S_xy = sp.S_xy;
          double S_y = sp.S_y;
          double S_yy = sp.S_yy;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          int i = sp.i;
-         int j = sp.j;
+         int j;
          double last_price_x = sp.last_price_x;
          double last_price_y = sp.last_price_y;
          double shift_x = sp.shift_x;
@@ -1042,10 +1042,10 @@ public partial class Core
          int trailingIdx = sp.trailingIdx;
          double trailing_last_price_x = sp.trailing_last_price_x;
          double trailing_last_price_y = sp.trailing_last_price_y;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         int pkIdx0 = 0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         int pkIdx0;
          pkSlot0 = i & sp.xMask;
          pkVal0 = inReal0;
          pkVal1 = inReal1;
@@ -1055,7 +1055,6 @@ public partial class Core
          } else {
             x = -shift_x;
          }
-         last_price_x = tmp_real;
          pkIdx0 = i++ & sp.xMask;
          tmp_real = (pkIdx0 != pkSlot0) ? sp.x_inReal1[pkIdx0] : pkVal1;
          if( last_price_y != 0.0 ) {
@@ -1063,7 +1062,6 @@ public partial class Core
          } else {
             y = -shift_y;
          }
-         last_price_y = tmp_real;
          S_xx += x * x;
          S_yy += y * y;
          S_xy += x * y;
@@ -1118,7 +1116,6 @@ public partial class Core
           */
          barsSinceReseed -= 1;
          if( denom < 0.000001 * denom_scale || sp.leaving_xx > 1000.0 * S_xx || sp.leaving_yy > 1000.0 * S_yy || barsSinceReseed <= 0 ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = trailingIdx;
             /* Walk the window forward from the price the trailing cursor already
              * carries. A return needs its predecessor, and reading inReal[j-1]
@@ -1184,21 +1181,7 @@ public partial class Core
          /* Always read the trailing before writing the output because the input and output
           * buffer can be the same.
           */
-         tmp_real = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal0[trailingIdx & sp.xMask] : pkVal0;
-         if( trailing_last_price_x != 0.0 ) {
-            x = (tmp_real - trailing_last_price_x) / trailing_last_price_x - shift_x;
-         } else {
-            x = -shift_x;
-         }
-         trailing_last_price_x = tmp_real;
-         tmp_real = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal1[trailingIdx & sp.xMask] : pkVal1;
          trailingIdx += 1;
-         if( trailing_last_price_y != 0.0 ) {
-            y = (tmp_real - trailing_last_price_y) / trailing_last_price_y - shift_y;
-         } else {
-            y = -shift_y;
-         }
-         trailing_last_price_y = tmp_real;
          /* Write the output.
           *
           * The denominator is tested against ITS OWN scale, not a fixed band: it
@@ -1234,14 +1217,14 @@ public partial class Core
 
    private void BetaStepImpl( BetaStream sp, double inReal0, double inReal1 )
    {
-      double tmp_real = 0.0;
-      double denom = 0.0;
-      double denom_scale = 0.0;
-      double prev_x = 0.0;
-      double prev_y = 0.0;
-      int windowStart = 0;
-      double x = 0.0;
-      double y = 0.0;
+      double tmp_real;
+      double denom;
+      double denom_scale;
+      double prev_x;
+      double prev_y;
+      int windowStart;
+      double x;
+      double y;
       sp.x_inReal0[sp.i & sp.xMask] = inReal0;
       sp.x_inReal1[sp.i & sp.xMask] = inReal1;
       tmp_real = sp.x_inReal0[sp.i & sp.xMask];
@@ -1420,34 +1403,34 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double S_xx = 0;
-      double S_xy = 0;
-      double S_x = 0;
-      double S_y = 0;
-      double last_price_x = 0;
-      double last_price_y = 0;
-      double trailing_last_price_x = 0;
-      double trailing_last_price_y = 0;
-      double tmp_real = 0;
-      double shift_x = 0;
-      double shift_y = 0;
-      double denom = 0;
-      double denom_scale = 0;
-      double prev_x = 0;
-      double leaving_xx = 0;
-      double leaving_yy = 0;
-      double S_yy = 0;
-      double prev_y = 0;
+      double S_xx;
+      double S_xy;
+      double S_x;
+      double S_y;
+      double last_price_x;
+      double last_price_y;
+      double trailing_last_price_x;
+      double trailing_last_price_y;
+      double tmp_real;
+      double shift_x;
+      double shift_y;
+      double denom;
+      double denom_scale;
+      double prev_x;
+      double leaving_xx;
+      double leaving_yy;
+      double S_yy;
+      double prev_y;
       int j = 0;
       int windowStart = 0;
-      int barsSinceReseed = 0;
+      int barsSinceReseed;
       double x = 0;
       double y = 0;
-      double n = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int nbInitialElementNeeded = 0;
+      double n;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int nbInitialElementNeeded;
       int historyLen = inReal0.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

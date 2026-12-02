@@ -108,27 +108,27 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int i = 0;
-      int lookbackTotal = 0;
-      int outputSize = 0;
-      int firstOut = 0;
-      int tempInt = 0;
-      int curPeriod = 0;
-      double tempPeriod = 0;
-      double minPeriodReal = 0;
-      double maxPeriodReal = 0;
-      int firstOccurrence = 0;
-      int lastOccurrence = 0;
-      int bucketStart = 0;
-      int bucketEnd = 0;
-      int minUsed = 0;
-      int maxUsed = 0;
+      int i;
+      int lookbackTotal;
+      int outputSize;
+      int firstOut;
+      int tempInt;
+      int curPeriod;
+      double tempPeriod;
+      double minPeriodReal;
+      double maxPeriodReal;
+      int firstOccurrence;
+      int lastOccurrence;
+      int bucketStart;
+      int bucketEnd;
+      int minUsed;
+      int maxUsed;
       int[] localPeriodArray;
       int[] sortedIdx;
       int[] bucketOfs;
       double[] localOutputArray;
       double[] localFinalArray;
-      int finalIsAllocated = 0;
+      int finalIsAllocated;
       MInteger localBegIdx = new MInteger();
       MInteger localNbElement = new MInteger();
       RetCode retCode;
@@ -375,27 +375,27 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      int i = 0;
-      int lookbackTotal = 0;
-      int outputSize = 0;
-      int firstOut = 0;
-      int tempInt = 0;
-      int curPeriod = 0;
-      double tempPeriod = 0;
-      double minPeriodReal = 0;
-      double maxPeriodReal = 0;
-      int firstOccurrence = 0;
-      int lastOccurrence = 0;
-      int bucketStart = 0;
-      int bucketEnd = 0;
-      int minUsed = 0;
-      int maxUsed = 0;
+      int i;
+      int lookbackTotal;
+      int outputSize;
+      int firstOut;
+      int tempInt;
+      int curPeriod;
+      double tempPeriod;
+      double minPeriodReal;
+      double maxPeriodReal;
+      int firstOccurrence;
+      int lastOccurrence;
+      int bucketStart;
+      int bucketEnd;
+      int minUsed;
+      int maxUsed;
       int[] localPeriodArray;
       int[] sortedIdx;
       int[] bucketOfs;
       double[] localOutputArray;
       double[] localFinalArray;
-      int finalIsAllocated = 0;
+      int finalIsAllocated;
       MInteger localBegIdx = new MInteger();
       MInteger localNbElement = new MInteger();
       RetCode retCode;

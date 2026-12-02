@@ -892,24 +892,30 @@ fn peek_frame_with(
         other => Some(other),
     });
     let types: HashMap<&str, &Field> = fields.iter().map(|f| (f.name.as_str(), f)).collect();
+    // A peek commits nothing, so the previous bar's output is never an input
+    // to the transition (issue #343): only what the frame may read before
+    // writing it is loaded from the handle.
+    let outputs: BTreeSet<String> = func.outputs.iter().map(|o| format!("cur_{}", o.name)).collect();
+    let frame_locals: BTreeSet<String> = model.temps.iter().map(|(n, _)| n.clone())
+        .chain(locals.iter().filter(|n| !predeclared.contains(*n)).cloned())
+        .chain(pt.shadows.iter().flat_map(|sh| [sh.slot_var.clone(), sh.val_var.clone()]))
+        .chain(pt.slot_temps.iter().cloned())
+        .collect();
+    let body_ir = super::local_init::drop_dead_stores(&body_ir, &frame_locals, &outputs.union(predeclared).cloned().collect());
+    let mentioned = super::local_init::names_in(&body_ir);
+    let unassigned = super::local_init::read_unassigned(&body_ir, &outputs, &outputs);
 
     let mut out = String::new();
     for (name, ty) in &streaming::temps_used(&model.temps, &body_ir) {
         let _ = writeln!(out, "{pad}{}", local_decl(name, ty));
     }
-    let dead_seeds: BTreeSet<String> = func
-        .outputs
-        .iter()
-        .map(|o| format!("cur_{}", o.name))
-        .filter(|n| locals.contains(n) && streaming::peek_seed_is_dead(&body_ir, n))
-        .collect();
     for name in &locals {
-        if predeclared.contains(name) {
+        if predeclared.contains(name) || !(mentioned.contains(name) || outputs.contains(name)) {
             continue;
         }
         let f = types.get(name.as_str()).copied()?;
         // An array field taken plain would write the handle through it.
-        let init = if dead_seeds.contains(name) {
+        let init = if !unassigned.contains(name) && !f.ty.is_pointer() {
             "0".to_string()
         } else if f.ty.is_pointer() {
             format!("sp.{name}.slice()")

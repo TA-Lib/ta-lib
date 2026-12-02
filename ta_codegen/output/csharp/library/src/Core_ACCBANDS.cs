@@ -123,17 +123,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
-      double tempUpper = 0;
-      double tempMiddle = 0;
-      double tempLower = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -267,17 +267,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
-      double tempUpper = 0;
-      double tempMiddle = 0;
-      double tempLower = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -703,13 +703,13 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ACCBANDS", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          AccbandsStream sp = this;
-         double tempUpper = 0.0;
-         double tempMiddle = 0.0;
-         double tempLower = 0.0;
-         double tempReal = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double tempUpper;
+         double tempMiddle;
+         double tempLower;
+         double tempReal;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          double periodTotalLower = sp.periodTotalLower;
          double periodTotalMiddle = sp.periodTotalMiddle;
          double periodTotalUpper = sp.periodTotalUpper;
@@ -765,12 +765,12 @@ public partial class Core
 
    private void AccbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempUpper = 0.0;
-      double tempMiddle = 0.0;
-      double tempLower = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       /* Add the incoming bar to each running sum. */
       tempReal = inHigh + inLow;
       if( !(Math.Abs(tempReal) <= 0.00000000000001 * (Math.Abs(inHigh) + Math.Abs(inLow))) ) {
@@ -817,17 +817,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
       double tempUpper = 0;
       double tempMiddle = 0;
       double tempLower = 0;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

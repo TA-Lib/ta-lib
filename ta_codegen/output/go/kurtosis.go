@@ -525,7 +525,7 @@ func (sp *KURTOSISStream) Peek(inReal float64) (float64, error) {
 	var x_inReal []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peak2 := sp.peak2
 	peak4 := sp.peak4
 	shift := sp.shift
@@ -534,7 +534,7 @@ func (sp *KURTOSISStream) Peek(inReal float64) (float64, error) {
 	total3 := sp.total3
 	total4 := sp.total4
 	trailingIdx := sp.trailingIdx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
@@ -558,7 +558,6 @@ func (sp *KURTOSISStream) Peek(inReal float64) (float64, error) {
 	moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*sp.dPeriod)*residueSq)*residueSq)
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peak2) || moment4 < float64(0.01*peak4) || barsSinceReseed <= 0 {
-		barsSinceReseed = sp.reseedPeriod
 		windowStart = sp.i - sp.nbInitialElementNeeded
 		tempReal = 0.0
 		i = sp.i
@@ -627,8 +626,6 @@ func (sp *KURTOSISStream) Peek(inReal float64) (float64, error) {
 			moment2 = total2 - float64(sp.dPeriod*residueSq)
 			moment4 = math.FMA(float64(6.0*residueSq), total2, total4-float64(float64(4.0*residue)*total3)) - float64(float64(float64(3.0*sp.dPeriod)*residueSq)*residueSq)
 		}
-		peak2 = total2
-		peak4 = total4
 	}
 	sampleVar = moment2 / (sp.dPeriod - 1.0)
 	varSquared = float64(sampleVar * sampleVar)

@@ -108,66 +108,66 @@
                      double outMAMA[],
                      double outFAMA[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
-      double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
-      double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
+      double smoothedValue;
+      double a;
+      double b;
+      double hilbertTempReal;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
-      double Q2 = 0;
-      double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
-      double todayValue = 0;
-      double prevPhase = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
+      double Q2;
+      double I2;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
+      double todayValue;
+      double prevPhase;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -500,66 +500,66 @@
                      double outMAMA[],
                      double outFAMA[] )
    {
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
-      double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
-      double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
+      double smoothedValue;
+      double a;
+      double b;
+      double hilbertTempReal;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
-      double Q2 = 0;
-      double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
-      double todayValue = 0;
-      double prevPhase = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
+      double Q2;
+      double I2;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
+      double todayValue;
+      double prevPhase;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1173,20 +1173,18 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("MAMA peek", "inReal");
          MamaStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double adjustedPrevPeriod = 0.0;
-         double smoothedValue = 0.0;
-         double hilbertTempReal = 0.0;
-         double detrender = 0.0;
-         double Q1 = 0.0;
-         double todayValue = 0.0;
-         double I1ForEvenPrev2 = sp.I1ForEvenPrev2;
+         double tempReal;
+         double tempReal2;
+         double adjustedPrevPeriod;
+         double smoothedValue;
+         double hilbertTempReal;
+         double detrender;
+         double Q1;
+         double todayValue;
          double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-         double I1ForOddPrev2 = sp.I1ForOddPrev2;
          double I1ForOddPrev3 = sp.I1ForOddPrev3;
-         double cur_outFAMA = 0.0;
-         double cur_outMAMA = 0.0;
+         double cur_outFAMA;
+         double cur_outMAMA;
          double fama = sp.fama;
          int hilbertIdx = sp.hilbertIdx;
          double mama = sp.mama;
@@ -1201,21 +1199,12 @@
          double prev_detrender_Odd = sp.prev_detrender_Odd;
          double prev_detrender_input_Even = sp.prev_detrender_input_Even;
          double prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-         double prev_jI_Even = sp.prev_jI_Even;
-         double prev_jI_Odd = sp.prev_jI_Odd;
-         double prev_jI_input_Even = sp.prev_jI_input_Even;
-         double prev_jI_input_Odd = sp.prev_jI_input_Odd;
-         double prev_jQ_Even = sp.prev_jQ_Even;
-         double prev_jQ_Odd = sp.prev_jQ_Odd;
-         double prev_jQ_input_Even = sp.prev_jQ_input_Even;
-         double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
          double trailingWMAValue = sp.trailingWMAValue;
          adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
          todayValue = inReal;
          periodWMASub += todayValue;
          periodWMASub -= trailingWMAValue;
          periodWMASum += todayValue * 4.0;
-         trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
          smoothedValue = periodWMASum * 0.1;
          periodWMASum -= periodWMASub;
          if( sp.streamParity == 0 ) {
@@ -1226,7 +1215,6 @@
             detrender -= prev_detrender_Even;
             prev_detrender_Even = sp.b * prev_detrender_input_Even;
             detrender += prev_detrender_Even;
-            prev_detrender_input_Even = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
             Q1 = -sp.Q1_Even[hilbertIdx];
@@ -1234,25 +1222,13 @@
             Q1 -= prev_Q1_Even;
             prev_Q1_Even = sp.b * prev_Q1_input_Even;
             Q1 += prev_Q1_Even;
-            prev_Q1_input_Even = detrender;
             Q1 *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * I1ForEvenPrev3;
-            prev_jI_Even = sp.b * prev_jI_input_Even;
-            prev_jI_input_Even = I1ForEvenPrev3;
-            hilbertTempReal = sp.a * Q1;
-            prev_jQ_Even = sp.b * prev_jQ_input_Even;
-            prev_jQ_input_Even = Q1;
-            if( ++hilbertIdx == 3 ) {
-               hilbertIdx = 0;
-            }
             /* The variable I1 is the detrender delayed for
              * 3 price bars.
              *
              * Save the current detrender value for being
              * used by the "odd" logic later.
              */
-            I1ForOddPrev3 = I1ForOddPrev2;
-            I1ForOddPrev2 = detrender;
             /* Put Alpha in tempReal2 */
             if( I1ForEvenPrev3 != 0.0 ) {
                tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
@@ -1267,7 +1243,6 @@
             detrender -= prev_detrender_Odd;
             prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
             detrender += prev_detrender_Odd;
-            prev_detrender_input_Odd = smoothedValue;
             detrender *= adjustedPrevPeriod;
             hilbertTempReal = sp.a * detrender;
             Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -1275,22 +1250,13 @@
             Q1 -= prev_Q1_Odd;
             prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
             Q1 += prev_Q1_Odd;
-            prev_Q1_input_Odd = detrender;
             Q1 *= adjustedPrevPeriod;
-            hilbertTempReal = sp.a * I1ForOddPrev3;
-            prev_jI_Odd = sp.b * prev_jI_input_Odd;
-            prev_jI_input_Odd = I1ForOddPrev3;
-            hilbertTempReal = sp.a * Q1;
-            prev_jQ_Odd = sp.b * prev_jQ_input_Odd;
-            prev_jQ_input_Odd = Q1;
             /* The varaiable I1 is the detrender delayed for
              * 3 price bars.
              *
              * Save the current detrender value for being
              * used by the "odd" logic later.
              */
-            I1ForEvenPrev3 = I1ForEvenPrev2;
-            I1ForEvenPrev2 = detrender;
             /* Put Alpha in tempReal2 */
             if( I1ForOddPrev3 != 0.0 ) {
                tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
@@ -1300,7 +1266,6 @@
          }
          /* Put Delta Phase into tempReal */
          tempReal = prevPhase - tempReal2;
-         prevPhase = tempReal2;
          if( tempReal < 1.0 ) {
             tempReal = 1.0;
          }
@@ -1375,20 +1340,20 @@
    }
    private void mamaStepImpl( MamaStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double jI = 0.0;
-      double jQ = 0.0;
-      double Q2 = 0.0;
-      double I2 = 0.0;
-      double todayValue = 0.0;
-      int ringPosL_trailingWMAIdx = 0;
-      int ringCapL_trailingWMAIdx = 0;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double jI;
+      double jQ;
+      double Q2;
+      double I2;
+      double todayValue;
+      int ringPosL_trailingWMAIdx;
+      int ringCapL_trailingWMAIdx;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -1564,66 +1529,66 @@
    }
    private RetCode mamaOpenImpl( MamaStream sp, double inReal[], int startIdx, double optInFastLimit, double optInSlowLimit, MInteger outBegIdx, MInteger outNBElement, double outMAMA[], double outFAMA[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      double tempReal = 0;
+      int outIdx;
+      int i;
+      int lookbackTotal;
+      int today;
+      double tempReal;
       double tempReal2 = 0;
       double adjustedPrevPeriod = 0;
-      double period = 0;
-      int trailingWMAIdx = 0;
-      double periodWMASum = 0;
-      double periodWMASub = 0;
-      double trailingWMAValue = 0;
+      double period;
+      int trailingWMAIdx;
+      double periodWMASum;
+      double periodWMASub;
+      double trailingWMAValue;
       double smoothedValue = 0;
-      double a = 0;
-      double b = 0;
+      double a;
+      double b;
       double hilbertTempReal = 0;
-      int hilbertIdx = 0;
+      int hilbertIdx;
       double[] detrender_Odd = new double[3];
       double[] detrender_Even = new double[3];
-      double detrender = 0;
-      double prev_detrender_Odd = 0;
-      double prev_detrender_Even = 0;
-      double prev_detrender_input_Odd = 0;
-      double prev_detrender_input_Even = 0;
+      double detrender;
+      double prev_detrender_Odd;
+      double prev_detrender_Even;
+      double prev_detrender_input_Odd;
+      double prev_detrender_input_Even;
       double[] Q1_Odd = new double[3];
       double[] Q1_Even = new double[3];
-      double Q1 = 0;
-      double prev_Q1_Odd = 0;
-      double prev_Q1_Even = 0;
-      double prev_Q1_input_Odd = 0;
-      double prev_Q1_input_Even = 0;
+      double Q1;
+      double prev_Q1_Odd;
+      double prev_Q1_Even;
+      double prev_Q1_input_Odd;
+      double prev_Q1_input_Even;
       double[] jI_Odd = new double[3];
       double[] jI_Even = new double[3];
-      double jI = 0;
-      double prev_jI_Odd = 0;
-      double prev_jI_Even = 0;
-      double prev_jI_input_Odd = 0;
-      double prev_jI_input_Even = 0;
+      double jI;
+      double prev_jI_Odd;
+      double prev_jI_Even;
+      double prev_jI_input_Odd;
+      double prev_jI_input_Even;
       double[] jQ_Odd = new double[3];
       double[] jQ_Even = new double[3];
-      double jQ = 0;
-      double prev_jQ_Odd = 0;
-      double prev_jQ_Even = 0;
-      double prev_jQ_input_Odd = 0;
-      double prev_jQ_input_Even = 0;
+      double jQ;
+      double prev_jQ_Odd;
+      double prev_jQ_Even;
+      double prev_jQ_input_Odd;
+      double prev_jQ_input_Even;
       double Q2 = 0;
       double I2 = 0;
-      double prevQ2 = 0;
-      double prevI2 = 0;
-      double Re = 0;
-      double Im = 0;
-      double I1ForOddPrev2 = 0;
-      double I1ForOddPrev3 = 0;
-      double I1ForEvenPrev2 = 0;
-      double I1ForEvenPrev3 = 0;
-      double rad2Deg = 0;
-      double mama = 0;
-      double fama = 0;
+      double prevQ2;
+      double prevI2;
+      double Re;
+      double Im;
+      double I1ForOddPrev2;
+      double I1ForOddPrev3;
+      double I1ForEvenPrev2;
+      double I1ForEvenPrev3;
+      double rad2Deg;
+      double mama;
+      double fama;
       double todayValue = 0;
-      double prevPhase = 0;
+      double prevPhase;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -2084,18 +2049,18 @@
    }
    private void mamaStepTape( MamaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double jI = 0.0;
-      double jQ = 0.0;
-      double Q2 = 0.0;
-      double I2 = 0.0;
-      double todayValue = 0.0;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double jI;
+      double jQ;
+      double Q2;
+      double I2;
+      double todayValue;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
       todayValue = inReal;
       sp.periodWMASub += todayValue;
@@ -2266,20 +2231,18 @@
    }
    private void mamaPeekTape( MamaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal, MamaOut out )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double adjustedPrevPeriod = 0.0;
-      double smoothedValue = 0.0;
-      double hilbertTempReal = 0.0;
-      double detrender = 0.0;
-      double Q1 = 0.0;
-      double todayValue = 0.0;
-      double I1ForEvenPrev2 = sp.I1ForEvenPrev2;
+      double tempReal;
+      double tempReal2;
+      double adjustedPrevPeriod;
+      double smoothedValue;
+      double hilbertTempReal;
+      double detrender;
+      double Q1;
+      double todayValue;
       double I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-      double I1ForOddPrev2 = sp.I1ForOddPrev2;
       double I1ForOddPrev3 = sp.I1ForOddPrev3;
-      double cur_outFAMA = 0.0;
-      double cur_outMAMA = 0.0;
+      double cur_outFAMA;
+      double cur_outMAMA;
       double fama = sp.fama;
       int hilbertIdx = sp.hilbertIdx;
       double mama = sp.mama;
@@ -2294,21 +2257,12 @@
       double prev_detrender_Odd = sp.prev_detrender_Odd;
       double prev_detrender_input_Even = sp.prev_detrender_input_Even;
       double prev_detrender_input_Odd = sp.prev_detrender_input_Odd;
-      double prev_jI_Even = sp.prev_jI_Even;
-      double prev_jI_Odd = sp.prev_jI_Odd;
-      double prev_jI_input_Even = sp.prev_jI_input_Even;
-      double prev_jI_input_Odd = sp.prev_jI_input_Odd;
-      double prev_jQ_Even = sp.prev_jQ_Even;
-      double prev_jQ_Odd = sp.prev_jQ_Odd;
-      double prev_jQ_input_Even = sp.prev_jQ_input_Even;
-      double prev_jQ_input_Odd = sp.prev_jQ_input_Odd;
       double trailingWMAValue = sp.trailingWMAValue;
       adjustedPrevPeriod = Math.fma(0.075, sp.period, 0.54);
       todayValue = inReal;
       periodWMASub += todayValue;
       periodWMASub -= trailingWMAValue;
       periodWMASum += todayValue * 4.0;
-      trailingWMAValue = tape[(tapeBase - sp.ringCap_trailingWMAIdx) & tapeMask];
       smoothedValue = periodWMASum * 0.1;
       periodWMASum -= periodWMASub;
       if( sp.streamParity == 0 ) {
@@ -2319,7 +2273,6 @@
          detrender -= prev_detrender_Even;
          prev_detrender_Even = sp.b * prev_detrender_input_Even;
          detrender += prev_detrender_Even;
-         prev_detrender_input_Even = smoothedValue;
          detrender *= adjustedPrevPeriod;
          hilbertTempReal = sp.a * detrender;
          Q1 = -sp.Q1_Even[hilbertIdx];
@@ -2327,25 +2280,13 @@
          Q1 -= prev_Q1_Even;
          prev_Q1_Even = sp.b * prev_Q1_input_Even;
          Q1 += prev_Q1_Even;
-         prev_Q1_input_Even = detrender;
          Q1 *= adjustedPrevPeriod;
-         hilbertTempReal = sp.a * I1ForEvenPrev3;
-         prev_jI_Even = sp.b * prev_jI_input_Even;
-         prev_jI_input_Even = I1ForEvenPrev3;
-         hilbertTempReal = sp.a * Q1;
-         prev_jQ_Even = sp.b * prev_jQ_input_Even;
-         prev_jQ_input_Even = Q1;
-         if( ++hilbertIdx == 3 ) {
-            hilbertIdx = 0;
-         }
          /* The variable I1 is the detrender delayed for
           * 3 price bars.
           *
           * Save the current detrender value for being
           * used by the "odd" logic later.
           */
-         I1ForOddPrev3 = I1ForOddPrev2;
-         I1ForOddPrev2 = detrender;
          /* Put Alpha in tempReal2 */
          if( I1ForEvenPrev3 != 0.0 ) {
             tempReal2 = Math.atan(Q1 / I1ForEvenPrev3) * sp.rad2Deg;
@@ -2360,7 +2301,6 @@
          detrender -= prev_detrender_Odd;
          prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
          detrender += prev_detrender_Odd;
-         prev_detrender_input_Odd = smoothedValue;
          detrender *= adjustedPrevPeriod;
          hilbertTempReal = sp.a * detrender;
          Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -2368,22 +2308,13 @@
          Q1 -= prev_Q1_Odd;
          prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
          Q1 += prev_Q1_Odd;
-         prev_Q1_input_Odd = detrender;
          Q1 *= adjustedPrevPeriod;
-         hilbertTempReal = sp.a * I1ForOddPrev3;
-         prev_jI_Odd = sp.b * prev_jI_input_Odd;
-         prev_jI_input_Odd = I1ForOddPrev3;
-         hilbertTempReal = sp.a * Q1;
-         prev_jQ_Odd = sp.b * prev_jQ_input_Odd;
-         prev_jQ_input_Odd = Q1;
          /* The varaiable I1 is the detrender delayed for
           * 3 price bars.
           *
           * Save the current detrender value for being
           * used by the "odd" logic later.
           */
-         I1ForEvenPrev3 = I1ForEvenPrev2;
-         I1ForEvenPrev2 = detrender;
          /* Put Alpha in tempReal2 */
          if( I1ForOddPrev3 != 0.0 ) {
             tempReal2 = Math.atan(Q1 / I1ForOddPrev3) * sp.rad2Deg;
@@ -2393,7 +2324,6 @@
       }
       /* Put Delta Phase into tempReal */
       tempReal = prevPhase - tempReal2;
-      prevPhase = tempReal2;
       if( tempReal < 1.0 ) {
          tempReal = 1.0;
       }

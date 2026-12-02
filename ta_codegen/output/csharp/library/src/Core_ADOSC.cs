@@ -81,7 +81,7 @@ public partial class Core
       } else if( optInSlowPeriod < 2 || optInSlowPeriod > 100000 ) {
          return -1;
       }
-      int slowestPeriod = 0;
+      int slowestPeriod;
       /* Use the slowest EMA period to evaluate the total lookback. */
       if( optInFastPeriod < optInSlowPeriod ) {
          slowestPeriod = optInSlowPeriod;
@@ -133,20 +133,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -280,20 +280,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -690,12 +690,12 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("ADOSC", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : !double.IsFinite(inClose) ? nameof(inClose) : nameof(inVolume));
          AdoscStream sp = this;
-         double high = 0.0;
-         double low = 0.0;
-         double close = 0.0;
-         double tmp = 0.0;
+         double high;
+         double low;
+         double close;
+         double tmp;
          double ad = sp.ad;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double fastEMA = sp.fastEMA;
          double slowEMA = sp.slowEMA;
          high = inHigh;
@@ -730,10 +730,10 @@ public partial class Core
 
    private void AdoscStepImpl( AdoscStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double high = 0.0;
-      double low = 0.0;
-      double close = 0.0;
-      double tmp = 0.0;
+      double high;
+      double low;
+      double close;
+      double tmp;
       high = inHigh;
       low = inLow;
       tmp = high - low;
@@ -750,20 +750,20 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double high = 0;
-      double low = 0;
-      double close = 0;
-      double tmp = 0;
-      double slowEMA = 0;
-      double slowk = 0;
-      double one_minus_slowk = 0;
-      double fastEMA = 0;
-      double fastk = 0;
-      double one_minus_fastk = 0;
-      double ad = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      double high;
+      double low;
+      double close;
+      double tmp;
+      double slowEMA;
+      double slowk;
+      double one_minus_slowk;
+      double fastEMA;
+      double fastk;
+      double one_minus_fastk;
+      double ad;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

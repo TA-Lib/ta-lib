@@ -69,25 +69,25 @@
                                    MInteger outNBElement,
                                    double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      double SumX = 0;
-      double SumXY = 0;
-      double SumY = 0;
-      double SumXSqr = 0;
-      double Divisor = 0;
-      double m = 0;
-      int i = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double trailingValue = 0;
-      double weightedTrailing = 0;
-      double sumAbs = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int trailingIdx;
+      double SumX;
+      double SumXY;
+      double SumY;
+      double SumXSqr;
+      double Divisor;
+      double m;
+      int i;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
+      double tempValue1;
+      double tempValue2;
+      double trailingValue;
+      double weightedTrailing;
+      double sumAbs;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -259,25 +259,25 @@
                                    MInteger outNBElement,
                                    double outReal[] )
    {
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      double SumX = 0;
-      double SumXY = 0;
-      double SumY = 0;
-      double SumXSqr = 0;
-      double Divisor = 0;
-      double m = 0;
-      int i = 0;
-      int j = 0;
-      int windowStart = 0;
-      int barsSinceReseed = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
-      double trailingValue = 0;
-      double weightedTrailing = 0;
-      double sumAbs = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int trailingIdx;
+      double SumX;
+      double SumXY;
+      double SumY;
+      double SumXSqr;
+      double Divisor;
+      double m;
+      int i;
+      int j;
+      int windowStart;
+      int barsSinceReseed;
+      double tempValue1;
+      double tempValue2;
+      double trailingValue;
+      double weightedTrailing;
+      double sumAbs;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -602,21 +602,21 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("LINEARREG_INTERCEPT peek", "inReal");
          LinearregInterceptStream sp = this;
-         double m = 0.0;
-         int windowStart = 0;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double weightedTrailing = 0.0;
+         double m;
+         int windowStart;
+         double tempValue1;
+         double tempValue2;
+         double weightedTrailing;
          double SumXY = sp.SumXY;
          double SumY = sp.SumY;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
-         int j = sp.j;
+         double cur_outReal;
+         int j;
          double sumAbs = sp.sumAbs;
          int trailingIdx = sp.trailingIdx;
          double trailingValue = sp.trailingValue;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inReal;
          weightedTrailing = (double)sp.optInTimePeriod * trailingValue;
@@ -683,7 +683,6 @@
           */
          barsSinceReseed -= 1;
          if( barsSinceReseed <= 0 || Math.abs(weightedTrailing) > 100.0 * sumAbs ) {
-            barsSinceReseed = 32 * sp.optInTimePeriod;
             windowStart = sp.today - sp.lookbackTotal;
             SumY = 0;
             SumXY = 0;
@@ -698,7 +697,6 @@
             }
          }
          m = (sp.optInTimePeriod * SumXY - sp.SumX * SumY) / sp.Divisor;
-         trailingValue = ((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0;
          trailingIdx += 1;
          cur_outReal = (SumY - m * sp.SumX) / (double)sp.optInTimePeriod;
          return cur_outReal;
@@ -732,11 +730,11 @@
    }
    private void linearregInterceptStepImpl( LinearregInterceptStream sp, double inReal )
    {
-      double m = 0.0;
-      int windowStart = 0;
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
-      double weightedTrailing = 0.0;
+      double m;
+      int windowStart;
+      double tempValue1;
+      double tempValue2;
+      double weightedTrailing;
       sp.x_inReal[sp.today & sp.xMask] = inReal;
       weightedTrailing = (double)sp.optInTimePeriod * sp.trailingValue;
       sp.SumXY = sp.SumXY + sp.SumY - weightedTrailing;
@@ -824,25 +822,25 @@
    }
    private RetCode linearregInterceptOpenImpl( LinearregInterceptStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      double SumX = 0;
-      double SumXY = 0;
-      double SumY = 0;
-      double SumXSqr = 0;
-      double Divisor = 0;
-      double m = 0;
-      int i = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int trailingIdx;
+      double SumX;
+      double SumXY;
+      double SumY;
+      double SumXSqr;
+      double Divisor;
+      double m;
+      int i;
       int j = 0;
       int windowStart = 0;
-      int barsSinceReseed = 0;
+      int barsSinceReseed;
       double tempValue1 = 0;
       double tempValue2 = 0;
-      double trailingValue = 0;
+      double trailingValue;
       double weightedTrailing = 0;
-      double sumAbs = 0;
+      double sumAbs;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

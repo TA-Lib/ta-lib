@@ -55,8 +55,8 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -81,8 +81,8 @@
                          MInteger outNBElement,
                          double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -323,7 +323,7 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("TYPPRICE peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          TyppriceStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = (inHigh + inLow + inClose) / 3.0;
          return cur_outReal;
       }
@@ -360,8 +360,8 @@
    }
    private RetCode typpriceOpenImpl( TyppriceStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

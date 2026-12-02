@@ -21,6 +21,7 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 
    /**
@@ -81,28 +82,28 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
-      double tempReal = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusSel = 0;
-      double plusSel = 0;
-      double minusDM1 = 0;
-      double plusDM1 = 0;
-      double minusDI = 0;
-      double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
+      double sumDX;
+      double prevADX;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -238,10 +239,6 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* Indicate where the next output should be put
-       * in the outReal.
-       */
-      outIdx = 0;
       /* Process the initial DM and TR */
       today = startIdx;
       outBegIdx.value = today;
@@ -468,28 +465,28 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
-      double tempReal = 0;
-      double diffP = 0;
-      double diffM = 0;
-      double minusSel = 0;
-      double plusSel = 0;
-      double minusDM1 = 0;
-      double plusDM1 = 0;
-      double minusDI = 0;
-      double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
+      double sumDX;
+      double prevADX;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -510,7 +507,6 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      outIdx = 0;
       today = startIdx;
       outBegIdx.value = today;
       prevMinusDM = 0.0;
@@ -954,16 +950,16 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ADX peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          AdxStream sp = this;
-         double tempReal = 0.0;
-         double diffP = 0.0;
-         double diffM = 0.0;
-         double minusSel = 0.0;
-         double plusSel = 0.0;
-         double minusDM1 = 0.0;
-         double plusDM1 = 0.0;
-         double minusDI = 0.0;
-         double plusDI = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double diffP;
+         double diffM;
+         double minusSel;
+         double plusSel;
+         double minusDM1;
+         double plusDM1;
+         double minusDI;
+         double plusDI;
+         double cur_outReal;
          double prevADX = sp.prevADX;
          double prevClose = sp.prevClose;
          double prevHigh = sp.prevHigh;
@@ -1002,7 +998,6 @@
          _true_range_0 = range_0;
          tempReal = _true_range_0;
          prevTR = prevTR - prevTR * sp.invPeriod + tempReal;
-         prevClose = inClose;
          if( prevTR > 0.0 ) {
             /* Calculate the DX. The value is rounded (see Wilder book). */
             minusDI = (100.0 * (prevMinusDM / prevTR));
@@ -1047,15 +1042,15 @@
    }
    private void adxStepImpl( AdxStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempReal = 0.0;
-      double diffP = 0.0;
-      double diffM = 0.0;
-      double minusSel = 0.0;
-      double plusSel = 0.0;
-      double minusDM1 = 0.0;
-      double plusDM1 = 0.0;
-      double minusDI = 0.0;
-      double plusDI = 0.0;
+      double tempReal;
+      double diffP;
+      double diffM;
+      double minusSel;
+      double plusSel;
+      double minusDM1;
+      double plusDM1;
+      double minusDI;
+      double plusDI;
       /* Calculate the prevMinusDM and prevPlusDM */
       tempReal = inHigh;
       diffP = tempReal - sp.prevHigh;
@@ -1104,16 +1099,16 @@
    }
    private RetCode adxOpenImpl( AdxStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int today = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double invPeriod = 0;
-      double prevClose = 0;
-      double prevMinusDM = 0;
-      double prevPlusDM = 0;
-      double prevTR = 0;
+      int today;
+      int lookbackTotal;
+      int outIdx;
+      double prevHigh;
+      double prevLow;
+      double invPeriod;
+      double prevClose;
+      double prevMinusDM;
+      double prevPlusDM;
+      double prevTR;
       double tempReal = 0;
       double diffP = 0;
       double diffM = 0;
@@ -1123,9 +1118,9 @@
       double plusDM1 = 0;
       double minusDI = 0;
       double plusDI = 0;
-      double sumDX = 0;
-      double prevADX = 0;
-      int i = 0;
+      double sumDX;
+      double prevADX;
+      int i;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1268,10 +1263,6 @@
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* Indicate where the next output should be put
-       * in the outReal.
-       */
-      outIdx = 0;
       /* Process the initial DM and TR */
       today = startIdx;
       outBegIdx.value = today;

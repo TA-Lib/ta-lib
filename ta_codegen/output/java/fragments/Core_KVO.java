@@ -104,27 +104,27 @@
                     double outKVO[],
                     double outKVOSignal[] )
    {
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -314,27 +314,27 @@
                     double outKVO[],
                     double outKVOSignal[] )
    {
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -810,14 +810,14 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) || !Double.isFinite(inVolume) )
             throw nonFiniteBar("KVO peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : !Double.isFinite(inClose) ? "inClose" : "inVolume");
          KvoStream sp = this;
-         double hlc = 0.0;
-         double dmToday = 0.0;
-         double vf = 0.0;
-         double trend = 0.0;
-         double kvoValue = 0.0;
+         double hlc;
+         double dmToday;
+         double vf;
+         double trend;
+         double kvoValue;
          double cm = sp.cm;
-         double cur_outKVO = 0.0;
-         double cur_outKVOSignal = 0.0;
+         double cur_outKVO;
+         double cur_outKVOSignal;
          double emaFast = sp.emaFast;
          double emaSlow = sp.emaSlow;
          double signalValue = sp.signalValue;
@@ -902,11 +902,11 @@
    }
    private void kvoStepImpl( KvoStream sp, double inHigh, double inLow, double inClose, double inVolume )
    {
-      double hlc = 0.0;
-      double dmToday = 0.0;
-      double vf = 0.0;
-      double trend = 0.0;
-      double kvoValue = 0.0;
+      double hlc;
+      double dmToday;
+      double vf;
+      double trend;
+      double kvoValue;
       hlc = inHigh + inLow + inClose;
       dmToday = inHigh - inLow;
       if( hlc > sp.prevHlc ) {
@@ -938,27 +938,27 @@
    }
    private RetCode kvoOpenImpl( KvoStream sp, double inHigh[], double inLow[], double inClose[], double inVolume[], int startIdx, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outKVO[], double outKVOSignal[], int outStride )
    {
-      double kFast = 0;
-      double kSlow = 0;
-      double kSignal = 0;
-      double betaFast = 0;
-      double betaSlow = 0;
-      double betaSignal = 0;
-      double hlc = 0;
-      double prevHlc = 0;
-      double dmToday = 0;
-      double prevDm = 0;
-      double emaFast = 0;
-      double emaSlow = 0;
-      double cm = 0;
-      double vf = 0;
-      double trend = 0;
-      double prevTrend = 0;
-      double kvoValue = 0;
-      double signalValue = 0;
-      int lookbackTotal = 0;
-      int today = 0;
-      int outIdx = 0;
+      double kFast;
+      double kSlow;
+      double kSignal;
+      double betaFast;
+      double betaSlow;
+      double betaSignal;
+      double hlc;
+      double prevHlc;
+      double dmToday;
+      double prevDm;
+      double emaFast;
+      double emaSlow;
+      double cm;
+      double vf;
+      double trend;
+      double prevTrend;
+      double kvoValue;
+      double signalValue;
+      int lookbackTotal;
+      int today;
+      int outIdx;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

@@ -102,9 +102,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      double range = 0;
+      int outIdx;
+      int i;
+      double range;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -148,9 +148,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
-      double range = 0;
+      int outIdx;
+      int i;
+      double range;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -452,8 +452,8 @@ public partial class Core
       public double Peek( double inHigh, double inLow, double inClose )
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("IBS", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
-         double range = 0.0;
-         double cur_outReal = 0.0;
+         double range;
+         double cur_outReal;
          /* An exact test: the range of one bar carries the quote unit, so any
           * band would flip every bar of a small enough instrument to 0.5. Spelled
           * <= so a NaN input keeps the quotient's NaN.
@@ -488,7 +488,7 @@ public partial class Core
 
    private void IbsStepImpl( IbsStream sp, double inHigh, double inLow, double inClose )
    {
-      double range = 0.0;
+      double range;
       /* An exact test: the range of one bar carries the quote unit, so any
        * band would flip every bar of a small enough instrument to 0.5. Spelled
        * <= so a NaN input keeps the quotient's NaN.
@@ -507,8 +507,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       double range = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;

@@ -942,15 +942,15 @@ func (sp *KSTStream) Peek(inReal float64) (float64, float64, error) {
 	var pkVal2 float64
 	pkSlot3 := int32(-1)
 	var pkVal3 float64
-	pkSlot4 := int32(-1)
+	var pkSlot4 int32
 	var pkVal4 float64
-	pkSlot5 := int32(-1)
+	var pkSlot5 int32
 	var pkVal5 float64
-	pkSlot6 := int32(-1)
+	var pkSlot6 int32
 	var pkVal6 float64
-	pkSlot7 := int32(-1)
+	var pkSlot7 int32
 	var pkVal7 float64
-	pkSlot8 := int32(-1)
+	var pkSlot8 int32
 	var pkVal8 float64
 	if sp.ringCap_den1 == 0 {
 		pkSlot0 = 0

@@ -101,15 +101,15 @@
                     double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
-      int offset = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
+      int offset;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
       double[] tempBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -342,15 +342,15 @@
                     double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
-      int offset = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
+      int offset;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
       double[] tempBuffer;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -946,10 +946,10 @@
    private RetCode bbwOpenImpl( BbwStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
-      int offset = 0;
+      int offset;
       double middle = 0;
       double deviation = 0;
       double tempReal = 0;

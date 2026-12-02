@@ -71,17 +71,17 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int lookbackTotal = 0;
-      double numerator = 0;
-      double numeratorSub = 0;
-      double numeratorAdd = 0;
-      int i = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
-      int trailingIdx = 0;
-      int middleIdx = 0;
-      double factor = 0;
-      double tempReal = 0;
+      int lookbackTotal;
+      double numerator;
+      double numeratorSub;
+      double numeratorAdd;
+      int i;
+      int outIdx;
+      int todayIdx;
+      int trailingIdx;
+      int middleIdx;
+      double factor;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -352,17 +352,17 @@
                       MInteger outNBElement,
                       double outReal[] )
    {
-      int lookbackTotal = 0;
-      double numerator = 0;
-      double numeratorSub = 0;
-      double numeratorAdd = 0;
-      int i = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
-      int trailingIdx = 0;
-      int middleIdx = 0;
-      double factor = 0;
-      double tempReal = 0;
+      int lookbackTotal;
+      double numerator;
+      double numeratorSub;
+      double numeratorAdd;
+      int i;
+      int outIdx;
+      int todayIdx;
+      int trailingIdx;
+      int middleIdx;
+      double factor;
+      double tempReal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -731,15 +731,11 @@
             double tempReal = sp.tempReal;
             int pkSlot0 = -1;
             double pkVal0 = 0.0;
-            int pkSlot1 = -1;
-            double pkVal1 = 0.0;
+            int pkSlot1;
+            double pkVal1;
             if( sp.ringCap_middleIdx == 0 ) {
                pkSlot0 = 0;
                pkVal0 = inReal;
-            }
-            if( sp.ringCap_trailingIdx == 0 ) {
-               pkSlot1 = 0;
-               pkVal1 = inReal;
             }
             /* Step (1) */
             numerator -= numeratorSub;
@@ -754,7 +750,6 @@
             /* Step (3) */
             numerator += tempReal;
             /* Step (4) */
-            tempReal = (sp.ringPos_trailingIdx != pkSlot1) ? sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx] : pkVal1;
             cur_outReal = numerator * sp.factor;
          } else {
             double numerator = sp.numerator;
@@ -774,7 +769,6 @@
             /* Step (3) */
             numerator += tempReal;
             /* Step (4) */
-            tempReal = sp.ring_trailingIdx_inReal[sp.ringPos_trailingIdx];
             cur_outReal = numerator * sp.factor;
          }
          return cur_outReal;
@@ -809,8 +803,8 @@
    private void trimaStepImpl( TrimaStream sp, double inReal )
    {
       if( sp.optInTimePeriod % 2 == 1 ) {
-         int ringPosL_middleIdx = 0;
-         int ringPosL_trailingIdx = 0;
+         int ringPosL_middleIdx;
+         int ringPosL_trailingIdx;
          if( sp.ringCap_middleIdx == 0 ) {
             sp.ring_middleIdx_inReal[0] = inReal;
          }
@@ -843,10 +837,10 @@
          ringPosL_trailingIdx = ringPosL_trailingIdx & (ringPosL_trailingIdx - sp.ringCap_trailingIdx >> 31);
          sp.ringPos_trailingIdx = ringPosL_trailingIdx;
       } else {
-         int ringPosL_middleIdx = 0;
-         int ringPosL_trailingIdx = 0;
-         int ringCapL_middleIdx = 0;
-         int ringCapL_trailingIdx = 0;
+         int ringPosL_middleIdx;
+         int ringPosL_trailingIdx;
+         int ringCapL_middleIdx;
+         int ringCapL_trailingIdx;
          /* Step (1) */
          sp.numerator -= sp.numeratorSub;
          sp.numeratorSub -= sp.tempReal;
@@ -889,17 +883,17 @@
          return RetCode.BAD_PARAM;
       }
       if( optInTimePeriod % 2 == 1 ) {
-         int lookbackTotal = 0;
-         double numerator = 0;
-         double numeratorSub = 0;
-         double numeratorAdd = 0;
-         int i = 0;
-         int outIdx = 0;
-         int todayIdx = 0;
-         int trailingIdx = 0;
-         int middleIdx = 0;
-         double factor = 0;
-         double tempReal = 0;
+         int lookbackTotal;
+         double numerator;
+         double numeratorSub;
+         double numeratorAdd;
+         int i;
+         int outIdx;
+         int todayIdx;
+         int trailingIdx;
+         int middleIdx;
+         double factor;
+         double tempReal;
          /* Identify the minimum number of price bar needed
           * to calculate at least one output.
           */
@@ -1116,17 +1110,17 @@
          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
          return RetCode.SUCCESS;
       } else {
-         int lookbackTotal = 0;
-         double numerator = 0;
-         double numeratorSub = 0;
-         double numeratorAdd = 0;
-         int i = 0;
-         int outIdx = 0;
-         int todayIdx = 0;
-         int trailingIdx = 0;
-         int middleIdx = 0;
-         double factor = 0;
-         double tempReal = 0;
+         int lookbackTotal;
+         double numerator;
+         double numeratorSub;
+         double numeratorAdd;
+         int i;
+         int outIdx;
+         int todayIdx;
+         int trailingIdx;
+         int middleIdx;
+         double factor;
+         double tempReal;
          /* Identify the minimum number of price bar needed
           * to calculate at least one output.
           */
@@ -1442,8 +1436,8 @@
          double numeratorAdd = sp.numeratorAdd;
          double numeratorSub = sp.numeratorSub;
          double tempReal = sp.tempReal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
+         int pkSlot0;
+         double pkVal0;
          pkSlot0 = tapeBase & tapeMask;
          pkVal0 = inReal;
          /* Step (1) */
@@ -1459,7 +1453,6 @@
          /* Step (3) */
          numerator += tempReal;
          /* Step (4) */
-         tempReal = (((tapeBase - sp.ringCap_trailingIdx) & tapeMask) != pkSlot0) ? tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask] : pkVal0;
          cur_outReal = numerator * sp.factor;
       } else {
          double numerator = sp.numerator;
@@ -1479,7 +1472,6 @@
          /* Step (3) */
          numerator += tempReal;
          /* Step (4) */
-         tempReal = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
          cur_outReal = numerator * sp.factor;
       }
       return cur_outReal;

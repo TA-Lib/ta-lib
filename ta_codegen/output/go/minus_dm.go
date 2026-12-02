@@ -414,10 +414,8 @@ func (sp *MINUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevLow := sp.prevLow
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		minusDM1 = selF(diffM > 0.0, diffM, 0.0)
 		minusDM1 = selF(diffP < diffM, minusDM1, 0.0)
 		cur_outReal = minusDM1
@@ -431,10 +429,8 @@ func (sp *MINUS_DMStream) Peek(inHigh, inLow float64) (float64, error) {
 		prevMinusDM := sp.prevMinusDM
 		tempReal = inHigh
 		diffP = tempReal - prevHigh
-		prevHigh = tempReal
 		tempReal = inLow
 		diffM = prevLow - tempReal
-		prevLow = tempReal
 		tempReal = diffM - diffP
 		minusDM1 = selF(tempReal > 0.0, diffM, 0.0)
 		tempReal = prevMinusDM - float64(prevMinusDM*sp.invPeriod)

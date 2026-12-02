@@ -88,21 +88,21 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
-      int live = 0;
-      double trailingValue = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
+      int live;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -325,21 +325,21 @@
                      MInteger outNBElement,
                      double outReal[] )
    {
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
-      int live = 0;
-      double trailingValue = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
+      int live;
+      double trailingValue;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -724,11 +724,11 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("KAMA peek", "inReal");
          KamaStream sp = this;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double periodROC = 0.0;
-         int live = 0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double tempReal2;
+         double periodROC;
+         int live;
+         double cur_outReal;
          int nullRun = sp.nullRun;
          double prevKAMA = sp.prevKAMA;
          double sumROC1 = sp.sumROC1;
@@ -753,8 +753,6 @@
          live = (Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 0 : 1;
          nullRun = (nullRun + 1) & (live - 1);
          if( nullRun >= sp.optInTimePeriod ) {
-            nullRun = sp.optInTimePeriod;
-            sumROC1 = 0.0;
             tempReal = 1.0;
          } else if( sumROC1 <= 0.0 ||
              sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
@@ -769,7 +767,6 @@
          /* Save the trailing value. Do this because inReal
           * and outReal can be pointers to the same buffer.
           */
-         trailingValue = tempReal2;
          /* Calculate the smoothing constant */
          tempReal = Math.fma(tempReal, sp.constDiff, sp.constMax);
          tempReal *= tempReal;
@@ -809,12 +806,12 @@
    }
    private void kamaStepImpl( KamaStream sp, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       if( sp.optInTimePeriod == 1 ) {
          sp.cur_outReal = inReal;
          return ;
@@ -870,21 +867,21 @@
    }
    private RetCode kamaOpenImpl( KamaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double constMax = 0;
-      double constDiff = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double sumROC1 = 0;
-      double periodROC = 0;
-      double prevKAMA = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int trailingIdx = 0;
-      int nullRun = 0;
+      double constMax;
+      double constDiff;
+      double tempReal;
+      double tempReal2;
+      double sumROC1;
+      double periodROC;
+      double prevKAMA;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int trailingIdx;
+      int nullRun;
       int live = 0;
-      double trailingValue = 0;
+      double trailingValue;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -1207,10 +1204,10 @@
    }
    private double kamaStepTape( KamaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
       tempReal = inReal;
       tempReal2 = tape[(tapeBase - sp.ringCap_trailingIdx) & tapeMask];
       periodROC = tempReal - tempReal2;
@@ -1258,11 +1255,11 @@
    }
    private double kamaPeekTape( KamaStream sp, double[] tape, int tapeBase, int tapeMask, double inReal )
    {
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double periodROC = 0.0;
-      int live = 0;
-      double cur_outReal = 0.0;
+      double tempReal;
+      double tempReal2;
+      double periodROC;
+      int live;
+      double cur_outReal;
       int nullRun = sp.nullRun;
       double prevKAMA = sp.prevKAMA;
       double sumROC1 = sp.sumROC1;
@@ -1283,8 +1280,6 @@
       live = (Math.abs(tempReal - sp.lag1_inReal) <= 0.0) ? 0 : 1;
       nullRun = (nullRun + 1) & (live - 1);
       if( nullRun >= sp.optInTimePeriod ) {
-         nullRun = sp.optInTimePeriod;
-         sumROC1 = 0.0;
          tempReal = 1.0;
       } else if( sumROC1 <= 0.0 ||
           sumROC1 <= periodROC ) /* Calculate the efficiency ratio */
@@ -1299,7 +1294,6 @@
       /* Save the trailing value. Do this because inReal
        * and outReal can be pointers to the same buffer.
        */
-      trailingValue = tempReal2;
       /* Calculate the smoothing constant */
       tempReal = Math.fma(tempReal, sp.constDiff, sp.constMax);
       tempReal *= tempReal;

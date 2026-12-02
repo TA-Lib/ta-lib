@@ -66,15 +66,15 @@
                           MInteger outNBElement,
                           int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -170,15 +170,15 @@
                           MInteger outNBElement,
                           int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int BodyDoji_rangeType = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].rangeType.ordinal();
       int BodyDoji_avgPeriod = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].avgPeriod;
       double BodyDoji_factor = this.candleSettings[CandleSettingType.BODY_DOJI.ordinal()].factor;
@@ -535,7 +535,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLTAKURI peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdltakuriStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
          int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
          double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -581,9 +581,9 @@
    }
    private void cdltakuriStepImpl( CdltakuriStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_BodyDojiTrailingIdx = 0;
-      int ringPosL_ShadowVeryLongTrailingIdx = 0;
-      int ringPosL_ShadowVeryShortTrailingIdx = 0;
+      int ringPosL_BodyDojiTrailingIdx;
+      int ringPosL_ShadowVeryLongTrailingIdx;
+      int ringPosL_ShadowVeryShortTrailingIdx;
       int BodyDoji_rangeType = sp.cs_BodyDoji_rangeType;
       int BodyDoji_avgPeriod = sp.cs_BodyDoji_avgPeriod;
       double BodyDoji_factor = sp.cs_BodyDoji_factor;
@@ -631,15 +631,15 @@
    }
    private RetCode cdltakuriOpenImpl( CdltakuriStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -784,15 +784,15 @@
    }
    private RetCode cdltakuriOpenSinkFrame( CdltakuriStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double BodyDojiPeriodTotal = 0;
-      double ShadowVeryShortPeriodTotal = 0;
-      double ShadowVeryLongPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int BodyDojiTrailingIdx = 0;
-      int ShadowVeryShortTrailingIdx = 0;
-      int ShadowVeryLongTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double BodyDojiPeriodTotal;
+      double ShadowVeryShortPeriodTotal;
+      double ShadowVeryLongPeriodTotal;
+      int i;
+      int outIdx;
+      int BodyDojiTrailingIdx;
+      int ShadowVeryShortTrailingIdx;
+      int ShadowVeryLongTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

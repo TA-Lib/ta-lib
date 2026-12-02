@@ -156,22 +156,22 @@
                       double outSlowD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -414,22 +414,22 @@
                       double outSlowD[] )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
-      double tmp = 0;
+      double lowest;
+      double highest;
+      double tmp;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -897,16 +897,16 @@
          double cur_tempBuffer = 0.0;
          double cur_outSlowD = 0.0;
          double cur_outSlowK = 0.0;
-         double tmp = 0.0;
+         double tmp;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -925,7 +925,6 @@
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -942,7 +941,6 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          /* Divide by the range itself and scale after: the guard has to test the
@@ -1086,22 +1084,22 @@
    private RetCode stochOpenImpl( StochStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, MInteger outBegIdx, MInteger outNBElement, double outSlowK[], double outSlowD[], int outStride )
    {
       RetCode retCode;
-      double lowest = 0;
-      double highest = 0;
+      double lowest;
+      double highest;
       double tmp = 0;
       double[] tempBuffer;
-      int outIdx = 0;
-      int lowestIdx = 0;
-      int highestIdx = 0;
-      int lookbackTotal = 0;
-      int lookbackK = 0;
-      int lookbackKSlow = 0;
-      int lookbackDSlow = 0;
-      int trailingIdx = 0;
-      int today = 0;
-      int i = 0;
-      int slowKIdx = 0;
-      int bufferIsAllocated = 0;
+      int outIdx;
+      int lowestIdx;
+      int highestIdx;
+      int lookbackTotal;
+      int lookbackK;
+      int lookbackKSlow;
+      int lookbackDSlow;
+      int trailingIdx;
+      int today;
+      int i;
+      int slowKIdx;
+      int bufferIsAllocated;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

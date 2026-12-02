@@ -59,11 +59,11 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int Equal_rangeType = this.candleSettings[CandleSettingType.EQUAL.ordinal()].rangeType.ordinal();
       int Equal_avgPeriod = this.candleSettings[CandleSettingType.EQUAL.ordinal()].avgPeriod;
       double Equal_factor = this.candleSettings[CandleSettingType.EQUAL.ordinal()].factor;
@@ -138,11 +138,11 @@
                                MInteger outNBElement,
                                int outInteger[] )
    {
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int Equal_rangeType = this.candleSettings[CandleSettingType.EQUAL.ordinal()].rangeType.ordinal();
       int Equal_avgPeriod = this.candleSettings[CandleSettingType.EQUAL.ordinal()].avgPeriod;
       double Equal_factor = this.candleSettings[CandleSettingType.EQUAL.ordinal()].factor;
@@ -452,7 +452,7 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CDLMATCHINGLOW peek", !Double.isFinite(inOpen) ? "inOpen" : !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CdlmatchinglowStream sp = this;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int Equal_rangeType = sp.cs_Equal_rangeType;
          int Equal_avgPeriod = sp.cs_Equal_avgPeriod;
          double Equal_factor = sp.cs_Equal_factor;
@@ -496,7 +496,7 @@
    }
    private void cdlmatchinglowStepImpl( CdlmatchinglowStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      int ringPosL_EqualTrailingIdx = 0;
+      int ringPosL_EqualTrailingIdx;
       int Equal_rangeType = sp.cs_Equal_rangeType;
       int Equal_avgPeriod = sp.cs_Equal_avgPeriod;
       double Equal_factor = sp.cs_Equal_factor;
@@ -525,11 +525,11 @@
    }
    private RetCode cdlmatchinglowOpenImpl( CdlmatchinglowStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[], int outStride )
    {
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {
@@ -627,11 +627,11 @@
    }
    private RetCode cdlmatchinglowOpenSinkFrame( CdlmatchinglowStream sp, double inOpen[], double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, int outInteger[] )
    {
-      double EqualPeriodTotal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int EqualTrailingIdx = 0;
-      int lookbackTotal = 0;
+      double EqualPeriodTotal;
+      int i;
+      int outIdx;
+      int EqualTrailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

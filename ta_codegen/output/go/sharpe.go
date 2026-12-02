@@ -563,15 +563,15 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	var x_inReal []float64
 	barsSinceReseed := sp.barsSinceReseed
 	var cur_outReal float64
-	j := sp.j
+	var j int32
 	peakTotal2 := sp.peakTotal2
 	periodTotal1 := sp.periodTotal1
 	periodTotal2 := sp.periodTotal2
 	prevPrice := sp.prevPrice
 	shift := sp.shift
 	trailingIdx := sp.trailingIdx
-	windowStart := sp.windowStart
-	pkSlot0 := int32(-1)
+	var windowStart int32
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.i & sp.xMask
 	pkVal0 = inReal
@@ -586,7 +586,6 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	if prevPrice != 0.0 {
 		ret = (price - prevPrice) / prevPrice
 	}
-	prevPrice = price
 	dev = ret - shift
 	periodTotal1 += dev
 	periodTotal2 += float64(dev * dev)
@@ -617,7 +616,6 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 	periodTotal2 -= float64(dev * dev)
 	barsSinceReseed -= 1
 	if moment2 < float64(0.01*peakTotal2) || barsSinceReseed <= 0 {
-		barsSinceReseed = 32 * sp.optInTimePeriod
 		windowStart = sp.i - sp.optInTimePeriod + 1
 		var _T3 float64
 		if (windowStart-1)&sp.xMask != pkSlot0 {
@@ -711,7 +709,6 @@ func (sp *SHARPEStream) Peek(inReal float64) (float64, error) {
 			meanDev = float64(periodTotal1 * sp.invPeriod)
 			moment2 = periodTotal2 - float64(meanDev*periodTotal1)
 		}
-		peakTotal2 = periodTotal2
 		var _T9 float64
 		if windowStart&sp.xMask != pkSlot0 {
 			_T9 = sp.x_inReal[windowStart&sp.xMask]

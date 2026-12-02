@@ -359,7 +359,7 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 	periodTotal := sp.periodTotal
 	prevMid := sp.prevMid
 	rawBuffer_Idx := sp.rawBuffer_Idx
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	mid = (inHigh + inLow) / 2.0
 	range_ = inHigh - inLow
@@ -370,7 +370,6 @@ func (sp *EMVStream) Peek(inHigh, inLow, inVolume float64) (float64, error) {
 			raw = (mid - prevMid) / boxRatio
 		}
 	}
-	prevMid = mid
 	pkSlot0 = rawBuffer_Idx
 	pkVal0 = raw
 	periodTotal += raw

@@ -102,19 +102,19 @@
                          double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
       MInteger xBegIdx = new MInteger();
       MInteger xNbElement = new MInteger();
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       double[] tempMA;
       double[] tempX;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -360,19 +360,19 @@
                          double outReal[] )
    {
       RetCode retCode;
-      int i = 0;
+      int i;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
       MInteger xBegIdx = new MInteger();
       MInteger xNbElement = new MInteger();
-      int offsetMA = 0;
-      int offsetX = 0;
-      double middle = 0;
-      double deviation = 0;
-      double tempReal = 0;
-      double upper = 0;
-      double lower = 0;
-      double den = 0;
+      int offsetMA;
+      int offsetX;
+      double middle;
+      double deviation;
+      double tempReal;
+      double upper;
+      double lower;
+      double den;
       double[] tempMA;
       double[] tempX;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
@@ -989,14 +989,14 @@
    private RetCode percentbOpenImpl( PercentbStream sp, double inReal[], int startIdx, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       RetCode retCode;
-      int i = 0;
-      int lookbackTotal = 0;
-      int firstIdx = 0;
-      int today = 0;
-      int outIdx = 0;
+      int i;
+      int lookbackTotal;
+      int firstIdx;
+      int today;
+      int outIdx;
       MInteger maBegIdx = new MInteger();
       MInteger maNbElement = new MInteger();
-      int offset = 0;
+      int offset;
       double middle = 0;
       double deviation = 0;
       double tempReal = 0;

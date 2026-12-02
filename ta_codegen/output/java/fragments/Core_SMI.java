@@ -110,41 +110,41 @@
                     double outSMI[],
                     double outSMISignal[] )
    {
-      double kSlow = 0;
-      double kFast = 0;
-      double kSignal = 0;
-      double betaSlow = 0;
-      double betaFast = 0;
-      double betaSignal = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double emaSlowNum = 0;
-      double emaFastNum = 0;
-      double emaSlowDen = 0;
-      double emaFastDen = 0;
-      double sumSlowNum = 0;
-      double sumSlowDen = 0;
-      double sumFastNum = 0;
-      double sumFastDen = 0;
-      double sumSignal = 0;
-      double num = 0;
-      double den = 0;
-      double halfDen = 0;
-      double smiValue = 0;
-      double prevSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackSlow = 0;
-      int lookbackFast = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
-      int i = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int nFast = 0;
-      int nSignal = 0;
+      double kSlow;
+      double kFast;
+      double kSignal;
+      double betaSlow;
+      double betaFast;
+      double betaSignal;
+      double highest;
+      double lowest;
+      double tmp;
+      double emaSlowNum;
+      double emaFastNum;
+      double emaSlowDen;
+      double emaFastDen;
+      double sumSlowNum;
+      double sumSlowDen;
+      double sumFastNum;
+      double sumFastDen;
+      double sumSignal;
+      double num;
+      double den;
+      double halfDen;
+      double smiValue;
+      double prevSignal;
+      int lookbackTotal;
+      int lookbackSlow;
+      int lookbackFast;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
+      int i;
+      int outIdx;
+      int nBar;
+      int nFast;
+      int nSignal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -504,41 +504,41 @@
                     double outSMI[],
                     double outSMISignal[] )
    {
-      double kSlow = 0;
-      double kFast = 0;
-      double kSignal = 0;
-      double betaSlow = 0;
-      double betaFast = 0;
-      double betaSignal = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double emaSlowNum = 0;
-      double emaFastNum = 0;
-      double emaSlowDen = 0;
-      double emaFastDen = 0;
-      double sumSlowNum = 0;
-      double sumSlowDen = 0;
-      double sumFastNum = 0;
-      double sumFastDen = 0;
-      double sumSignal = 0;
-      double num = 0;
-      double den = 0;
-      double halfDen = 0;
-      double smiValue = 0;
-      double prevSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackSlow = 0;
-      int lookbackFast = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
-      int i = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int nFast = 0;
-      int nSignal = 0;
+      double kSlow;
+      double kFast;
+      double kSignal;
+      double betaSlow;
+      double betaFast;
+      double betaSignal;
+      double highest;
+      double lowest;
+      double tmp;
+      double emaSlowNum;
+      double emaFastNum;
+      double emaSlowDen;
+      double emaFastDen;
+      double sumSlowNum;
+      double sumSlowDen;
+      double sumFastNum;
+      double sumFastDen;
+      double sumSignal;
+      double num;
+      double den;
+      double halfDen;
+      double smiValue;
+      double prevSignal;
+      int lookbackTotal;
+      int lookbackSlow;
+      int lookbackFast;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
+      int i;
+      int outIdx;
+      int nBar;
+      int nFast;
+      int nSignal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1177,27 +1177,27 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("SMI peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          SmiStream sp = this;
-         double tmp = 0.0;
-         double num = 0.0;
-         double den = 0.0;
-         double halfDen = 0.0;
-         double smiValue = 0.0;
-         double cur_outSMI = 0.0;
-         double cur_outSMISignal = 0.0;
+         double tmp;
+         double num;
+         double den;
+         double halfDen;
+         double smiValue;
+         double cur_outSMI;
+         double cur_outSMISignal;
          double emaFastDen = sp.emaFastDen;
          double emaFastNum = sp.emaFastNum;
          double emaSlowDen = sp.emaSlowDen;
          double emaSlowNum = sp.emaSlowNum;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
          double prevSignal = sp.prevSignal;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -1216,7 +1216,6 @@
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -1233,7 +1232,6 @@
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          den = highest - lowest;
@@ -1318,11 +1316,11 @@
    }
    private void smiStepImpl( SmiStream sp, double inHigh, double inLow, double inClose )
    {
-      double tmp = 0.0;
-      double num = 0.0;
-      double den = 0.0;
-      double halfDen = 0.0;
-      double smiValue = 0.0;
+      double tmp;
+      double num;
+      double den;
+      double halfDen;
+      double smiValue;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       sp.x_inClose[sp.today & sp.xMask] = inClose;
@@ -1391,39 +1389,39 @@
    }
    private RetCode smiOpenImpl( SmiStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, MInteger outBegIdx, MInteger outNBElement, double outSMI[], double outSMISignal[], int outStride )
    {
-      double kSlow = 0;
-      double kFast = 0;
-      double kSignal = 0;
-      double betaSlow = 0;
-      double betaFast = 0;
-      double betaSignal = 0;
-      double highest = 0;
-      double lowest = 0;
+      double kSlow;
+      double kFast;
+      double kSignal;
+      double betaSlow;
+      double betaFast;
+      double betaSignal;
+      double highest;
+      double lowest;
       double tmp = 0;
-      double emaSlowNum = 0;
-      double emaFastNum = 0;
-      double emaSlowDen = 0;
-      double emaFastDen = 0;
-      double sumSlowNum = 0;
-      double sumSlowDen = 0;
-      double sumFastNum = 0;
-      double sumFastDen = 0;
-      double sumSignal = 0;
+      double emaSlowNum;
+      double emaFastNum;
+      double emaSlowDen;
+      double emaFastDen;
+      double sumSlowNum;
+      double sumSlowDen;
+      double sumFastNum;
+      double sumFastDen;
+      double sumSignal;
       double num = 0;
       double den = 0;
       double halfDen = 0;
-      double smiValue = 0;
-      double prevSignal = 0;
-      int lookbackTotal = 0;
-      int lookbackSlow = 0;
-      int lookbackFast = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      double smiValue;
+      double prevSignal;
+      int lookbackTotal;
+      int lookbackSlow;
+      int lookbackFast;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
       int i = 0;
-      int outIdx = 0;
-      int nBar = 0;
+      int outIdx;
+      int nBar;
       int nFast = 0;
       int nSignal = 0;
       int historyLen = inHigh.length;

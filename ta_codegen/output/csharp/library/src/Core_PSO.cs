@@ -134,31 +134,31 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
+      double tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -386,31 +386,31 @@ public partial class Core
       double[] preHighest;
       double[] sufLowest;
       double[] preLowest;
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
-      double tmp = 0;
-      double tempReal = 0;
-      double fastK = 0;
-      double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int warmBars = 0;
-      int today = 0;
-      int i = 0;
-      int m = 0;
-      int blockStart = 0;
-      int blockNext = 0;
-      int nAvail = 0;
-      int outIdx = 0;
-      int nBar = 0;
-      int n2 = 0;
-      int nOut = 0;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
+      double tmp;
+      double tempReal;
+      double fastK;
+      double nsk;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int warmBars;
+      int today;
+      int i;
+      int m;
+      int blockStart;
+      int blockNext;
+      int nAvail;
+      int outIdx;
+      int nBar;
+      int n2;
+      int nOut;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -952,21 +952,21 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("PSO", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          PsoStream sp = this;
-         double tmp = 0.0;
-         double fastK = 0.0;
-         double nsk = 0.0;
-         double cur_outReal = 0.0;
+         double tmp;
+         double fastK;
+         double nsk;
+         double cur_outReal;
          double ema1 = sp.ema1;
          double ema2 = sp.ema2;
          double highest = sp.highest;
          int highestIdx = sp.highestIdx;
-         int i = sp.i;
+         int i;
          double lowest = sp.lowest;
          int lowestIdx = sp.lowestIdx;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         double pkVal2 = 0.0;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         double pkVal2;
          pkSlot0 = sp.today & sp.xMask;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -985,7 +985,6 @@ public partial class Core
                }
             }
          } else if( tmp <= lowest ) {
-            lowestIdx = sp.today;
             lowest = tmp;
          }
          /* Set the highest high */
@@ -1002,7 +1001,6 @@ public partial class Core
                }
             }
          } else if( tmp >= highest ) {
-            highestIdx = sp.today;
             highest = tmp;
          }
          if( !(Math.Abs(highest - lowest) <= 0.00000000000001 * (Math.Abs(highest) + Math.Abs(lowest))) ) {
@@ -1036,9 +1034,9 @@ public partial class Core
 
    private void PsoStepImpl( PsoStream sp, double inHigh, double inLow, double inClose )
    {
-      double tmp = 0.0;
-      double fastK = 0.0;
-      double nsk = 0.0;
+      double tmp;
+      double fastK;
+      double nsk;
       sp.x_inHigh[sp.today & sp.xMask] = inHigh;
       sp.x_inLow[sp.today & sp.xMask] = inLow;
       sp.x_inClose[sp.today & sp.xMask] = inClose;
@@ -1093,26 +1091,26 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double emaK = 0;
-      double emaBeta = 0;
-      double highest = 0;
-      double lowest = 0;
+      double emaK;
+      double emaBeta;
+      double highest;
+      double lowest;
       double tmp = 0;
       double fastK = 0;
       double nsk = 0;
-      double ema1 = 0;
-      double ema2 = 0;
-      double sum1 = 0;
-      double sum2 = 0;
-      int lookbackTotal = 0;
-      int lookbackEMA = 0;
-      int today = 0;
-      int trailingIdx = 0;
-      int highestIdx = 0;
-      int lowestIdx = 0;
+      double ema1;
+      double ema2;
+      double sum1;
+      double sum2;
+      int lookbackTotal;
+      int lookbackEMA;
+      int today;
+      int trailingIdx;
+      int highestIdx;
+      int lowestIdx;
       int i = 0;
-      int outIdx = 0;
-      int nBar = 0;
+      int outIdx;
+      int nBar;
       int n2 = 0;
       int historyLen = inHigh.Length;
       int endIdx = historyLen - 1;

@@ -99,11 +99,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
-      double tempReal = 0;
-      double prevOBV = 0;
+      int i;
+      int outIdx;
+      double prevReal;
+      double tempReal;
+      double prevOBV;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -136,11 +136,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
-      double tempReal = 0;
-      double prevOBV = 0;
+      int i;
+      int outIdx;
+      double prevReal;
+      double tempReal;
+      double prevOBV;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -431,8 +431,8 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) || !double.IsFinite(inVolume) ) throw Core.NonFiniteBar("OBV", "peek", !double.IsFinite(inReal) ? nameof(inReal) : nameof(inVolume));
          ObvStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double prevOBV = sp.prevOBV;
          tempReal = inReal;
          if( tempReal > sp.prevReal ) {
@@ -463,7 +463,7 @@ public partial class Core
 
    private void ObvStepImpl( ObvStream sp, double inReal, double inVolume )
    {
-      double tempReal = 0.0;
+      double tempReal;
       tempReal = inReal;
       sp.prevOBV = sp.prevOBV + Pick(MaskLt(sp.prevReal, tempReal), inVolume, -0.0) - Pick(MaskLt(tempReal, sp.prevReal), inVolume, 0.0);
       sp.cur_outReal = sp.prevOBV;
@@ -474,11 +474,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double prevReal = 0;
+      int i;
+      int outIdx;
+      double prevReal;
       double tempReal = 0;
-      double prevOBV = 0;
+      double prevOBV;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

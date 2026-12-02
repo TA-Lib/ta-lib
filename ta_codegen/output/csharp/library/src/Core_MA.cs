@@ -193,9 +193,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> famaScratch;
       RetCode retCode;
-      int nbElement = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
+      int nbElement;
+      int outIdx;
+      int todayIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -393,9 +393,9 @@ public partial class Core
       outNBElement = 0;
       Span<double> famaScratch;
       RetCode retCode;
-      int nbElement = 0;
-      int outIdx = 0;
-      int todayIdx = 0;
+      int nbElement;
+      int outIdx;
+      int todayIdx;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }

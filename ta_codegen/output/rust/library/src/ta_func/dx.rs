@@ -61,6 +61,7 @@
  *               the fixed TA_IS_ZERO band, which zeroed the index for any
  *               instrument quoted small enough to fall under it.
  *  091326 MF,CC #411 Wilder steps without a divide or a branch.
+ *  120126 MF,CC Drop an outIdx store the next one overwrites unread.
  */
 
 // Import types from parent module
@@ -281,8 +282,6 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        // Indicate where the next output should be put
-        // in the outReal.
         // Process the initial DM and TR
         today = startIdx;
         *outBegIdx = today;
@@ -829,8 +828,6 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // Indicate where the next output should be put
-        // in the outReal.
         // Process the initial DM and TR
         today = startIdx;
         *outBegIdx = today;

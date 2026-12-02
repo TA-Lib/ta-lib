@@ -68,15 +68,15 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -156,15 +156,15 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -497,7 +497,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("RMA peek", "inReal");
          RmaStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double prevRMA = sp.prevRMA;
          prevRMA = Math.fma(sp.wBeta, prevRMA, sp.wAlpha * inReal);
          cur_outReal = prevRMA;
@@ -537,15 +537,15 @@
    }
    private RetCode rmaOpenImpl( RmaStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbRMA = 0;
-      double prevRMA = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbRMA;
+      double prevRMA;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

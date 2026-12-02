@@ -569,7 +569,7 @@ export class AroonStream {
     let cur_outAroonUp = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -593,7 +593,6 @@ export class AroonStream {
       }
     } else if (tmp <= lowest) {
       lowestIdx = sp.today;
-      lowest = tmp;
     }
     /* Keep track of the highestIdx */
     tmp = ((sp.today & sp.xMask) !== pkSlot0) ? sp.x_inHigh[sp.today & sp.xMask] : pkVal0;
@@ -610,7 +609,6 @@ export class AroonStream {
       }
     } else if (tmp >= highest) {
       highestIdx = sp.today;
-      highest = tmp;
     }
     /* Note: Do not forget that input and output buffer can be the same,
      *       so writing to the output is the last thing being done here.

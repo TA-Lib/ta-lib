@@ -814,7 +814,7 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSubFull := sp.periodSubFull
 		periodSumFull := sp.periodSumFull
 		trailingFull := sp.trailingFull
-		pkSlot0 := int32(-1)
+		var pkSlot0 int32
 		var pkVal0 float64
 		pkSlot0 = sp.winPos_jFull
 		pkVal0 = inReal
@@ -824,7 +824,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
 		barsSinceReseedFull -= 1
 		if barsSinceReseedFull <= 0 {
-			barsSinceReseedFull = 8 * sp.optInTimePeriod
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -857,7 +856,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 				rw += 1.0
 			}
 		}
-		trailingFull = sp.ring_trailingIdxFull_inReal[sp.ringPos_trailingIdxFull]
 		fullOut = periodSumFull / sp.dividerFull
 		periodSumFull -= periodSubFull
 		cur_outReal = float64(2.0*tempReal) - fullOut
@@ -891,9 +889,9 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSumHalf := sp.periodSumHalf
 		periodSumSqrt := sp.periodSumSqrt
 		subHalf := sp.subHalf
-		pkSlot0 := int32(-1)
+		var pkSlot0 int32
 		var pkVal0 float64
-		pkSlot1 := int32(-1)
+		var pkSlot1 int32
 		var pkVal1 float64
 		pkSlot0 = sp.winPos_jFull
 		pkVal0 = inReal
@@ -906,7 +904,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
 		barsSinceReseedFull -= 1
 		if barsSinceReseedFull <= 0 {
-			barsSinceReseedFull = 8 * sp.optInTimePeriod
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -947,7 +944,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
 		barsSinceReseedHalf -= 1
 		if barsSinceReseedHalf <= 0 {
-			barsSinceReseedHalf = 8 * sp.halfPeriod
 			subHalf = 0.0
 			periodSumHalf = 0.0
 			rw = 1.0
@@ -986,7 +982,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 		periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
 		barsSinceReseedSqrt -= 1
 		if barsSinceReseedSqrt <= 0 {
-			barsSinceReseedSqrt = 8 * sp.sqrtPeriod
 			periodSumSqrt = 0.0
 			rw = 1.0
 			ringWalk = dRing_Idx
@@ -1002,10 +997,6 @@ func (sp *HMAStream) Peek(inReal float64) (float64, error) {
 				rw += 1.0
 			}
 			periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		}
-		dRing_Idx = dRing_Idx + 1
-		if dRing_Idx > sp.maxIdx_dRing {
-			dRing_Idx = 0
 		}
 		cur_outReal = periodSumSqrt / sp.dividerSqrt
 	}
@@ -1772,7 +1763,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSubFull := sp.periodSubFull
 		periodSumFull := sp.periodSumFull
 		trailingFull := sp.trailingFull
-		pkSlot0 := int32(-1)
+		var pkSlot0 int32
 		var pkVal0 float64
 		pkSlot0 = tapeBase & tapeMask
 		pkVal0 = inReal
@@ -1782,7 +1773,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
 		barsSinceReseedFull -= 1
 		if barsSinceReseedFull <= 0 {
-			barsSinceReseedFull = 8 * sp.optInTimePeriod
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -1800,7 +1790,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 				rw += 1.0
 			}
 		}
-		trailingFull = tape[(tapeBase-sp.ringCap_trailingIdxFull)&tapeMask]
 		fullOut = periodSumFull / sp.dividerFull
 		periodSumFull -= periodSubFull
 		cur_outReal = float64(2.0*tempReal) - fullOut
@@ -1828,7 +1817,7 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSumHalf := sp.periodSumHalf
 		periodSumSqrt := sp.periodSumSqrt
 		subHalf := sp.subHalf
-		pkSlot0 := int32(-1)
+		var pkSlot0 int32
 		var pkVal0 float64
 		pkSlot0 = tapeBase & tapeMask
 		pkVal0 = inReal
@@ -1839,7 +1828,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSumFull += float64(tempReal * float64(sp.optInTimePeriod))
 		barsSinceReseedFull -= 1
 		if barsSinceReseedFull <= 0 {
-			barsSinceReseedFull = 8 * sp.optInTimePeriod
 			periodSubFull = 0.0
 			periodSumFull = 0.0
 			rw = 1.0
@@ -1865,7 +1853,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSumHalf += float64(tempReal * float64(sp.halfPeriod))
 		barsSinceReseedHalf -= 1
 		if barsSinceReseedHalf <= 0 {
-			barsSinceReseedHalf = 8 * sp.halfPeriod
 			subHalf = 0.0
 			periodSumHalf = 0.0
 			rw = 1.0
@@ -1889,7 +1876,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 		periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
 		barsSinceReseedSqrt -= 1
 		if barsSinceReseedSqrt <= 0 {
-			barsSinceReseedSqrt = 8 * sp.sqrtPeriod
 			periodSumSqrt = 0.0
 			rw = 1.0
 			ringWalk = dRing_Idx
@@ -1905,10 +1891,6 @@ func hmaPeekTape(sp *HMAStream, tape []float64, tapeBase, tapeMask int32, inReal
 				rw += 1.0
 			}
 			periodSumSqrt += float64(diffReal * float64(sp.sqrtPeriod))
-		}
-		dRing_Idx = dRing_Idx + 1
-		if dRing_Idx > sp.maxIdx_dRing {
-			dRing_Idx = 0
 		}
 		cur_outReal = periodSumSqrt / sp.dividerSqrt
 	}

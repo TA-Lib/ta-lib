@@ -125,21 +125,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbATR = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbATR;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -283,21 +283,21 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbATR = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbATR;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -669,13 +669,13 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("ATR", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          AtrStream sp = this;
-         double val2 = 0.0;
-         double val3 = 0.0;
-         double greatest = 0.0;
-         double tempCY = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double cur_outReal = 0.0;
+         double val2;
+         double val3;
+         double greatest;
+         double tempCY;
+         double tempLT;
+         double tempHT;
+         double cur_outReal;
          double prevATR = sp.prevATR;
          /* Find the greatest of the 3 values. */
          tempLT = inLow;
@@ -711,12 +711,12 @@ public partial class Core
 
    private void AtrStepImpl( AtrStream sp, double inHigh, double inLow, double inClose )
    {
-      double val2 = 0.0;
-      double val3 = 0.0;
-      double greatest = 0.0;
-      double tempCY = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
       /* Find the greatest of the 3 values. */
       tempLT = inLow;
       tempHT = inHigh;
@@ -736,15 +736,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int nbATR = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int nbATR;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       double val2 = 0;
       double val3 = 0;
       double greatest = 0;

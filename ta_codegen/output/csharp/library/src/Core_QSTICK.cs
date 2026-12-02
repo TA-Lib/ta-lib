@@ -111,12 +111,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -206,12 +206,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotal;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -555,8 +555,8 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("QSTICK", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : nameof(inClose));
          QstickStream sp = this;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double tempReal;
+         double cur_outReal;
          double periodTotal = sp.periodTotal;
          int pkSlot0 = -1;
          double pkVal0 = 0.0;
@@ -590,8 +590,8 @@ public partial class Core
 
    private void QstickStepImpl( QstickStream sp, double inOpen, double inClose )
    {
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
+      double tempReal;
+      int ringPosL_trailingIdx;
       if( sp.ringCap_trailingIdx == 0 ) {
          sp.ring_trailingIdx_derived[0] = (double)(inClose - inOpen);
       }
@@ -612,12 +612,12 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double periodTotal = 0;
+      double periodTotal;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

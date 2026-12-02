@@ -609,9 +609,6 @@ export class SsfStream {
      */
     x0 = inReal;
     y = fma(sp.c2, y1, fma(sp.c3, y2, sp.c1h * (x0 + x1)));
-    x1 = x0;
-    y2 = y1;
-    y1 = y;
     cur_outReal = y;
     return cur_outReal;
   }

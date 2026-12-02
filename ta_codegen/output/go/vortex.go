@@ -577,7 +577,7 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	sTR := sp.sTR
 	sVMM := sp.sVMM
 	sVMP := sp.sVMP
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	var pkVal2 float64
@@ -599,7 +599,6 @@ func (sp *VORTEXStream) Peek(inHigh, inLow, inClose float64) (float64, float64, 
 	live = b2i(!(trueRange <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod {
-		nullRun = sp.optInTimePeriod
 		sTR = 0.0
 	}
 	curTR = sTR

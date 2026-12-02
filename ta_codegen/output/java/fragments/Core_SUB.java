@@ -50,8 +50,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -74,8 +74,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -307,7 +307,7 @@
          if( !Double.isFinite(inReal0) || !Double.isFinite(inReal1) )
             throw nonFiniteBar("SUB peek", !Double.isFinite(inReal0) ? "inReal0" : "inReal1");
          SubStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          cur_outReal = inReal0 - inReal1;
          return cur_outReal;
       }
@@ -344,8 +344,8 @@
    }
    private RetCode subOpenImpl( SubStream sp, double inReal0[], double inReal1[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int outIdx = 0;
-      int i = 0;
+      int outIdx;
+      int i;
       int historyLen = inReal0.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

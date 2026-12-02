@@ -616,11 +616,9 @@ export class MinusDmStream {
       tempReal = inHigh;
       diffP = tempReal - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
       tempReal = inLow;
       diffM = prevLow - tempReal;
       /* Minus Delta */
-      prevLow = tempReal;
       minusDM1 = (diffM > 0.0) ? diffM : 0.0;
       minusDM1 = (diffP < diffM) ? minusDM1 : 0.0;
       cur_outReal = minusDM1;
@@ -635,11 +633,9 @@ export class MinusDmStream {
       tempReal = inHigh;
       diffP = tempReal - prevHigh;
       /* Plus Delta */
-      prevHigh = tempReal;
       tempReal = inLow;
       diffM = prevLow - tempReal;
       /* Minus Delta */
-      prevLow = tempReal;
       tempReal = diffM - diffP;
       minusDM1 = (tempReal > 0.0) ? diffM : 0.0;
       tempReal = prevMinusDM - prevMinusDM * sp.invPeriod;

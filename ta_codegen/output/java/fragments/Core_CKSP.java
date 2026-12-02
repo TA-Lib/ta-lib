@@ -116,36 +116,36 @@
       double[] lsBuf;
       int lsBuf_Idx = 0;
       int maxIdx_lsBuf;
-      int i = 0;
-      int ip = 0;
-      int iq = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      int lastQ = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
-      double hsPre = 0;
-      double lsPre = 0;
-      double sufHi = 0;
-      double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
-      double highStop = 0;
-      double lowStop = 0;
+      int i;
+      int ip;
+      int iq;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      int lastQ;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double hhPre;
+      double llPre;
+      double hsPre;
+      double lsPre;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
+      double highStop;
+      double lowStop;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -555,36 +555,36 @@
       double[] lsBuf;
       int lsBuf_Idx = 0;
       int maxIdx_lsBuf;
-      int i = 0;
-      int ip = 0;
-      int iq = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      int lastQ = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
-      double val2 = 0;
-      double val3 = 0;
-      double greatest = 0;
-      double tempCY = 0;
-      double tempLT = 0;
-      double tempHT = 0;
-      double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
-      double hsPre = 0;
-      double lsPre = 0;
-      double sufHi = 0;
-      double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
-      double highStop = 0;
-      double lowStop = 0;
+      int i;
+      int ip;
+      int iq;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      int lastQ;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double hhPre;
+      double llPre;
+      double hsPre;
+      double lsPre;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
+      double highStop;
+      double lowStop;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -1268,20 +1268,20 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CKSP peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CkspStream sp = this;
-         double val2 = 0.0;
-         double val3 = 0.0;
-         double greatest = 0.0;
-         double tempCY = 0.0;
-         double tempLT = 0.0;
-         double tempHT = 0.0;
-         double tempReal = 0.0;
-         double highest = 0.0;
-         double lowest = 0.0;
-         double band = 0.0;
-         double highStop = 0.0;
-         double lowStop = 0.0;
-         double cur_outHighStop = 0.0;
-         double cur_outLowStop = 0.0;
+         double val2;
+         double val3;
+         double greatest;
+         double tempCY;
+         double tempLT;
+         double tempHT;
+         double tempReal;
+         double highest;
+         double lowest;
+         double band;
+         double highStop;
+         double lowStop;
+         double cur_outHighStop;
+         double cur_outLowStop;
          int hhBuf_Idx = sp.hhBuf_Idx;
          double hhPre = sp.hhPre;
          int hsBuf_Idx = sp.hsBuf_Idx;
@@ -1315,8 +1315,6 @@
             highest = tempHT;
             lowest = tempLT;
          }
-         hhPre = highest;
-         llPre = lowest;
          if( hhBuf_Idx < sp.lastP ) {
             tempReal = sp.cb_hhBuf[hhBuf_Idx + 1];
             if( tempReal > highest ) {
@@ -1326,10 +1324,6 @@
             if( tempReal < lowest ) {
                lowest = tempReal;
             }
-         }
-         hhBuf_Idx = hhBuf_Idx + 1;
-         if( hhBuf_Idx > sp.maxIdx_hhBuf ) {
-            hhBuf_Idx = 0;
          }
          band = sp.optInMultiplier * prevATR;
          highStop = highest - band;
@@ -1346,8 +1340,6 @@
             highest = highStop;
             lowest = lowStop;
          }
-         hsPre = highest;
-         lsPre = lowest;
          if( hsBuf_Idx < sp.lastQ ) {
             tempReal = sp.cb_hsBuf[hsBuf_Idx + 1];
             if( tempReal > highest ) {
@@ -1357,10 +1349,6 @@
             if( tempReal < lowest ) {
                lowest = tempReal;
             }
-         }
-         hsBuf_Idx = hsBuf_Idx + 1;
-         if( hsBuf_Idx > sp.maxIdx_hsBuf ) {
-            hsBuf_Idx = 0;
          }
          cur_outHighStop = highest;
          cur_outLowStop = lowest;
@@ -1420,22 +1408,22 @@
    }
    private void ckspStepImpl( CkspStream sp, double inHigh, double inLow, double inClose )
    {
-      int ip = 0;
-      int iq = 0;
-      double val2 = 0.0;
-      double val3 = 0.0;
-      double greatest = 0.0;
-      double tempCY = 0.0;
-      double tempLT = 0.0;
-      double tempHT = 0.0;
-      double tempReal = 0.0;
-      double sufHi = 0.0;
-      double sufLo = 0.0;
-      double highest = 0.0;
-      double lowest = 0.0;
-      double band = 0.0;
-      double highStop = 0.0;
-      double lowStop = 0.0;
+      int ip;
+      int iq;
+      double val2;
+      double val3;
+      double greatest;
+      double tempCY;
+      double tempLT;
+      double tempHT;
+      double tempReal;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
+      double highStop;
+      double lowStop;
       tempLT = inLow;
       tempHT = inHigh;
       tempCY = sp.lag1_inClose;
@@ -1571,18 +1559,18 @@
       double[] lsBuf;
       int lsBuf_Idx = 0;
       int maxIdx_lsBuf = 0;
-      int i = 0;
-      int ip = 0;
-      int iq = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int lastP = 0;
-      int lastQ = 0;
-      double prevATR = 0;
-      double periodTotal = 0;
-      double wAlpha = 0;
-      double wBeta = 0;
+      int i;
+      int ip;
+      int iq;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int lastP;
+      int lastQ;
+      double prevATR;
+      double periodTotal;
+      double wAlpha;
+      double wBeta;
       double val2 = 0;
       double val3 = 0;
       double greatest = 0;
@@ -1590,17 +1578,17 @@
       double tempLT = 0;
       double tempHT = 0;
       double tempReal = 0;
-      double hhPre = 0;
-      double llPre = 0;
-      double hsPre = 0;
-      double lsPre = 0;
-      double sufHi = 0;
-      double sufLo = 0;
-      double highest = 0;
-      double lowest = 0;
-      double band = 0;
-      double highStop = 0;
-      double lowStop = 0;
+      double hhPre;
+      double llPre;
+      double hsPre;
+      double lsPre;
+      double sufHi;
+      double sufLo;
+      double highest;
+      double lowest;
+      double band;
+      double highStop;
+      double lowStop;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

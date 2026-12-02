@@ -1566,6 +1566,9 @@ fn no_csharp_peek_copies_the_handle() {
                 // name and commits it — which is what a composed output reached
                 // only through an alias used to do, invisibly to every value
                 // gate but C#'s `valueNeUpdate` leg.
+                if let Some(n) = bare_decl(l) {
+                    locals.insert(n);
+                }
                 for (t, declared) in write_targets(l) {
                     if declared {
                         locals.insert(t);
@@ -1798,4 +1801,14 @@ fn the_csharp_float_overload_guards_its_real_output_against_its_real_inputs() {
         offenders.len(),
         offenders.join("\n")
     );
+}
+
+/// The name a bare `<type> <name>;` declaration introduces, a local with no
+/// value of its own.
+fn bare_decl(l: &str) -> Option<&str> {
+    let body = l.strip_suffix(';')?;
+    let mut words = body.split_whitespace();
+    let (ty, name) = (words.next()?, words.next()?);
+    let word = |w: &str| !w.is_empty() && w.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '[' || c == ']');
+    (words.next().is_none() && word(ty) && word(name) && !["return", "throw", "goto", "case", "else"].contains(&ty)).then_some(name)
 }

@@ -57,12 +57,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sum = 0;
-      double prevClose = 0;
-      double close = 0;
-      double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      double sum;
+      double prevClose;
+      double close;
+      double trueExtreme;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -142,12 +142,12 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      double sum = 0;
-      double prevClose = 0;
-      double close = 0;
-      double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      double sum;
+      double prevClose;
+      double close;
+      double trueExtreme;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -440,9 +440,9 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("WAD peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          WadStream sp = this;
-         double close = 0.0;
-         double trueExtreme = 0.0;
-         double cur_outReal = 0.0;
+         double close;
+         double trueExtreme;
+         double cur_outReal;
          double sum = sp.sum;
          close = inClose;
          if( close > sp.prevClose ) {
@@ -490,8 +490,8 @@
    }
    private void wadStepImpl( WadStream sp, double inHigh, double inLow, double inClose )
    {
-      double close = 0.0;
-      double trueExtreme = 0.0;
+      double close;
+      double trueExtreme;
       close = inClose;
       if( close > sp.prevClose ) {
          trueExtreme = inLow;
@@ -511,12 +511,12 @@
    }
    private RetCode wadOpenImpl( WadStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double sum = 0;
-      double prevClose = 0;
+      double sum;
+      double prevClose;
       double close = 0;
       double trueExtreme = 0;
-      int i = 0;
-      int outIdx = 0;
+      int i;
+      int outIdx;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

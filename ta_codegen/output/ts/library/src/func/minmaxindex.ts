@@ -548,7 +548,7 @@ export class MinmaxindexStream {
     let cur_outMinIdx = 0;
     let highest = sp.highest;
     let highestIdx = sp.highestIdx;
-    let i = sp.i;
+    let i = 0;
     let lowest = sp.lowest;
     let lowestIdx = sp.lowestIdx;
     let pkSlot0 = -1;
@@ -570,7 +570,6 @@ export class MinmaxindexStream {
       }
     } else if (tmpHigh >= highest) {
       highestIdx = sp.today;
-      highest = tmpHigh;
     }
     if (lowestIdx < sp.trailingIdx) {
       lowestIdx = sp.trailingIdx;
@@ -585,7 +584,6 @@ export class MinmaxindexStream {
       }
     } else if (tmpLow <= lowest) {
       lowestIdx = sp.today;
-      lowest = tmpLow;
     }
     cur_outMaxIdx = highestIdx;
     cur_outMinIdx = lowestIdx;

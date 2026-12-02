@@ -119,15 +119,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA = 0;
-      double laggedEMA = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double prevEMA;
+      double laggedEMA;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing;
       int emaRing_Idx = 0;
       int maxIdx_emaRing;
@@ -244,15 +244,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA = 0;
-      double laggedEMA = 0;
-      double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
-      int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      double prevEMA;
+      double laggedEMA;
+      double tempReal;
+      double optInK_1;
+      double emaBeta;
+      int i;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing;
       int emaRing_Idx = 0;
       int maxIdx_emaRing;
@@ -667,18 +667,14 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("CVI", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          CviStream sp = this;
-         double laggedEMA = 0.0;
-         double tempReal = 0.0;
-         double cur_outReal = 0.0;
+         double laggedEMA;
+         double tempReal;
+         double cur_outReal;
          int emaRing_Idx = sp.emaRing_Idx;
          double prevEMA = sp.prevEMA;
          tempReal = inHigh - inLow;
          prevEMA = Math.FusedMultiplyAdd(sp.emaBeta, prevEMA, sp.optInK_1 * tempReal);
          laggedEMA = sp.cb_emaRing[emaRing_Idx];
-         emaRing_Idx = emaRing_Idx + 1;
-         if( emaRing_Idx > sp.maxIdx_emaRing ) {
-            emaRing_Idx = 0;
-         }
          if( laggedEMA != 0.0 ) {
             cur_outReal = 100.0 * ((prevEMA - laggedEMA) / laggedEMA);
          } else {
@@ -706,8 +702,8 @@ public partial class Core
 
    private void CviStepImpl( CviStream sp, double inHigh, double inLow )
    {
-      double laggedEMA = 0.0;
-      double tempReal = 0.0;
+      double laggedEMA;
+      double tempReal;
       tempReal = inHigh - inLow;
       sp.prevEMA = Math.FusedMultiplyAdd(sp.emaBeta, sp.prevEMA, sp.optInK_1 * tempReal);
       laggedEMA = sp.cb_emaRing[sp.emaRing_Idx];
@@ -727,15 +723,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double prevEMA = 0;
+      double prevEMA;
       double laggedEMA = 0;
       double tempReal = 0;
-      double optInK_1 = 0;
-      double emaBeta = 0;
+      double optInK_1;
+      double emaBeta;
       int i = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       double[] emaRing = [];
       int emaRing_Idx = 0;
       int maxIdx_emaRing = 0;

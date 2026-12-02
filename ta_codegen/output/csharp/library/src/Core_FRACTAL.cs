@@ -136,16 +136,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -232,16 +232,16 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double pivotHigh = 0;
-      double pivotLow = 0;
-      double otherHigh = 0;
-      double otherLow = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -676,19 +676,19 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) ) throw Core.NonFiniteBar("FRACTAL", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : nameof(inLow));
          FractalStream sp = this;
-         int i = 0;
-         double pivotHigh = 0.0;
-         double pivotLow = 0.0;
-         double otherHigh = 0.0;
-         double otherLow = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         int cur_outSwingHigh = 0;
-         int cur_outSwingLow = 0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         int pkIdx0 = 0;
+         int i;
+         double pivotHigh;
+         double pivotLow;
+         double otherHigh;
+         double otherLow;
+         double tempHigh;
+         double tempLow;
+         int cur_outSwingHigh;
+         int cur_outSwingLow;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inHigh;
          pkVal1 = inLow;
@@ -746,13 +746,13 @@ public partial class Core
 
    private void FractalStepImpl( FractalStream sp, double inHigh, double inLow )
    {
-      int i = 0;
-      double pivotHigh = 0.0;
-      double pivotLow = 0.0;
-      double otherHigh = 0.0;
-      double otherLow = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
+      int i;
+      double pivotHigh;
+      double pivotLow;
+      double otherHigh;
+      double otherLow;
+      double tempHigh;
+      double tempLow;
       sp.win_i_inHigh[sp.winPos_i] = inHigh;
       sp.win_i_inLow[sp.winPos_i] = inLow;
       pivotHigh = 0.0;
@@ -796,9 +796,9 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int today = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
+      int today;
+      int outIdx;
+      int lookbackTotal;
       int i = 0;
       double pivotHigh = 0;
       double pivotLow = 0;

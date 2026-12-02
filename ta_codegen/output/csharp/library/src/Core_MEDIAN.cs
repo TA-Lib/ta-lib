@@ -109,22 +109,22 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      double lower = 0;
-      double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
       int maxIdx_ring;
@@ -333,22 +333,22 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      double newValue = 0;
-      double oldValue = 0;
-      double result = 0;
-      double lower = 0;
-      double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
-      int j = 0;
-      int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int lookbackTotal;
+      int outIdx;
+      int i;
+      int j;
+      int pos;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
+      int lo;
+      int hi;
+      int mid;
       double[] ring;
       int ring_Idx = 0;
       int maxIdx_ring;
@@ -831,15 +831,15 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("MEDIAN", "peek", nameof(inReal));
          MedianStream sp = this;
-         double newValue = 0.0;
-         double result = 0.0;
-         double lower = 0.0;
-         double upper = 0.0;
-         int pos = 0;
-         int lo = 0;
-         int hi = 0;
-         int mid = 0;
-         double cur_outReal = 0.0;
+         double newValue;
+         double result;
+         double lower;
+         double upper;
+         int pos;
+         int lo;
+         int hi;
+         int mid;
+         double cur_outReal;
          newValue = inReal;
          /* pos counts the retained values <= newValue, so the full window is
           * sorted[0..pos-1], newValue, sorted[pos..].
@@ -907,16 +907,16 @@ public partial class Core
 
    private void MedianStepImpl( MedianStream sp, double inReal )
    {
-      double newValue = 0.0;
-      double oldValue = 0.0;
-      double result = 0.0;
-      double lower = 0.0;
-      double upper = 0.0;
-      int j = 0;
-      int pos = 0;
-      int lo = 0;
-      int hi = 0;
-      int mid = 0;
+      double newValue;
+      double oldValue;
+      double result;
+      double lower;
+      double upper;
+      int j;
+      int pos;
+      int lo;
+      int hi;
+      int mid;
       newValue = inReal;
       /* pos counts the retained values <= newValue, so the full window is
        * sorted[0..pos-1], newValue, sorted[pos..].
@@ -1019,14 +1019,14 @@ public partial class Core
       double result = 0;
       double lower = 0;
       double upper = 0;
-      int lookbackTotal = 0;
-      int outIdx = 0;
-      int i = 0;
+      int lookbackTotal;
+      int outIdx;
+      int i;
       int j = 0;
       int pos = 0;
-      int nbSorted = 0;
-      int lowerIdx = 0;
-      int upperIdx = 0;
+      int nbSorted;
+      int lowerIdx;
+      int upperIdx;
       int lo = 0;
       int hi = 0;
       int mid = 0;

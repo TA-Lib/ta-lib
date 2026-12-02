@@ -86,7 +86,7 @@ public partial class Core
       } else if( optInRankPeriod < 2 || optInRankPeriod > 10000 ) {
          return -1;
       }
-      int retValue = 0;
+      int retValue;
       retValue = RsiLookback(optInTimePeriod);
       retValue = MaxGt(retValue, RsiLookback(optInStreakPeriod) + 1);
       retValue = MaxGt(retValue, PercentrankLookback(optInRankPeriod) + RocpLookback(1));
@@ -134,19 +134,19 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       int rsiNb = 0;
       int streakNb = 0;
       int rocNb = 0;
-      double prevClose = 0;
-      double close = 0;
-      double streak = 0;
+      double prevClose;
+      double close;
+      double streak;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -241,19 +241,19 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       int rsiNb = 0;
       int streakNb = 0;
       int rocNb = 0;
-      double prevClose = 0;
-      double close = 0;
-      double streak = 0;
+      double prevClose;
+      double close;
+      double streak;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -652,7 +652,7 @@ public partial class Core
          double cur_tempStreakRSI = 0.0;
          double cur_tempRSI = 0.0;
          double cur_outReal = 0.0;
-         double close = 0.0;
+         double close;
          double streak = sp.streak;
          close = inReal;
          if( close > sp.prevClose ) {
@@ -724,20 +724,20 @@ public partial class Core
       Span<double> tempRSI;
       Span<double> tempStreak;
       Span<double> tempStreakRSI;
-      int lookbackTotal = 0;
-      int anchorIdx = 0;
-      int today = 0;
-      int outIdx = 0;
-      int i = 0;
-      int offsetRSI = 0;
-      int offsetStreak = 0;
+      int lookbackTotal;
+      int anchorIdx;
+      int today;
+      int outIdx;
+      int i;
+      int offsetRSI;
+      int offsetStreak;
       int tempBegIdx = 0;
       int rsiNb = 0;
       int streakNb = 0;
       int rocNb = 0;
-      double prevClose = 0;
+      double prevClose;
       double close = 0;
-      double streak = 0;
+      double streak;
       int historyLen = inReal.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

@@ -709,7 +709,7 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	trailingPos1 := sp.trailingPos1
 	trailingPos2 := sp.trailingPos2
 	trailingPos3 := sp.trailingPos3
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	tempLT = inLow
@@ -728,13 +728,6 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 	live = b2i(!(trueRange+math.Abs(closeMinusTrueLow) <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInTimePeriod3 {
-		nullRun = sp.optInTimePeriod3
-		a1Total = 0.0
-		b1Total = 0.0
-		a2Total = 0.0
-		b2Total = 0.0
-		a3Total = 0.0
-		b3Total = 0.0
 		output = 0.0
 	} else {
 		a1Total += closeMinusTrueLow
@@ -805,18 +798,8 @@ func (sp *ULTOSCStream) Peek(inHigh, inLow, inClose float64) (float64, error) {
 		b3Total -= _T5
 	}
 	trailingPos1 += 1
-	if trailingPos1 >= sp.optInTimePeriod3 {
-		trailingPos1 = 0
-	}
 	trailingPos2 += 1
-	if trailingPos2 >= sp.optInTimePeriod3 {
-		trailingPos2 = 0
-	}
-	term_Idx = trailingPos3
 	trailingPos3 += 1
-	if trailingPos3 >= sp.optInTimePeriod3 {
-		trailingPos3 = 0
-	}
 	cur_outReal = float64(100.0 * (output / 7.0))
 	return cur_outReal, nil
 }

@@ -540,9 +540,6 @@ export class CdlhikkakeStream {
           inLow > sp.lag1_inLow))          /* (bear) 3rd: higher high and higher low */
     {
       patternResult = ((100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1)) | 0);
-      savedHigh = sp.lag1_inHigh;
-      savedLow = sp.lag1_inLow;
-      cd = 4;
       cur_outInteger = patternResult;
     } else if (cd > 0 &&
         (patternResult > 0 &&    /* search for confirmation if hikkake was no more than 3 bars ago */
@@ -551,7 +548,6 @@ export class CdlhikkakeStream {
           inClose < savedLow))   /* close lower than the low of 2nd */
     {
       cur_outInteger = patternResult + ((100 * ((patternResult > 0) ? 1 : -1)) | 0);
-      cd = 0;
     } else {
       cur_outInteger = 0;
     }

@@ -104,13 +104,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int cd = 0;
-      double savedHigh = 0;
-      double savedLow = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      int patternResult;
+      int cd;
+      double savedHigh;
+      double savedLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -227,13 +227,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int cd = 0;
-      double savedHigh = 0;
-      double savedLow = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      int patternResult;
+      int cd;
+      double savedHigh;
+      double savedLow;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -610,7 +610,7 @@ public partial class Core
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CDLHIKKAKE", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CdlhikkakeStream sp = this;
          int cd = sp.cd;
-         int cur_outInteger = 0;
+         int cur_outInteger;
          int patternResult = sp.patternResult;
          double savedHigh = sp.savedHigh;
          double savedLow = sp.savedLow;
@@ -622,9 +622,6 @@ public partial class Core
                inLow > sp.lag1_inLow) )         /* (bear) 3rd: higher high and higher low */
          {
             patternResult = 100 * ((inHigh < sp.lag1_inHigh) ? 1 : -1);
-            savedHigh = sp.lag1_inHigh;
-            savedLow = sp.lag1_inLow;
-            cd = 4;
             cur_outInteger = patternResult;
          } else if( cd > 0 &&
              (patternResult > 0 &&    /* search for confirmation if hikkake was no more than 3 bars ago */
@@ -633,7 +630,6 @@ public partial class Core
                inClose < savedLow) )  /* close lower than the low of 2nd */
          {
             cur_outInteger = patternResult + 100 * ((patternResult > 0) ? 1 : -1);
-            cd = 0;
          } else {
             cur_outInteger = 0;
          }
@@ -695,13 +691,13 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      int patternResult = 0;
-      int cd = 0;
-      double savedHigh = 0;
-      double savedLow = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      int patternResult;
+      int cd;
+      double savedHigh;
+      double savedLow;
       int historyLen = inOpen.Length;
       int endIdx = historyLen - 1;
       if( historyLen > IndexMax + 1 ) {

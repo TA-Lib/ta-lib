@@ -135,27 +135,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      double base1 = 0;
-      double base2 = 0;
-      double roc1 = 0;
-      double roc2 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
+      int q;
+      int rw;
+      int ringWalk;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
+      double divider;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
       double[] sRing;
       int sRing_Idx = 0;
       int maxIdx_sRing;
@@ -350,27 +350,27 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
-      double tempReal = 0;
-      double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
-      double base1 = 0;
-      double base2 = 0;
-      double roc1 = 0;
-      double roc2 = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
+      int q;
+      int rw;
+      int ringWalk;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
+      double tempReal;
+      double tempReal2;
+      double trailingValue;
+      double divider;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
       double[] sRing;
       int sRing_Idx = 0;
       int maxIdx_sRing;
@@ -817,17 +817,17 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("COPPOCK", "peek", nameof(inReal));
          CoppockStream sp = this;
-         int q = 0;
-         int rw = 0;
-         int ringWalk = 0;
-         double tempReal = 0.0;
-         double tempReal2 = 0.0;
-         double base1 = 0.0;
-         double base2 = 0.0;
-         double roc1 = 0.0;
-         double roc2 = 0.0;
+         int q;
+         int rw;
+         int ringWalk;
+         double tempReal;
+         double tempReal2;
+         double base1;
+         double base2;
+         double roc1;
+         double roc2;
          int barsSinceReseed = sp.barsSinceReseed;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double periodSub = sp.periodSub;
          double periodSum = sp.periodSum;
          int sRing_Idx = sp.sRing_Idx;
@@ -847,7 +847,6 @@ public partial class Core
           */
          barsSinceReseed -= 1;
          if( barsSinceReseed <= 0 ) {
-            barsSinceReseed = 8 * sp.optInWMAPeriod;
             periodSub = (double)0.0;
             periodSum = (double)0.0;
             rw = 1;
@@ -869,11 +868,6 @@ public partial class Core
           * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
           * "save the trailing value before the store" rule.
           */
-         trailingValue = sp.cb_sRing[sRing_Idx];
-         sRing_Idx = sRing_Idx + 1;
-         if( sRing_Idx > sp.maxIdx_sRing ) {
-            sRing_Idx = 0;
-         }
          /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
           * and TA_WMA ships an exact copy fast path, but the recurrence here is
           * off by a whole term at w == 1 -- ringSize clamps to 1, so the
@@ -908,19 +902,19 @@ public partial class Core
 
    private void CoppockStepImpl( CoppockStream sp, double inReal )
    {
-      int q = 0;
-      int rw = 0;
-      int ringWalk = 0;
-      double tempReal = 0.0;
-      double tempReal2 = 0.0;
-      double base1 = 0.0;
-      double base2 = 0.0;
-      double roc1 = 0.0;
-      double roc2 = 0.0;
-      int ringPosL_roc1Idx = 0;
-      int ringPosL_roc2Idx = 0;
-      int ringCapL_roc1Idx = 0;
-      int ringCapL_roc2Idx = 0;
+      int q;
+      int rw;
+      int ringWalk;
+      double tempReal;
+      double tempReal2;
+      double base1;
+      double base2;
+      double roc1;
+      double roc2;
+      int ringPosL_roc1Idx;
+      int ringPosL_roc2Idx;
+      int ringCapL_roc1Idx;
+      int ringCapL_roc2Idx;
       base1 = sp.ring_roc1Idx_inReal[sp.ringPos_roc1Idx];
       base2 = sp.ring_roc2Idx_inReal[sp.ringPos_roc2Idx];
       roc1 = (base1 != 0.0) ? (inReal / base1 - 1.0) * 100.0 : 0.0;
@@ -999,23 +993,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int inIdx = 0;
-      int lookbackTotal = 0;
-      int i = 0;
+      int outIdx;
+      int inIdx;
+      int lookbackTotal;
+      int i;
       int q = 0;
       int rw = 0;
       int ringWalk = 0;
-      int ringSize = 0;
-      int barsSinceReseed = 0;
-      int roc1Idx = 0;
-      int roc2Idx = 0;
-      double periodSum = 0;
-      double periodSub = 0;
+      int ringSize;
+      int barsSinceReseed;
+      int roc1Idx;
+      int roc2Idx;
+      double periodSum;
+      double periodSub;
       double tempReal = 0;
       double tempReal2 = 0;
-      double trailingValue = 0;
-      double divider = 0;
+      double trailingValue;
+      double divider;
       double base1 = 0;
       double base2 = 0;
       double roc1 = 0;

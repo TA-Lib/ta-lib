@@ -403,7 +403,7 @@ func (sp *ULCER_ROLLStream) Peek(inReal float64) (float64, error) {
 	var cur_outReal float64
 	highest := sp.highest
 	highestAge := sp.highestAge
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
@@ -442,7 +442,6 @@ func (sp *ULCER_ROLLStream) Peek(inReal float64) (float64, error) {
 		}
 	} else if value >= highest {
 		highest = value
-		highestAge = 0
 	} else {
 		highestAge += 1
 	}

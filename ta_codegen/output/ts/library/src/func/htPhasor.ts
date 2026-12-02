@@ -956,9 +956,7 @@ export class HtPhasorStream {
     let detrender = 0;
     let Q1 = 0;
     let todayValue = 0;
-    let I1ForEvenPrev2 = sp.I1ForEvenPrev2;
     let I1ForEvenPrev3 = sp.I1ForEvenPrev3;
-    let I1ForOddPrev2 = sp.I1ForOddPrev2;
     let I1ForOddPrev3 = sp.I1ForOddPrev3;
     let cur_outInPhase = 0;
     let cur_outQuadrature = 0;
@@ -979,7 +977,6 @@ export class HtPhasorStream {
     periodWMASub += todayValue;
     periodWMASub -= trailingWMAValue;
     periodWMASum += todayValue * 4.0;
-    trailingWMAValue = sp.ring_trailingWMAIdx_inReal[sp.ringPos_trailingWMAIdx];
     smoothedValue = periodWMASum * 0.1;
     periodWMASum -= periodWMASub;
     if (sp.streamParity === 0) {
@@ -990,7 +987,6 @@ export class HtPhasorStream {
       detrender -= prev_detrender_Even;
       prev_detrender_Even = sp.b * prev_detrender_input_Even;
       detrender += prev_detrender_Even;
-      prev_detrender_input_Even = smoothedValue;
       detrender *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * detrender;
       Q1 = -sp.Q1_Even[hilbertIdx];
@@ -998,23 +994,15 @@ export class HtPhasorStream {
       Q1 -= prev_Q1_Even;
       prev_Q1_Even = sp.b * prev_Q1_input_Even;
       Q1 += prev_Q1_Even;
-      prev_Q1_input_Even = detrender;
       Q1 *= adjustedPrevPeriod;
       cur_outQuadrature = Q1;
       cur_outInPhase = I1ForEvenPrev3;
-      hilbertTempReal = sp.a * I1ForEvenPrev3;
-      hilbertTempReal = sp.a * Q1;
-      if (++hilbertIdx === 3) {
-        hilbertIdx = 0;
-      }
       /* The variable I1 is the detrender delayed for
        * 3 price bars.
        *
        * Save the current detrender value for being
        * used by the "odd" logic later.
        */
-      I1ForOddPrev3 = I1ForOddPrev2;
-      I1ForOddPrev2 = detrender;
     } else {
       /* Do the Hilbert Transforms for odd price bar */
       hilbertTempReal = sp.a * smoothedValue;
@@ -1023,7 +1011,6 @@ export class HtPhasorStream {
       detrender -= prev_detrender_Odd;
       prev_detrender_Odd = sp.b * prev_detrender_input_Odd;
       detrender += prev_detrender_Odd;
-      prev_detrender_input_Odd = smoothedValue;
       detrender *= adjustedPrevPeriod;
       hilbertTempReal = sp.a * detrender;
       Q1 = -sp.Q1_Odd[hilbertIdx];
@@ -1031,20 +1018,15 @@ export class HtPhasorStream {
       Q1 -= prev_Q1_Odd;
       prev_Q1_Odd = sp.b * prev_Q1_input_Odd;
       Q1 += prev_Q1_Odd;
-      prev_Q1_input_Odd = detrender;
       Q1 *= adjustedPrevPeriod;
       cur_outQuadrature = Q1;
       cur_outInPhase = I1ForOddPrev3;
-      hilbertTempReal = sp.a * I1ForOddPrev3;
-      hilbertTempReal = sp.a * Q1;
       /* The varaiable I1 is the detrender delayed for
        * 3 price bars.
        *
        * Save the current detrender value for being
        * used by the "even" logic later.
        */
-      I1ForEvenPrev3 = I1ForEvenPrev2;
-      I1ForEvenPrev2 = detrender;
     }
     if (out === undefined) {
       out = new HtPhasorOut();

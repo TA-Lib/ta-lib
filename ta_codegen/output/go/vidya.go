@@ -526,9 +526,6 @@ func (sp *VIDYAStream) Peek(inReal float64) (float64, error) {
 	live = b2i(!(_e4 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInCMOPeriod {
-		nullRun = sp.optInCMOPeriod
-		upSum = 0.0
-		downSum = 0.0
 		k = 0.0
 	} else {
 		sum = upSum + downSum
@@ -917,9 +914,6 @@ func vidyaPeekTape(sp *VIDYAStream, tape []float64, tapeBase, tapeMask int32, in
 	live = b2i(!(_e10 <= 0.0))
 	nullRun = (nullRun + 1) & (live - 1)
 	if nullRun >= sp.optInCMOPeriod {
-		nullRun = sp.optInCMOPeriod
-		upSum = 0.0
-		downSum = 0.0
 		k = 0.0
 	} else {
 		sum = upSum + downSum

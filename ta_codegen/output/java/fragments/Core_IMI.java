@@ -76,8 +76,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int lookback = 0;
-      int outIdx = 0;
+      int lookback;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -135,8 +135,8 @@
                     MInteger outNBElement,
                     double outReal[] )
    {
-      int lookback = 0;
-      int outIdx = 0;
+      int lookback;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -412,16 +412,16 @@
          if( !Double.isFinite(inOpen) || !Double.isFinite(inClose) )
             throw nonFiniteBar("IMI peek", !Double.isFinite(inOpen) ? "inOpen" : "inClose");
          ImiStream sp = this;
-         double upsum = 0.0;
-         double downsum = 0.0;
-         int i = 0;
-         double diff = 0.0;
-         double up = 0.0;
-         double cur_outReal = 0.0;
-         int pkSlot0 = -1;
-         double pkVal0 = 0.0;
-         double pkVal1 = 0.0;
-         int pkIdx0 = 0;
+         double upsum;
+         double downsum;
+         int i;
+         double diff;
+         double up;
+         double cur_outReal;
+         int pkSlot0;
+         double pkVal0;
+         double pkVal1;
+         int pkIdx0;
          pkSlot0 = sp.winPos_i;
          pkVal0 = inOpen;
          pkVal1 = inClose;
@@ -474,11 +474,11 @@
    }
    private void imiStepImpl( ImiStream sp, double inOpen, double inClose )
    {
-      double upsum = 0.0;
-      double downsum = 0.0;
-      int i = 0;
-      double diff = 0.0;
-      double up = 0.0;
+      double upsum;
+      double downsum;
+      int i;
+      double diff;
+      double up;
       sp.win_i_inOpen[sp.winPos_i] = inOpen;
       sp.win_i_inClose[sp.winPos_i] = inClose;
       upsum = 0.0;
@@ -505,8 +505,8 @@
    }
    private RetCode imiOpenImpl( ImiStream sp, double inOpen[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      int lookback = 0;
-      int outIdx = 0;
+      int lookback;
+      int outIdx;
       int historyLen = inOpen.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

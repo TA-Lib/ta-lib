@@ -582,7 +582,6 @@ func (sp *SAREXTStream) Peek(inHigh, inLow float64) (float64, error) {
 	newHigh = inHigh
 	if isLong == 1 {
 		if newLow <= sar {
-			isLong = 0
 			sar = ep
 			if sar < prevHigh {
 				sar = prevHigh
@@ -597,12 +596,6 @@ func (sp *SAREXTStream) Peek(inHigh, inLow float64) (float64, error) {
 			afShort = sp.optInAccelerationInitShort
 			ep = newLow
 			sar = math.FMA(afShort, ep-sar, sar)
-			if sar < prevHigh {
-				sar = prevHigh
-			}
-			if sar < newHigh {
-				sar = newHigh
-			}
 		} else {
 			cur_outReal = sar
 			if newHigh > ep {
@@ -613,15 +606,8 @@ func (sp *SAREXTStream) Peek(inHigh, inLow float64) (float64, error) {
 				}
 			}
 			sar = math.FMA(afLong, ep-sar, sar)
-			if sar > prevLow {
-				sar = prevLow
-			}
-			if sar > newLow {
-				sar = newLow
-			}
 		}
 	} else if newHigh >= sar {
-		isLong = 1
 		sar = ep
 		if sar > prevLow {
 			sar = prevLow
@@ -636,12 +622,6 @@ func (sp *SAREXTStream) Peek(inHigh, inLow float64) (float64, error) {
 		afLong = sp.optInAccelerationInitLong
 		ep = newHigh
 		sar = math.FMA(afLong, ep-sar, sar)
-		if sar > prevLow {
-			sar = prevLow
-		}
-		if sar > newLow {
-			sar = newLow
-		}
 	} else {
 		cur_outReal = -sar
 		if newLow < ep {
@@ -652,12 +632,6 @@ func (sp *SAREXTStream) Peek(inHigh, inLow float64) (float64, error) {
 			}
 		}
 		sar = math.FMA(afShort, ep-sar, sar)
-		if sar < prevHigh {
-			sar = prevHigh
-		}
-		if sar < newHigh {
-			sar = newHigh
-		}
 	}
 	return cur_outReal, nil
 }

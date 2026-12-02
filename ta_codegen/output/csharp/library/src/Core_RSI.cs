@@ -124,17 +124,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double gainDelta = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double gainDelta;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -280,17 +280,17 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
-      double gainDelta = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
-      double tempValue1 = 0;
-      double tempValue2 = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
+      double gainDelta;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
+      double tempValue1;
+      double tempValue2;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -663,17 +663,16 @@ public partial class Core
       {
          if( !double.IsFinite(inReal) ) throw Core.NonFiniteBar("RSI", "peek", nameof(inReal));
          RsiStream sp = this;
-         double gainDelta = 0.0;
-         double tempValue1 = 0.0;
-         double tempValue2 = 0.0;
-         double cur_outReal = 0.0;
+         double gainDelta;
+         double tempValue1;
+         double tempValue2;
+         double cur_outReal;
          double prevGain = sp.prevGain;
          double prevLoss = sp.prevLoss;
          double prevValue = sp.prevValue;
          tempValue1 = (double)inReal;
          tempValue2 = tempValue1 - prevValue;
          gainDelta = MaxGt(tempValue2, 0.0);
-         prevValue = tempValue1;
          prevLoss *= (double)(sp.optInTimePeriod - 1);
          prevGain *= (double)(sp.optInTimePeriod - 1);
          prevGain += gainDelta;
@@ -708,9 +707,9 @@ public partial class Core
 
    private void RsiStepImpl( RsiStream sp, double inReal )
    {
-      double gainDelta = 0.0;
-      double tempValue1 = 0.0;
-      double tempValue2 = 0.0;
+      double gainDelta;
+      double tempValue1;
+      double tempValue2;
       tempValue1 = (double)inReal;
       tempValue2 = tempValue1 - sp.prevValue;
       gainDelta = MaxGt(tempValue2, 0.0);
@@ -733,15 +732,15 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int outIdx = 0;
-      int today = 0;
-      int lookbackTotal = 0;
-      int i = 0;
+      int outIdx;
+      int today;
+      int lookbackTotal;
+      int i;
       double gainDelta = 0;
-      double invPeriod = 0;
-      double prevGain = 0;
-      double prevLoss = 0;
-      double prevValue = 0;
+      double invPeriod;
+      double prevGain;
+      double prevLoss;
+      double prevValue;
       double tempValue1 = 0;
       double tempValue2 = 0;
       int historyLen = inReal.Length;

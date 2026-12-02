@@ -690,7 +690,6 @@ export class CoppockStream {
      */
     barsSinceReseed -= 1;
     if (barsSinceReseed <= 0) {
-      barsSinceReseed = ((8 * sp.optInWMAPeriod) | 0);
       periodSum = 0.0;
       rw = 1;
       ringWalk = sRing_Idx;
@@ -709,10 +708,6 @@ export class CoppockStream {
      * current one -- the ring is the aliasing-safe stand-in for TA_WMA's
      * "save the trailing value before the store" rule.
      */
-    sRing_Idx = sRing_Idx + 1;
-    if (sRing_Idx > sp.maxIdx_sRing) {
-      sRing_Idx = 0;
-    }
     /* Load-bearing, not a rounding nicety: keep it. WMA(1) is the identity
      * and TA_WMA ships an exact copy fast path, but the recurrence here is
      * off by a whole term at w == 1 -- ringSize clamps to 1, so the

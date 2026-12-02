@@ -49,9 +49,9 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -89,9 +89,9 @@
                        MInteger outNBElement,
                        double outReal[] )
    {
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -341,7 +341,7 @@
          if( !Double.isFinite(inReal) )
             throw nonFiniteBar("CUMSUM peek", "inReal");
          CumsumStream sp = this;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double total = sp.total;
          total += inReal;
          cur_outReal = total;
@@ -381,9 +381,9 @@
    }
    private RetCode cumsumOpenImpl( CumsumStream sp, double inReal[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
-      double total = 0;
-      int i = 0;
-      int outIdx = 0;
+      double total;
+      int i;
+      int outIdx;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

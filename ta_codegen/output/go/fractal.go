@@ -406,7 +406,7 @@ func (sp *FRACTALStream) Peek(inHigh, inLow float64) (int32, int32, error) {
 	var win_i_inLow []float64
 	var cur_outSwingHigh int32
 	var cur_outSwingLow int32
-	pkSlot0 := int32(-1)
+	var pkSlot0 int32
 	var pkVal0 float64
 	var pkVal1 float64
 	pkSlot0 = sp.winPos_i

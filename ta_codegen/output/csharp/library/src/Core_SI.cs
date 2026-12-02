@@ -112,23 +112,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double prevClose = 0;
-      double prevBody = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
-      double body = 0;
-      double n = 0;
-      double up = 0;
-      double dn = 0;
-      double rg = 0;
-      double k = 0;
-      double r = 0;
-      double swing = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      double prevClose;
+      double prevBody;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -203,23 +203,23 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double prevClose = 0;
-      double prevBody = 0;
-      double tempOpen = 0;
-      double tempHigh = 0;
-      double tempLow = 0;
-      double tempClose = 0;
-      double body = 0;
-      double n = 0;
-      double up = 0;
-      double dn = 0;
-      double rg = 0;
-      double k = 0;
-      double r = 0;
-      double swing = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      double prevClose;
+      double prevBody;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -596,19 +596,19 @@ public partial class Core
       {
          if( !double.IsFinite(inOpen) || !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("SI", "peek", !double.IsFinite(inOpen) ? nameof(inOpen) : !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          SiStream sp = this;
-         double tempOpen = 0.0;
-         double tempHigh = 0.0;
-         double tempLow = 0.0;
-         double tempClose = 0.0;
-         double body = 0.0;
-         double n = 0.0;
-         double up = 0.0;
-         double dn = 0.0;
-         double rg = 0.0;
-         double k = 0.0;
-         double r = 0.0;
-         double swing = 0.0;
-         double cur_outReal = 0.0;
+         double tempOpen;
+         double tempHigh;
+         double tempLow;
+         double tempClose;
+         double body;
+         double n;
+         double up;
+         double dn;
+         double rg;
+         double k;
+         double r;
+         double swing;
+         double cur_outReal;
          tempOpen = inOpen;
          tempHigh = inHigh;
          tempLow = inLow;
@@ -657,18 +657,18 @@ public partial class Core
 
    private void SiStepImpl( SiStream sp, double inOpen, double inHigh, double inLow, double inClose )
    {
-      double tempOpen = 0.0;
-      double tempHigh = 0.0;
-      double tempLow = 0.0;
-      double tempClose = 0.0;
-      double body = 0.0;
-      double n = 0.0;
-      double up = 0.0;
-      double dn = 0.0;
-      double rg = 0.0;
-      double k = 0.0;
-      double r = 0.0;
-      double swing = 0.0;
+      double tempOpen;
+      double tempHigh;
+      double tempLow;
+      double tempClose;
+      double body;
+      double n;
+      double up;
+      double dn;
+      double rg;
+      double k;
+      double r;
+      double swing;
       tempOpen = inOpen;
       tempHigh = inHigh;
       tempLow = inLow;
@@ -703,11 +703,11 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      int lookbackTotal = 0;
-      double prevClose = 0;
-      double prevBody = 0;
+      int i;
+      int outIdx;
+      int lookbackTotal;
+      double prevClose;
+      double prevBody;
       double tempOpen = 0;
       double tempHigh = 0;
       double tempLow = 0;

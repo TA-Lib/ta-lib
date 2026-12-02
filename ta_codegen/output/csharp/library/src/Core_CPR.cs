@@ -98,14 +98,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p = 0;
-      double bc = 0;
-      double tc = 0;
+      int i;
+      int outIdx;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -212,14 +212,14 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p = 0;
-      double bc = 0;
-      double tc = 0;
+      int i;
+      int outIdx;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -647,15 +647,15 @@ public partial class Core
       {
          if( !double.IsFinite(inHigh) || !double.IsFinite(inLow) || !double.IsFinite(inClose) ) throw Core.NonFiniteBar("CPR", "peek", !double.IsFinite(inHigh) ? nameof(inHigh) : !double.IsFinite(inLow) ? nameof(inLow) : nameof(inClose));
          CprStream sp = this;
-         double h = 0.0;
-         double l = 0.0;
-         double c = 0.0;
-         double p = 0.0;
-         double bc = 0.0;
-         double tc = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double h;
+         double l;
+         double c;
+         double p;
+         double bc;
+         double tc;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          /* Read all three inputs before any store: an output may alias an input,
           * and at startIdx 1 the slot written is the slot read.
           */
@@ -690,12 +690,12 @@ public partial class Core
 
    private void CprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
    {
-      double h = 0.0;
-      double l = 0.0;
-      double c = 0.0;
-      double p = 0.0;
-      double bc = 0.0;
-      double tc = 0.0;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       /* Read all three inputs before any store: an output may alias an input,
        * and at startIdx 1 the slot written is the slot read.
        */
@@ -717,8 +717,8 @@ public partial class Core
    {
       outBegIdx = 0;
       outNBElement = 0;
-      int i = 0;
-      int outIdx = 0;
+      int i;
+      int outIdx;
       double h = 0;
       double l = 0;
       double c = 0;

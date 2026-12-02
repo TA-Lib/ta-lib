@@ -79,17 +79,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
-      double tempUpper = 0;
-      double tempMiddle = 0;
-      double tempLower = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -218,17 +218,17 @@
                          double outRealMiddleBand[],
                          double outRealLowerBand[] )
    {
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
-      double tempUpper = 0;
-      double tempMiddle = 0;
-      double tempLower = 0;
-      double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -584,13 +584,13 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("ACCBANDS peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          AccbandsStream sp = this;
-         double tempUpper = 0.0;
-         double tempMiddle = 0.0;
-         double tempLower = 0.0;
-         double tempReal = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double tempUpper;
+         double tempMiddle;
+         double tempLower;
+         double tempReal;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          double periodTotalLower = sp.periodTotalLower;
          double periodTotalMiddle = sp.periodTotalMiddle;
          double periodTotalUpper = sp.periodTotalUpper;
@@ -684,12 +684,12 @@
    }
    private void accbandsStepImpl( AccbandsStream sp, double inHigh, double inLow, double inClose )
    {
-      double tempUpper = 0.0;
-      double tempMiddle = 0.0;
-      double tempLower = 0.0;
-      double tempReal = 0.0;
-      int ringPosL_trailingIdx = 0;
-      int ringCapL_trailingIdx = 0;
+      double tempUpper;
+      double tempMiddle;
+      double tempLower;
+      double tempReal;
+      int ringPosL_trailingIdx;
+      int ringCapL_trailingIdx;
       /* Add the incoming bar to each running sum. */
       tempReal = inHigh + inLow;
       if( !(Math.abs(tempReal) <= 0.00000000000001 * (Math.abs(inHigh) + Math.abs(inLow))) ) {
@@ -731,17 +731,17 @@
    }
    private RetCode accbandsOpenImpl( AccbandsStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
-      double periodTotalUpper = 0;
-      double periodTotalMiddle = 0;
-      double periodTotalLower = 0;
+      double periodTotalUpper;
+      double periodTotalMiddle;
+      double periodTotalLower;
       double tempUpper = 0;
       double tempMiddle = 0;
       double tempLower = 0;
       double tempReal = 0;
-      int i = 0;
-      int outIdx = 0;
-      int trailingIdx = 0;
-      int lookbackTotal = 0;
+      int i;
+      int outIdx;
+      int trailingIdx;
+      int lookbackTotal;
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
       if( historyLen > INDEX_MAX + 1 ) {

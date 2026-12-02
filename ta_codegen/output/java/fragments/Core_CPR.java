@@ -54,14 +54,14 @@
                     double outRealMiddleBand[],
                     double outRealLowerBand[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p = 0;
-      double bc = 0;
-      double tc = 0;
+      int i;
+      int outIdx;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -110,14 +110,14 @@
                     double outRealMiddleBand[],
                     double outRealLowerBand[] )
    {
-      int i = 0;
-      int outIdx = 0;
-      double h = 0;
-      double l = 0;
-      double c = 0;
-      double p = 0;
-      double bc = 0;
-      double tc = 0;
+      int i;
+      int outIdx;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
       }
@@ -430,15 +430,15 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) || !Double.isFinite(inClose) )
             throw nonFiniteBar("CPR peek", !Double.isFinite(inHigh) ? "inHigh" : !Double.isFinite(inLow) ? "inLow" : "inClose");
          CprStream sp = this;
-         double h = 0.0;
-         double l = 0.0;
-         double c = 0.0;
-         double p = 0.0;
-         double bc = 0.0;
-         double tc = 0.0;
-         double cur_outRealLowerBand = 0.0;
-         double cur_outRealMiddleBand = 0.0;
-         double cur_outRealUpperBand = 0.0;
+         double h;
+         double l;
+         double c;
+         double p;
+         double bc;
+         double tc;
+         double cur_outRealLowerBand;
+         double cur_outRealMiddleBand;
+         double cur_outRealUpperBand;
          /* Read all three inputs before any store: an output may alias an input,
           * and at startIdx 1 the slot written is the slot read.
           */
@@ -511,12 +511,12 @@
    }
    private void cprStepImpl( CprStream sp, double inHigh, double inLow, double inClose )
    {
-      double h = 0.0;
-      double l = 0.0;
-      double c = 0.0;
-      double p = 0.0;
-      double bc = 0.0;
-      double tc = 0.0;
+      double h;
+      double l;
+      double c;
+      double p;
+      double bc;
+      double tc;
       /* Read all three inputs before any store: an output may alias an input,
        * and at startIdx 1 the slot written is the slot read.
        */
@@ -535,8 +535,8 @@
    }
    private RetCode cprOpenImpl( CprStream sp, double inHigh[], double inLow[], double inClose[], int startIdx, MInteger outBegIdx, MInteger outNBElement, double outRealUpperBand[], double outRealMiddleBand[], double outRealLowerBand[], int outStride )
    {
-      int i = 0;
-      int outIdx = 0;
+      int i;
+      int outIdx;
       double h = 0;
       double l = 0;
       double c = 0;

@@ -626,7 +626,6 @@ export class CciStream {
     } else {
       flatRun = 0;
     }
-    prevValue = lastValue;
     /* A running sum carries the rounding of every bar it took and gave
      * back, at the scale of the sum when it did. The full pass on the bar
      * that stores into the last slot, and whenever the sum falls below 2/3
@@ -652,7 +651,6 @@ export class CciStream {
       }
       periodTotal = tempReal;
       periodPeak = Math.abs(tempReal);
-      sumDirty = 0;
     }
     theAverage = periodTotal / sp.optInTimePeriod;
     /* Do the summation of the ABS(TypePrice-average)

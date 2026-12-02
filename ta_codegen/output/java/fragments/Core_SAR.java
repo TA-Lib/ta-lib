@@ -84,17 +84,17 @@
                     double outReal[] )
    {
       RetCode retCode;
-      int isLong = 0;
-      int todayIdx = 0;
-      int outIdx = 0;
+      int isLong;
+      int todayIdx;
+      int outIdx;
       MInteger tempInt = new MInteger();
-      double newHigh = 0;
-      double newLow = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double af = 0;
-      double ep = 0;
-      double sar = 0;
+      double newHigh;
+      double newLow;
+      double prevHigh;
+      double prevLow;
+      double af;
+      double ep;
+      double sar;
       double[] ep_temp = new double[1];
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -337,17 +337,17 @@
                     double outReal[] )
    {
       RetCode retCode;
-      int isLong = 0;
-      int todayIdx = 0;
-      int outIdx = 0;
+      int isLong;
+      int todayIdx;
+      int outIdx;
       MInteger tempInt = new MInteger();
-      double newHigh = 0;
-      double newLow = 0;
-      double prevHigh = 0;
-      double prevLow = 0;
-      double af = 0;
-      double ep = 0;
-      double sar = 0;
+      double newHigh;
+      double newLow;
+      double prevHigh;
+      double prevLow;
+      double af;
+      double ep;
+      double sar;
       double[] ep_temp = new double[1];
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -752,10 +752,10 @@
          if( !Double.isFinite(inHigh) || !Double.isFinite(inLow) )
             throw nonFiniteBar("SAR peek", !Double.isFinite(inHigh) ? "inHigh" : "inLow");
          SarStream sp = this;
-         double prevHigh = 0.0;
-         double prevLow = 0.0;
+         double prevHigh;
+         double prevLow;
          double af = sp.af;
-         double cur_outReal = 0.0;
+         double cur_outReal;
          double ep = sp.ep;
          int isLong = sp.isLong;
          double newHigh = sp.newHigh;
@@ -769,7 +769,6 @@
             /* Switch to short if the low penetrates the SAR value. */
             if( newLow <= sar ) {
                /* Switch and Overide the SAR with the ep */
-               isLong = 0;
                sar = ep;
                /* Make sure the overide SAR is within
                 * yesterday's and today's range.
@@ -790,12 +789,6 @@
                /* Make sure the new SAR is within
                 * yesterday's and today's range.
                 */
-               if( sar < prevHigh ) {
-                  sar = prevHigh;
-               }
-               if( sar < newHigh ) {
-                  sar = newHigh;
-               }
             } else {
                /* No switch */
                /* Output the SAR (was calculated in the previous iteration) */
@@ -813,17 +806,10 @@
                /* Make sure the new SAR is within
                 * yesterday's and today's range.
                 */
-               if( sar > prevLow ) {
-                  sar = prevLow;
-               }
-               if( sar > newLow ) {
-                  sar = newLow;
-               }
             }
          /* Switch to long if the high penetrates the SAR value. */
          } else if( newHigh >= sar ) {
             /* Switch and Overide the SAR with the ep */
-            isLong = 1;
             sar = ep;
             /* Make sure the overide SAR is within
              * yesterday's and today's range.
@@ -844,12 +830,6 @@
             /* Make sure the new SAR is within
              * yesterday's and today's range.
              */
-            if( sar > prevLow ) {
-               sar = prevLow;
-            }
-            if( sar > newLow ) {
-               sar = newLow;
-            }
          } else {
             /* No switch */
             /* Output the SAR (was calculated in the previous iteration) */
@@ -867,12 +847,6 @@
             /* Make sure the new SAR is within
              * yesterday's and today's range.
              */
-            if( sar < prevHigh ) {
-               sar = prevHigh;
-            }
-            if( sar < newHigh ) {
-               sar = newHigh;
-            }
          }
          return cur_outReal;
       }
@@ -905,8 +879,8 @@
    }
    private void sarStepImpl( SarStream sp, double inHigh, double inLow )
    {
-      double prevHigh = 0.0;
-      double prevLow = 0.0;
+      double prevHigh;
+      double prevLow;
       prevLow = sp.newLow;
       prevHigh = sp.newHigh;
       sp.newLow = inLow;
@@ -1024,17 +998,17 @@
    private RetCode sarOpenImpl( SarStream sp, double inHigh[], double inLow[], int startIdx, double optInAcceleration, double optInMaximum, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
    {
       RetCode retCode;
-      int isLong = 0;
-      int todayIdx = 0;
-      int outIdx = 0;
+      int isLong;
+      int todayIdx;
+      int outIdx;
       MInteger tempInt = new MInteger();
-      double newHigh = 0;
-      double newLow = 0;
+      double newHigh;
+      double newLow;
       double prevHigh = 0;
       double prevLow = 0;
-      double af = 0;
-      double ep = 0;
-      double sar = 0;
+      double af;
+      double ep;
+      double sar;
       double[] ep_temp = new double[1];
       int historyLen = inHigh.length;
       int endIdx = historyLen - 1;
