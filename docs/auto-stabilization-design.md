@@ -660,7 +660,7 @@ of a pair on Auto.
 At `PREC_8`, the larger level: every rule but VIDYA's is a multiple of one period, of its square
 root, or a constant, except SWAK_BP (`P/delta`, about 133000 bars at its bounds) and MAMA (4280
 at its smallest limits). At the period cap of 100000 the largest is MCGD's, 4.0 million bars (ADX
-2.5 million, T3 1.95 million), and the deepest lookback without VIDYA, DOSC's, is 4.2 million: a
+2.5 million, T3 1.65 million), and the deepest lookback without VIDYA, DOSC's, is 4.2 million: a
 twenty-fourth of `TA_INDEX_MAX`, so a long enough legal series always meets it.
 
 VIDYA's rule multiplies one period by the square root of another. It passes `TA_INDEX_MAX` only
