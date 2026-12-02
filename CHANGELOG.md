@@ -37,6 +37,8 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - WCLPRICE: faster in Rust and TypeScript (#598)
 - Rust: faster when built as a dependency with cargo's default release profile,
   e.g. HMA ~2x, STC ~40%, and EMA, DEMA, TEMA, PPO and TRIX 10% to 25% on x86-64.
+- C and Rust: Ehlers' SWAK filters (HP, GAUSS, BUTTER, 2PHP) 10% to 20% faster on Intel
+  x86-64, and MAVP up to 21%.
 
 ### Changed
 - (#560) CCI optimization with some floating-point re-ordering. Values move in the last digits.
