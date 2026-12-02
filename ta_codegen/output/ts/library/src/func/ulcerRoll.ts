@@ -382,6 +382,7 @@ export function ulcerRollDisplayShift(outputIdx: number, options?: UlcerRollOpti
  * const { begIdx, values } = ulcerRoll(series, { timePeriod: 14 });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`ulcer`](https://ta-lib.org/functions/ulcer)
  * @see [`max`](https://ta-lib.org/functions/max)
  * @see [`stddev`](https://ta-lib.org/functions/stddev)
  * @see [`sortino`](https://ta-lib.org/functions/sortino)

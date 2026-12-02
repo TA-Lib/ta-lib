@@ -172,10 +172,17 @@ TA_LIB_API TA_RetCode TA_ULCER( int    startIdx,
       {
          c3 = 100.0 / p3;
       }
-      s0 = 0.0;
-      s1 = 0.0;
-      s2 = 0.0;
-      s3 = 0.0;
+      /* The base adds its first bar's term too: keep it, or a peak whose
+       * scale is not finite gives the two tiers different values.
+       */
+      drawdown = (p0 - p0) * c0;
+      s0 = drawdown * drawdown;
+      drawdown = (p1 - p1) * c1;
+      s1 = drawdown * drawdown;
+      drawdown = (p2 - p2) * c2;
+      s2 = drawdown * drawdown;
+      drawdown = (p3 - p3) * c3;
+      s3 = drawdown * drawdown;
       for( j = 1; j < optInTimePeriod; j += 1 )
       {
          value = inReal[b + j];
@@ -350,10 +357,14 @@ TA_RetCode TA_S_ULCER( int    startIdx,
       {
          c3 = 100.0 / p3;
       }
-      s0 = 0.0;
-      s1 = 0.0;
-      s2 = 0.0;
-      s3 = 0.0;
+      drawdown = (p0 - p0) * c0;
+      s0 = drawdown * drawdown;
+      drawdown = (p1 - p1) * c1;
+      s1 = drawdown * drawdown;
+      drawdown = (p2 - p2) * c2;
+      s2 = drawdown * drawdown;
+      drawdown = (p3 - p3) * c3;
+      s3 = drawdown * drawdown;
       for( j = 1; j < optInTimePeriod; j += 1 )
       {
          value = (double)inReal[b + j];

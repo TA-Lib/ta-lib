@@ -298,7 +298,8 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`MAX`](Core::max) · [`STDDEV`](Core::stddev) · [`SORTINO`](Core::sortino)
+    /// [`ULCER`](Core::ulcer) · [`MAX`](Core::max) · [`STDDEV`](Core::stddev) ·
+    /// [`SORTINO`](Core::sortino)
     ///
     /// # References
     ///

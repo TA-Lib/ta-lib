@@ -164,10 +164,17 @@ export function ulcerImpl(
     if (p3 !== 0.0) {
       c3 = 100.0 / p3;
     }
-    s0 = 0.0;
-    s1 = 0.0;
-    s2 = 0.0;
-    s3 = 0.0;
+    /* The base adds its first bar's term too: keep it, or a peak whose
+     * scale is not finite gives the two tiers different values.
+     */
+    drawdown = (p0 - p0) * c0;
+    s0 = drawdown * drawdown;
+    drawdown = (p1 - p1) * c1;
+    s1 = drawdown * drawdown;
+    drawdown = (p2 - p2) * c2;
+    s2 = drawdown * drawdown;
+    drawdown = (p3 - p3) * c3;
+    s3 = drawdown * drawdown;
     for (j = 1; j < optInTimePeriod; j += 1) {
       value = inReal[b + j];
       if (value > p0) {
@@ -285,8 +292,8 @@ export function ulcerPositional(
  */
 export interface UlcerOptions {
   /**
-   * Number of values in the measurement window (default 14; range 2 to 10000;
-   * `Core.INTEGER_DEFAULT` selects the default).
+   * Bars in each window (default 14; range 2 to 10000; `Core.INTEGER_DEFAULT`
+   * selects the default).
    */
   timePeriod?: number | undefined;
   /**
@@ -334,7 +341,10 @@ export function ulcerOptionsOf(funcName: string, options: UlcerOptions | undefin
 export interface UlcerResult {
   /** Input bar of the first value; 0 when there is none. */
   begIdx: number;
-  /** Ulcer Index in percent. `values[k]` is the value at input bar `begIdx + k`. */
+  /**
+   * Root mean square of the percent drawdowns from the window's running peak.
+   * `values[k]` is the value at input bar `begIdx + k`.
+   */
   values: Float64Array<ArrayBuffer>;
 }
 
@@ -376,16 +386,28 @@ export function ulcerDisplayShift(outputIdx: number, options?: UlcerOptions): nu
 }
 
 /**
- * Peter Martin's Ulcer Index: the root mean square of percentage drawdowns from
- * the highest value seen so far within each N-bar measurement window. It measures
- * downside volatility; new highs contribute zero and upward swings do not count.
+ * Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from
+ * the highest earlier value in each N-bar window. It reads downside volatility
+ * only: 0 while the series keeps making new highs, rising with the depth and the
+ * duration of declines; upside swings do not count. The Ulcer Index is the
+ * denominator of the Martin ratio (Ulcer Performance Index).
  *
  * Formula and more info at
  * [ta-lib.org/functions/ulcer](https://ta-lib.org/functions/ulcer).
  *
  * **Notes**
- * - The input is assumed positive. A zero peak contributes no drawdown; a series
- *   that reaches or crosses zero has no meaningful result.
+ * - **The input is assumed positive.** The highest earlier value in the window is
+ *   the divisor. Where it is exactly 0 the bar counts as no drawdown. A series
+ *   that reaches or crosses zero, such as an oscillator or a spread, has no
+ *   meaningful result here: a peak near zero is a small divisor and the output can
+ *   be very large; no error is returned.
+ * - The peak starts over at the first bar of each window, as in Martin's own
+ *   computation, so the first value needs N bars. ULCER_ROLL measures each bar
+ *   from the high of the N bars ending at it instead, the form StockCharts and
+ *   TradingView publish.
+ * - Every bar of the window counts in the mean, new highs included.
+ * - The result is in percent, between 0 and 100 on positive input: 5 is a
+ *   root-mean-square drawdown of 5% of the peak.
  *
  * `values[k]` is the value at input bar `begIdx + k`; every output is exactly as
  * long as the number of values written, and nothing is padded. A range that ends

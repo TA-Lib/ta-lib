@@ -67,8 +67,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Number of values in the measurement window (default 14, range
-    ///   2..=10000)
+    /// * `optInTimePeriod` — Bars in each window (default 14, range 2..=10000)
     ///
     /// # Errors
     ///
@@ -92,8 +91,7 @@ impl Core {
     ///
     /// # Arguments
     ///
-    /// * `optInTimePeriod` — Number of values in the measurement window (default 14, range
-    ///   2..=10000)
+    /// * `optInTimePeriod` — Bars in each window (default 14, range 2..=10000)
     /// * `outputIdx` — Position of the output in the batch signature, from 0
     ///
     /// # Errors
@@ -207,10 +205,16 @@ impl Core {
             } else {
                 cold_arm();
             }
-            s0 = 0.0;
-            s1 = 0.0;
-            s2 = 0.0;
-            s3 = 0.0;
+            // The base adds its first bar's term too: keep it, or a peak whose
+            // scale is not finite gives the two tiers different values.
+            drawdown = (p0 - p0) * c0;
+            s0 = drawdown * drawdown;
+            drawdown = (p1 - p1) * c1;
+            s1 = drawdown * drawdown;
+            drawdown = (p2 - p2) * c2;
+            s2 = drawdown * drawdown;
+            drawdown = (p3 - p3) * c3;
+            s3 = drawdown * drawdown;
             // for( j = 1; j < ((optInTimePeriod) as usize); j += 1 )
             j = 1;
             while j < (optInTimePeriod as usize) {
@@ -298,9 +302,10 @@ impl Core {
         *outNBElement = outIdx;
         return RetCode::Success;
     }
-    /// Peter Martin's Ulcer Index: the root mean square of percentage drawdowns from the highest
-    /// value seen so far within each N-bar measurement window. It measures downside volatility; new
-    /// highs contribute zero and upward swings do not count.
+    /// Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from the highest
+    /// earlier value in each N-bar window. It reads downside volatility only: 0 while the series
+    /// keeps making new highs, rising with the depth and the duration of declines; upside swings do
+    /// not count. The Ulcer Index is the denominator of the Martin ratio (Ulcer Performance Index).
     ///
     /// Formula and more info at [ta-lib.org/functions/ulcer](https://ta-lib.org/functions/ulcer).
     ///
@@ -309,9 +314,8 @@ impl Core {
     /// * `startIdx` — Start index of the requested calculation range.
     /// * `endIdx` — End index of the requested calculation range (inclusive).
     /// * `inReal` — Input price series.
-    /// * `optInTimePeriod` — Number of values in the measurement window (default 14, range
-    ///   2..=10000)
-    /// * `outReal` — Ulcer Index in percent.
+    /// * `optInTimePeriod` — Bars in each window (default 14, range 2..=10000)
+    /// * `outReal` — Root mean square of the percent drawdowns from the window's running peak.
     ///
     /// Integer parameters accept [`Core::INTEGER_DEFAULT`] to select their default value.
     ///

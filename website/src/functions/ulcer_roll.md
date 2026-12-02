@@ -205,7 +205,7 @@ Ulcer Index, UI
 
 ## See Also
 
-[MAX](/functions/max.md) · [STDDEV](/functions/stddev.md) · [SORTINO](/functions/sortino.md)
+[ULCER](/functions/ulcer.md) · [MAX](/functions/max.md) · [STDDEV](/functions/stddev.md) · [SORTINO](/functions/sortino.md)
 
 ## References
 

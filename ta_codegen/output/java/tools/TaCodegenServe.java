@@ -238060,8 +238060,8 @@ class Core {
         * series is requested. Feed at least {@code lookback + 1} bars to get any
         * output.
         *
-        * @param optInTimePeriod Number of values in the measurement window (default
-        *        14; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
         * @return The lookback, or {@code -1} if a parameter is out of range.
         */
        public int ulcerLookback( int optInTimePeriod )
@@ -238080,8 +238080,8 @@ class Core {
         * <p>Every output of this function is drawn at its own bar, so the answer is
         * 0.
         *
-        * @param optInTimePeriod Number of values in the measurement window (default
-        *        14; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
+        * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
         * @param outputIdx Position of the output in the batch signature, from 0.
         * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
         *        out of range or the index names no output.
@@ -238177,10 +238177,17 @@ class Core {
              if( p3 != 0.0 ) {
                 c3 = 100.0 / p3;
              }
-             s0 = 0.0;
-             s1 = 0.0;
-             s2 = 0.0;
-             s3 = 0.0;
+             /* The base adds its first bar's term too: keep it, or a peak whose
+              * scale is not finite gives the two tiers different values.
+              */
+             drawdown = (p0 - p0) * c0;
+             s0 = drawdown * drawdown;
+             drawdown = (p1 - p1) * c1;
+             s1 = drawdown * drawdown;
+             drawdown = (p2 - p2) * c2;
+             s2 = drawdown * drawdown;
+             drawdown = (p3 - p3) * c3;
+             s3 = drawdown * drawdown;
              for( j = 1; j < optInTimePeriod; j += 1 ) {
                 value = inReal[b + j];
                 if( value > p0 ) {
@@ -238328,10 +238335,14 @@ class Core {
              if( p3 != 0.0 ) {
                 c3 = 100.0 / p3;
              }
-             s0 = 0.0;
-             s1 = 0.0;
-             s2 = 0.0;
-             s3 = 0.0;
+             drawdown = (p0 - p0) * c0;
+             s0 = drawdown * drawdown;
+             drawdown = (p1 - p1) * c1;
+             s1 = drawdown * drawdown;
+             drawdown = (p2 - p2) * c2;
+             s2 = drawdown * drawdown;
+             drawdown = (p3 - p3) * c3;
+             s3 = drawdown * drawdown;
              for( j = 1; j < optInTimePeriod; j += 1 ) {
                 value = (double)inReal[b + j];
                 if( value > p0 ) {
@@ -238404,15 +238415,20 @@ class Core {
           return RetCode.SUCCESS ;
        }
        /**
-        * Peter Martin's Ulcer Index: the root mean square of percentage drawdowns
-        * from the highest value seen so far within each N-bar measurement window.
-        * It measures downside volatility; new highs contribute zero and upward
-        * swings do not count.
+        * Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+        * from the highest earlier value in each N-bar window. It reads downside
+        * volatility only: 0 while the series keeps making new highs, rising with
+        * the depth and the duration of declines; upside swings do not count. The
+        * Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+        * Index).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>The input is assumed positive. A zero peak contributes no drawdown; a series that reaches or crosses zero has no meaningful result.</li>
+        * <li><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</li>
+        * <li>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</li>
+        * <li>Every bar of the window counts in the mean, new highs included.</li>
+        * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</li>
         * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
@@ -238423,9 +238439,10 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input price series.
-        * @param optInTimePeriod Number of values in the measurement window (default
-        *        14; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
-        * @param outReal Ulcer Index in percent. Must hold at least
+        * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Root mean square of the percent drawdowns from the window's
+        *        running peak. Must hold at least
         *        {@code endIdx - max(startIdx, ulcerLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
         * @return The range written: {@code begIdx} is the first bar with a value,
@@ -238466,15 +238483,20 @@ class Core {
           return new OutRange(outBegIdx.value, outNBElement.value);
        }
        /**
-        * Peter Martin's Ulcer Index: the root mean square of percentage drawdowns
-        * from the highest value seen so far within each N-bar measurement window.
-        * It measures downside volatility; new highs contribute zero and upward
-        * swings do not count.
+        * Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+        * from the highest earlier value in each N-bar window. It reads downside
+        * volatility only: 0 while the series keeps making new highs, rising with
+        * the depth and the duration of declines; upside swings do not count. The
+        * Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+        * Index).
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</a>.
         * <p><b>Notes</b>
         * <ul>
-        * <li>The input is assumed positive. A zero peak contributes no drawdown; a series that reaches or crosses zero has no meaningful result.</li>
+        * <li><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</li>
+        * <li>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</li>
+        * <li>Every bar of the window counts in the mean, new highs included.</li>
+        * <li>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</li>
         * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
@@ -238488,9 +238510,10 @@ class Core {
         * @param startIdx First bar of the requested range (inclusive).
         * @param endIdx Last bar of the requested range (inclusive).
         * @param inReal Input price series.
-        * @param optInTimePeriod Number of values in the measurement window (default
-        *        14; range 2..10000; {@code Integer.MIN_VALUE} selects the default).
-        * @param outReal Ulcer Index in percent. Must hold at least
+        * @param optInTimePeriod Bars in each window (default 14; range 2..10000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Root mean square of the percent drawdowns from the window's
+        *        running peak. Must hold at least
         *        {@code endIdx - max(startIdx, ulcerLookback(...)) + 1} values, and never
         *        be empty: an empty array is an absent output.
         * @return The range written: {@code begIdx} is the first bar with a value,
@@ -239183,6 +239206,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#ulcer
         * @see Core#max
         * @see Core#stddev
         * @see Core#sortino
@@ -239255,6 +239279,7 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#ulcer
         * @see Core#max
         * @see Core#stddev
         * @see Core#sortino
@@ -255037,7 +255062,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "de7c907450313abf";
+    static final String SPLICED_GENCODE_DIGEST = "0798299dfb9fb06c";
     static final int MAX_ARRAY_SIZE = 200000;
     static double[] refOpen = new double[MAX_ARRAY_SIZE];
     static double[] refHigh = new double[MAX_ARRAY_SIZE];

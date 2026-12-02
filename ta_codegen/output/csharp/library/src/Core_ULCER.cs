@@ -66,8 +66,8 @@ public partial class Core
    /// series is requested. Feed at least <c>lookback + 1</c> bars to get any
    /// output.
    /// </remarks>
-   /// <param name="optInTimePeriod">Number of values in the measurement window (default 14; range 2..10000;
-   /// <c>int.MinValue</c> selects the default).</param>
+   /// <param name="optInTimePeriod">Bars in each window (default 14; range 2..10000; <c>int.MinValue</c>
+   /// selects the default).</param>
    /// <returns>The lookback, or <c>-1</c> if a parameter is out of range.</returns>
    public int UlcerLookback( int optInTimePeriod )
    {
@@ -86,8 +86,8 @@ public partial class Core
    /// <remarks>
    /// Every output of this function is drawn at its own bar, so the answer is 0.
    /// </remarks>
-   /// <param name="optInTimePeriod">Number of values in the measurement window (default 14; range 2..10000;
-   /// <c>int.MinValue</c> selects the default).</param>
+   /// <param name="optInTimePeriod">Bars in each window (default 14; range 2..10000; <c>int.MinValue</c>
+   /// selects the default).</param>
    /// <param name="outputIdx">Position of the output in the batch signature, from 0.</param>
    /// <returns>The display shift, or <c>int.MinValue</c> if a parameter is out of range
    /// or the index names no output.</returns>
@@ -187,10 +187,17 @@ public partial class Core
          if( p3 != 0.0 ) {
             c3 = 100.0 / p3;
          }
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
+         /* The base adds its first bar's term too: keep it, or a peak whose
+          * scale is not finite gives the two tiers different values.
+          */
+         drawdown = (p0 - p0) * c0;
+         s0 = drawdown * drawdown;
+         drawdown = (p1 - p1) * c1;
+         s1 = drawdown * drawdown;
+         drawdown = (p2 - p2) * c2;
+         s2 = drawdown * drawdown;
+         drawdown = (p3 - p3) * c3;
+         s3 = drawdown * drawdown;
          for( j = 1; j < optInTimePeriod; j += 1 ) {
             value = inReal[b + j];
             if( value > p0 ) {
@@ -343,10 +350,14 @@ public partial class Core
          if( p3 != 0.0 ) {
             c3 = 100.0 / p3;
          }
-         s0 = 0.0;
-         s1 = 0.0;
-         s2 = 0.0;
-         s3 = 0.0;
+         drawdown = (p0 - p0) * c0;
+         s0 = drawdown * drawdown;
+         drawdown = (p1 - p1) * c1;
+         s1 = drawdown * drawdown;
+         drawdown = (p2 - p2) * c2;
+         s2 = drawdown * drawdown;
+         drawdown = (p3 - p3) * c3;
+         s3 = drawdown * drawdown;
          for( j = 1; j < optInTimePeriod; j += 1 ) {
             value = (double)inReal[b + j];
             if( value > p0 ) {
@@ -419,10 +430,12 @@ public partial class Core
       return RetCode.Success ;
    }
    /// <summary>
-   /// Peter Martin's Ulcer Index: the root mean square of percentage drawdowns
-   /// from the highest value seen so far within each N-bar measurement window.
-   /// It measures downside volatility; new highs contribute zero and upward
-   /// swings do not count.
+   /// Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+   /// from the highest earlier value in each N-bar window. It reads downside
+   /// volatility only: 0 while the series keeps making new highs, rising with
+   /// the depth and the duration of declines; upside swings do not count. The
+   /// Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+   /// Index).
    /// </summary>
    /// <remarks>
    /// <para>
@@ -430,7 +443,10 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>The input is assumed positive. A zero peak contributes no drawdown; a series that reaches or crosses zero has no meaningful result.</description></item>
+   /// <item><description><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</description></item>
+   /// <item><description>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</description></item>
+   /// <item><description>Every bar of the window counts in the mean, new highs included.</description></item>
+   /// <item><description>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</description></item>
    /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
@@ -448,11 +464,11 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input price series.</param>
-   /// <param name="optInTimePeriod">Number of values in the measurement window (default 14; range 2..10000;
-   /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="outReal">Ulcer Index in percent. Must hold at least <c>endIdx - max(startIdx,
-   /// UlcerLookback(...)) + 1</c> values, and never be empty: an empty span is
-   /// an absent output.</param>
+   /// <param name="optInTimePeriod">Bars in each window (default 14; range 2..10000; <c>int.MinValue</c>
+   /// selects the default).</param>
+   /// <param name="outReal">Root mean square of the percent drawdowns from the window's running peak.
+   /// Must hold at least <c>endIdx - max(startIdx, UlcerLookback(...)) + 1</c>
+   /// values, and never be empty: an empty span is an absent output.</param>
    /// <returns>The range written: <c>BegIdx</c> is the first bar with a value,
    /// <c>Count</c> how many were written.</returns>
    /// <exception cref="System.ArgumentOutOfRangeException"><c>startIdx</c> or <c>endIdx</c> is negative or above
@@ -497,10 +513,12 @@ public partial class Core
       return new OutRange(outBegIdx, outNBElement);
    }
    /// <summary>
-   /// Peter Martin's Ulcer Index: the root mean square of percentage drawdowns
-   /// from the highest value seen so far within each N-bar measurement window.
-   /// It measures downside volatility; new highs contribute zero and upward
-   /// swings do not count.
+   /// Peter Martin's Ulcer Index: the root mean square of the percent drawdowns
+   /// from the highest earlier value in each N-bar window. It reads downside
+   /// volatility only: 0 while the series keeps making new highs, rising with
+   /// the depth and the duration of declines; upside swings do not count. The
+   /// Ulcer Index is the denominator of the Martin ratio (Ulcer Performance
+   /// Index).
    /// </summary>
    /// <remarks>
    /// <para>
@@ -508,7 +526,10 @@ public partial class Core
    /// <see href="https://ta-lib.org/functions/ulcer">ta-lib.org/functions/ulcer</see>.
    /// </para>
    /// <list type="bullet">
-   /// <item><description>The input is assumed positive. A zero peak contributes no drawdown; a series that reaches or crosses zero has no meaningful result.</description></item>
+   /// <item><description><b>The input is assumed positive.</b> The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.</description></item>
+   /// <item><description>The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.</description></item>
+   /// <item><description>Every bar of the window counts in the mean, new highs included.</description></item>
+   /// <item><description>The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.</description></item>
    /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
@@ -532,11 +553,11 @@ public partial class Core
    /// <param name="startIdx">First bar of the requested range (inclusive).</param>
    /// <param name="endIdx">Last bar of the requested range (inclusive).</param>
    /// <param name="inReal">Input price series.</param>
-   /// <param name="optInTimePeriod">Number of values in the measurement window (default 14; range 2..10000;
-   /// <c>int.MinValue</c> selects the default).</param>
-   /// <param name="outReal">Ulcer Index in percent. Must hold at least <c>endIdx - max(startIdx,
-   /// UlcerLookback(...)) + 1</c> values, and never be empty: an empty span is
-   /// an absent output.</param>
+   /// <param name="optInTimePeriod">Bars in each window (default 14; range 2..10000; <c>int.MinValue</c>
+   /// selects the default).</param>
+   /// <param name="outReal">Root mean square of the percent drawdowns from the window's running peak.
+   /// Must hold at least <c>endIdx - max(startIdx, UlcerLookback(...)) + 1</c>
+   /// values, and never be empty: an empty span is an absent output.</param>
    /// <returns>The range written: <c>BegIdx</c> is the first bar with a value,
    /// <c>Count</c> how many were written.</returns>
    /// <exception cref="System.ArgumentOutOfRangeException"><c>startIdx</c> or <c>endIdx</c> is negative or above
@@ -937,8 +958,8 @@ public partial class Core
    /// <param name="inReal">Input price series. The warm-up history, oldest bar first.</param>
    /// <param name="optInTimePeriod">As in the batch call; see <see cref="UlcerLookback"/> for its default and
    /// range (<c>int.MinValue</c> selects the default).</param>
-   /// <param name="outReal">Ulcer Index in percent. Must hold at least <c>historyLen -
-   /// UlcerLookback(...)</c> values.</param>
+   /// <param name="outReal">Root mean square of the percent drawdowns from the window's running peak.
+   /// Must hold at least <c>historyLen - UlcerLookback(...)</c> values.</param>
    /// <returns>The open stream handle, with its fill range set.</returns>
    /// <exception cref="InsufficientHistoryException">The history holds fewer than <c>UlcerLookback(...) + 1</c> bars, an empty
    /// one included — which is what a null array becomes, since a span cannot be

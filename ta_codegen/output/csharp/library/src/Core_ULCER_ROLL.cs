@@ -366,6 +366,7 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Ulcer(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Max(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Stddev(int, int, ReadOnlySpan{double}, int, double, Span{double})"/>
    /// <seealso cref="Core.Sortino(int, int, ReadOnlySpan{double}, int, double, double, Span{double})"/>
@@ -457,6 +458,7 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Ulcer(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Max(int, int, ReadOnlySpan{double}, int, Span{double})"/>
    /// <seealso cref="Core.Stddev(int, int, ReadOnlySpan{double}, int, double, Span{double})"/>
    /// <seealso cref="Core.Sortino(int, int, ReadOnlySpan{double}, int, double, double, Span{double})"/>

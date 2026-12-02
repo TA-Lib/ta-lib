@@ -1,11 +1,11 @@
 ---
 title: "Ulcer Index (ULCER)"
-description: "Peter Martin's Ulcer Index: the root mean square of percentage drawdowns from the highest value seen so far within each N-bar measurement window."
+description: "Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from the highest earlier value in each N-bar window."
 ---
 
 ## Summary
 
-Peter Martin's Ulcer Index: the root mean square of percentage drawdowns from the highest value seen so far within each N-bar measurement window. It measures downside volatility; new highs contribute zero and upward swings do not count.
+Peter Martin's Ulcer Index: the root mean square of the percent drawdowns from the highest earlier value in each N-bar window. It reads downside volatility only: 0 while the series keeps making new highs, rising with the depth and the duration of declines; upside swings do not count. The Ulcer Index is the denominator of the Martin ratio (Ulcer Performance Index).
 
 ## Chart
 
@@ -33,11 +33,14 @@ $$
 \mathrm{peak}_k = \max(x_{t-N+1}, \ldots, x_k), \qquad R_k = 100\frac{x_k-\mathrm{peak}_k}{\mathrm{peak}_k}, \qquad \mathrm{UI}_t = \sqrt{\frac{1}{N}\sum_{k=t-N+1}^{t}R_k^2}
 $$
 
-where N = `optInTimePeriod`. The peak restarts at the beginning of every window. The result is in percent.
+with $N$ = optInTimePeriod.
 
 ## Notes
 
-- The input is assumed positive. A zero peak contributes no drawdown; a series that reaches or crosses zero has no meaningful result.
+- **The input is assumed positive.** The highest earlier value in the window is the divisor. Where it is exactly 0 the bar counts as no drawdown. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here: a peak near zero is a small divisor and the output can be very large; no error is returned.
+- The peak starts over at the first bar of each window, as in Martin's own computation, so the first value needs N bars. ULCER_ROLL measures each bar from the high of the N bars ending at it instead, the form StockCharts and TradingView publish.
+- Every bar of the window counts in the mean, new highs included.
+- The result is in percent, between 0 and 100 on positive input: 5 is a root-mean-square drawdown of 5% of the peak.
 
 ## Inputs
 
@@ -45,13 +48,13 @@ where N = `optInTimePeriod`. The peak restarts at the beginning of every window.
 
 ## Outputs
 
-- `outReal` — Ulcer Index in percent
+- `outReal` — Root mean square of the percent drawdowns from the window's running peak
 
 ## Parameters
 
 | Parameter | Type | Default | Accepted values | Description |
 | --- | --- | --- | --- | --- |
-| `optInTimePeriod` | integer | 14 | 2–10000 | Number of values in the measurement window |
+| `optInTimePeriod` | integer | 14 | 2–10000 | Bars in each window |
 
 ## Properties
 

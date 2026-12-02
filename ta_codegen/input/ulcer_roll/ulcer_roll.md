@@ -37,7 +37,7 @@ Ulcer Index, UI
 
 ## See Also
 
-MAX · STDDEV · SORTINO
+ULCER · MAX · STDDEV · SORTINO
 
 ## References
 

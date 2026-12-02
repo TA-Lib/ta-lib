@@ -299,6 +299,7 @@
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ulcer
     * @see Core#max
     * @see Core#stddev
     * @see Core#sortino
@@ -371,6 +372,7 @@
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ulcer
     * @see Core#max
     * @see Core#stddev
     * @see Core#sortino
