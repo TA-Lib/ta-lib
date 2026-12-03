@@ -383,6 +383,7 @@
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
@@ -454,6 +455,7 @@
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>

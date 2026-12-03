@@ -28,6 +28,7 @@ where $\mathrm{Close}$ is the input series, $m_1$ is `optInTimePeriod`, $m_2$ is
 ## Notes
 
 - CRSI has no unstable period of its own: both RSI legs take `TA_FUNC_UNST_RSI`. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.
+- **The input is assumed positive.** A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.
 - Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.
 
 ## Inputs

@@ -281,7 +281,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</description></item>
    /// <item><description>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</description></item>
-   /// <item><description><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
+   /// <item><description>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the upper band sits below the lower.</description></item>
    /// <item><description>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</description></item>
    /// </list>
    /// <para>
@@ -388,7 +388,7 @@ public partial class Core
    /// <list type="bullet">
    /// <item><description>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</description></item>
    /// <item><description>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</description></item>
-   /// <item><description><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</description></item>
+   /// <item><description>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the upper band sits below the lower.</description></item>
    /// <item><description>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</description></item>
    /// </list>
    /// <para>

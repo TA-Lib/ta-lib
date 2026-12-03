@@ -41,7 +41,7 @@ Upper = SMA(upperRaw, N), Middle = SMA(Close, N), Lower = SMA(lowerRaw, N)
 
 ## Notes
 
-- **The input is assumed positive or zero.** A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.
+- **The input is assumed positive or zero.** A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.
 
 ## Inputs
 

@@ -2073,7 +2073,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -2149,7 +2149,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a
@@ -101021,6 +101021,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>CRSI has no unstable period of its own: both RSI legs take {@code TA_FUNC_UNST_RSI}. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.</li>
+    * <li><b>The input is assumed positive.</b> A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.</li>
     * <li>Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -101097,6 +101098,7 @@ public final class Core {
     * <p><b>Notes</b>
     * <ul>
     * <li>CRSI has no unstable period of its own: both RSI legs take {@code TA_FUNC_UNST_RSI}. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.</li>
+    * <li><b>The input is assumed positive.</b> A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.</li>
     * <li>Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -160084,7 +160086,7 @@ public final class Core {
     * <ul>
     * <li>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</li>
     * <li>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</li>
-    * <li><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the upper band sits below the lower.</li>
     * <li>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
@@ -160175,7 +160177,7 @@ public final class Core {
     * <ul>
     * <li>The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.</li>
     * <li>Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.</li>
-    * <li><b>The input is assumed positive.</b> Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
+    * <li>Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the upper band sits below the lower.</li>
     * <li>A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
@@ -170304,6 +170306,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>
@@ -170375,6 +170378,7 @@ public final class Core {
     * href="https://ta-lib.org/functions/mfi">ta-lib.org/functions/mfi</a>.
     * <p><b>Notes</b>
     * <ul>
+    * <li><b>The prices are assumed positive or zero.</b> A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.</li>
     * <li>When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.</li>
     * <li>A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.</li>
     * </ul>

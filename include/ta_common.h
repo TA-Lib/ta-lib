@@ -165,7 +165,7 @@ TA_LIB_API TA_RetCode TA_GetRuntimeInfo( const char *key, int *value );
  * whenever a source modification should trigger a repackaging of TA-Lib.
  * Written by scripts/sync.py; do not edit.
  */
-#define TA_LIB_SOURCES_DIGEST 4c87b4477f08f80c88756d44452ad773
+#define TA_LIB_SOURCES_DIGEST d2b981beaec8e218ae56924e12f34358
 
 #ifdef __cplusplus
 }

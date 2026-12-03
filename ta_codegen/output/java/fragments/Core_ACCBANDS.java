@@ -314,7 +314,7 @@
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
     * </ul>
     * <p>Values are written only where the indicator is defined. The returned
     * {@link OutRange} says where they start and how many there are, and the
@@ -390,7 +390,7 @@
     * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
     * <p><b>Notes</b>
     * <ul>
-    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+    * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.</li>
     * </ul>
     * <p>This is the {@code float[]} overload. The arithmetic is performed in
     * {@code double} before being written to the {@code double[]} output, so a

@@ -5391,7 +5391,7 @@ static void signProbeBar( const TA_FuncInfo *funcInfo, int k, int home, int vari
 
 /* Bar i of input k straddling zero: high m + e, low -m + e, open and close e. */
 static void signProbeStraddle( const TA_FuncInfo *funcInfo, int k, int i, double m, double e,
-                               SignProbeOut *r )
+                               int inside, SignProbeOut *r )
 {
    SignProbeBars *b = &signProbeIn[k];
    SignProbeBars keep = *b;
@@ -5399,7 +5399,7 @@ static void signProbeStraddle( const TA_FuncInfo *funcInfo, int k, int i, double
    b->h[i] = m + e;
    b->l[i] = -m + e;
    b->o[i] = b->c[i] = e;
-   signProbeCall( funcInfo, r, 0 );
+   signProbeCall( funcInfo, r, inside );
    *b = keep;
 }
 
@@ -5451,7 +5451,7 @@ static unsigned int signProbeApart( const TA_FuncInfo *funcInfo, const SignProbe
             continue;
          if( fabs( x ) > m ) m = fabs( x );
          if( fabs( y ) > m ) m = fabs( y );
-         if( !(fabs( x - y ) <= SIGN_PROBE_TOL * m) )
+         if( x - x != 0.0 || y - y != 0.0 || !(fabs( x - y ) <= SIGN_PROBE_TOL * m) )
          {
             at[o] = j;
             apart |= 1u << o;
@@ -5461,15 +5461,16 @@ static unsigned int signProbeApart( const TA_FuncInfo *funcInfo, const SignProbe
    return apart;
 }
 
+/* 1 when the outputs in mask hold the same values in a and b. */
 static int signProbeSame( const TA_FuncInfo *funcInfo, const SignProbeOut *a,
-                          const SignProbeOut *b )
+                          const SignProbeOut *b, unsigned int mask )
 {
    unsigned int o;
    int j;
    if( !a->ok || !b->ok || a->nb != b->nb )
       return 0;
    for( o = 0; o < funcInfo->nbOutput; o++ )
-      for( j = 0; j < a->nb; j++ )
+      for( j = 0; j < a->nb && (mask & (1u << o)); j++ )
          if( a->out[o][j] != b->out[o][j] &&
              (a->out[o][j] == a->out[o][j] || b->out[o][j] == b->out[o][j]) )
             return 0;
@@ -5585,8 +5586,9 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       int slot = (int)k % SIGN_SWEEP_SLOTS, extreme, v, p, bar = i0, nonFiniteBar = i0;
       int at[SIGN_PROBE_OUT], atLevel[SIGN_PROBE_OUT], barIdx = 0;
       int zeroUndeclared = 0, zeroNonFinite = 0, barVariant = PROBE_FLAT;
-      int otherBad, otherUndeclared, otherIgnored, straddle;
-      unsigned int otherStraddle = 0;
+      int otherBad, otherUndeclared, otherIgnored, straddle, straddleBar = i0, zeroAt;
+      unsigned int otherStraddle = 0, straddleOut = 0;
+      double straddleZero = 0.0, straddleSide = 0.0, straddleE = 0.0;
       unsigned int zeroBar = 0, zeroLevel, side, jump, barOut = 0, levelOut;
       double t = ldexp( 1.0, -30 ), c0 = s0 == TA_IN_POSITIVE ? 0.75 : -0.75, x0, d = 0.0;
       double barZero = 0.0, barSide = 0.0, barD = 0.0;
@@ -5602,6 +5604,8 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       signProbeInput = (int)k;
 
       /* A zero bar: each output must be the limit from an admitted side, and finite.
+       * One side suffices: a step at zero, such as a ceiling, is the formula's true
+       * value, and a guard that misreads the other side fails that side's own probes.
        * An integer output's jump may be a decision at zero, the formula's true value,
        * so it justifies refusing zero but never fails admitting it. */
       for( v = PROBE_FLAT; v <= (extreme ? PROBE_EXTREME : PROBE_FLAT); v++ )
@@ -5649,6 +5653,7 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       if( zeroLevel && otherIn )
       {
          signProbeLevel( funcInfo, (int)k, s1, slot, 0.0, t, 1, &signProbeB );
+         signProbeFeed( (int)k, s0, slot );
          zeroLevel &= signProbeApart( funcInfo, &signProbeA, &signProbeB, j );
       }
       if( zeroLevel )
@@ -5708,46 +5713,74 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       signProbeCall( funcInfo, &signProbeB, otherIn );
       otherBad |= baseFinite && !signProbeFinite( funcInfo, &signProbeB );
       otherUndeclared |= signProbeUndeclared( funcInfo, &signProbeB );
+
+      /* A guard that ignores the other sign: two mirrored series alike where the two
+       * they mirror differ. Admitted, only real outputs are held to it, since a
+       * pattern may find nothing in either mirror. */
+      signProbeFeed( (int)k, s1, (slot + 1) % SIGN_SWEEP_SLOTS );
+      signProbeCall( funcInfo, &signProbeA, otherIn );
+      signProbeFeed( (int)k, s0, (slot + 1) % SIGN_SWEEP_SLOTS );
+      signProbeCall( funcInfo, &signProbeAlt, 1 );
+      o = otherIn ? realOut : ~0u;
+      otherIgnored = o && signProbeSame( funcInfo, &signProbeA, &signProbeB, o ) &&
+                     !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, o );
+
+      /* A bar whose high and low cancel: a real output jumping from the same bar
+       * shifted 2^-30 either way. */
+      signProbeFeed( (int)k, s0, slot );
+      zeroAt = (in->flags & (TA_IN_PRICE_OPEN | TA_IN_PRICE_CLOSE)) != 0;
+      for( p = i0; p <= i0 + 1 && straddle && !(otherIn && zeroAt && !zeroIn) && !otherStraddle;
+           p++ )
+      {
+         double m = fabs( signProbeIn[k].c[p] ), e = ldexp( m, -30 );
+         signProbeStraddle( funcInfo, (int)k, p, m, 0.0, otherIn, &signProbeA );
+         signProbeStraddle( funcInfo, (int)k, p, m, e, otherIn, &signProbeAlt );
+         otherStraddle = signProbeApart( funcInfo, &signProbeA, &signProbeAlt, at ) & realOut;
+         straddleOut = signProbeFirst( otherStraddle );
+         straddleBar = p;
+         straddleE = e;
+         straddleZero = signProbeA.out[straddleOut][at[straddleOut]];
+         straddleSide = signProbeAlt.out[straddleOut][at[straddleOut]];
+         signProbeStraddle( funcInfo, (int)k, p, m, -e, otherIn, &signProbeAlt );
+         otherStraddle &= signProbeApart( funcInfo, &signProbeA, &signProbeAlt, j );
+      }
+
       if( otherIn )
       {
          signProbeJudged[PROBE_OTHER_ADMITTED]++;
-         if( otherBad )
+         if( otherBad || otherUndeclared || otherIgnored || otherStraddle )
          {
             signProbeFail( funcInfo, in->paramName );
-            printf( "admits %s, but a %s bar or series writes NaN or Inf\n",
-                    signProbeName( s1 ), signProbeName( s1 ) );
+            printf( "admits %s, but ", signProbeName( s1 ) );
+         }
+         if( otherBad )
+            printf( "a %s bar or series writes NaN or Inf\n", signProbeName( s1 ) );
+         else if( otherUndeclared )
+            printf( "a %s bar or series writes an undeclared output sign\n",
+                    signProbeName( s1 ) );
+         else if( otherIgnored )
+            printf( "two different %s series write the same real outputs\n",
+                    signProbeName( s1 ) );
+         else if( otherStraddle )
+         {
+            signProbeJudged[PROBE_STRADDLE]++;
+            printf( "bar %d with its high and low cancelling writes %s[%d] = %g where it "
+                    "shifted by %g writes %g\n", straddleBar,
+                    signProbeOutName( funcInfo, straddleOut ), at[straddleOut], straddleZero,
+                    straddleE, straddleSide );
          }
       }
       else
       {
          signProbeJudged[PROBE_OTHER_DROPPED]++;
-         /* A bar whose high and low cancel: a real output jumping from the same bar
-          * shifted 2^-30 either way. */
-         signProbeFeed( (int)k, s0, slot );
-         for( p = i0; p <= i0 + 1 && straddle && !otherStraddle; p++ )
-         {
-            double m = fabs( signProbeIn[k].c[p] ), e = ldexp( m, -30 );
-            signProbeJudged[PROBE_STRADDLE]++;
-            signProbeStraddle( funcInfo, (int)k, p, m, 0.0, &signProbeA );
-            signProbeStraddle( funcInfo, (int)k, p, m, e, &signProbeAlt );
-            otherStraddle = signProbeApart( funcInfo, &signProbeA, &signProbeAlt, j ) & realOut;
-            signProbeStraddle( funcInfo, (int)k, p, m, -e, &signProbeAlt );
-            otherStraddle &= signProbeApart( funcInfo, &signProbeA, &signProbeAlt, j );
-         }
          /* A series reaches the other sign only through zero, so a refused zero
           * with a symptom refuses what lies past it. */
-         if( !otherBad && !otherUndeclared &&
+         if( !otherBad && !otherUndeclared && !otherIgnored &&
              !(!zeroIn && (zeroBar || zeroNonFinite || zeroLevel)) )
          {
-            /* A guard that ignores the other sign: two mirrored series alike where
-             * the two they mirror differ. */
-            signProbeFeed( (int)k, s1, (slot + 1) % SIGN_SWEEP_SLOTS );
-            signProbeCall( funcInfo, &signProbeA, 0 );
-            signProbeFeed( (int)k, s0, (slot + 1) % SIGN_SWEEP_SLOTS );
-            signProbeCall( funcInfo, &signProbeAlt, 1 );
-            otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB ) &&
-                           !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase );
-            if( !otherIgnored && !otherStraddle )
+            if( otherStraddle )
+               signProbeJudged[PROBE_STRADDLE]++;
+            else
             {
                signProbeFail( funcInfo, in->paramName );
                printf( "declares narrower than the function behaves: no %s bar or series "
