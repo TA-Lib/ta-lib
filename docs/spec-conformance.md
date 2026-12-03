@@ -56,11 +56,11 @@ parameter or output index still returns the invalid constant. Decided in
 | rB1 | [start index](https://ta-lib.org/spec/errors/#rb1) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rB2 | [end index](https://ta-lib.org/spec/errors/#rb2) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rB3 | [parameter value](https://ta-lib.org/spec/errors/#rb3) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| rB4 | [absent argument](https://ta-lib.org/spec/errors/#rb4) | ✅ | ✅<br>[1] | ✅ | ✅<br>[2] | ⚠️<br>[28] | ⚠️<br>[31] |
+| rB4 | [absent argument](https://ta-lib.org/spec/errors/#rb4) | ✅ | ✅<br>[1] | ✅ | ✅<br>[2] | ⚠️<br>[28] | ✅ |
 | rB5 | [buffer length](https://ta-lib.org/spec/errors/#rb5) | ⚠️<br>[3] | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rB6 | [one buffer, two outputs](https://ta-lib.org/spec/errors/#rb6) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rB7 | [allocation failure](https://ta-lib.org/spec/errors/#rb7) | ✅<br>[24] | —<br>[24] | —<br>[24] | —<br>[24] | —<br>[24] | —<br>[24] |
-| rB8 | [internal error](https://ta-lib.org/spec/errors/#rb8) | ✅<br>[25] | —<br>[25] | ✅<br>[25] | ✅<br>[25] | ⚠️<br>[29] | ⚠️<br>[32] |
+| rB8 | [internal error](https://ta-lib.org/spec/errors/#rb8) | ✅<br>[25] | —<br>[25] | ✅<br>[25] | ✅<br>[25] | ⚠️<br>[29] | ✅<br>[25] |
 | rB9 | [non-integer index or parameter](https://ta-lib.org/spec/errors/#rb9) | — | — | — | — | ✅ | ✅ |
 
 [1] Rust slices cannot be null: an empty one is the absent argument. What C
@@ -81,7 +81,10 @@ only. Rust, Java, C#, TypeScript and Go allocate through their runtime and have 
 [25] C: `testInternalErrorReported` (`test_internals.c`) trips an Abstract API
 guard on a corrupted holder. No generated guard is reachable (rationale rB8),
 so Java's `InternalFailureTest` and C#'s `BatchApiTest` check the mappers both
-tiers throw through. Rust's `RetCode::InternalError` has no field for an id.
+tiers throw through. Go has no mapper: a guard's `RetCode` is the error
+returned, and `TestInternalErrorIsReturned` sets an `MAStream` to an arm no
+opener selects and requires `InternalError` from `Peek`; `Update` has no guard
+for that arm. Rust's `RetCode::InternalError` has no field for an id.
 
 [28] Deliberate, TypeScript Caveat [rJ3](https://ta-lib.org/spec/#rj3): an output
 omitted or `undefined` is allocated. `null` or an empty array is still absent.
@@ -92,29 +95,14 @@ rB8); a probe of the two mappers both tiers throw through, `failure` and
 `streamFailure` (`runtime/checks.ts`), got `TALibError` `'TA_INTERNAL_ERROR'`,
 but no TypeScript test calls them.
 
-[31] Not verified by the CI suite where nothing is written: `TestPublicTier`
-passes a nil output on a range that writes values, which rB5 refuses too, and
-no Go test opens a stream with an absent argument. A probe passed each input
-and each output of every function nil and empty to the batch call, on a range
-that writes and, where the lookback leaves one, on a range that does not; each
-later input and each output to both openers; and empty outputs beside an empty
-history: `BadParam` each time, with a one-element output in its place as the
-control.
-
-[32] Not verified by the CI suite. No generated guard is reachable (rationale
-rB8), and Go has no mapper to test: a body's `RetCode` is the error returned.
-A probe from inside the package set an `MAStream` to an arm no opener selects:
-`Peek` answered `InternalError`; `Update` has no guard for it and counted the
-bar.
-
 ### Stream opening
 
 | Rule | Topic | C | Rust | Java | C# | TypeScript | Go |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| rS2 | [history too long](https://ta-lib.org/spec/streaming/#rs2) | ✅<br>[5] | ✅<br>[5] | ⚠️<br>[5] | ✅<br>[5] | ✅ | ⚠️<br>[33] |
+| rS2 | [history too long](https://ta-lib.org/spec/streaming/#rs2) | ✅<br>[5] | ✅<br>[5] | ⚠️<br>[5] | ✅<br>[5] | ✅ | ✅<br>[5] |
 | rS3 | [parameter value](https://ta-lib.org/spec/streaming/#rs3) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| rS4 | [absent argument](https://ta-lib.org/spec/streaming/#rs4) | ✅ | ✅<br>[1] | ✅ | ✅<br>[2] | ⚠️<br>[28] | ⚠️<br>[31] |
-| rS5 | [buffer length](https://ta-lib.org/spec/streaming/#rs5) | ⚠️<br>[3] | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[34] |
+| rS4 | [absent argument](https://ta-lib.org/spec/streaming/#rs4) | ✅ | ✅<br>[1] | ✅ | ✅<br>[2] | ⚠️<br>[28] | ✅ |
+| rS5 | [buffer length](https://ta-lib.org/spec/streaming/#rs5) | ⚠️<br>[3] | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rS6 | [aliasing](https://ta-lib.org/spec/streaming/#rs6) | ✅ | —<br>[22] | ✅ | ✅ | ✅ | ✅ |
 | rS7 | [short history](https://ta-lib.org/spec/streaming/#rs7) | ✅<br>[4] | ✅<br>[4] | ✅<br>[4] | ✅<br>[4] | ✅<br>[4] | ✅<br>[4] |
 
@@ -147,49 +135,30 @@ range ends at the smallest maximum any MA type accepts
 public frame, ahead of the other legs' presence checks). C takes `historyLen` as a bare `int`, so its
 probe needs no array. Rust probes it on a zeroed vector of `INDEX_MAX + 2` elements that is
 never read (`tests/stream_open_contract.rs`, 64-bit targets), and C# on a span
-that claims that length over one element (`StreamApiTest`); both rest on the
-length being refused before a bar is read. Java probes `Core.requireHistory`,
+that claims that length over one element (`StreamApiTest`), and Go on a zeroed
+slice of that length that is never read (`TestOpenArgumentContract`, 64-bit
+targets); all three rest on the length being refused before a bar is read. Java probes `Core.requireHistory`,
 the helper every public opener calls (`NoPhantomIoTest`), because an array of
 that length needs an 800 MB heap, so no Java opener is driven to it:
 `java_public_openers_check_arguments_then_the_index_pair` holds the call. The
 legal upper edge through an opener, a history of exactly `INDEX_MAX + 1` bars,
-is unprobed in C, Rust, Java and C#.
+is unprobed in C, Rust, Java, C# and Go.
 
 [22] Cannot be provoked. `OpenAndFill` takes each output as its own `&mut` slice,
 so two outputs, or an output and the input, cannot name the same buffer while the
 call is live. The batch tier emits rB6's pointer comparison anyway; the streaming
 tier emits nothing.
 
-[33] Not verified by the CI suite: no Go test opens a history that long, and
-`go_docs_claim_the_checks_the_code_makes` only requires the check in every
-streaming function's source. A probe opened every function on a zeroed slice
-of `IndexMax + 2` elements that is never read: `OutOfRangeEndIndex` from
-`Open` and from `OpenAndFill`. The legal upper edge, `IndexMax + 1` bars,
-opened on six functions.
-
-[34] Not verified by the CI suite on its rejecting side: Go's server fills
-outputs of exactly the count under `--xlang-hash`, and no Go test passes one a
-value short or an input of another length. A probe did all three to every
-function, each later input one bar short and one bar long: the exact size was
-filled, the others answered `BadParam` with nothing written.
-
 ### Stream advancing
 
 | Rule | Topic | C | Rust | Java | C# | TypeScript | Go |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|
 | rU1 | [absent handle](https://ta-lib.org/spec/streaming/#ru1) | ✅ | — | — | — | — | ⚠️<br>[26] |
-| rU4 | [index ceiling](https://ta-lib.org/spec/streaming/#ru4) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[35] |
+| rU4 | [index ceiling](https://ta-lib.org/spec/streaming/#ru4) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rU2 | [absent output](https://ta-lib.org/spec/streaming/#ru2) | ✅ | — | ✅ | — | — | — |
 | rU3 | [non-finite bar](https://ta-lib.org/spec/streaming/#ru3) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 [26] A nil Go handle is not checked: a method call on one panics.
-
-[35] Not verified by the CI suite at run time:
-`only_an_accepted_bar_advances_the_range` holds Go's guard, and no Go test
-drives a handle to the ceiling. A probe did, for every function, by `Advance`:
-bar `IndexMax` was accepted, then `Update` and `Advance` answered
-`OutOfRangeEndIndex` with nothing moved, on a clone too, and `Peek` still
-answered.
 
 ### Stream release
 
@@ -207,16 +176,16 @@ emitted bodies, and drives a NULL handle and a NULL out-pointer through
 
 | Rule | Topic | C | Rust | Java | C# | TypeScript | Go |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| rT2 | [target](https://ta-lib.org/spec/settings-threads/#rt2) | ✅ | ✅<br>[13] | ✅<br>[13] | ✅ | ✅ | ⚠️<br>[36] |
+| rT2 | [target](https://ta-lib.org/spec/settings-threads/#rt2) | ✅ | ✅<br>[13] | ✅<br>[13] | ✅ | ✅ | ✅ |
 | rT3 | [unstable period values](https://ta-lib.org/spec/settings-threads/#rt3) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| rT4 | [reading](https://ta-lib.org/spec/settings-threads/#rt4) | ⚠️<br>[14] | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[36] |
-| rT5 | [range type](https://ta-lib.org/spec/settings-threads/#rt5) | ✅ | — | — | ✅ | ✅ | ⚠️<br>[36] |
-| rT6 | [average period bound](https://ta-lib.org/spec/settings-threads/#rt6) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[36] |
-| rT7 | [factor domain](https://ta-lib.org/spec/settings-threads/#rt7) | ✅ | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[36] |
+| rT4 | [reading](https://ta-lib.org/spec/settings-threads/#rt4) | ⚠️<br>[14] | ✅ | ✅ | ✅ | ✅ | ✅ |
+| rT5 | [range type](https://ta-lib.org/spec/settings-threads/#rt5) | ✅ | — | — | ✅ | ✅ | ✅ |
+| rT6 | [average period bound](https://ta-lib.org/spec/settings-threads/#rt6) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| rT7 | [factor domain](https://ta-lib.org/spec/settings-threads/#rt7) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rT8 | [no change on refusal](https://ta-lib.org/spec/settings-threads/#rt8) | ✅ | ✅<br>[16] | ✅ | ✅ | ✅ | ✅ |
 | rT10 | [initial state](https://ta-lib.org/spec/settings-threads/#rt10) | ✅ | — | — | — | — | ✅ |
 | rT11 | [threads in C](https://ta-lib.org/spec/settings-threads/#rt11) | ✅ | — | — | — | — | — |
-| rT12 | [a getter returns what was set](https://ta-lib.org/spec/settings-threads/#rt12) | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[30] | ⚠️<br>[36] |
+| rT12 | [a getter returns what was set](https://ta-lib.org/spec/settings-threads/#rt12) | ✅ | ✅ | ✅ | ✅ | ⚠️<br>[30] | ✅ |
 | rT14 | [the first-bar seed](https://ta-lib.org/spec/settings-threads/#rt14) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rT15 | [no lookback moves](https://ta-lib.org/spec/settings-threads/#rt15) | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | rT16 | [reads before the window](https://ta-lib.org/spec/settings-threads/#rt16) |  |  |  |  |  | ⚠️<br>[37] |
@@ -236,15 +205,6 @@ rejection.
 [30] Not verified by the CI suite for a level: `runtime.test.ts` reads a count
 back through the getter, and an Auto level only through the bars it resolves
 to. A probe read both levels back as their constants.
-
-[36] Not verified by the CI suite. `test_unstable_bounds` sends Go's server the
-refused periods and requires that nothing moved (rT3, rT8), and
-`TestEMAVariation` refuses an EMA variation; no test refuses an unstable id or
-a candle setting's target, range type, period or factor, reads a wildcard, or
-reads back an unstable period or a candle setting it set. A probe did each
-through every setter and getter: `BadParam` with every setting unchanged, and
-each count, each level, each candle setting and the variation read back as
-set.
 
 [37] Not verified by the CI suite: rT16 is a cost statement and has no test. A
 probe put a NaN at bar 0, then at bar 60000, of a call over bars 119995 to
@@ -362,8 +322,9 @@ for each. Java `anEmptyOutputIsAnAbsentOne` and C#
 `an_empty_output_is_an_absent_one` (`tests/batch_contract.rs`),
 `a_sub_lookback_range_frees_the_output_bound_and_not_the_input_bound`
 (`tests/empty_range.rs`) and the short-history test of
-`tests/stream_open_contract.rs`, and TypeScript `batchContract.test.ts` and
-`streamContract.test.ts`. An empty input was already refused by the
+`tests/stream_open_contract.rs`, TypeScript `batchContract.test.ts` and
+`streamContract.test.ts`, and Go `TestOpenArgumentContract`, which also refuses
+a nil later input to both openers. An empty input was already refused by the
 length rule.
 
 rW6: `checkInPlaceAliasCorrect` (`test_abstract.c`),
@@ -480,7 +441,7 @@ frame does.
 `an_opener_never_answers_the_code_its_sub_call_handed_back` pins rS7 for composed
 openers in every ported backend; C is outside that sweep (rationale rS7).
 
-rS5 is probed from **both sides** in Rust, Java, C# and TypeScript (Go: [34])
+rS5 is probed from **both sides** in Rust, Java, C#, TypeScript and Go
 (an exactly sized output accepted and filled, one element shorter rejected),
 because only the pair pins the arithmetic: a bound of `historyLen` would reject
 the first, and no bound at all would accept the second. Each also drives the
@@ -525,10 +486,12 @@ probe per backend. `only_an_accepted_bar_advances_the_range` asserts the guard's
 *position* (first, with only C's handle check allowed in front of it), the code
 it names, and its ABSENCE from `Peek`, in every backend over the whole
 corpus. Then each of `test_stream_finite.c`, `stream_out_range.rs`,
-`StreamSmokeTest`, `StreamApiTest` and `streamContract.test.ts` drives one
+`StreamSmokeTest`, `StreamApiTest`, `streamContract.test.ts` and Go's
+`TestIndexCeiling` drives one
 handle to the ceiling and demands the refusal, the code, and that nothing moved. The code is asserted
 twice because the type cannot stand in for it: Java renders rB1's code and rU4's
-as one exception class. Go has the gate alone (footnote [35]).
+as one exception class. Go's test places the counter one bar short of the
+ceiling instead of calling `Advance` that many times.
 
 ### Abstract API rules
 
@@ -614,6 +577,11 @@ rT4 and rT5 under a cast out of the enum in C#: `CandleMisuseThrows` and
 (`test_internals.c`) changes the settings and initializes over them; in Go,
 `TestZeroCoreIsNewCore` and `TestEMAVariation`. rT2 to rT8,
 and rT12 for a count and a candle setting, in TypeScript: `runtime.test.ts`.
+rT2, rT4 to rT8 and rT12 in Go: `TestSettingsRefuseAndReadBack` refuses an
+out-of-range unstable id, candle setting type, range type, `avgPeriod` and
+factor, the candle wildcard and both wildcard reads, each on a fresh and on a
+configured `Core` that must not change, and reads back each count, each level
+and each candle setting it set, `avgPeriod` `IndexMax` and factor 0 included.
 
 rT14, rT15, rT17 and rT18: `test_ema_variation.c` (tag `EMAVARIATION`) holds C to
 them: the set of functions that move under `FIRST_BAR_SEED` against its declared

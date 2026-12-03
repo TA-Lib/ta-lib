@@ -521,3 +521,291 @@ func TestEMAVariation(t *testing.T) {
 		}
 	}
 }
+
+// Every refusal runs on a fresh Core too: a setter that marked its table
+// custom before validating would pass on a Core already custom.
+func TestSettingsRefuseAndReadBack(t *testing.T) {
+	tunedDoji := CandleSetting{CandleSettingTypeBodyDoji, RangeTypeRealBody, 7, 0.25}
+	edge := CandleSetting{CandleSettingTypeNear, RangeTypeShadows, IndexMax, 0}
+	tuned := NewCore()
+	for i, err := range []error{
+		tuned.SetUnstablePeriod(FuncUnstIdALL, UnstableAutoPrec8),
+		tuned.SetUnstablePeriod(FuncUnstIdEMA, UnstableAutoPrec4),
+		tuned.SetUnstablePeriod(FuncUnstIdRSI, IndexMax),
+		tuned.SetCandleSetting(tunedDoji.SettingType, tunedDoji.RangeType, tunedDoji.AvgPeriod, tunedDoji.Factor),
+		tuned.SetCandleSetting(edge.SettingType, edge.RangeType, edge.AvgPeriod, edge.Factor),
+	} {
+		if err != nil {
+			t.Fatalf("setter %d: %v", i, err)
+		}
+	}
+	for id := FuncUnstId(0); id < funcUnstCount; id++ {
+		want := UnstableAutoPrec8
+		switch id {
+		case FuncUnstIdEMA:
+			want = UnstableAutoPrec4
+		case FuncUnstIdRSI:
+			want = IndexMax
+		}
+		if got, err := tuned.UnstablePeriod(id); got != want || err != nil {
+			t.Errorf("UnstablePeriod(%d): %d, %v; want %d", id, got, err, want)
+		}
+	}
+	for st := CandleSettingType(0); st < candleSettingCount; st++ {
+		want := defaultCandleSettings[st]
+		switch st {
+		case tunedDoji.SettingType:
+			want = tunedDoji
+		case edge.SettingType:
+			want = edge
+		}
+		if got, err := tuned.CandleSetting(st); got != want || err != nil {
+			t.Errorf("CandleSetting(%d): %+v, %v; want %+v", st, got, err, want)
+		}
+	}
+
+	set := func(st CandleSettingType, rt RangeType, avgPeriod int, factor float64) func(*Core) error {
+		return func(c *Core) error { return c.SetCandleSetting(st, rt, avgPeriod, factor) }
+	}
+	doji, hl := CandleSettingTypeBodyDoji, RangeTypeHighLow
+	refusals := []struct {
+		what string
+		call func(c *Core) error
+	}{
+		{"unstable id -1", func(c *Core) error { return c.SetUnstablePeriod(-1, 5) }},
+		{"unstable id past the last", func(c *Core) error { return c.SetUnstablePeriod(funcUnstCount, 5) }},
+		{"unstable id below the wildcard", func(c *Core) error { return c.SetUnstablePeriod(FuncUnstIdALL-1, 5) }},
+		{"candle type -1", set(-1, hl, 5, 1)},
+		{"candle wildcard", set(CandleSettingTypeAllCandleSettings, hl, 5, 1)},
+		{"restore type -1", func(c *Core) error { return c.RestoreCandleDefault(-1) }},
+		{"restore past the wildcard", func(c *Core) error { return c.RestoreCandleDefault(CandleSettingTypeAllCandleSettings + 1) }},
+		{"range type -1", set(doji, -1, 5, 1)},
+		{"range type past Shadows", set(doji, RangeTypeShadows+1, 5, 1)},
+		{"avgPeriod -1", set(doji, hl, -1, 1)},
+		{"avgPeriod IndexMax+1", set(doji, hl, IndexMax+1, 1)},
+		{"factor -0.5", set(doji, hl, 5, -0.5)},
+		{"factor NaN", set(doji, hl, 5, math.NaN())},
+		{"factor +Inf", set(doji, hl, 5, math.Inf(1))},
+		{"factor -Inf", set(doji, hl, 5, math.Inf(-1))},
+		{"read the unstable wildcard", func(c *Core) error { _, err := c.UnstablePeriod(FuncUnstIdALL); return err }},
+		{"read unstable id past the last", func(c *Core) error { _, err := c.UnstablePeriod(funcUnstCount); return err }},
+		{"read the candle wildcard", func(c *Core) error { _, err := c.CandleSetting(CandleSettingTypeAllCandleSettings); return err }},
+		{"read candle type -1", func(c *Core) error { _, err := c.CandleSetting(-1); return err }},
+	}
+	for _, c := range []*Core{NewCore(), tuned} {
+		before := *c
+		for _, r := range refusals {
+			if err := r.call(c); err != BadParam {
+				t.Errorf("%s: %v, want BadParam", r.what, err)
+			}
+			if *c != before {
+				t.Fatalf("a refused %s changed the Core", r.what)
+			}
+		}
+	}
+}
+
+func TestOpenArgumentContract(t *testing.T) {
+	const n = 60
+	c := NewCore()
+	in := series(n)
+	hi, lo := make([]float64, n), make([]float64, n)
+	for i := range in {
+		hi[i], lo[i] = in[i]+2, in[i]-2
+	}
+	checked := 0
+	check := func(what string, err, want error) {
+		t.Helper()
+		checked++
+		if err != want {
+			t.Errorf("%s: %v, want %v", what, err, want)
+		}
+	}
+	const paint = -7.5
+	painted := func(k int) []float64 {
+		s := make([]float64, k)
+		for i := range s {
+			s[i] = paint
+		}
+		return s
+	}
+	untouched := func(what string, bufs ...[]float64) {
+		t.Helper()
+		for _, b := range bufs {
+			for i, v := range b {
+				if v != paint {
+					t.Fatalf("%s wrote [%d] = %v", what, i, v)
+				}
+			}
+		}
+	}
+
+	// A range ending inside the lookback writes nothing, so only presence can refuse it.
+	one := make([]float64, 1)
+	_, err := c.SMA(0, 5, in, 10, nil)
+	check("rB4 nil output", err, BadParam)
+	_, err = c.SMA(0, 5, in, 10, []float64{})
+	check("rB4 empty output", err, BadParam)
+	_, err = c.SMA(0, 5, in, 10, one)
+	check("rB4 control", err, nil)
+	_, err = c.MACD(0, 5, in, 12, 26, 9, one, nil, make([]float64, 1))
+	check("rB4 MACD second output nil", err, BadParam)
+
+	// Beside an empty history, presence must answer ahead of rS7.
+	_, _, err = c.SMAOpenAndFill(nil, 10, nil)
+	check("rS4 nil output, empty history", err, BadParam)
+	_, _, err = c.SMAOpenAndFill(nil, 10, one)
+	check("rS4 control", err, InsufficientHistory)
+	_, _, err = c.MACDOpenAndFill(nil, 12, 26, 9, one, make([]float64, 1), []float64{})
+	check("rS4 MACD third output empty, empty history", err, BadParam)
+	_, _, err = c.ADXOpen(hi, nil, in, 14)
+	check("rS4 ADXOpen nil later input", err, BadParam)
+	_, _, err = c.ADXOpenAndFill(hi, lo, nil, 14, make([]float64, n))
+	check("rS4 ADXOpenAndFill nil later input", err, BadParam)
+
+	lookback := func(lb int, err error) int {
+		if err != nil {
+			t.Fatal(err)
+		}
+		return lb
+	}
+	periods := make([]float64, n)
+	for i := range periods {
+		periods[i] = float64(2 + i%15)
+	}
+	macdLb := lookback(c.MACDLookback(12, 26, 9))
+	fills := []struct {
+		name string
+		lb   int
+		fill func(out []float64) ([][]float64, error)
+	}{
+		{"SMA", lookback(c.SMALookback(10)), func(o []float64) ([][]float64, error) {
+			_, _, err := c.SMAOpenAndFill(in, 10, o)
+			return nil, err
+		}},
+		{"MA identity arm", lookback(c.MALookback(1, MATypeSMA)), func(o []float64) ([][]float64, error) {
+			_, _, err := c.MAOpenAndFill(in, 1, MATypeSMA, o)
+			return nil, err
+		}},
+		{"MA", lookback(c.MALookback(10, MATypeEMA)), func(o []float64) ([][]float64, error) {
+			_, _, err := c.MAOpenAndFill(in, 10, MATypeEMA, o)
+			return nil, err
+		}},
+		{"MAVP", lookback(c.MAVPLookback(2, 16, MATypeSMA)), func(o []float64) ([][]float64, error) {
+			_, _, err := c.MAVPOpenAndFill(in, periods, 2, 16, MATypeSMA, o)
+			return nil, err
+		}},
+		{"MACD signal", macdLb, func(o []float64) ([][]float64, error) {
+			m0, m2 := painted(n-macdLb), painted(n-macdLb)
+			_, _, err := c.MACDOpenAndFill(in, 12, 26, 9, m0, o, m2)
+			return [][]float64{m0, m2}, err
+		}},
+	}
+	for _, f := range fills {
+		short := painted(n - f.lb - 1)
+		others, err := f.fill(short)
+		check("rS5 "+f.name+" output one short", err, BadParam)
+		untouched("rS5 "+f.name, append(others, short)...)
+		exact := painted(n - f.lb)
+		_, err = f.fill(exact)
+		check("rS5 "+f.name+" exact output", err, nil)
+		if exact[0] == paint || exact[len(exact)-1] == paint {
+			t.Errorf("rS5 %s: the exact output was not filled", f.name)
+		}
+	}
+	adxOut := painted(n)
+	for _, bad := range [][]float64{lo[:n-1], append(append([]float64(nil), lo...), lo[0])} {
+		_, _, err = c.ADXOpen(hi, bad, in, 14)
+		check("rS5 ADXOpen later input of another length", err, BadParam)
+		_, _, err = c.ADXOpenAndFill(hi, lo, bad, 14, adxOut)
+		check("rS5 ADXOpenAndFill later input of another length", err, BadParam)
+	}
+	untouched("rS5 ADX", adxOut)
+
+	if strconv.IntSize == 64 {
+		// Only the length may be read: a read faults in 800 MB.
+		huge := make([]float64, IndexMax+2)
+		_, _, err = c.SMAOpen(huge, 10)
+		check("rS2 SMAOpen", err, OutOfRangeEndIndex)
+		_, _, err = c.SMAOpenAndFill(huge, 10, nil)
+		check("rS2 SMAOpenAndFill ahead of its absent output", err, OutOfRangeEndIndex)
+		_, _, _, _, err = c.MACDOpen(huge, 12, 26, 9)
+		check("rS2 MACDOpen", err, OutOfRangeEndIndex)
+		_, _, err = c.ADXOpenAndFill(huge, huge, huge, 14, nil)
+		check("rS2 ADXOpenAndFill", err, OutOfRangeEndIndex)
+	}
+	if checked < 20 {
+		t.Fatalf("checked only %d calls", checked)
+	}
+}
+
+// The counters are placed directly: reaching the ceiling by Advance takes
+// IndexMax calls.
+func TestIndexCeiling(t *testing.T) {
+	c := NewCore()
+	in := series(60)
+	s, _, err := c.SMAOpen(in, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _, _, _, err := c.MACDOpen(in, 12, 26, 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.outRangeCount = IndexMax - s.outRangeBegIdx
+	m.outRangeCount = IndexMax - m.outRangeBegIdx
+	if _, err := s.Update(101); err != nil {
+		t.Fatalf("SMA bar IndexMax by Update: %v", err)
+	}
+	if err := m.Advance(); err != nil {
+		t.Fatalf("MACD bar IndexMax by Advance: %v", err)
+	}
+	for _, h := range []*SMAStream{s, s.Clone()} {
+		r, v := h.OutRange(), h.Value()
+		if r.BegIdx+r.NBElement != IndexMax+1 {
+			t.Fatalf("SMA range %+v does not end at bar IndexMax", r)
+		}
+		if _, err := h.Update(102); err != OutOfRangeEndIndex {
+			t.Errorf("SMA Update past the ceiling: %v", err)
+		}
+		if err := h.Advance(); err != OutOfRangeEndIndex {
+			t.Errorf("SMA Advance past the ceiling: %v", err)
+		}
+		if h.OutRange() != r || math.Float64bits(h.Value()) != math.Float64bits(v) {
+			t.Errorf("a refused bar moved the SMA handle: %+v %v", h.OutRange(), h.Value())
+		}
+		if _, err := h.Peek(102); err != nil {
+			t.Errorf("SMA Peek at the ceiling: %v", err)
+		}
+	}
+	for _, h := range []*MACDStream{m, m.Clone()} {
+		r := h.OutRange()
+		if _, _, _, err := h.Update(102); err != OutOfRangeEndIndex {
+			t.Errorf("MACD Update past the ceiling: %v", err)
+		}
+		if err := h.Advance(); err != OutOfRangeEndIndex {
+			t.Errorf("MACD Advance past the ceiling: %v", err)
+		}
+		if h.OutRange() != r {
+			t.Errorf("a refused bar moved the MACD range: %+v", h.OutRange())
+		}
+		if _, _, _, err := h.Peek(102); err != nil {
+			t.Errorf("MACD Peek at the ceiling: %v", err)
+		}
+	}
+}
+
+// No opener selects arm 99: only a corrupted handle reaches the guard.
+func TestInternalErrorIsReturned(t *testing.T) {
+	s, _, err := NewCore().MAOpen(series(60), 10, MATypeSMA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Peek(100); err != nil {
+		t.Fatalf("control: %v", err)
+	}
+	s.arm = 99
+	if _, err := s.Peek(100); err != InternalError || err.Error() != "TA_INTERNAL_ERROR" {
+		t.Errorf("Peek on an arm no opener selects: %v", err)
+	}
+}
