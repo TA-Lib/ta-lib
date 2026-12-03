@@ -1,11 +1,12 @@
 name: NATR
 group: Volatility Indicators
 hint: Normalized Average True Range
-flags: [unstable_period, stream, positive_input]
+flags: [unstable_period, stream]
 inputs:
   - name: inPriceHLC
     type: price
     price_components: [high, low, close]
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

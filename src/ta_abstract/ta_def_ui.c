@@ -66,67 +66,81 @@ const TA_InputParameterInfo TA_DEF_UI_Input_Price_OHLCV =
                                     TA_IN_PRICE_HIGH |
                                     TA_IN_PRICE_LOW |
                                     TA_IN_PRICE_CLOSE |
-                                    TA_IN_PRICE_VOLUME };
+                                    TA_IN_PRICE_VOLUME,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_HLCV =
                                   { TA_Input_Price, "inPriceHLCV",
                                     TA_IN_PRICE_HIGH |
                                     TA_IN_PRICE_LOW |
                                     TA_IN_PRICE_CLOSE |
-                                    TA_IN_PRICE_VOLUME };
+                                    TA_IN_PRICE_VOLUME,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_OHLC =
                                   { TA_Input_Price, "inPriceOHLC",
                                     TA_IN_PRICE_OPEN |
                                     TA_IN_PRICE_HIGH |
                                     TA_IN_PRICE_LOW |
-                                    TA_IN_PRICE_CLOSE };
+                                    TA_IN_PRICE_CLOSE,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_HLC =
                                   { TA_Input_Price, "inPriceHLC",
                                     TA_IN_PRICE_HIGH |
                                     TA_IN_PRICE_LOW |
-                                    TA_IN_PRICE_CLOSE };
+                                    TA_IN_PRICE_CLOSE,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_HLV =
                                   { TA_Input_Price, "inPriceHLV",
                                     TA_IN_PRICE_HIGH |
                                     TA_IN_PRICE_LOW |
-                                    TA_IN_PRICE_VOLUME };
+                                    TA_IN_PRICE_VOLUME,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_HL =
                                   { TA_Input_Price, "inPriceHL",
                                     TA_IN_PRICE_HIGH |
-                                    TA_IN_PRICE_LOW };
+                                    TA_IN_PRICE_LOW,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_OC =
                                   { TA_Input_Price, "inPriceOC",
                                     TA_IN_PRICE_OPEN |
-                                    TA_IN_PRICE_CLOSE };
+                                    TA_IN_PRICE_CLOSE,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_CV =
                                   { TA_Input_Price, "inPriceCV",
                                     TA_IN_PRICE_CLOSE |
-                                    TA_IN_PRICE_VOLUME };
+                                    TA_IN_PRICE_VOLUME,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Price_V =
                                   { TA_Input_Price, "inPriceV",
-                                    TA_IN_PRICE_VOLUME };
+                                    TA_IN_PRICE_VOLUME,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Real =
-                                  { TA_Input_Real, "inReal", 0 };
+                                  { TA_Input_Real, "inReal", 0,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Periods =
-                                  { TA_Input_Real, "inPeriods", 0 };
+                                  { TA_Input_Real, "inPeriods", 0,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Real0 =
-                                  { TA_Input_Real, "inReal0", 0 };
+                                  { TA_Input_Real, "inReal0", 0,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Real1 =
-                                  { TA_Input_Real, "inReal1", 0 };
+                                  { TA_Input_Real, "inReal1", 0,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_InputParameterInfo TA_DEF_UI_Input_Integer =
-                                  { TA_Input_Integer, "inInteger", 0 };
+                                  { TA_Input_Integer, "inInteger", 0,
+                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };
 
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real =
                                   { TA_Output_Real, "outReal", TA_OUT_LINE };

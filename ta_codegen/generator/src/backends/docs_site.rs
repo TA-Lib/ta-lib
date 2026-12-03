@@ -1665,6 +1665,7 @@ mod tests {
             }),
             series: crate::ir::Series::Price,
             domain: None,
+            signs: crate::ir::Signs::ALL,
         })
         .collect();
         f

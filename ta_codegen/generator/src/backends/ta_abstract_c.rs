@@ -410,15 +410,15 @@ fn gen_def_ui_c(enums: &HashMap<String, EnumDef>) -> String {
     }
 
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal\", 0 };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Periods =\n");
-    o.push_str("                                  { TA_Input_Real, \"inPeriods\", 0 };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inPeriods\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real0 =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal0\", 0 };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal0\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real1 =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal1\", 0 };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal1\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Integer =\n");
-    o.push_str("                                  { TA_Input_Integer, \"inInteger\", 0 };\n\n");
+    o.push_str("                                  { TA_Input_Integer, \"inInteger\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
 
     // Output constants
     o.push_str("const TA_OutputParameterInfo TA_DEF_UI_Output_Real =\n");
@@ -544,7 +544,21 @@ fn emit_price_input(o: &mut String, components: &[PriceComponent]) {
         }
         o.push_str(c.flag_macro());
     }
-    o.push_str(" };\n\n");
+    let _ = write!(o, ",\n                                    {} }};\n\n", input_signs_string(crate::ir::Signs::ALL));
+}
+
+/// The `signs` member of a `TA_InputParameterInfo`.
+fn input_signs_string(signs: crate::ir::Signs) -> String {
+    signs.tokens().iter().map(|t| input_sign_to_c(t).expect("a sign token")).collect::<Vec<_>>().join(" | ")
+}
+
+pub fn input_sign_to_c(key: &str) -> Option<&'static str> {
+    match key {
+        "positive" => Some("TA_IN_POSITIVE"),
+        "negative" => Some("TA_IN_NEGATIVE"),
+        "zero" => Some("TA_IN_ZERO"),
+        _ => None,
+    }
 }
 
 fn emit_int_range(o: &mut String, name: &str, min: i32, max: i32, sstart: i32, send: i32, sinc: i32) {
@@ -984,7 +998,7 @@ fn emit_frame_pp(o: &mut String, func: &FuncDef) {
     let abstract_inputs = reconstruct_abstract_inputs(&func.inputs);
     for (abstract_idx, ai) in abstract_inputs.iter().enumerate() {
         match ai {
-            AbstractInput::Price(components) => {
+            AbstractInput::Price(components, _) => {
                 // Signature order, not canonical order: this is building the call.
                 for comp in components {
                     let _ = writeln!(
@@ -1117,7 +1131,7 @@ enum AbstractInput {
     /// The components of one `TA_Input_Price` descriptor, in **signature order** — the
     /// order the generated frame must pass them to the function. The descriptor's own
     /// name and flags are canonical `OHLCV` regardless; see [`price_bundle`].
-    Price(Vec<PriceComponent>),
+    Price(Vec<PriceComponent>, crate::ir::Signs),
 }
 
 /// Reconstruct the `ta_abstract` input view from the expanded IR inputs.
@@ -1134,6 +1148,7 @@ fn reconstruct_abstract_inputs(inputs: &[Input]) -> Vec<AbstractInput> {
                     .iter()
                     .map(|i| i.price.expect("bundle member carries a PriceRef").component)
                     .collect(),
+                bundle[0].signs,
             ),
             price_bundle::Grouped::Single(inp) => AbstractInput::Single(inp.clone()),
         })
@@ -1219,18 +1234,25 @@ fn emit_table_function(o: &mut String, func: &FuncDef) {
 
     // Inputs array — reconstruct Price groups from expanded Real inputs.
     let abstract_inputs = reconstruct_abstract_inputs(&func.inputs);
-    let _ = writeln!(
-        o,
-        "static const TA_InputParameterInfo    *TA_{name}_Inputs[]    =\n{{"
-    );
-    for ai in &abstract_inputs {
-        let ref_name = match ai {
-            AbstractInput::Price(components) => {
+    let mut input_refs = Vec::new();
+    for (k, ai) in abstract_inputs.iter().enumerate() {
+        input_refs.push(match ai {
+            AbstractInput::Price(components, signs) if *signs != crate::ir::Signs::ALL => {
+                emit_custom_price_input(o, name, k, components, *signs)
+            }
+            AbstractInput::Single(inp) if inp.signs != crate::ir::Signs::ALL => emit_custom_input(o, name, k, inp),
+            AbstractInput::Price(components, _) => {
                 let key = price_components_to_suffix(components);
                 format!("TA_DEF_UI_Input_Price_{key}")
             }
             AbstractInput::Single(inp) => input_ref_name(inp),
-        };
+        });
+    }
+    let _ = writeln!(
+        o,
+        "static const TA_InputParameterInfo    *TA_{name}_Inputs[]    =\n{{"
+    );
+    for ref_name in &input_refs {
         let _ = writeln!(o, "  &{ref_name},");
     }
     o.push_str("  NULL\n};\n\n");
@@ -1429,6 +1451,37 @@ fn match_predefined_output(out: &Output) -> Option<String> {
 }
 
 /// Emit a custom `TA_OutputParameterInfo` and return its C name.
+/// A required input whose signs no shared descriptor carries: `TA_<FUNC>_Input<k>`.
+fn emit_custom_input(o: &mut String, func: &str, k: usize, inp: &Input) -> String {
+    let (ty, param_name) = match &inp.param_type {
+        ParamType::Real => ("TA_Input_Real", inp.name.as_str()),
+        ParamType::Integer | ParamType::Enum(_) => ("TA_Input_Integer", inp.name.as_str()),
+        ParamType::Price(_) => unreachable!("price inputs are expanded by the parser"),
+    };
+    let c_name = format!("TA_{func}_Input{k}");
+    let _ = writeln!(
+        o,
+        "static const TA_InputParameterInfo {c_name} =\n\
+         \x20                              {{ {ty}, \"{param_name}\", 0, {} }};\n",
+        input_signs_string(inp.signs)
+    );
+    c_name
+}
+
+fn emit_custom_price_input(o: &mut String, func: &str, k: usize, components: &[PriceComponent], signs: crate::ir::Signs) -> String {
+    let canonical = price_bundle::canonical(components);
+    let c_name = format!("TA_{func}_Input{k}");
+    let bits = canonical.iter().map(|c| c.flag_macro()).collect::<Vec<_>>().join(" | ");
+    let _ = writeln!(
+        o,
+        "static const TA_InputParameterInfo {c_name} =\n\
+         \x20                              {{ TA_Input_Price, \"{}\", {bits}, {} }};\n",
+        price_bundle::canonical_name(&canonical),
+        input_signs_string(signs)
+    );
+    c_name
+}
+
 fn emit_custom_output(o: &mut String, func: &FuncDef, out: &Output) -> String {
     let out_type = match &out.param_type {
         ParamType::Integer => "TA_Output_Integer",
@@ -3294,7 +3347,7 @@ fn emit_func_h_block(o: &mut String, func: &FuncDef, lookup: &dyn crate::streami
     let input_desc: Vec<String> = abstract_inputs
         .iter()
         .map(|ai| match ai {
-            AbstractInput::Price(components) => components
+            AbstractInput::Price(components, _) => components
                 .iter()
                 .map(|c| capitalize_first(c.token()))
                 .collect::<Vec<_>>()

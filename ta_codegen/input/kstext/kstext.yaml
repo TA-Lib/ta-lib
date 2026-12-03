@@ -1,10 +1,11 @@
 name: KSTEXT
 group: Momentum Indicators
 hint: Know Sure Thing with controllable MA type
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInROC1Period
     type: integer

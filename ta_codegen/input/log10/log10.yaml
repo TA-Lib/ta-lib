@@ -1,12 +1,13 @@
 name: LOG10
 group: Math Transform
 hint: Vector Log10
-flags: [stream, nan_inf_output, uses_transcendental, positive_input]
+flags: [stream, nan_inf_output, uses_transcendental]
 inputs:
   - name: inReal
     type: real
     series: ramp
     domain: [0.1, 10]
+    flags: [positive]
 outputs:
   - name: outReal
     type: real

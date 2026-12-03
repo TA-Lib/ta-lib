@@ -62,9 +62,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_ULCER_TimePeriod =
    NULL
 };
 
+static const TA_InputParameterInfo TA_ULCER_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ULCER_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ULCER_Input0,
   NULL
 };
 
@@ -110,9 +113,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_ULCER_ROLL_TimePeriod =
    NULL
 };
 
+static const TA_InputParameterInfo TA_ULCER_ROLL_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ULCER_ROLL_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ULCER_ROLL_Input0,
   NULL
 };
 

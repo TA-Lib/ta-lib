@@ -24,7 +24,7 @@ The premise is that quiet, low-volume days reflect the actions of well-informed
 
 **Outputs**
 
-- `outReal`: `line` · `zero` · `positive`
+- `outReal`: `line` · `positive`
 
 :::
 

@@ -1,12 +1,13 @@
 name: NVI
 group: Volume Indicators
 hint: Negative Volume Index
-flags: [stream, path_dependent, positive_input]
+flags: [stream, path_dependent]
 inputs:
   - name: inPriceCV
     type: price
     price_components: [close, volume]
+    flags: [positive]
 outputs:
   - name: outReal
     type: real
-    flags: [line, zero, positive]
+    flags: [line, positive]

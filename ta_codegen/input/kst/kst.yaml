@@ -1,10 +1,11 @@
 name: KST
 group: Momentum Indicators
 hint: Know Sure Thing (Pring)
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInROC1Period
     type: integer

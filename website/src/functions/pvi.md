@@ -24,7 +24,7 @@ less-informed "crowd", so PVI is read as a proxy for that cohort's positioning.
 
 **Outputs**
 
-- `outReal`: `line` · `zero` · `positive`
+- `outReal`: `line` · `positive`
 
 :::
 

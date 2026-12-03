@@ -408,9 +408,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_SHARPE_Annualization =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_SHARPE_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_SHARPE_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_SHARPE_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_SHARPE_Input0,
   NULL
 };
 
@@ -799,9 +802,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_SORTINO_Annualization =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_SORTINO_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_SORTINO_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_SORTINO_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_SORTINO_Input0,
   NULL
 };
 
@@ -829,9 +835,12 @@ DEF_FUNCTION( SORTINO,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_SQRT_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
+static const TA_InputParameterInfo TA_SQRT_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE | TA_IN_ZERO };
+
 static const TA_InputParameterInfo    *TA_SQRT_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_SQRT_Input0,
   NULL
 };
 

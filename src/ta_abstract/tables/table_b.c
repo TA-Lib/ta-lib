@@ -223,9 +223,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_BBW_NbDevDn =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBW_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_BBW_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_BBW_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_BBW_Input0,
   NULL
 };
 
@@ -254,10 +257,16 @@ DEF_FUNCTION( BBW,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BETA_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_BETA_Input0 =
+                               { TA_Input_Real, "inReal0", 0, TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo TA_BETA_Input1 =
+                               { TA_Input_Real, "inReal1", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_BETA_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real0,
-  &TA_DEF_UI_Input_Real1,
+  &TA_BETA_Input0,
+  &TA_BETA_Input1,
   NULL
 };
 

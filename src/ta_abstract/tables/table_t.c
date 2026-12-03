@@ -220,9 +220,12 @@ DEF_FUNCTION( TRIMA,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_TRIX_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_TRIX_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_TRIX_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_TRIX_Input0,
   NULL
 };
 

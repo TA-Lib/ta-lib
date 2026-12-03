@@ -67,9 +67,12 @@ DEF_FUNCTION( RMA,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROC_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_ROC_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ROC_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ROC_Input0,
   NULL
 };
 
@@ -95,9 +98,12 @@ DEF_FUNCTION( ROC,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROCP_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_ROCP_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ROCP_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ROCP_Input0,
   NULL
 };
 
@@ -121,11 +127,14 @@ DEF_FUNCTION( ROCP,
 
 /* ROCR BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROCR_Default =
-                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo TA_ROCR_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_ROCR_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ROCR_Input0,
   NULL
 };
 
@@ -149,11 +158,14 @@ DEF_FUNCTION( ROCR,
 
 /* ROCR100 BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROCR100_Default =
-                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo TA_ROCR100_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_ROCR100_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_ROCR100_Input0,
   NULL
 };
 
@@ -226,9 +238,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_ROGERSSATCHELL_Annualization =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ROGERSSATCHELL_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
+static const TA_InputParameterInfo TA_ROGERSSATCHELL_Input0 =
+                               { TA_Input_Price, "inPriceOHLC", TA_IN_PRICE_OPEN | TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW | TA_IN_PRICE_CLOSE, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ROGERSSATCHELL_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_OHLC,
+  &TA_ROGERSSATCHELL_Input0,
   NULL
 };
 

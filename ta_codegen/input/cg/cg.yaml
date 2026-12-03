@@ -1,10 +1,11 @@
 name: CG
 group: Momentum Indicators
 hint: Center of Gravity Oscillator
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

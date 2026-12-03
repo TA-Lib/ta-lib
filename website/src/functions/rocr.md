@@ -21,7 +21,7 @@ Rate of Change Ratio: the ratio of the current price to the price optInTimePerio
 
 **Outputs**
 
-- `outReal`: `line` · `zero` · `positive`
+- `outReal`: `line` · `positive`
 
 :::
 

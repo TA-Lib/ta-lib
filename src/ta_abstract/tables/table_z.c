@@ -95,9 +95,12 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_ZIGZAG_outTrend =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_ZIGZAG_outPivotIdx =
                                { TA_Output_Integer, "outPivotIdx", TA_OUT_LINE | TA_OUT_BAR_INDEX };
 
+static const TA_InputParameterInfo TA_ZIGZAG_Input0 =
+                               { TA_Input_Price, "inPriceHL", TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_ZIGZAG_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_HL,
+  &TA_ZIGZAG_Input0,
   NULL
 };
 

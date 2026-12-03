@@ -1,12 +1,13 @@
 name: SQRT
 group: Math Transform
 hint: Vector Square Root
-flags: [stream, nan_inf_output, positive_input]
+flags: [stream, nan_inf_output]
 inputs:
   - name: inReal
     type: real
     series: ramp
     domain: [0, 100]
+    flags: [positive, zero]
 outputs:
   - name: outReal
     type: real

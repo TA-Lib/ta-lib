@@ -1,10 +1,11 @@
 name: ULCER_ROLL
 group: Volatility Indicators
 hint: Ulcer Index, rolling high
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

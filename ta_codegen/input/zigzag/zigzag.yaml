@@ -1,11 +1,12 @@
 name: ZIGZAG
 group: Overlap Studies
 hint: Zig Zag
-flags: [overlap, stream, path_dependent, positive_input]
+flags: [overlap, stream, path_dependent]
 inputs:
   - name: inPriceHL
     type: price
     price_components: [high, low]
+    flags: [positive]
 optional_inputs:
   - name: optInSensitivity
     type: real

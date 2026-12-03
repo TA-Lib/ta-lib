@@ -1,10 +1,11 @@
 name: ROCP
 group: Momentum Indicators
 hint: "Rate of change Percentage: (price-prevPrice)/prevPrice"
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

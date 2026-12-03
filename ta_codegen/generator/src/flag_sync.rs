@@ -57,6 +57,24 @@ mod tests {
         }
     }
 
+    /// The input sign flags: every `TA_IN_*` define but the price components is one,
+    /// with the bit `ir::Signs` and the output flag of the same name carry.
+    #[test]
+    fn input_signs_match_the_header() {
+        let header = header_flags("TA_IN_");
+        let out = header_flags("TA_OUT_");
+        let signs: Vec<_> = header.iter().filter(|(k, _)| !k.starts_with("TA_IN_PRICE_")).collect();
+        assert_eq!(signs.len(), crate::ir::Signs::TOKENS.len(), "TA_IN_ sign defines: {signs:?}");
+        for token in crate::ir::Signs::TOKENS {
+            let c = crate::backends::ta_abstract_c::input_sign_to_c(token)
+                .unwrap_or_else(|| panic!("ta_abstract_c does not know input flag `{token}`"));
+            let only = crate::ir::Signs::from_tokens(&[token.to_string()]).unwrap();
+            assert_eq!(header.get(c), Some(&only.bits()), "`{c}` and ir::Signs disagree");
+            let twin = format!("TA_OUT_{}", token.to_uppercase());
+            assert_eq!(out.get(&twin), Some(&only.bits()), "`{c}` and `{twin}` disagree");
+        }
+    }
+
     enum Key {
         Live(&'static str),
         /// Defined for compatibility; no surface may produce the bit.

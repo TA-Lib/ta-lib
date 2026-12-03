@@ -1,11 +1,12 @@
 name: ROGERSSATCHELL
 group: Volatility Indicators
 hint: Rogers-Satchell Volatility
-flags: [stream, uses_transcendental, positive_input]
+flags: [stream, uses_transcendental]
 inputs:
   - name: inPriceOHLC
     type: price
     price_components: [open, high, low, close]
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

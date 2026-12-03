@@ -146,9 +146,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_FOSC_TimePeriod =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_FOSC_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_FOSC_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_FOSC_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_FOSC_Input0,
   NULL
 };
 

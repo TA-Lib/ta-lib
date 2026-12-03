@@ -1,10 +1,11 @@
 name: TRIX
 group: Momentum Indicators
 hint: 1-day Rate-Of-Change (ROC) of a Triple Smooth EMA
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

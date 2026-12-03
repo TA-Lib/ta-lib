@@ -257,6 +257,9 @@ pub struct InputRow {
     pub param_name: String,
     /// For [`InputKind::Price`], the OHLCV component bitmask; otherwise 0.
     pub flags: u32,
+    /// The sign classes the input admits, as C's `TA_IN_POSITIVE` / `TA_IN_NEGATIVE`
+    /// / `TA_IN_ZERO` bits.
+    pub signs: u32,
     /// For [`InputKind::Price`], the components in the order the generated
     /// *signature* takes them — which is the declaration order, not the
     /// canonical OHLCV order [`flags`](Self::flags) is built from. Empty
@@ -425,6 +428,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Price,
                     param_name: price_bundle::canonical_name(&components),
                     flags: price_bundle::flags(&components),
+                    signs: bundle[0].signs.bits(),
                     signature_components,
                 });
             }
@@ -433,6 +437,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Real,
                     param_name: inp.name.clone(),
                     flags: 0,
+                    signs: inp.signs.bits(),
                     signature_components: Vec::new(),
                 }),
                 // An `Enum` in *input* position is `TA_Input_Integer` to C
@@ -443,6 +448,7 @@ fn input_rows(inputs: &[Input]) -> Vec<InputRow> {
                     kind: InputKind::Integer,
                     param_name: inp.name.clone(),
                     flags: 0,
+                    signs: inp.signs.bits(),
                     signature_components: Vec::new(),
                 }),
                 // A bare `Price` cannot survive the fold; say so rather than

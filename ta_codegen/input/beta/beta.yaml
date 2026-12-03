@@ -1,12 +1,14 @@
 name: BETA
 group: Statistic Functions
 hint: Beta
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal0
     type: real
+    flags: [positive]
   - name: inReal1
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

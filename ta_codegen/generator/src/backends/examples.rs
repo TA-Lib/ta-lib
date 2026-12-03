@@ -399,7 +399,7 @@ mod tests {
             description: None,
             hint: None,
             flags: vec![],
-            inputs: vec![crate::ir::Input { name: input.to_string(), param_type: ParamType::Real, price: None, series, domain }],
+            inputs: vec![crate::ir::Input { name: input.to_string(), param_type: ParamType::Real, price: None, series, domain, signs: crate::ir::Signs::ALL }],
             optional_inputs: vec![],
             outputs: vec![],
             lookback: None,

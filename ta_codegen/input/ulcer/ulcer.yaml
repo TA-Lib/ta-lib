@@ -1,10 +1,11 @@
 name: ULCER
 group: Volatility Indicators
 hint: Ulcer Index
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

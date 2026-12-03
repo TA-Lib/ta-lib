@@ -21,7 +21,7 @@ Rate-of-change ratio scaled by 100: current price as a percentage of the price o
 
 **Outputs**
 
-- `outReal`: `line` · `zero` · `positive`
+- `outReal`: `line` · `positive`
 
 :::
 

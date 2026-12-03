@@ -173,6 +173,7 @@ mod tests {
             price: Some(PriceRef { group, component: c }),
             series: crate::ir::Series::Price,
             domain: None,
+            signs: crate::ir::Signs::ALL,
         }
     }
 

@@ -1,10 +1,11 @@
 name: FOSC
 group: Momentum Indicators
 hint: Forecast Oscillator
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

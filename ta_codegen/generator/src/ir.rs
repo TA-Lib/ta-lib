@@ -288,6 +288,7 @@ impl AltDef {
 /// The YAML key of the output flag (`TA_OUT_DISPLAY_SHIFT`) and of the function
 /// flag derived from it (`TA_FUNC_FLG_DISPLAY_SHIFT`).
 pub const DISPLAY_SHIFT_FLAG: &str = "display_shift";
+pub const POSITIVE_INPUT_FLAG: &str = "positive_input";
 /// The trailing parameter of every display-shift query.
 pub const DISPLAY_SHIFT_INDEX_PARAM: &str = "outputIdx";
 
@@ -715,6 +716,63 @@ pub struct Input {
     /// `[lo, hi]`: the range a `Ramp` or `Sine` series spans (`[-1, 1]` for ACOS).
     /// `Some` exactly when `series` is not `Price`.
     pub domain: Option<(f64, f64)>,
+    /// The signs a bar may hold for the result to mean something. On a price
+    /// bundle every component carries the bundle's, and they speak for the
+    /// non-volume components only: volume is never negative.
+    pub signs: Signs,
+}
+
+/// An input's sign classes: the YAML input `flags`, `TA_IN_POSITIVE` /
+/// `TA_IN_NEGATIVE` / `TA_IN_ZERO` in C, the same bits as the output's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Signs {
+    pub positive: bool,
+    pub negative: bool,
+    pub zero: bool,
+}
+
+impl Signs {
+    pub const ALL: Signs = Signs { positive: true, negative: true, zero: true };
+
+    /// The YAML tokens, in the order the bits run.
+    pub const TOKENS: [&'static str; 3] = ["positive", "negative", "zero"];
+
+    /// An empty list is all three.
+    pub fn from_tokens(tokens: &[String]) -> Result<Self, String> {
+        if tokens.is_empty() {
+            return Ok(Self::ALL);
+        }
+        let mut s = Signs { positive: false, negative: false, zero: false };
+        for t in tokens {
+            match t.as_str() {
+                "positive" => s.positive = true,
+                "negative" => s.negative = true,
+                "zero" => s.zero = true,
+                other => return Err(format!("unknown input flag `{other}`: an input takes `positive`, `negative` and `zero`")),
+            }
+        }
+        Ok(s)
+    }
+
+    /// The bit values, shared with `TA_OUT_POSITIVE` / `TA_OUT_NEGATIVE` / `TA_OUT_ZERO`.
+    #[must_use]
+    pub const fn bits(self) -> u32 {
+        (if self.positive { 0x100 } else { 0 })
+            | (if self.negative { 0x200 } else { 0 })
+            | (if self.zero { 0x400 } else { 0 })
+    }
+
+    #[must_use]
+    pub fn tokens(self) -> Vec<&'static str> {
+        let on = [self.positive, self.negative, self.zero];
+        Self::TOKENS.iter().zip(on).filter(|(_, b)| *b).map(|(t, _)| *t).collect()
+    }
+}
+
+impl Default for Signs {
+    fn default() -> Self {
+        Self::ALL
+    }
 }
 
 /// The data an example feeds a `real` input: the reference price column, or a
@@ -759,6 +817,7 @@ impl Input {
             price: None,
             series: Series::Price,
             domain: None,
+            signs: Signs::ALL,
         }
     }
 }

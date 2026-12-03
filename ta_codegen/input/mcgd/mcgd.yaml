@@ -1,10 +1,11 @@
 name: MCGD
 group: Overlap Studies
 hint: McGinley Dynamic
-flags: [overlap, unstable_period, stream, positive_input]
+flags: [overlap, unstable_period, stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

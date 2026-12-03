@@ -1,10 +1,11 @@
 name: ROCR100
 group: Momentum Indicators
 hint: "Rate of change ratio 100 scale: (price/prevPrice)*100"
-flags: [stream, positive_input]
+flags: [stream]
 inputs:
   - name: inReal
     type: real
+    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer
@@ -16,4 +17,4 @@ optional_inputs:
 outputs:
   - name: outReal
     type: real
-    flags: [line, zero, positive]
+    flags: [line, positive]

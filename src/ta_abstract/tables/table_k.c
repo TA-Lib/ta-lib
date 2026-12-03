@@ -415,9 +415,12 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_KST_outKST =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_KST_outKSTSignal =
                                { TA_Output_Real, "outKSTSignal", TA_OUT_DASH_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_KST_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_KST_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_KST_Input0,
   NULL
 };
 
@@ -654,9 +657,12 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_KSTEXT_outKST =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_KSTEXT_outKSTSignal =
                                { TA_Output_Real, "outKSTSignal", TA_OUT_DASH_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
+static const TA_InputParameterInfo TA_KSTEXT_Input0 =
+                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_KSTEXT_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_KSTEXT_Input0,
   NULL
 };
 
