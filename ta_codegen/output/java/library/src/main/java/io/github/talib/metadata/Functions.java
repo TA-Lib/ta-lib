@@ -413,7 +413,7 @@ public final class Functions {
       return new FuncInfo(
          "AC", "Momentum Indicators", "Accelerator/Decelerator Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -441,7 +441,7 @@ public final class Functions {
       return new FuncInfo(
          "ACCBANDS", "Overlap Studies", "Acceleration Bands", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -461,7 +461,7 @@ public final class Functions {
       return new FuncInfo(
          "ACOS", "Math Transform", "Vector Trigonometric ACos", 0x42000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -473,7 +473,7 @@ public final class Functions {
       return new FuncInfo(
          "AD", "Volume Indicators", "Chaikin A/D Line", 0x22000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(),
          List.of(
@@ -485,8 +485,8 @@ public final class Functions {
       return new FuncInfo(
          "ADD", "Math Operators", "Vector Arithmetic Add", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000700),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -498,7 +498,7 @@ public final class Functions {
       return new FuncInfo(
          "ADOSC", "Volume Indicators", "Chaikin A/D Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(
             new OptInputInfo(
@@ -521,7 +521,7 @@ public final class Functions {
       return new FuncInfo(
          "ADR", "Volatility Indicators", "Average Day Range", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -539,7 +539,7 @@ public final class Functions {
       return new FuncInfo(
          "ADX", "Momentum Indicators", "Average Directional Movement Index", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -557,7 +557,7 @@ public final class Functions {
       return new FuncInfo(
          "ADXR", "Momentum Indicators", "Average Directional Movement Index Rating", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -575,7 +575,7 @@ public final class Functions {
       return new FuncInfo(
          "ALLIGATOR", "Overlap Studies", "Williams Alligator", 0x03000002,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -620,7 +620,7 @@ public final class Functions {
       return new FuncInfo(
          "ALMA", "Overlap Studies", "Arnaud Legoux Moving Average", 0x03000005,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -648,7 +648,7 @@ public final class Functions {
       return new FuncInfo(
          "AO", "Momentum Indicators", "Awesome Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -671,7 +671,7 @@ public final class Functions {
       return new FuncInfo(
          "APO", "Momentum Indicators", "Absolute Price Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -699,7 +699,7 @@ public final class Functions {
       return new FuncInfo(
          "AROON", "Momentum Indicators", "Aroon", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -718,7 +718,7 @@ public final class Functions {
       return new FuncInfo(
          "AROONOSC", "Momentum Indicators", "Aroon Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -736,7 +736,7 @@ public final class Functions {
       return new FuncInfo(
          "ASI", "Momentum Indicators", "Wilder Accumulative Swing Index", 0x22000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -754,7 +754,7 @@ public final class Functions {
       return new FuncInfo(
          "ASIN", "Math Transform", "Vector Trigonometric ASin", 0x42000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -766,7 +766,7 @@ public final class Functions {
       return new FuncInfo(
          "ATAN", "Math Transform", "Vector Trigonometric ATan", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -778,7 +778,7 @@ public final class Functions {
       return new FuncInfo(
          "ATR", "Volatility Indicators", "Average True Range", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -796,7 +796,7 @@ public final class Functions {
       return new FuncInfo(
          "AVGDEV", "Price Transform", "Average Deviation", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -814,7 +814,7 @@ public final class Functions {
       return new FuncInfo(
          "AVGPRICE", "Price Transform", "Average Price", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -826,7 +826,7 @@ public final class Functions {
       return new FuncInfo(
          "BBANDS", "Overlap Studies", "Bollinger Bands", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -861,7 +861,7 @@ public final class Functions {
       return new FuncInfo(
          "BBW", "Volatility Indicators", "Bollinger BandWidth", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -894,8 +894,8 @@ public final class Functions {
       return new FuncInfo(
          "BETA", "Statistic Functions", "Beta", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000100),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000100),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -913,7 +913,7 @@ public final class Functions {
       return new FuncInfo(
          "BOP", "Momentum Indicators", "Balance Of Power", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -925,7 +925,7 @@ public final class Functions {
       return new FuncInfo(
          "CCI", "Momentum Indicators", "Commodity Channel Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -943,7 +943,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL2CROWS", "Pattern Recognition", "Two Crows", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -955,7 +955,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3BLACKCROWS", "Pattern Recognition", "Three Black Crows", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -967,7 +967,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3INSIDE", "Pattern Recognition", "Three Inside Up/Down", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -979,7 +979,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3LINESTRIKE", "Pattern Recognition", "Three-Line Strike", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -991,7 +991,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3OUTSIDE", "Pattern Recognition", "Three Outside Up/Down", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1003,7 +1003,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3STARSINSOUTH", "Pattern Recognition", "Three Stars In The South", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1015,7 +1015,7 @@ public final class Functions {
       return new FuncInfo(
          "CDL3WHITESOLDIERS", "Pattern Recognition", "Three Advancing White Soldiers", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1027,7 +1027,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLABANDONEDBABY", "Pattern Recognition", "Abandoned Baby", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1045,7 +1045,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLADVANCEBLOCK", "Pattern Recognition", "Advance Block", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1057,7 +1057,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLBELTHOLD", "Pattern Recognition", "Belt-hold", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1069,7 +1069,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLBREAKAWAY", "Pattern Recognition", "Breakaway", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1081,7 +1081,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLCLOSINGMARUBOZU", "Pattern Recognition", "Closing Marubozu", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1093,7 +1093,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLCONCEALBABYSWALL", "Pattern Recognition", "Concealing Baby Swallow", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1105,7 +1105,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLCOUNTERATTACK", "Pattern Recognition", "Counterattack", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1117,7 +1117,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLDARKCLOUDCOVER", "Pattern Recognition", "Dark Cloud Cover", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1135,7 +1135,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLDOJI", "Pattern Recognition", "Doji", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1147,7 +1147,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLDOJISTAR", "Pattern Recognition", "Doji Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1159,7 +1159,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLDRAGONFLYDOJI", "Pattern Recognition", "Dragonfly Doji", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1171,7 +1171,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLENGULFING", "Pattern Recognition", "Engulfing Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1183,7 +1183,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLEVENINGDOJISTAR", "Pattern Recognition", "Evening Doji Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1201,7 +1201,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLEVENINGSTAR", "Pattern Recognition", "Evening Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1219,7 +1219,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLGAPSIDESIDEWHITE", "Pattern Recognition", "Up/Down-gap side-by-side white lines", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1231,7 +1231,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLGRAVESTONEDOJI", "Pattern Recognition", "Gravestone Doji", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1243,7 +1243,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHAMMER", "Pattern Recognition", "Hammer", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1255,7 +1255,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHANGINGMAN", "Pattern Recognition", "Hanging Man", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1267,7 +1267,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHARAMI", "Pattern Recognition", "Harami Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1279,7 +1279,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHARAMICROSS", "Pattern Recognition", "Harami Cross Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1291,7 +1291,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHIGHWAVE", "Pattern Recognition", "High-Wave Candle", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1303,7 +1303,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHIKKAKE", "Pattern Recognition", "Hikkake Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1315,7 +1315,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHIKKAKEMOD", "Pattern Recognition", "Modified Hikkake Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1327,7 +1327,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLHOMINGPIGEON", "Pattern Recognition", "Homing Pigeon", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1339,7 +1339,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLIDENTICAL3CROWS", "Pattern Recognition", "Identical Three Crows", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1351,7 +1351,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLINNECK", "Pattern Recognition", "In-Neck Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1363,7 +1363,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLINVERTEDHAMMER", "Pattern Recognition", "Inverted Hammer", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1375,7 +1375,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLKICKING", "Pattern Recognition", "Kicking", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1387,7 +1387,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLKICKINGBYLENGTH", "Pattern Recognition", "Kicking - bull/bear determined by the longer marubozu", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1399,7 +1399,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLLADDERBOTTOM", "Pattern Recognition", "Ladder Bottom", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1411,7 +1411,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLLONGLEGGEDDOJI", "Pattern Recognition", "Long Legged Doji", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1423,7 +1423,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLLONGLINE", "Pattern Recognition", "Long Line Candle", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1435,7 +1435,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLMARUBOZU", "Pattern Recognition", "Marubozu", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1447,7 +1447,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLMATCHINGLOW", "Pattern Recognition", "Matching Low", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1459,7 +1459,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLMATHOLD", "Pattern Recognition", "Mat Hold", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1477,7 +1477,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLMORNINGDOJISTAR", "Pattern Recognition", "Morning Doji Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1495,7 +1495,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLMORNINGSTAR", "Pattern Recognition", "Morning Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -1513,7 +1513,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLONNECK", "Pattern Recognition", "On-Neck Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1525,7 +1525,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLPIERCING", "Pattern Recognition", "Piercing Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1537,7 +1537,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLRICKSHAWMAN", "Pattern Recognition", "Rickshaw Man", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1549,7 +1549,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLRISEFALL3METHODS", "Pattern Recognition", "Rising/Falling Three Methods", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1561,7 +1561,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSEPARATINGLINES", "Pattern Recognition", "Separating Lines", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1573,7 +1573,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSHOOTINGSTAR", "Pattern Recognition", "Shooting Star", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1585,7 +1585,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSHORTLINE", "Pattern Recognition", "Short Line Candle", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1597,7 +1597,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSPINNINGTOP", "Pattern Recognition", "Spinning Top", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1609,7 +1609,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSTALLEDPATTERN", "Pattern Recognition", "Stalled Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1621,7 +1621,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLSTICKSANDWICH", "Pattern Recognition", "Stick Sandwich", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1633,7 +1633,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLTAKURI", "Pattern Recognition", "Takuri (Dragonfly Doji with very long lower shadow)", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1645,7 +1645,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLTASUKIGAP", "Pattern Recognition", "Tasuki Gap", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1657,7 +1657,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLTHRUSTING", "Pattern Recognition", "Thrusting Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1669,7 +1669,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLTRISTAR", "Pattern Recognition", "Tristar Pattern", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1681,7 +1681,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLUNIQUE3RIVER", "Pattern Recognition", "Unique 3 River", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1693,7 +1693,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLUPSIDEGAP2CROWS", "Pattern Recognition", "Upside Gap Two Crows", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1705,7 +1705,7 @@ public final class Functions {
       return new FuncInfo(
          "CDLXSIDEGAP3METHODS", "Pattern Recognition", "Upside/Downside Gap Three Methods", 0x12000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -1717,7 +1717,7 @@ public final class Functions {
       return new FuncInfo(
          "CE", "Overlap Studies", "Chandelier Exit", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -1741,7 +1741,7 @@ public final class Functions {
       return new FuncInfo(
          "CEIL", "Math Transform", "Vector Ceil", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -1753,7 +1753,7 @@ public final class Functions {
       return new FuncInfo(
          "CG", "Momentum Indicators", "Center of Gravity Oscillator", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -1771,7 +1771,7 @@ public final class Functions {
       return new FuncInfo(
          "CHOP", "Momentum Indicators", "Choppiness Index", 0x02000004,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -1789,7 +1789,7 @@ public final class Functions {
       return new FuncInfo(
          "CHOPTR", "Momentum Indicators", "Choppiness Index (True Range Box)", 0x02000004,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -1807,7 +1807,7 @@ public final class Functions {
       return new FuncInfo(
          "CKSP", "Overlap Studies", "Chande Kroll Stop", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -1836,7 +1836,7 @@ public final class Functions {
       return new FuncInfo(
          "CMF", "Volume Indicators", "Chaikin Money Flow", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(
             new OptInputInfo(
@@ -1854,7 +1854,7 @@ public final class Functions {
       return new FuncInfo(
          "CMO", "Momentum Indicators", "Chande Momentum Oscillator", 0x0A000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -1872,7 +1872,7 @@ public final class Functions {
       return new FuncInfo(
          "CMOU", "Momentum Indicators", "Chande Momentum Oscillator (Unsmoothed)", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -1890,7 +1890,7 @@ public final class Functions {
       return new FuncInfo(
          "COPPOCK", "Momentum Indicators", "Coppock Curve", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -1918,8 +1918,8 @@ public final class Functions {
       return new FuncInfo(
          "CORREL", "Statistic Functions", "Pearson's Correlation Coefficient (r)", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000700),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -1937,7 +1937,7 @@ public final class Functions {
       return new FuncInfo(
          "COS", "Math Transform", "Vector Trigonometric Cos", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -1949,7 +1949,7 @@ public final class Functions {
       return new FuncInfo(
          "COSH", "Math Transform", "Vector Trigonometric Cosh", 0x42000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -1961,7 +1961,7 @@ public final class Functions {
       return new FuncInfo(
          "CPR", "Overlap Studies", "Central Pivot Range", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -1975,7 +1975,7 @@ public final class Functions {
       return new FuncInfo(
          "CRSI", "Momentum Indicators", "Connors Relative Strength Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2003,7 +2003,7 @@ public final class Functions {
       return new FuncInfo(
          "CTI", "Momentum Indicators", "Correlation Trend Indicator", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2021,7 +2021,7 @@ public final class Functions {
       return new FuncInfo(
          "CUMSUM", "Math Operators", "Cumulative Sum", 0x22000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2033,7 +2033,7 @@ public final class Functions {
       return new FuncInfo(
          "CVI", "Volatility Indicators", "Chaikin's Volatility", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2056,7 +2056,7 @@ public final class Functions {
       return new FuncInfo(
          "DEMA", "Overlap Studies", "Double Exponential Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2074,8 +2074,8 @@ public final class Functions {
       return new FuncInfo(
          "DIV", "Math Operators", "Vector Arithmetic Div", 0x42000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000300)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000700),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000300)
          ),
          List.of(),
          List.of(
@@ -2087,7 +2087,7 @@ public final class Functions {
       return new FuncInfo(
          "DONCHIAN", "Overlap Studies", "Donchian Channels", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2107,7 +2107,7 @@ public final class Functions {
       return new FuncInfo(
          "DOSC", "Momentum Indicators", "Derivative Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2140,7 +2140,7 @@ public final class Functions {
       return new FuncInfo(
          "DPO", "Momentum Indicators", "Detrended Price Oscillator", 0x02000002,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2158,7 +2158,7 @@ public final class Functions {
       return new FuncInfo(
          "DX", "Momentum Indicators", "Directional Movement Index", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -2176,7 +2176,7 @@ public final class Functions {
       return new FuncInfo(
          "EFI", "Volume Indicators", "Elder's Force Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000018, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000718)
          ),
          List.of(
             new OptInputInfo(
@@ -2194,7 +2194,7 @@ public final class Functions {
       return new FuncInfo(
          "EMA", "Overlap Studies", "Exponential Moving Average", 0x0B000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2212,7 +2212,7 @@ public final class Functions {
       return new FuncInfo(
          "EMV", "Volume Indicators", "Arms Ease of Movement", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLV", 0x00000016, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLV", 0x00000716)
          ),
          List.of(
             new OptInputInfo(
@@ -2235,7 +2235,7 @@ public final class Functions {
       return new FuncInfo(
          "ER", "Momentum Indicators", "Kaufman Efficiency Ratio", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2253,7 +2253,7 @@ public final class Functions {
       return new FuncInfo(
          "ERI", "Momentum Indicators", "Elder Ray Index (Bull Power / Bear Power)", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -2272,7 +2272,7 @@ public final class Functions {
       return new FuncInfo(
          "EXP", "Math Transform", "Vector Arithmetic Exp", 0x42000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2284,7 +2284,7 @@ public final class Functions {
       return new FuncInfo(
          "FISHER", "Momentum Indicators", "Fisher Transform", 0x0A000004,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2303,7 +2303,7 @@ public final class Functions {
       return new FuncInfo(
          "FLOOR", "Math Transform", "Vector Floor", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2315,7 +2315,7 @@ public final class Functions {
       return new FuncInfo(
          "FOSC", "Momentum Indicators", "Forecast Oscillator", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -2333,7 +2333,7 @@ public final class Functions {
       return new FuncInfo(
          "FRACTAL", "Momentum Indicators", "Williams Fractal", 0x02000002,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2357,7 +2357,7 @@ public final class Functions {
       return new FuncInfo(
          "FRAMA", "Overlap Studies", "Fractal Adaptive Moving Average", 0x0B000004,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2375,7 +2375,7 @@ public final class Functions {
       return new FuncInfo(
          "GATOR", "Momentum Indicators", "Gator Oscillator", 0x02000002,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2419,7 +2419,7 @@ public final class Functions {
       return new FuncInfo(
          "HA", "Price Transform", "Heikin-Ashi Candles", 0x0B000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(),
          List.of(
@@ -2434,7 +2434,7 @@ public final class Functions {
       return new FuncInfo(
          "HMA", "Overlap Studies", "Hull Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2452,7 +2452,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_DCPERIOD", "Cycle Indicators", "Hilbert Transform - Dominant Cycle Period", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2464,7 +2464,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_DCPHASE", "Cycle Indicators", "Hilbert Transform - Dominant Cycle Phase", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2476,7 +2476,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_PHASOR", "Cycle Indicators", "Hilbert Transform - Phasor Components", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2489,7 +2489,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_SINE", "Cycle Indicators", "Hilbert Transform - SineWave", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2502,7 +2502,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_TRENDLINE", "Overlap Studies", "Hilbert Transform - Instantaneous Trendline", 0x0B000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2514,7 +2514,7 @@ public final class Functions {
       return new FuncInfo(
          "HT_TRENDMODE", "Cycle Indicators", "Hilbert Transform - Trend vs Cycle Mode", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -2526,7 +2526,7 @@ public final class Functions {
       return new FuncInfo(
          "IBS", "Momentum Indicators", "Internal Bar Strength", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -2538,7 +2538,7 @@ public final class Functions {
       return new FuncInfo(
          "ICHIMOKU", "Overlap Studies", "Ichimoku Kinko Hyo", 0x03000002,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -2569,7 +2569,7 @@ public final class Functions {
       return new FuncInfo(
          "IMI", "Momentum Indicators", "Intraday Momentum Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOC", 0x00000009, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOC", 0x00000709)
          ),
          List.of(
             new OptInputInfo(
@@ -2587,7 +2587,7 @@ public final class Functions {
       return new FuncInfo(
          "KAMA", "Overlap Studies", "Kaufman Adaptive Moving Average", 0x0B000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2605,7 +2605,7 @@ public final class Functions {
       return new FuncInfo(
          "KC", "Overlap Studies", "Keltner Channels", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -2635,7 +2635,7 @@ public final class Functions {
       return new FuncInfo(
          "KDJ", "Momentum Indicators", "KDJ Stochastic", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -2675,7 +2675,7 @@ public final class Functions {
       return new FuncInfo(
          "KST", "Momentum Indicators", "Know Sure Thing (Pring)", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -2734,7 +2734,7 @@ public final class Functions {
       return new FuncInfo(
          "KSTEXT", "Momentum Indicators", "Know Sure Thing with controllable MA type", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -2803,7 +2803,7 @@ public final class Functions {
       return new FuncInfo(
          "KURTOSIS", "Statistic Functions", "Rolling Excess Kurtosis", 0x42000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2821,7 +2821,7 @@ public final class Functions {
       return new FuncInfo(
          "KVO", "Volume Indicators", "Klinger Volume Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(
             new OptInputInfo(
@@ -2850,7 +2850,7 @@ public final class Functions {
       return new FuncInfo(
          "LINEARREG", "Statistic Functions", "Linear Regression", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2868,7 +2868,7 @@ public final class Functions {
       return new FuncInfo(
          "LINEARREG_ANGLE", "Statistic Functions", "Linear Regression Angle", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2886,7 +2886,7 @@ public final class Functions {
       return new FuncInfo(
          "LINEARREG_INTERCEPT", "Statistic Functions", "Linear Regression Intercept", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2904,7 +2904,7 @@ public final class Functions {
       return new FuncInfo(
          "LINEARREG_SLOPE", "Statistic Functions", "Linear Regression Slope", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2922,7 +2922,7 @@ public final class Functions {
       return new FuncInfo(
          "LN", "Math Transform", "Vector Log Natural", 0x4200000C,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(),
          List.of(
@@ -2934,7 +2934,7 @@ public final class Functions {
       return new FuncInfo(
          "LOG10", "Math Transform", "Vector Log10", 0x4200000C,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(),
          List.of(
@@ -2946,7 +2946,7 @@ public final class Functions {
       return new FuncInfo(
          "MA", "Overlap Studies", "Moving average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2969,7 +2969,7 @@ public final class Functions {
       return new FuncInfo(
          "MACD", "Momentum Indicators", "Moving Average Convergence/Divergence", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -2999,7 +2999,7 @@ public final class Functions {
       return new FuncInfo(
          "MACDEXT", "Momentum Indicators", "MACD with controllable MA type", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3044,7 +3044,7 @@ public final class Functions {
       return new FuncInfo(
          "MACDFIX", "Momentum Indicators", "Moving Average Convergence/Divergence Fix 12/26", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3064,7 +3064,7 @@ public final class Functions {
       return new FuncInfo(
          "MACDV", "Momentum Indicators", "MACD-V, Volatility Normalised Momentum", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -3094,7 +3094,7 @@ public final class Functions {
       return new FuncInfo(
          "MAENV", "Overlap Studies", "Moving Average Envelope", 0x03000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3129,7 +3129,7 @@ public final class Functions {
       return new FuncInfo(
          "MAMA", "Overlap Studies", "MESA Adaptive Moving Average", 0x0B000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3153,7 +3153,7 @@ public final class Functions {
       return new FuncInfo(
          "MARKETFI", "Volume Indicators", "Market Facilitation Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLV", 0x00000016, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLV", 0x00000716)
          ),
          List.of(),
          List.of(
@@ -3165,7 +3165,7 @@ public final class Functions {
       return new FuncInfo(
          "MASSI", "Volatility Indicators", "Mass Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -3188,8 +3188,8 @@ public final class Functions {
       return new FuncInfo(
          "MAVP", "Overlap Studies", "Moving average with variable period", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inPeriods", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700),
+            new InputInfo(InputType.REAL, "inPeriods", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3217,7 +3217,7 @@ public final class Functions {
       return new FuncInfo(
          "MAX", "Math Operators", "Highest value over a specified period", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3235,7 +3235,7 @@ public final class Functions {
       return new FuncInfo(
          "MAXINDEX", "Math Operators", "Index of highest value over a specified period", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3253,7 +3253,7 @@ public final class Functions {
       return new FuncInfo(
          "MCGD", "Overlap Studies", "McGinley Dynamic", 0x0B000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3271,7 +3271,7 @@ public final class Functions {
       return new FuncInfo(
          "MEDIAN", "Statistic Functions", "Rolling Median", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3289,7 +3289,7 @@ public final class Functions {
       return new FuncInfo(
          "MEDPRICE", "Price Transform", "Median Price", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(),
          List.of(
@@ -3301,7 +3301,7 @@ public final class Functions {
       return new FuncInfo(
          "MFI", "Momentum Indicators", "Money Flow Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(
             new OptInputInfo(
@@ -3319,7 +3319,7 @@ public final class Functions {
       return new FuncInfo(
          "MIDPOINT", "Overlap Studies", "MidPoint over period", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3337,7 +3337,7 @@ public final class Functions {
       return new FuncInfo(
          "MIDPRICE", "Overlap Studies", "Midpoint Price over period", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -3355,7 +3355,7 @@ public final class Functions {
       return new FuncInfo(
          "MIN", "Math Operators", "Lowest value over a specified period", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3373,7 +3373,7 @@ public final class Functions {
       return new FuncInfo(
          "MININDEX", "Math Operators", "Index of lowest value over a specified period", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3391,7 +3391,7 @@ public final class Functions {
       return new FuncInfo(
          "MINMAX", "Math Operators", "Lowest and highest values over a specified period", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3410,7 +3410,7 @@ public final class Functions {
       return new FuncInfo(
          "MINMAXINDEX", "Math Operators", "Indexes of lowest and highest values over a specified period", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3429,7 +3429,7 @@ public final class Functions {
       return new FuncInfo(
          "MINUS_DI", "Momentum Indicators", "Minus Directional Indicator", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -3447,7 +3447,7 @@ public final class Functions {
       return new FuncInfo(
          "MINUS_DM", "Momentum Indicators", "Minus Directional Movement", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -3465,7 +3465,7 @@ public final class Functions {
       return new FuncInfo(
          "MOM", "Momentum Indicators", "Momentum", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3483,8 +3483,8 @@ public final class Functions {
       return new FuncInfo(
          "MULT", "Math Operators", "Vector Arithmetic Mult", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000700),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -3496,7 +3496,7 @@ public final class Functions {
       return new FuncInfo(
          "NATR", "Volatility Indicators", "Normalized Average True Range", 0x0A000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000010E)
          ),
          List.of(
             new OptInputInfo(
@@ -3514,7 +3514,7 @@ public final class Functions {
       return new FuncInfo(
          "NVI", "Volume Indicators", "Negative Volume Index", 0x22000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000018, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000118)
          ),
          List.of(),
          List.of(
@@ -3526,8 +3526,8 @@ public final class Functions {
       return new FuncInfo(
          "OBV", "Volume Indicators", "On Balance Volume", 0x22000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700),
-            new InputInfo(InputType.PRICE, "inPriceV", 0x00000010, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700),
+            new InputInfo(InputType.PRICE, "inPriceV", 0x00000710)
          ),
          List.of(),
          List.of(
@@ -3539,7 +3539,7 @@ public final class Functions {
       return new FuncInfo(
          "PERCENTB", "Volatility Indicators", "Bollinger Bands %B", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3572,7 +3572,7 @@ public final class Functions {
       return new FuncInfo(
          "PERCENTILE", "Statistic Functions", "Percentile (nearest rank)", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3595,7 +3595,7 @@ public final class Functions {
       return new FuncInfo(
          "PERCENTRANK", "Statistic Functions", "Percent Rank", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3613,7 +3613,7 @@ public final class Functions {
       return new FuncInfo(
          "PLUS_DI", "Momentum Indicators", "Plus Directional Indicator", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -3631,7 +3631,7 @@ public final class Functions {
       return new FuncInfo(
          "PLUS_DM", "Momentum Indicators", "Plus Directional Movement", 0x0A000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -3649,7 +3649,7 @@ public final class Functions {
       return new FuncInfo(
          "PPO", "Momentum Indicators", "Percentage Price Oscillator", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3677,7 +3677,7 @@ public final class Functions {
       return new FuncInfo(
          "PSO", "Momentum Indicators", "Premier Stochastic Oscillator", 0x02000004,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -3700,7 +3700,7 @@ public final class Functions {
       return new FuncInfo(
          "PSY", "Momentum Indicators", "Psychological Line", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3718,7 +3718,7 @@ public final class Functions {
       return new FuncInfo(
          "PVI", "Volume Indicators", "Positive Volume Index", 0x22000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000018, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000118)
          ),
          List.of(),
          List.of(
@@ -3730,7 +3730,7 @@ public final class Functions {
       return new FuncInfo(
          "PVO", "Volume Indicators", "Percentage Volume Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceV", 0x00000010, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceV", 0x00000710)
          ),
          List.of(
             new OptInputInfo(
@@ -3758,7 +3758,7 @@ public final class Functions {
       return new FuncInfo(
          "PVT", "Volume Indicators", "Price Volume Trend", 0x22000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000018, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceCV", 0x00000118)
          ),
          List.of(),
          List.of(
@@ -3770,7 +3770,7 @@ public final class Functions {
       return new FuncInfo(
          "QSTICK", "Momentum Indicators", "Qstick", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOC", 0x00000009, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOC", 0x00000709)
          ),
          List.of(
             new OptInputInfo(
@@ -3788,7 +3788,7 @@ public final class Functions {
       return new FuncInfo(
          "RMA", "Overlap Studies", "Wilder's Smoothed Moving Average", 0x0B000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3806,7 +3806,7 @@ public final class Functions {
       return new FuncInfo(
          "ROC", "Momentum Indicators", "Rate of change : ((price/prevPrice)-1)*100", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3824,7 +3824,7 @@ public final class Functions {
       return new FuncInfo(
          "ROCP", "Momentum Indicators", "Rate of change Percentage: (price-prevPrice)/prevPrice", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3842,7 +3842,7 @@ public final class Functions {
       return new FuncInfo(
          "ROCR", "Momentum Indicators", "Rate of change ratio: (price/prevPrice)", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3860,7 +3860,7 @@ public final class Functions {
       return new FuncInfo(
          "ROCR100", "Momentum Indicators", "Rate of change ratio 100 scale: (price/prevPrice)*100", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -3878,7 +3878,7 @@ public final class Functions {
       return new FuncInfo(
          "ROGERSSATCHELL", "Volatility Indicators", "Rogers-Satchell Volatility", 0x0200000C,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000010F)
          ),
          List.of(
             new OptInputInfo(
@@ -3901,7 +3901,7 @@ public final class Functions {
       return new FuncInfo(
          "RSI", "Momentum Indicators", "Relative Strength Index", 0x0A000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3919,7 +3919,7 @@ public final class Functions {
       return new FuncInfo(
          "RVI", "Volatility Indicators", "Relative Volatility Index", 0x0A000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3942,7 +3942,7 @@ public final class Functions {
       return new FuncInfo(
          "RVIR", "Volatility Indicators", "Relative Volatility Index, refined high/low form", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -3965,7 +3965,7 @@ public final class Functions {
       return new FuncInfo(
          "RVOL", "Volume Indicators", "Relative Volume", 0x42000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceV", 0x00000010, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceV", 0x00000710)
          ),
          List.of(
             new OptInputInfo(
@@ -3983,7 +3983,7 @@ public final class Functions {
       return new FuncInfo(
          "SAR", "Overlap Studies", "Parabolic SAR", 0x23000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -4006,7 +4006,7 @@ public final class Functions {
       return new FuncInfo(
          "SAREXT", "Overlap Studies", "Parabolic SAR - Extended", 0x23000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000706)
          ),
          List.of(
             new OptInputInfo(
@@ -4059,7 +4059,7 @@ public final class Functions {
       return new FuncInfo(
          "SHARPE", "Statistic Functions", "Rolling Sharpe Ratio", 0x42000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -4087,7 +4087,7 @@ public final class Functions {
       return new FuncInfo(
          "SI", "Momentum Indicators", "Wilder Swing Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000000F, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceOHLC", 0x0000070F)
          ),
          List.of(
             new OptInputInfo(
@@ -4105,7 +4105,7 @@ public final class Functions {
       return new FuncInfo(
          "SIN", "Math Transform", "Vector Trigonometric Sin", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -4117,7 +4117,7 @@ public final class Functions {
       return new FuncInfo(
          "SINH", "Math Transform", "Vector Trigonometric Sinh", 0x42000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -4129,7 +4129,7 @@ public final class Functions {
       return new FuncInfo(
          "SKEW", "Statistic Functions", "Rolling Skewness", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4147,7 +4147,7 @@ public final class Functions {
       return new FuncInfo(
          "SMA", "Overlap Studies", "Simple Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4165,7 +4165,7 @@ public final class Functions {
       return new FuncInfo(
          "SMI", "Momentum Indicators", "Stochastic Momentum Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4199,7 +4199,7 @@ public final class Functions {
       return new FuncInfo(
          "SORTINO", "Statistic Functions", "Rolling Sortino Ratio", 0x42000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -4227,7 +4227,7 @@ public final class Functions {
       return new FuncInfo(
          "SQRT", "Math Transform", "Vector Square Root", 0x42000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000500)
+            new InputInfo(InputType.REAL, "inReal", 0x00000500)
          ),
          List.of(),
          List.of(
@@ -4239,7 +4239,7 @@ public final class Functions {
       return new FuncInfo(
          "SQZMOM", "Momentum Indicators", "Squeeze Momentum and Level", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4283,7 +4283,7 @@ public final class Functions {
       return new FuncInfo(
          "SSF", "Overlap Studies", "Ehlers SuperSmoother Filter", 0x0B000005,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4301,7 +4301,7 @@ public final class Functions {
       return new FuncInfo(
          "STC", "Momentum Indicators", "Schaff Trend Cycle", 0x0A000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4329,7 +4329,7 @@ public final class Functions {
       return new FuncInfo(
          "STDDEV", "Statistic Functions", "Standard Deviation", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4352,7 +4352,7 @@ public final class Functions {
       return new FuncInfo(
          "STOCH", "Momentum Indicators", "Stochastic", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4391,7 +4391,7 @@ public final class Functions {
       return new FuncInfo(
          "STOCHF", "Momentum Indicators", "Stochastic Fast", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4420,7 +4420,7 @@ public final class Functions {
       return new FuncInfo(
          "STOCHRSI", "Momentum Indicators", "Stochastic Relative Strength Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4454,8 +4454,8 @@ public final class Functions {
       return new FuncInfo(
          "SUB", "Math Operators", "Vector Arithmetic Subtraction", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal0", 0x00000700),
+            new InputInfo(InputType.REAL, "inReal1", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -4467,7 +4467,7 @@ public final class Functions {
       return new FuncInfo(
          "SUM", "Math Operators", "Summation", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4485,7 +4485,7 @@ public final class Functions {
       return new FuncInfo(
          "SUPERTREND", "Overlap Studies", "SuperTrend", 0x23000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4509,7 +4509,7 @@ public final class Functions {
       return new FuncInfo(
          "SWAK_2PHP", "Cycle Indicators", "Swiss Army Knife - Two-Pole High-Pass Filter", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4527,7 +4527,7 @@ public final class Functions {
       return new FuncInfo(
          "SWAK_BP", "Cycle Indicators", "Swiss Army Knife - Band-Pass Filter", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4550,7 +4550,7 @@ public final class Functions {
       return new FuncInfo(
          "SWAK_BUTTER", "Overlap Studies", "Swiss Army Knife - Butterworth Filter", 0x0B000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4568,7 +4568,7 @@ public final class Functions {
       return new FuncInfo(
          "SWAK_GAUSS", "Overlap Studies", "Swiss Army Knife - Gaussian Filter", 0x0B000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4586,7 +4586,7 @@ public final class Functions {
       return new FuncInfo(
          "SWAK_HP", "Cycle Indicators", "Swiss Army Knife - High-Pass Filter", 0x0A000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4604,7 +4604,7 @@ public final class Functions {
       return new FuncInfo(
          "T3", "Overlap Studies", "Triple Exponential Moving Average (T3)", 0x0B000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4627,7 +4627,7 @@ public final class Functions {
       return new FuncInfo(
          "TAN", "Math Transform", "Vector Trigonometric Tan", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -4639,7 +4639,7 @@ public final class Functions {
       return new FuncInfo(
          "TANH", "Math Transform", "Vector Trigonometric Tanh", 0x02000004,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(),
          List.of(
@@ -4651,7 +4651,7 @@ public final class Functions {
       return new FuncInfo(
          "TEMA", "Overlap Studies", "Triple Exponential Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4669,7 +4669,7 @@ public final class Functions {
       return new FuncInfo(
          "TRANGE", "Volatility Indicators", "True Range", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -4681,7 +4681,7 @@ public final class Functions {
       return new FuncInfo(
          "TRIMA", "Overlap Studies", "Triangular Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4699,7 +4699,7 @@ public final class Functions {
       return new FuncInfo(
          "TRIX", "Momentum Indicators", "1-day Rate-Of-Change (ROC) of a Triple Smooth EMA", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -4717,7 +4717,7 @@ public final class Functions {
       return new FuncInfo(
          "TSF", "Statistic Functions", "Time Series Forecast", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4735,7 +4735,7 @@ public final class Functions {
       return new FuncInfo(
          "TSI", "Momentum Indicators", "True Strength Index", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4758,7 +4758,7 @@ public final class Functions {
       return new FuncInfo(
          "TYPPRICE", "Price Transform", "Typical Price", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -4770,7 +4770,7 @@ public final class Functions {
       return new FuncInfo(
          "ULCER", "Volatility Indicators", "Ulcer Index", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -4788,7 +4788,7 @@ public final class Functions {
       return new FuncInfo(
          "ULCER_ROLL", "Volatility Indicators", "Ulcer Index, rolling high", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -4806,7 +4806,7 @@ public final class Functions {
       return new FuncInfo(
          "ULTOSC", "Momentum Indicators", "Ultimate Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4834,7 +4834,7 @@ public final class Functions {
       return new FuncInfo(
          "VAR", "Statistic Functions", "Variance", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4857,7 +4857,7 @@ public final class Functions {
       return new FuncInfo(
          "VHF", "Momentum Indicators", "Vertical Horizontal Filter", 0x02000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4875,7 +4875,7 @@ public final class Functions {
       return new FuncInfo(
          "VIDYA", "Overlap Studies", "Variable Index Dynamic Average", 0x0B000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -4898,7 +4898,7 @@ public final class Functions {
       return new FuncInfo(
          "VORTEX", "Momentum Indicators", "Vortex Indicator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4917,7 +4917,7 @@ public final class Functions {
       return new FuncInfo(
          "VWAP", "Volume Indicators", "Volume Weighted Average Price", 0x23000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000001E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
          ),
          List.of(),
          List.of(
@@ -4929,8 +4929,8 @@ public final class Functions {
       return new FuncInfo(
          "VWMA", "Overlap Studies", "Volume Weighted Moving Average", 0x43000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700),
-            new InputInfo(InputType.PRICE, "inPriceV", 0x00000010, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700),
+            new InputInfo(InputType.PRICE, "inPriceV", 0x00000710)
          ),
          List.of(
             new OptInputInfo(
@@ -4948,7 +4948,7 @@ public final class Functions {
       return new FuncInfo(
          "WAD", "Momentum Indicators", "Williams' Accumulation/Distribution", 0x22000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -4960,7 +4960,7 @@ public final class Functions {
       return new FuncInfo(
          "WAVETREND", "Momentum Indicators", "WaveTrend Oscillator", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -4989,7 +4989,7 @@ public final class Functions {
       return new FuncInfo(
          "WCLPRICE", "Price Transform", "Weighted Close Price", 0x03000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(),
          List.of(
@@ -5001,7 +5001,7 @@ public final class Functions {
       return new FuncInfo(
          "WILLR", "Momentum Indicators", "Williams' %R", 0x02000000,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000000E, 0x00000700)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
          ),
          List.of(
             new OptInputInfo(
@@ -5019,7 +5019,7 @@ public final class Functions {
       return new FuncInfo(
          "WMA", "Overlap Studies", "Weighted Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -5037,7 +5037,7 @@ public final class Functions {
       return new FuncInfo(
          "ZIGZAG", "Overlap Studies", "Zig Zag", 0x23000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000006, 0x00000100)
+            new InputInfo(InputType.PRICE, "inPriceHL", 0x00000106)
          ),
          List.of(
             new OptInputInfo(
@@ -5062,7 +5062,7 @@ public final class Functions {
       return new FuncInfo(
          "ZLEMA", "Overlap Studies", "Zero-Lag Exponential Moving Average", 0x03000001,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(

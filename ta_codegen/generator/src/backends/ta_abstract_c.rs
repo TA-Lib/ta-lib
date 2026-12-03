@@ -410,15 +410,15 @@ fn gen_def_ui_c(enums: &HashMap<String, EnumDef>) -> String {
     }
 
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal\",\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Periods =\n");
-    o.push_str("                                  { TA_Input_Real, \"inPeriods\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inPeriods\",\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real0 =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal0\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal0\",\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Real1 =\n");
-    o.push_str("                                  { TA_Input_Real, \"inReal1\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
+    o.push_str("                                  { TA_Input_Real, \"inReal1\",\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
     o.push_str("const TA_InputParameterInfo TA_DEF_UI_Input_Integer =\n");
-    o.push_str("                                  { TA_Input_Integer, \"inInteger\", 0,\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
+    o.push_str("                                  { TA_Input_Integer, \"inInteger\",\n                                    TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO };\n\n");
 
     // Output constants
     o.push_str("const TA_OutputParameterInfo TA_DEF_UI_Output_Real =\n");
@@ -544,10 +544,10 @@ fn emit_price_input(o: &mut String, components: &[PriceComponent]) {
         }
         o.push_str(c.flag_macro());
     }
-    let _ = write!(o, ",\n                                    {} }};\n\n", input_signs_string(crate::ir::Signs::ALL));
+    let _ = write!(o, " |\n                                    {} }};\n\n", input_signs_string(crate::ir::Signs::ALL));
 }
 
-/// The `signs` member of a `TA_InputParameterInfo`.
+/// The sign bits of a `TA_InputParameterInfo`'s `flags`.
 fn input_signs_string(signs: crate::ir::Signs) -> String {
     signs.tokens().iter().map(|t| input_sign_to_c(t).expect("a sign token")).collect::<Vec<_>>().join(" | ")
 }
@@ -1461,7 +1461,7 @@ fn emit_custom_input(o: &mut String, func: &str, k: usize, inp: &Input) -> Strin
     let _ = writeln!(
         o,
         "static const TA_InputParameterInfo {c_name} =\n\
-         \x20                              {{ {ty}, \"{param_name}\", 0, {} }};\n",
+         \x20                              {{ {ty}, \"{param_name}\", {} }};\n",
         input_signs_string(inp.signs)
     );
     c_name
@@ -1474,7 +1474,7 @@ fn emit_custom_price_input(o: &mut String, func: &str, k: usize, components: &[P
     let _ = writeln!(
         o,
         "static const TA_InputParameterInfo {c_name} =\n\
-         \x20                              {{ TA_Input_Price, \"{}\", {bits}, {} }};\n",
+         \x20                              {{ TA_Input_Price, \"{}\", {bits} | {} }};\n",
         price_bundle::canonical_name(&canonical),
         input_signs_string(signs)
     );

@@ -239,8 +239,8 @@ fn emit_input(o: &mut String, inp: &InputRow) {
     };
     let _ = write!(
         o,
-        "InputInfo {{ param_name: {:?}, kind: InputType::{kind}, flags: InputFlags({:#010x}), signs: InputSigns({:#010x}) }}, ",
-        inp.param_name, inp.flags, inp.signs
+        "InputInfo {{ param_name: {:?}, kind: InputType::{kind}, flags: InputFlags({:#010x}) }}, ",
+        inp.param_name, inp.flags | inp.signs
     );
 }
 
@@ -1716,13 +1716,24 @@ flag_newtype!(
     /// between machines. Not set on a function that reaches one only when an
     /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
-    /// Deprecated: read each input's [`InputInfo::signs`] instead. Still set on
-    /// every function with an input that does not admit negative values.
+    /// Deprecated: read the sign bits of each input's [`InputInfo::flags`]
+    /// instead. Still set on every function with an input that does not admit
+    /// negative values.
     POSITIVE_INPUT = 0x0000_0008,
 });
 flag_newtype!(
-    /// Which OHLCV components an [`InputType::Price`] input reads
-    /// (C: the `TA_IN_PRICE_*` bits).
+    /// An input's flag word (C: `TA_InputFlags`): the OHLCV components an
+    /// [`InputType::Price`] input reads (`PRICE_*`), and the signs any input's
+    /// bars may hold for the result to mean something (`POSITIVE`, `NEGATIVE`,
+    /// `ZERO`). Every input sets at least one sign, so test single bits with
+    /// [`contains`](Self::contains), never compare the word whole.
+    ///
+    /// A sign is admitted only where a bar of it gives the formula's true
+    /// value, not a guarded placeholder; an input that admits every sign sets
+    /// all three. On an [`InputType::Price`] they speak for the open, high, low
+    /// and close; volume is never negative. Declaration only: the data is not
+    /// checked, and a bar outside them gets a successful call and a value that
+    /// may have no meaning.
     InputFlags {
     /// Reads the open price.
     PRICE_OPEN = 0x0000_0001,
@@ -1738,15 +1749,6 @@ flag_newtype!(
     PRICE_OPENINTEREST = 0x0000_0020,
     /// Reads the timestamp. No shipped function sets this.
     PRICE_TIMESTAMP = 0x0000_0040,
-});
-flag_newtype!(
-    /// The signs an input's bars may hold for the result to mean something
-    /// (C: the `TA_IN_POSITIVE` / `TA_IN_NEGATIVE` / `TA_IN_ZERO` bits); an
-    /// input that admits every sign sets all three. On an [`InputType::Price`]
-    /// they speak for the open, high, low and close; volume is never negative.
-    /// Declaration only: the data is not checked, and a bar outside them gets a
-    /// successful call and a value that may have no meaning.
-    InputSigns {
     /// Positive values are admitted.
     POSITIVE = 0x0000_0100,
     /// Negative values are admitted.
@@ -1827,10 +1829,9 @@ pub struct InputInfo {
     pub param_name: &'static str,
     /// Which shape the input has.
     pub kind: InputType,
-    /// For an [`InputType::Price`], the OHLCV components it reads; empty otherwise.
+    /// For an [`InputType::Price`], the OHLCV components it reads; for every
+    /// input, the signs its bars may hold.
     pub flags: InputFlags,
-    /// The signs the input's bars may hold.
-    pub signs: InputSigns,
 }
 
 /// An output parameter.

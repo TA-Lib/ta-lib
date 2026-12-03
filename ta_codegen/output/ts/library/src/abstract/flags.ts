@@ -94,7 +94,7 @@ export const FuncFlags = Object.freeze({
   USES_TRANSCENDENTAL: 0x00000004,
 } as const);
 
-/** Which OHLCV components a price input consumes. Values match C's `TA_IN_PRICE_*`. */
+/** An input's flag word (`InputInfo.flags`): the components a price input consumes (`PRICE_*`), and the signs any input's bars may hold for the result to mean something (`POSITIVE`, `NEGATIVE`, `ZERO`). Values match C's `TA_IN_*`. Every input sets at least one sign, so test single bits, never compare the word whole. On a price input the signs speak for the open, high, low and close; volume is never negative. */
 export const InputFlags = Object.freeze({
   /** Open. */
   PRICE_OPEN: 0x00000001,
@@ -108,10 +108,6 @@ export const InputFlags = Object.freeze({
   PRICE_VOLUME: 0x00000010,
   /** Open interest. */
   PRICE_OPENINTEREST: 0x00000020,
-} as const);
-
-/** The signs an input's bars may hold for the result to mean something (`InputInfo.signs`). Values match C's `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO`. On a price input they speak for the open, high, low and close; volume is never negative. */
-export const InputSigns = Object.freeze({
   /** Positive values are admitted. */
   POSITIVE: 0x00000100,
   /** Negative values are admitted. */

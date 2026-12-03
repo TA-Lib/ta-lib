@@ -68,7 +68,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DIV_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_DIV_Input1 =
-                               { TA_Input_Real, "inReal1", 0, TA_IN_POSITIVE | TA_IN_NEGATIVE };
+                               { TA_Input_Real, "inReal1", TA_IN_POSITIVE | TA_IN_NEGATIVE };
 
 static const TA_InputParameterInfo    *TA_DIV_Inputs[]    =
 {

@@ -1626,7 +1626,6 @@ fn dispatch(core: &mut Core, ref_data: &mut RefData, method: &str, params: &Valu
                         "type": ty,
                         "paramName": ii.param_name,
                         "flags": ii.flags.bits(),
-                        "signs": ii.signs.bits(),
                     }).to_string()
                 }
                 None => "{\"retCode\":2}".to_string(),

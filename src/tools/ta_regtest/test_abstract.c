@@ -237,17 +237,6 @@ static int abstract_json_get_int(const char *json, const char *field)
     return atoi(p);
 }
 
-/* For a field whose absence must fail: abstract_json_get_int reads a missing
- * field as 0. */
-static int abstract_json_find_int(const char *json, const char *field, int *out)
-{
-    char pattern[256];
-    snprintf(pattern, sizeof(pattern), "\"%s\":", field);
-    if( !strstr(json, pattern) ) return 0;
-    *out = abstract_json_get_int(json, field);
-    return 1;
-}
-
 static unsigned long long abstract_json_get_ull(const char *json, const char *field)
 {
     char pattern[256];
@@ -668,7 +657,6 @@ static ErrorNumber abstract_verify_func_metadata(
 
         int srvType = abstract_json_get_int(g_abstractRespBuf, "type");
         int srvFlags2 = abstract_json_get_int(g_abstractRespBuf, "flags");
-        int srvSigns = 0;
         char srvParamName[128] = {0};
         abstract_json_get_string(g_abstractRespBuf, "paramName", srvParamName, sizeof(srvParamName));
 
@@ -680,16 +668,6 @@ static ErrorNumber abstract_verify_func_metadata(
         if( srvFlags2 != (int)crefInfo->flags ) {
             printf("  ABSTRACT ERROR [%s]: TA_GetInputParameterInfo[%u] flags C=%d server=%d\n",
                    funcName, i, (int)crefInfo->flags, srvFlags2);
-            return TA_ABSTRACT_CALL_MISMATCH;
-        }
-        if( !abstract_json_find_int(g_abstractRespBuf, "signs", &srvSigns) ) {
-            printf("  ABSTRACT ERROR [%s]: TA_GetInputParameterInfo[%u] signs missing, C=%d\n",
-                   funcName, i, (int)crefInfo->signs);
-            return TA_ABSTRACT_CALL_MISMATCH;
-        }
-        if( srvSigns != (int)crefInfo->signs ) {
-            printf("  ABSTRACT ERROR [%s]: TA_GetInputParameterInfo[%u] signs C=%d server=%d\n",
-                   funcName, i, (int)crefInfo->signs, srvSigns);
             return TA_ABSTRACT_CALL_MISMATCH;
         }
         if( crefInfo->paramName && strcmp(srvParamName, crefInfo->paramName) != 0 ) {
@@ -3182,7 +3160,7 @@ static int every_input_admits_negative( const TA_FuncInfo *funcInfo )
 
    for( i = 0; i < funcInfo->nbInput; i++ )
       if( TA_GetInputParameterInfo( funcInfo->handle, i, &in ) != TA_SUCCESS ||
-          !(in->signs & TA_IN_NEGATIVE) )
+          !(in->flags & TA_IN_NEGATIVE) )
          return 0;
    return 1;
 }
@@ -5184,7 +5162,7 @@ static void testSignSweep( const TA_FuncInfo *funcInfo, void *opaqueData )
    {
       const TA_InputParameterInfo *in;
       TA_GetInputParameterInfo( funcInfo->handle, k, &in );
-      signs[k] = in->signs;
+      signs[k] = in->flags & (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO);
       for( d = 0; d < SIGN_SWEEP_SETS && (signSweepSigns[d] & ~signs[k]); d++ ) {}
       fallback[k] = d;
    }

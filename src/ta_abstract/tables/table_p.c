@@ -386,7 +386,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PPO_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_PPO_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_PPO_Inputs[]    =
 {
@@ -520,7 +520,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
 static const TA_InputParameterInfo TA_PVI_Input0 =
-                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME, TA_IN_POSITIVE };
+                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME | TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_PVI_Inputs[]    =
 {
@@ -639,7 +639,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVT_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_PVT_Input0 =
-                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME, TA_IN_POSITIVE };
+                               { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME | TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_PVT_Inputs[]    =
 {

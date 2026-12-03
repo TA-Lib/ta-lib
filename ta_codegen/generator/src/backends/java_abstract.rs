@@ -85,7 +85,7 @@ fn emit_inputs(inputs: &[InputRow]) -> String {
     inputs
         .iter()
         .map(|i| {
-            format!("new AbsIn({},{},{})", i.kind.c_code(), js(&i.param_name), i.flags)
+            format!("new AbsIn({},{})", i.kind.c_code(), js(&i.param_name))
         })
         .collect::<Vec<_>>()
         .join(", ")
@@ -152,8 +152,8 @@ const META_CLASSES: &str = r"    // ---- ta_abstract metadata (issue #114) ----
     //   input:  Price=0 Real=1 Integer=2      output: Real=0 Integer=1
     //   opt domain: RealRange=0 RealList=1 IntegerRange=2 IntegerList=3
     static final class AbsIn {
-        final int type; final String paramName; final int flags;
-        AbsIn(int t, String p, int f) { type = t; paramName = p; flags = f; }
+        final int type; final String paramName;
+        AbsIn(int t, String p) { type = t; paramName = p; }
     }
     static final class AbsOut {
         final int type; final String paramName; final int flags;
@@ -245,9 +245,8 @@ fn emit_handlers() -> String {
         if (f == null || idx < 0 || idx >= f.inputs.length) return "{\"retCode\":2}";
         AbsIn ii = f.inputs[idx];
         // From the shipped registry, so the comparison holds the shipped record.
-        int signs = io.github.talib.metadata.Functions.byName(f.name).inputs().get(idx).signs();
-        return "{\"type\":" + ii.type + ",\"paramName\":" + absStr(ii.paramName) + ",\"flags\":" + ii.flags
-             + ",\"signs\":" + signs + "}";
+        int flags = io.github.talib.metadata.Functions.byName(f.name).inputs().get(idx).flags();
+        return "{\"type\":" + ii.type + ",\"paramName\":" + absStr(ii.paramName) + ",\"flags\":" + flags + "}";
     }
 
     static String handleGetOptInputParameterInfo(String json) {

@@ -224,7 +224,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BBW_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_BBW_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_BBW_Inputs[]    =
 {
@@ -258,10 +258,10 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_BETA_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_BETA_Input0 =
-                               { TA_Input_Real, "inReal0", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal0", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo TA_BETA_Input1 =
-                               { TA_Input_Real, "inReal1", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal1", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_BETA_Inputs[]    =
 {

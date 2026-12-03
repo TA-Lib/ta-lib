@@ -9,9 +9,9 @@
  *
  * Series stay inside the documented input domain: finite, within
  * [TA_REAL_MIN, TA_REAL_MAX], well-formed bars (low <= open, close <= high,
- * volume >= 0) and every other bar in a sign its input admits
- * (TA_InputParameterInfo.signs). Out of that domain nothing is promised, so a
- * finding there is not a bug.
+ * volume >= 0) and every other bar in a sign its input admits (the
+ * TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO bits of its flags). Out of
+ * that domain nothing is promised, so a finding there is not a bug.
  *
  * TA_FUZZ_STATS set in the environment prints, at exit, how many functions
  * were called, how many returned at least one value, and how the calls ended.
@@ -288,17 +288,18 @@ typedef struct
 static const double kMag[] = { 1e-9, 1e-3, 0.5, 1.0, 37.25, 1e3, 1e6, 1e12, 1e24, 1e37 };
 #define NB_MAG (sizeof(kMag) / sizeof(kMag[0]))
 
+#define IN_SIGNS (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO)
+
 /* An input admitting every sign walks freely; any other holds one admitted sign
  * throughout: a positive or negative walk that never reaches zero, or all zero. */
 static void walk_init( Walk *w, Bytes *b, int signs )
 {
    static const double kRel[] = { 0.0, 1e-6, 0.01, 0.1, 0.5 };
-   const int all = TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO;
    unsigned int c = u8( b );
    w->shape = (int)(u8( b ) % 4);
    w->w = 0.0;
    w->center = kMag[c % NB_MAG];
-   if( (signs & all) != all )
+   if( signs != IN_SIGNS )
    {
       int kind[3], nb = 0;
       if( signs & TA_IN_POSITIVE ) kind[nb++] = TA_IN_POSITIVE;
@@ -494,7 +495,7 @@ int LLVMFuzzerTestOneInput( const uint8_t *data, size_t size )
       if( info->type == TA_Input_Real )
       {
          Series *s = new_series( series, &nbSeries, (size_t)len * sizeof(double) );
-         fill_real( (double *)s->buf, len, &b, info->signs );
+         fill_real( (double *)s->buf, len, &b, info->flags & IN_SIGNS );
          REQUIRE( TA_SetInputParamRealPtr( ph, i, (const double *)s->buf ) == TA_SUCCESS, "bind input %u", i );
       }
       else if( info->type == TA_Input_Integer )
@@ -515,7 +516,7 @@ int LLVMFuzzerTestOneInput( const uint8_t *data, size_t size )
             comp[c] = (info->flags & kComp[c])
                     ? (double *)new_series( series, &nbSeries, (size_t)len * sizeof(double) )->buf
                     : NULL;
-         fill_price( comp, len, &b, info->signs );
+         fill_price( comp, len, &b, info->flags & IN_SIGNS );
          REQUIRE( TA_SetInputParamPricePtr( ph, i, comp[0], comp[1], comp[2], comp[3], comp[4],
                                             comp[5] ) == TA_SUCCESS, "bind price input %u", i );
       }

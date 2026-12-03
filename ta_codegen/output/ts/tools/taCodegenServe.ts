@@ -664,7 +664,7 @@ function absInputInfo(p: Params): string {
   const i = int(p, 'paramIndex', -1);
   if (f === undefined || i < 0 || i >= f.inputs.length) return '{"retCode":2}';
   const x = f.inputs[i];
-  return `{"type":${x.type},"paramName":${JSON.stringify(x.paramName)},"flags":${x.flags >>> 0},"signs":${x.signs >>> 0}}`;
+  return `{"type":${x.type},"paramName":${JSON.stringify(x.paramName)},"flags":${x.flags >>> 0}}`;
 }
 
 function absOutputInfo(p: Params): string {

@@ -1783,7 +1783,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_CG_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_CG_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_CG_Inputs[]    =
 {
@@ -2084,7 +2084,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_COPPOCK_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
 
 static const TA_InputParameterInfo TA_COPPOCK_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_COPPOCK_Inputs[]    =
 {

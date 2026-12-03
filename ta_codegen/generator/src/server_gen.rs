@@ -4570,7 +4570,6 @@ const RUST_ABSTRACT_METADATA_HANDLERS: &str = r#"        "TA_GetFuncInfo" => {
                         "type": ty,
                         "paramName": ii.param_name,
                         "flags": ii.flags.bits(),
-                        "signs": ii.signs.bits(),
                     }).to_string()
                 }
                 None => "{\"retCode\":2}".to_string(),
@@ -5136,7 +5135,7 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
         int i = GetInt(p, "paramIndex", -1);
         if (f is null || i < 0 || i >= f.Inputs.Length) return "{\"retCode\":2}";
         var ii = f.Inputs[i];
-        return $"{{\"type\":{(int)ii.Kind},\"paramName\":{AbsStr(ii.ParamName)},\"flags\":{(uint)ii.Components},\"signs\":{(uint)ii.Signs}}}";
+        return $"{{\"type\":{(int)ii.Kind},\"paramName\":{AbsStr(ii.ParamName)},\"flags\":{(uint)ii.Components | (uint)ii.Signs}}}";
     }
 
     static string AbsOutputInfo(JsonElement p) {
@@ -5740,7 +5739,7 @@ function absInputInfo(p: Params): string {
   const i = int(p, 'paramIndex', -1);
   if (f === undefined || i < 0 || i >= f.inputs.length) return '{"retCode":2}';
   const x = f.inputs[i];
-  return `{"type":${x.type},"paramName":${JSON.stringify(x.paramName)},"flags":${x.flags >>> 0},"signs":${x.signs >>> 0}}`;
+  return `{"type":${x.type},"paramName":${JSON.stringify(x.paramName)},"flags":${x.flags >>> 0}}`;
 }
 
 function absOutputInfo(p: Params): string {
@@ -6978,8 +6977,7 @@ func absInputInfo(p params) string {
 	}
 	x := f.Inputs()[i]
 	return `{"type":` + strconv.Itoa(int(x.Kind)) + `,"paramName":` + jstr(x.ParamName) +
-		`,"flags":` + strconv.FormatUint(uint64(x.Components), 10) +
-		`,"signs":` + strconv.FormatUint(uint64(x.Signs), 10) + `}`
+		`,"flags":` + strconv.FormatUint(uint64(x.Components)|uint64(x.Signs), 10) + `}`
 }
 
 func absOutputInfo(p params) string {

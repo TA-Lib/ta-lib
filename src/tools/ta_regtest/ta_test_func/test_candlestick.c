@@ -12058,10 +12058,10 @@ static ErrorNumber callCandlestick( TA_ParamHolder **paramHolderPtr,
          return TA_TSTCDL_INPUT_TYPE_WRONG;
       }
 
-      if( inputInfo->flags != (TA_IN_PRICE_OPEN |
-                               TA_IN_PRICE_HIGH |
-                               TA_IN_PRICE_LOW  |
-                               TA_IN_PRICE_CLOSE) )
+      if( (inputInfo->flags & (TA_IN_PRICE_OPEN | TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW |
+                               TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME |
+                               TA_IN_PRICE_OPENINTEREST | TA_IN_PRICE_TIMESTAMP)) !=
+          (TA_IN_PRICE_OPEN | TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW | TA_IN_PRICE_CLOSE) )
       {
          printf( "Candlestick are expected to use only OHLC as input.\n" );
          return TA_TSTCDL_INPUT_FLAG_WRONG;

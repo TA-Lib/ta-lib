@@ -104,7 +104,7 @@ What each flag means: [flags](/spec/abstract/#flags).
 |---|---|---|---|
 | a function | `TA_FUNC_FLG_` | `FuncFlags` | `FuncFlags` |
 | a price input | `TA_IN_PRICE_` | `InputFlags` | `PriceComponents` |
-| an input's signs | `TA_IN_`, other than `TA_IN_PRICE_` | `InputSigns` | `InputSigns` |
+| an input's signs | `TA_IN_`, other than `TA_IN_PRICE_` | `InputFlags` | `InputSigns` |
 | an optional parameter | `TA_OPTIN_` | `OptInputFlags` | `OptInputFlags` |
 | an output | `TA_OUT_` | `OutputFlags` | `OutputFlags` |
 

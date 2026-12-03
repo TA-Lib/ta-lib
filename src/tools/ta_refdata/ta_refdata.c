@@ -437,7 +437,7 @@ static TA_RetCode run_call(Run *r, const Series *s, const Table *fromFile)
         char item[128];
         TA_GetInputParameterInfo(fi->handle, i, &ii);
         if (ii->type == TA_Input_Price) {
-            if (ii->flags & ~(TA_IN_PRICE_OPEN | TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW | TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME))
+            if (ii->flags & (TA_IN_PRICE_OPENINTEREST | TA_IN_PRICE_TIMESTAMP))
                 die("%s: %s needs a price component the corpus has no column for", fi->name, ii->paramName);
             TA_SetInputParamPricePtr(r->h, i,
                 ii->flags & TA_IN_PRICE_OPEN ? o : NULL, ii->flags & TA_IN_PRICE_HIGH ? h : NULL,

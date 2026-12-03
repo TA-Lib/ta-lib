@@ -431,15 +431,6 @@ def _git(root: str, *args) -> subprocess.CompletedProcess:
         return subprocess.CompletedProcess(args, 127, "", "git is not on PATH")
 
 
-def _extends(old: str, new: str) -> bool:
-    """`new` is the `type` line `old` with fields appended and the same sizeof.
-    Sound only while every public struct is one the library allocates and hands out
-    by pointer: on ILP32 the append grows the struct, and in a struct a caller fills,
-    an old caller leaves the appended field uninitialized."""
-    o, n = old.split(), new.split()
-    return o[0] == "type" and o[:3] == n[:3] and len(n) > len(o) and n[:len(o)] == o
-
-
 def compute_triple(released: str, manifest: str) -> tuple:
     """(what, (c, r, a), lost lines) that `manifest` requires, measured from the
     last published release, never from the previous commit."""
@@ -448,8 +439,7 @@ def compute_triple(released: str, manifest: str) -> tuple:
                  "'scripts/sync.py'." % (RELEASED, MANIFEST))
     c, r, a = _triple(released)
     base, now = _surface(released), _surface(manifest)
-    added = now - base
-    lost = sorted(l for l in base - now if not any(_extends(l, n) for n in added))
+    lost = sorted(base - now)
     if lost:
         # From `current`, not from the soname: hosts that version on `current`
         # alone must never reuse a soname across a break.

@@ -158,14 +158,14 @@ static void resolve( void )
                {
                   s->inKind[s->nbIn] = k < IN_OTHER ? (int)k : IN_OTHER;
                   s->inName[s->nbIn] = priceName[k];
-                  s->inSigns[s->nbIn++] = in->signs;
+                  s->inSigns[s->nbIn++] = in->flags & (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO);
                }
          }
          else if( in->type == TA_Input_Real && s->nbIn < MAX_IN )
          {
             s->inKind[s->nbIn] = IN_OTHER;
             s->inName[s->nbIn] = in->paramName;
-            s->inSigns[s->nbIn++] = in->signs;
+            s->inSigns[s->nbIn++] = in->flags & (TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO);
          }
       }
       for( o = 0; o < s->info->nbOutput; o++ )

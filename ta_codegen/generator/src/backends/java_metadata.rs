@@ -198,7 +198,6 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, lib_src: &P
         ("OutputType.java", output_type_enum()),
         ("FuncFlags.java", func_flags_class()),
         ("InputFlags.java", input_flags_class()),
-        ("InputSigns.java", input_signs_class()),
         ("OptInputFlags.java", opt_input_flags_class()),
         ("OutputFlags.java", output_flags_class()),
         ("InputInfo.java", input_info_record()),
@@ -455,8 +454,8 @@ fn func_flags_class() -> String {
             (
                 "POSITIVE_INPUT",
                 0x0000_0008,
-                "Deprecated: read each input's {@link InputInfo#signs()} instead. Still set on \
-                 every function with an input that does not admit negative values.",
+                "Deprecated: read the sign bits of each input's {@link InputInfo#flags()} instead. \
+                 Still set on every function with an input that does not admit negative values.",
             ),
         ],
         &[],
@@ -467,8 +466,16 @@ fn func_flags_class() -> String {
 fn input_flags_class() -> String {
     flag_class(
         "InputFlags",
-        "Which OHLCV components a {@link InputType#PRICE} input consumes. Values match C's \
-         {@code TA_IN_PRICE_*}.",
+        "An input's flag word, {@link InputInfo#flags()}: the OHLCV components a \
+         {@link InputType#PRICE} input consumes ({@code PRICE_*}), and the signs any input's bars \
+         may hold for the result to mean something ({@link #POSITIVE}, {@link #NEGATIVE}, \
+         {@link #ZERO}). Values match C's {@code TA_IN_*}. Every input sets at least one sign, so \
+         test single bits, never compare the word whole.\n * \
+         <p>A sign is admitted only where a bar of it gives the formula's true value, not a \
+         guarded placeholder; an input admitting every sign sets all three. On a \
+         {@link InputType#PRICE} input they speak for the open, high, low and close; volume is \
+         never negative. Declaration only: the data is not checked, and a bar outside them gets a \
+         successful call and a value that may have no meaning.",
         &[
             ("PRICE_OPEN", 0x0000_0001, "Open."),
             ("PRICE_HIGH", 0x0000_0002, "High."),
@@ -476,25 +483,6 @@ fn input_flags_class() -> String {
             ("PRICE_CLOSE", 0x0000_0008, "Close."),
             ("PRICE_VOLUME", 0x0000_0010, "Volume."),
             ("PRICE_OPENINTEREST", 0x0000_0020, "Open interest."),
-        ],
-        &[],
-        &[],
-    )
-}
-
-fn input_signs_class() -> String {
-    flag_class(
-        "InputSigns",
-        "The signs an input's bars may hold for the result to mean something, in \
-         {@link InputInfo#signs()}. Values match C's {@code TA_IN_POSITIVE}, {@code TA_IN_NEGATIVE} \
-         and {@code TA_IN_ZERO}, the same bits as {@link OutputFlags#POSITIVE}, \
-         {@link OutputFlags#NEGATIVE} and {@link OutputFlags#ZERO}.\n * \
-         <p>A sign is admitted only where a bar of it gives the formula's true value, not a \
-         guarded placeholder; an input admitting every sign sets all three. On a \
-         {@link InputType#PRICE} input they speak for the open, high, low and close; volume is \
-         never negative. Declaration only: the data is not checked, and a bar outside them gets a \
-         successful call and a value that may have no meaning.",
-        &[
             ("POSITIVE", 0x0000_0100, "Positive values are admitted."),
             ("NEGATIVE", 0x0000_0200, "Negative values are admitted."),
             ("ZERO", 0x0000_0400, "Zero is admitted."),
@@ -586,12 +574,10 @@ fn input_info_record() -> String {
          \x20*\n\
          \x20* @param type      what kind of series this is\n\
          \x20* @param paramName the parameter's name, e.g. {@code inReal} or {@code inPriceHLC}\n\
-         \x20* @param flags     for {@link InputType#PRICE}, the OHLCV components consumed\n\
-         \x20*                  (see {@link InputFlags}); otherwise 0\n\
-         \x20* @param signs     the signs the input's bars may hold (see {@link InputSigns});\n\
-         \x20*                  all three when unrestricted\n\
+         \x20* @param flags     for {@link InputType#PRICE}, the OHLCV components consumed, and\n\
+         \x20*                  for every input, the signs its bars may hold (see {@link InputFlags})\n\
          \x20*/\n\
-         public record InputInfo(InputType type, String paramName, int flags, int signs) {\n\
+         public record InputInfo(InputType type, String paramName, int flags) {\n\
          }\n",
     );
     s
@@ -881,11 +867,10 @@ fn emit_function_factory(s: &mut String, f: &FuncRow) {
             let sep = if i + 1 == f.inputs.len() { "" } else { "," };
             let _ = writeln!(
                 s,
-                "            new InputInfo(InputType.{}, {}, 0x{:08X}, 0x{:08X}){sep}",
+                "            new InputInfo(InputType.{}, {}, 0x{:08X}){sep}",
                 input_type_name(inp.kind),
                 js(&inp.param_name),
-                inp.flags,
-                inp.signs
+                inp.flags | inp.signs
             );
         }
         s.push_str("         ),\n");

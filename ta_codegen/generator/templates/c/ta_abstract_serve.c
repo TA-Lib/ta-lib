@@ -483,7 +483,7 @@ static void handle_TA_GetFuncAttributes(const char *json, char *resp, int resp_s
 /* ---- TA_GetInputParameterInfo ----
  * Mirrors: TA_GetInputParameterInfo
  * Params:  funcName, paramIndex
- * Returns: type, paramName, flags, signs
+ * Returns: type, paramName, flags
  */
 
 static void handle_TA_GetInputParameterInfo(const char *json, char *resp, int resp_size) {
@@ -502,11 +502,10 @@ static void handle_TA_GetInputParameterInfo(const char *json, char *resp, int re
    }
 
    snprintf(resp, resp_size,
-      "{\"type\":%d,\"paramName\":\"%s\",\"flags\":%d,\"signs\":%d}",
+      "{\"type\":%d,\"paramName\":\"%s\",\"flags\":%d}",
       (int)info->type,
       info->paramName ? info->paramName : "",
-      (int)info->flags,
-      (int)info->signs);
+      (int)info->flags);
 }
 
 /* ---- TA_GetOptInputParameterInfo ----

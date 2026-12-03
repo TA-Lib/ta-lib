@@ -424,13 +424,15 @@ typedef int TA_InputFlags;
 #define TA_IN_PRICE_TIMESTAMP    0x00000040
 
 /* The signs an input's bars may hold for the result to mean something, in
- * TA_InputParameterInfo.signs. A class is admitted only where a bar of it
- * gives the formula's true value, not a guarded placeholder. An input that
- * admits every sign sets all three. On a TA_Input_Price they speak for the
- * open, high, low and close; volume is never negative. Declaration only: the
- * data is not checked, and a bar outside them gets TA_SUCCESS and a value that
- * may have no meaning. The bits are the same as TA_OUT_POSITIVE,
- * TA_OUT_NEGATIVE and TA_OUT_ZERO.
+ * TA_InputParameterInfo.flags beside the price components. Every input sets
+ * at least one, so test single bits, and mask with the TA_IN_PRICE_* bits
+ * before reading a price input's components as a set. A class is admitted
+ * only where a bar of it gives the formula's true value, not a guarded
+ * placeholder. An input that admits every sign sets all three. On a
+ * TA_Input_Price they speak for the open, high, low and close; volume is
+ * never negative. Declaration only: the data is not checked, and a bar
+ * outside them gets TA_SUCCESS and a value that may have no meaning. The bits
+ * are the same as TA_OUT_POSITIVE, TA_OUT_NEGATIVE and TA_OUT_ZERO.
  */
 #define TA_IN_POSITIVE           0x00000100
 #define TA_IN_NEGATIVE           0x00000200
@@ -506,8 +508,7 @@ typedef struct TA_InputParameterInfo
 {
    TA_InputParameterType type;
    const char           *paramName;
-   TA_InputFlags         flags; /* TA_IN_PRICE_* components of a TA_Input_Price */
-   TA_InputFlags         signs; /* TA_IN_POSITIVE, TA_IN_NEGATIVE, TA_IN_ZERO */
+   TA_InputFlags         flags;
 
 } TA_InputParameterInfo;
 

@@ -100,11 +100,13 @@ fn the_spec_flag_catalog_is_complete() {
             csharp: "PriceComponents",
             used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.flags)),
         },
+        // Rust, Java and TypeScript carry the signs in InputFlags beside the price
+        // components, as C does; C# and Go split the word in two.
         Family {
             c_prefix: "TA_IN_",
             except: Some("TA_IN_PRICE_"),
-            rust: "InputSigns",
-            java: "InputSigns",
+            rust: "InputFlags",
+            java: "InputFlags",
             csharp: "InputSigns",
             used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.signs)),
         },
@@ -180,22 +182,22 @@ fn the_spec_flag_catalog_is_complete() {
     let java_dir = repo_root().join("ta_codegen/output/java/library/src/main/java/io/github/talib/metadata");
     let java_flag_files = std::fs::read_dir(&java_dir)
         .unwrap_or_else(|e| panic!("{}: {e}", java_dir.display()))
-        .filter(|e| {
-            let name = e.as_ref().unwrap().file_name().to_string_lossy().to_string();
-            name.ends_with("Flags.java") || name.ends_with("Signs.java")
-        })
+        .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with("Flags.java"))
         .count();
-    assert_eq!(rust_src.matches("\nflag_newtype!(").count(), families.len(), "a Rust flag family this test does not read");
-    assert_eq!(csharp_src.matches("[Flags]").count(), families.len(), "a C# flag family this test does not read");
-    assert_eq!(java_flag_files, families.len(), "a Java flag family this test does not read");
-    let ts_families = ts_src.lines().filter(|l| l.starts_with("export const ") && (l.contains("Flags = Object.freeze({") || l.contains("Signs = Object.freeze({"))).count();
-    assert_eq!(ts_families, families.len(), "a TypeScript flag family this test does not read");
+    let rust_types = families.iter().map(|f| f.rust).collect::<BTreeSet<_>>().len();
+    let csharp_types = families.iter().map(|f| f.csharp).collect::<BTreeSet<_>>().len();
+    assert_eq!(rust_src.matches("\nflag_newtype!(").count(), rust_types, "a Rust flag family this test does not read");
+    assert_eq!(csharp_src.matches("[Flags]").count(), csharp_types, "a C# flag family this test does not read");
+    assert_eq!(java_flag_files, rust_types, "a Java flag family this test does not read");
+    let ts_families = ts_src.lines().filter(|l| l.starts_with("export const ") && l.contains("Flags = Object.freeze({")).count();
+    assert_eq!(ts_families, rust_types, "a TypeScript flag family this test does not read");
     let go_families = go_src.lines().filter(|l| l.starts_with("type ") && l.ends_with(" uint32")).count();
-    assert_eq!(go_families, families.len(), "a Go flag family this test does not read");
+    assert_eq!(go_families, csharp_types, "a Go flag family this test does not read");
 
-    let (mut checked, mut marked, mut absent) = (0, 0, 0);
-    for fam in &families {
-        let mut c: BTreeMap<String, u32> = BTreeMap::new();
+    // Each family's own C defines, and the defines of every family sharing a
+    // port type with it: a member carrying none of the latter is a stray.
+    let defines = |fam: &Family| -> BTreeMap<String, u32> {
+        let mut c = BTreeMap::new();
         for line in header.lines() {
             let mut it = line.split_whitespace();
             if it.next() != Some("#define") {
@@ -207,7 +209,18 @@ fn the_spec_flag_catalog_is_complete() {
                 c.insert(name.to_string(), hex(value).unwrap_or_else(|| panic!("{name}: not a hex literal")));
             }
         }
+        c
+    };
+    let shared = |pick: &dyn Fn(&Family) -> &'static str, ty: &str| -> BTreeSet<u32> {
+        families.iter().filter(|f| pick(f) == ty).flat_map(|f| defines(f).into_values()).collect()
+    };
+
+    let (mut checked, mut marked, mut absent) = (0, 0, 0);
+    for fam in &families {
+        let c = defines(fam);
         assert!(!c.is_empty(), "no {}* define in the header", fam.c_prefix);
+        let own: BTreeSet<u32> = c.values().copied().collect();
+        let rust_shared = shared(&|f| f.rust, fam.rust);
 
         let listed: BTreeSet<&String> = catalog.keys().filter(|k| fam.owns(k)).collect();
         assert_eq!(
@@ -218,11 +231,12 @@ fn the_spec_flag_catalog_is_complete() {
             fam.c_prefix
         );
 
-        let ports: [(&str, &str, BTreeMap<String, u32>); 3] = [
+        let ports = [
             (
                 "Rust",
                 fam.rust,
                 members(&rust_src, &format!("\n    {} {{\n", fam.rust), "});", fam.rust),
+                rust_shared.clone(),
             ),
             (
                 "Java",
@@ -236,11 +250,13 @@ fn the_spec_flag_catalog_is_complete() {
                     "\n}",
                     fam.java,
                 ),
+                shared(&|f| f.java, fam.java),
             ),
             (
                 "C#",
                 fam.csharp,
                 members(&csharp_src, &format!("public enum {} : uint", fam.csharp), "\n}", fam.csharp),
+                shared(&|f| f.csharp, fam.csharp),
             ),
         ];
 
@@ -259,7 +275,8 @@ fn the_spec_flag_catalog_is_complete() {
                 })
                 .collect()
         };
-        let ts_values: BTreeSet<u32> = ts.values().copied().collect();
+        let ts_all: BTreeSet<u32> = ts.values().copied().collect();
+        let ts_values: BTreeSet<u32> = ts_all.intersection(&own).copied().collect();
 
         // Go, the newest port with TypeScript, carries exactly TypeScript's flags,
         // as `\tName <family> = 0x...` constants of package abstract.
@@ -272,8 +289,8 @@ fn the_spec_flag_catalog_is_complete() {
         let go_values: BTreeSet<u32> = go.iter().copied().collect();
         assert_eq!(go_values.len(), go.len(), "Go {}: two constants carry one value", fam.csharp);
         assert_eq!(go_values, ts_values, "Go {} and TypeScript {} carry different flags", fam.csharp, fam.rust);
-        assert_eq!(ts_values.len(), ts.len(), "TypeScript {}: two members carry one value", fam.rust);
-        let stray: Vec<&String> = ts.iter().filter(|(_, v)| !c.values().any(|d| d == *v)).map(|(m, _)| m).collect();
+        assert_eq!(ts_all.len(), ts.len(), "TypeScript {}: two members carry one value", fam.rust);
+        let stray: Vec<&String> = ts.iter().filter(|(_, v)| !rust_shared.contains(v)).map(|(m, _)| m).collect();
         assert!(stray.is_empty(), "TypeScript {} members that carry no {}* value: {stray:?}", fam.rust, fam.c_prefix);
         for (c_name, c_value) in &c {
             let row = &catalog[c_name];
@@ -290,10 +307,10 @@ fn the_spec_flag_catalog_is_complete() {
         // A port's members are C's flags by value, one member per flag; only
         // Java and C# may lack one, together, and the catalog row says so.
         let mut lacking: Vec<BTreeSet<&String>> = Vec::new();
-        for (lang, ty, port) in &ports {
+        for (lang, ty, port, siblings) in &ports {
             let values: BTreeSet<u32> = port.values().copied().collect();
             assert_eq!(values.len(), port.len(), "{lang} {ty}: two members carry one value");
-            let stray: Vec<&String> = port.iter().filter(|(_, v)| !c.values().any(|d| d == *v)).map(|(m, _)| m).collect();
+            let stray: Vec<&String> = port.iter().filter(|(_, v)| !siblings.contains(v)).map(|(m, _)| m).collect();
             assert!(stray.is_empty(), "{lang} {ty} members that carry no {}* value: {stray:?}", fam.c_prefix);
             lacking.push(c.iter().filter(|(_, v)| !values.contains(v)).map(|(n, _)| n).collect());
         }

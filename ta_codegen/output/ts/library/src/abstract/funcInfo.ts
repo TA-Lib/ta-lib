@@ -48,13 +48,12 @@ export interface InputInfo {
   readonly paramName: string;
   /** The typed call's parameter name: `real`, `real0`, `periods`, or `prices` for a price input. */
   readonly key: string;
-  /** For a price input, the components it consumes (`InputFlags`); otherwise 0. */
-  readonly flags: number;
   /**
-   * The signs a bar may hold (`InputSigns`); all three when the input admits every sign. Not
-   * checked: a bar outside them gets a successful call and a value that may have no meaning.
+   * `InputFlags`: for a price input, the components it consumes; for every input, the signs a bar
+   * may hold, all three when it admits every sign. The signs are not checked: a bar outside them
+   * gets a successful call and a value that may have no meaning.
    */
-  readonly signs: number;
+  readonly flags: number;
 }
 
 /** One output of a function. */

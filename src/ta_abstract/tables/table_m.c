@@ -490,7 +490,7 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_MAENV_LowerBand =
                                { TA_Output_Real, "outRealLowerBand", TA_OUT_LOWER_LIMIT };
 
 static const TA_InputParameterInfo TA_MAENV_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_MAENV_Inputs[]    =
 {
@@ -856,7 +856,7 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_MCGD_TimePeriod =
 };
 
 static const TA_InputParameterInfo TA_MCGD_Input0 =
-                               { TA_Input_Real, "inReal", 0, TA_IN_POSITIVE };
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
 
 static const TA_InputParameterInfo    *TA_MCGD_Inputs[]    =
 {

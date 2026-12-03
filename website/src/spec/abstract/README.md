@@ -115,7 +115,7 @@ RSI's: `{"outputs":{"outReal":{"levels":[30,70]}}}`.
 
 ## Flags {#flags}
 
-A function, an input, an optional parameter and an output each carry one word of flags, a bitmask, and an input a second word, its signs. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
+A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
 
 ### Capability {#flags-capability}
 
@@ -168,7 +168,7 @@ What a function assumes of its input, and what can be said of the values it writ
 
 On a real output, the sign flags say which signs can occur for some valid parameter values over well-formed bars (low <= open, close <= high, volume >= 0) and inputs the function documents as valid. Rounding in a running sum can leave a value a few units in the last place past zero, which the flags do not count.
 
-<a id="input-signs"></a>An input's sign flags are a word of their own: `signs` of C's `TA_InputParameterInfo`, never in its `flags`, which holds a price input's series. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
+<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
 
 ### Display hint {#flags-display}
 

@@ -266,27 +266,20 @@ fn flags() -> String {
     let input: Vec<(String, u32, &str)> = PRICE_COMPONENTS
         .iter()
         .map(|(c, n, d)| ((*n).to_string(), super::price_bundle::flags(&[*c]), *d))
+        .chain(INPUT_SIGNS.iter().map(|(t, n, d)| {
+            let bits = Signs::from_tokens(&[(*t).to_string()]).expect("an input sign token").bits();
+            ((*n).to_string(), bits, *d)
+        }))
         .collect();
     flag_object(
         &mut s,
         "InputFlags",
-        "Which OHLCV components a price input consumes. Values match C's `TA_IN_PRICE_*`.",
+        "An input's flag word (`InputInfo.flags`): the components a price input consumes \
+         (`PRICE_*`), and the signs any input's bars may hold for the result to mean something \
+         (`POSITIVE`, `NEGATIVE`, `ZERO`). Values match C's `TA_IN_*`. Every input sets at least one \
+         sign, so test single bits, never compare the word whole. On a price input the signs speak \
+         for the open, high, low and close; volume is never negative.",
         &input,
-    );
-    let signs: Vec<(String, u32, &str)> = INPUT_SIGNS
-        .iter()
-        .map(|(t, n, d)| {
-            let bits = Signs::from_tokens(&[(*t).to_string()]).expect("an input sign token").bits();
-            ((*n).to_string(), bits, *d)
-        })
-        .collect();
-    flag_object(
-        &mut s,
-        "InputSigns",
-        "The signs an input's bars may hold for the result to mean something (`InputInfo.signs`). \
-         Values match C's `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO`. On a price input they \
-         speak for the open, high, low and close; volume is never negative.",
-        &signs,
     );
     let opt: Vec<(String, u32, &str)> = OPT_FLAGS
         .iter()
@@ -310,7 +303,7 @@ fn flags() -> String {
          levels (100 always).",
         &out,
     );
-    for (_, bits, _) in func.iter().chain(&input).chain(&signs).chain(&opt).chain(&out) {
+    for (_, bits, _) in func.iter().chain(&input).chain(&opt).chain(&out) {
         assert_ne!(*bits, 0, "a flag token no longer maps to a bit");
     }
     s
@@ -338,13 +331,12 @@ export interface InputInfo {
   readonly paramName: string;
   /** The typed call's parameter name: `real`, `real0`, `periods`, or `prices` for a price input. */
   readonly key: string;
-  /** For a price input, the components it consumes (`InputFlags`); otherwise 0. */
-  readonly flags: number;
   /**
-   * The signs a bar may hold (`InputSigns`); all three when the input admits every sign. Not
-   * checked: a bar outside them gets a successful call and a value that may have no meaning.
+   * `InputFlags`: for a price input, the components it consumes; for every input, the signs a bar
+   * may hold, all three when it admits every sign. The signs are not checked: a bar outside them
+   * gets a successful call and a value that may have no meaning.
    */
-  readonly signs: number;
+  readonly flags: number;
 }
 
 /** One output of a function. */
@@ -985,11 +977,10 @@ fn emit_row(s: &mut String, r: &FuncRow) {
                 InputKind::Integer => "INTEGER",
             };
             format!(
-                "{{ type: InputType.{ty}, paramName: {}, key: {}, flags: 0x{:08X}, signs: 0x{:08X} }}",
+                "{{ type: InputType.{ty}, paramName: {}, key: {}, flags: 0x{:08X} }}",
                 lit(&i.param_name),
                 lit(&input_key(i.kind, &i.param_name)),
-                i.flags,
-                i.signs
+                i.flags | i.signs
             )
         })
         .collect();
@@ -1104,7 +1095,7 @@ fn runtime_info() -> String {
 
 /// What both entries export from the shared modules.
 const SHARED_EXPORTS: &str = "\
-export { FuncFlags, InputFlags, InputSigns, InputType, OptInputFlags, OptInputType, OutputFlags, OutputType } from '{d}flags.ts';
+export { FuncFlags, InputFlags, InputType, OptInputFlags, OptInputType, OutputFlags, OutputType } from '{d}flags.ts';
 export { FuncInfo } from '{d}funcInfo.ts';
 export type {
   InputInfo,
