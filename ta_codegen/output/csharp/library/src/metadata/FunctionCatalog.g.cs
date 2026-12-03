@@ -439,11 +439,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "ACCBANDS",
         group: FunctionGroup.OverlapStudies,
         hint: "Acceleration Bands",
-        flags: FuncFlags.Overlap | FuncFlags.Stream,
+        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Zero),
         ],
         optInputs:
         [
@@ -2780,11 +2780,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "CRSI",
         group: FunctionGroup.MomentumIndicators,
         hint: "Connors Relative Strength Index",
-        flags: FuncFlags.Stream,
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
         ],
         optInputs:
         [
@@ -4094,11 +4094,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "MAENV",
         group: FunctionGroup.OverlapStudies,
         hint: "Moving Average Envelope",
-        flags: FuncFlags.Overlap | FuncFlags.Stream | FuncFlags.PositiveInput,
+        flags: FuncFlags.Overlap | FuncFlags.Stream,
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
         ],
         optInputs:
         [
@@ -4349,11 +4349,11 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         name: "MFI",
         group: FunctionGroup.MomentumIndicators,
         hint: "Money Flow Index",
-        flags: FuncFlags.Stream,
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Zero),
         ],
         optInputs:
         [

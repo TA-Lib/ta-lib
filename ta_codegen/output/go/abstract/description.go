@@ -136,6 +136,7 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<Flags>
 			<Flag>Overlap</Flag>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -143,7 +144,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>High</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -152,7 +152,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>Low</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -161,7 +160,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>Close</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -6501,6 +6499,7 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<GroupId>Momentum Indicators</GroupId>
 		<Flags>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<Attributes><![CDATA[{"outputs":{"outReal":{"levels":[10,90]}}}]]></Attributes>
 		<RequiredInputArguments>
@@ -6509,8 +6508,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>inReal</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
@@ -9930,7 +9927,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<Flags>
 			<Flag>Overlap</Flag>
 			<Flag>Streaming</Flag>
-			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -9938,6 +9934,8 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>inReal</Name>
 				<Flags>
 					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
@@ -10524,6 +10522,7 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 		<GroupId>Momentum Indicators</GroupId>
 		<Flags>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<Attributes><![CDATA[{"outputs":{"outReal":{"levels":[20,80]}}}]]></Attributes>
 		<RequiredInputArguments>
@@ -10532,7 +10531,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>High</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -10541,7 +10539,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>Low</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -10550,7 +10547,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Name>Close</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>

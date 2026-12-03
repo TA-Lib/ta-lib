@@ -2300,9 +2300,12 @@ static const TA_OptInputParameterInfo TA_DEF_UI_D_CRSI_RankPeriod =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_CRSI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
+static const TA_InputParameterInfo TA_CRSI_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
 static const TA_InputParameterInfo    *TA_CRSI_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Real,
+  &TA_CRSI_Input0,
   NULL
 };
 
@@ -2322,7 +2325,7 @@ static const TA_OptInputParameterInfo *TA_CRSI_OptInputs[] =
 DEF_FUNCTION_ATTRIBUTES( CRSI,
                          TA_GroupId_MomentumIndicators,
                          "Connors Relative Strength Index",
-                         TA_FUNC_FLG_STREAM,
+                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
                          "{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}"
                        );
 /* CRSI END */

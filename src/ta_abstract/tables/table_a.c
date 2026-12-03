@@ -120,9 +120,12 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ACCBANDS_MiddleBand =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ACCBANDS_LowerBand =
                                { TA_Output_Real, "outRealLowerBand", TA_OUT_LOWER_LIMIT };
 
+static const TA_InputParameterInfo TA_ACCBANDS_Input0 =
+                               { TA_Input_Price, "inPriceHLC", TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW | TA_IN_PRICE_CLOSE | TA_IN_POSITIVE | TA_IN_ZERO };
+
 static const TA_InputParameterInfo    *TA_ACCBANDS_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_HLC,
+  &TA_ACCBANDS_Input0,
   NULL
 };
 
@@ -142,7 +145,7 @@ static const TA_OptInputParameterInfo *TA_ACCBANDS_OptInputs[] =
 DEF_FUNCTION( ACCBANDS,
               TA_GroupId_OverlapStudies,
               "Acceleration Bands",
-              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
              );
 /* ACCBANDS END */
 

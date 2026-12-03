@@ -368,6 +368,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</description></item>
+   /// </list>
    /// <para>
    /// Values are written only where the indicator is defined. The returned
    /// <see cref="OutRange"/> says where they start and how many there are, and
@@ -459,6 +462,9 @@ public partial class Core
    /// Formula and more info at
    /// <see href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</see>.
    /// </para>
+   /// <list type="bullet">
+   /// <item><description><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</description></item>
+   /// </list>
    /// <para>
    /// This is the <c>float[]</c> overload: input elements are widened to
    /// <c>double</c> as they are read and all arithmetic is performed in

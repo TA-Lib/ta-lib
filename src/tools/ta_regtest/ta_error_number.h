@@ -653,6 +653,10 @@ typedef enum
   /* The sign sweep failed. */
   TA_META_RIDE_SWEEP           = 1742,
 
+  /* The sign probes, test_abstract.c. */
+  TA_SIGN_PROBE                = 1743,
+  TA_SIGN_PROBE_VACUOUS        = 1744,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,

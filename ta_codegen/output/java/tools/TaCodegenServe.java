@@ -1680,6 +1680,10 @@ class Core {
         * by an intraday-range factor.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+        * </ul>
         * <p>Values are written only where the indicator is defined. The returned
         * {@link OutRange} says where they start and how many there are, and the
         * library never pads with NaN. A valid range that ends before
@@ -1752,6 +1756,10 @@ class Core {
         * by an intraday-range factor.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/accbands">ta-lib.org/functions/accbands</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li><b>The input is assumed positive or zero.</b> A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.</li>
+        * </ul>
         * <p>This is the {@code float[]} overload. The arithmetic is performed in
         * {@code double} before being written to the {@code double[]} output, so a
         * result beyond {@code float} range is still representable.
@@ -255905,7 +255913,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "2ffa97625f3dd4bf";
+    static final String SPLICED_GENCODE_DIGEST = "21b76591c9cff907";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

@@ -6,6 +6,7 @@ inputs:
   - name: inPriceHLC
     type: price
     price_components: [high, low, close]
+    flags: [positive, zero]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

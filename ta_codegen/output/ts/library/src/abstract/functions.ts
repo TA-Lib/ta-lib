@@ -74,9 +74,9 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000710 },
       ],
       '{}', undefined, dispatch),
-    FuncInfo.of('ACCBANDS', 'Overlap Studies', 'Acceleration Bands', 0x03000000,
+    FuncInfo.of('ACCBANDS', 'Overlap Studies', 'Acceleration Bands', 0x03000008,
       [
-        { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },
+        { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000050E },
       ],
       [
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
@@ -1080,9 +1080,9 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outRealLowerBand', key: 'outLowerBand', flags: 0x00001000 },
       ],
       '{}', undefined, dispatch),
-    FuncInfo.of('CRSI', 'Momentum Indicators', 'Connors Relative Strength Index', 0x02000000,
+    FuncInfo.of('CRSI', 'Momentum Indicators', 'Connors Relative Strength Index', 0x02000008,
       [
-        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
       ],
       [
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 3.0, min: 2, max: 100000, suggestedStart: 2, suggestedEnd: 20, suggestedIncrement: 1 },
@@ -1694,9 +1694,9 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outMACDVHist', key: 'outMacdvHist', flags: 0x00000710 },
       ],
       '{"outputs":{"outMACDV":{"levels":[-150,-50,50,150]}}}', undefined, dispatch),
-    FuncInfo.of('MAENV', 'Overlap Studies', 'Moving Average Envelope', 0x03000008,
+    FuncInfo.of('MAENV', 'Overlap Studies', 'Moving Average Envelope', 0x03000000,
       [
-        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
       ],
       [
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 1, max: 10000, suggestedStart: 1, suggestedEnd: 200, suggestedIncrement: 1 },
@@ -1811,9 +1811,9 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
       '{}', undefined, dispatch),
-    FuncInfo.of('MFI', 'Momentum Indicators', 'Money Flow Index', 0x02000000,
+    FuncInfo.of('MFI', 'Momentum Indicators', 'Money Flow Index', 0x02000008,
       [
-        { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000071E },
+        { type: InputType.PRICE, paramName: 'inPriceHLCV', key: 'prices', flags: 0x0000051E },
       ],
       [
         { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },

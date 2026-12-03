@@ -21,7 +21,7 @@ Moving Average Envelope: a moving average with one band a fixed percentage above
 
 **Inputs**
 
-- `inReal`: `positive`
+- `inReal`: `positive` · `negative` · `zero`
 
 **Outputs**
 

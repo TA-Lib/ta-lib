@@ -25,7 +25,7 @@ High readings mark a short-term overbought market and low readings an oversold o
 
 **Inputs**
 
-- `inReal`: `positive` · `negative` · `zero`
+- `inReal`: `positive`
 
 **Outputs**
 

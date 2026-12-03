@@ -88,9 +88,9 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000710},
 		},
 		"{}", lookbackAC, displayShiftAC, callAC},
-	{"ACCBANDS", GroupOverlapStudies, "Acceleration Bands", 0x03000000, -1,
+	{"ACCBANDS", GroupOverlapStudies, "Acceleration Bands", 0x03000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000070E},
+			{InputPrice, "inPriceHLC", 0x0000050E},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -1094,9 +1094,9 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outRealLowerBand", 0x00001000},
 		},
 		"{}", lookbackCPR, displayShiftCPR, callCPR},
-	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000000, -1,
+	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000700},
+			{InputReal, "inReal", 0x00000100},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 3.0, IntegerRange{2, 100000, 3, 2, 20, 1}},
@@ -1708,9 +1708,9 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outMACDVHist", 0x00000710},
 		},
 		"{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}", lookbackMACDV, displayShiftMACDV, callMACDV},
-	{"MAENV", GroupOverlapStudies, "Moving Average Envelope", 0x03000008, -1,
+	{"MAENV", GroupOverlapStudies, "Moving Average Envelope", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000100},
+			{InputReal, "inReal", 0x00000700},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 10000, 20, 1, 200, 1}},
@@ -1825,9 +1825,9 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackMEDPRICE, displayShiftMEDPRICE, callMEDPRICE},
-	{"MFI", GroupMomentumIndicators, "Money Flow Index", 0x02000000, -1,
+	{"MFI", GroupMomentumIndicators, "Money Flow Index", 0x02000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000071E},
+			{InputPrice, "inPriceHLCV", 0x0000051E},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},

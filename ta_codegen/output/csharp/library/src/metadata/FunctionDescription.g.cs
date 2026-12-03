@@ -147,6 +147,7 @@ public static class FunctionDescription
 		<Flags>
 			<Flag>Overlap</Flag>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -154,7 +155,6 @@ public static class FunctionDescription
 				<Name>High</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -163,7 +163,6 @@ public static class FunctionDescription
 				<Name>Low</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -172,7 +171,6 @@ public static class FunctionDescription
 				<Name>Close</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -6512,6 +6510,7 @@ public static class FunctionDescription
 		<GroupId>Momentum Indicators</GroupId>
 		<Flags>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<Attributes><![CDATA[{""outputs"":{""outReal"":{""levels"":[10,90]}}}]]></Attributes>
 		<RequiredInputArguments>
@@ -6520,8 +6519,6 @@ public static class FunctionDescription
 				<Name>inReal</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
@@ -9941,7 +9938,6 @@ public static class FunctionDescription
 		<Flags>
 			<Flag>Overlap</Flag>
 			<Flag>Streaming</Flag>
-			<Flag>Positive Input</Flag>
 		</Flags>
 		<RequiredInputArguments>
 			<RequiredInputArgument>
@@ -9949,6 +9945,8 @@ public static class FunctionDescription
 				<Name>inReal</Name>
 				<Flags>
 					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
@@ -10535,6 +10533,7 @@ public static class FunctionDescription
 		<GroupId>Momentum Indicators</GroupId>
 		<Flags>
 			<Flag>Streaming</Flag>
+			<Flag>Positive Input</Flag>
 		</Flags>
 		<Attributes><![CDATA[{""outputs"":{""outReal"":{""levels"":[20,80]}}}]]></Attributes>
 		<RequiredInputArguments>
@@ -10543,7 +10542,6 @@ public static class FunctionDescription
 				<Name>High</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -10552,7 +10550,6 @@ public static class FunctionDescription
 				<Name>Low</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
@@ -10561,7 +10558,6 @@ public static class FunctionDescription
 				<Name>Close</Name>
 				<Flags>
 					<Flag>Positive</Flag>
-					<Flag>Negative</Flag>
 					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>

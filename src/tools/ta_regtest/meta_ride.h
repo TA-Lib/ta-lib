@@ -32,4 +32,9 @@ ErrorNumber meta_ride_whole_run( void );
 void meta_ride_sweep( int on );
 ErrorNumber meta_ride_sweep_verdict( void );
 
+/* Between meta_ride_probe(1) and (0): whether the last call's bars were all inside
+ * its input sign flags' domain, or -1 when it was not judged. */
+void meta_ride_probe( int on );
+int meta_ride_last_domain( void );
+
 #endif

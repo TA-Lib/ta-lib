@@ -21,9 +21,9 @@ Money Flow Index: a volume-weighted momentum oscillator (0-100) comparing positi
 
 **Inputs**
 
-- `inHigh`: `positive` · `negative` · `zero`
-- `inLow`: `positive` · `negative` · `zero`
-- `inClose`: `positive` · `negative` · `zero`
+- `inHigh`: `positive` · `zero`
+- `inLow`: `positive` · `zero`
+- `inClose`: `positive` · `zero`
 - `inVolume`: `positive` · `zero`
 
 **Outputs**

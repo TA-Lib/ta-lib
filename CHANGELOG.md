@@ -51,6 +51,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   10000, the limit of TA_MAType_SSF. A larger one returns `TA_BAD_PARAM`. (#632)
 - Abstract API: candlestick outputs no longer carry `TA_OUT_LINE`, AVGDEV is no longer
   flagged as an overlap, and BETA is flagged as needing positive input. (#585)
+- Abstract API: sign flags adjusted for several functions. Output values are unchanged. (#631)
 - CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING` (best practice)
 - C#: `InputInfo.Components` is replaced by `InputInfo.Flags` (`InputFlags`), which carries an input's
   price components and its sign flags (`TA_IN_POSITIVE`, `TA_IN_NEGATIVE`, `TA_IN_ZERO`). (#631)

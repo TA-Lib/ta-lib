@@ -480,9 +480,9 @@ public final class Functions {
 
    private static FuncInfo f_ACCBANDS() {
       return new FuncInfo(
-         "ACCBANDS", "Overlap Studies", "Acceleration Bands", 0x03000000,
+         "ACCBANDS", "Overlap Studies", "Acceleration Bands", 0x03000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000070E)
+            new InputInfo(InputType.PRICE, "inPriceHLC", 0x0000050E)
          ),
          List.of(
             new OptInputInfo(
@@ -1957,9 +1957,9 @@ public final class Functions {
 
    private static FuncInfo f_CRSI() {
       return new FuncInfo(
-         "CRSI", "Momentum Indicators", "Connors Relative Strength Index", 0x02000000,
+         "CRSI", "Momentum Indicators", "Connors Relative Strength Index", 0x02000008,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
          ),
          List.of(
             new OptInputInfo(
@@ -2988,9 +2988,9 @@ public final class Functions {
 
    private static FuncInfo f_MAENV() {
       return new FuncInfo(
-         "MAENV", "Overlap Studies", "Moving Average Envelope", 0x03000008,
+         "MAENV", "Overlap Studies", "Moving Average Envelope", 0x03000000,
          List.of(
-            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
          ),
          List.of(
             new OptInputInfo(
@@ -3180,9 +3180,9 @@ public final class Functions {
 
    private static FuncInfo f_MFI() {
       return new FuncInfo(
-         "MFI", "Momentum Indicators", "Money Flow Index", 0x02000000,
+         "MFI", "Momentum Indicators", "Money Flow Index", 0x02000008,
          List.of(
-            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000071E)
+            new InputInfo(InputType.PRICE, "inPriceHLCV", 0x0000051E)
          ),
          List.of(
             new OptInputInfo(

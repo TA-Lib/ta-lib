@@ -21,9 +21,9 @@ Acceleration Bands: three overlap lines around price. The middle band is an SMA 
 
 **Inputs**
 
-- `inHigh`: `positive` · `negative` · `zero`
-- `inLow`: `positive` · `negative` · `zero`
-- `inClose`: `positive` · `negative` · `zero`
+- `inHigh`: `positive` · `zero`
+- `inLow`: `positive` · `zero`
+- `inClose`: `positive` · `zero`
 
 **Outputs**
 
@@ -38,6 +38,10 @@ Acceleration Bands: three overlap lines around price. The middle band is an SMA 
 factor = 4*(H-L)/(H+L)
 upperRaw = H*(1+factor), lowerRaw = L*(1-factor)
 Upper = SMA(upperRaw, N), Middle = SMA(Close, N), Lower = SMA(lowerRaw, N)
+
+## Notes
+
+- **The input is assumed positive or zero.** A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms; no error is returned.
 
 ## Inputs
 

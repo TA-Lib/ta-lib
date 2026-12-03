@@ -489,12 +489,9 @@ const TA_OutputParameterInfo TA_DEF_UI_Output_Real_MAENV_MiddleBand =
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_MAENV_LowerBand =
                                { TA_Output_Real, "outRealLowerBand", TA_OUT_LOWER_LIMIT };
 
-static const TA_InputParameterInfo TA_MAENV_Input0 =
-                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
-
 static const TA_InputParameterInfo    *TA_MAENV_Inputs[]    =
 {
-  &TA_MAENV_Input0,
+  &TA_DEF_UI_Input_Real,
   NULL
 };
 
@@ -517,7 +514,7 @@ static const TA_OptInputParameterInfo *TA_MAENV_OptInputs[] =
 DEF_FUNCTION( MAENV,
               TA_GroupId_OverlapStudies,
               "Moving Average Envelope",
-              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+              TA_FUNC_FLG_OVERLAP | TA_FUNC_FLG_STREAM
              );
 /* MAENV END */
 
@@ -957,9 +954,12 @@ DEF_FUNCTION( MEDPRICE,
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_MFI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
+static const TA_InputParameterInfo TA_MFI_Input0 =
+                               { TA_Input_Price, "inPriceHLCV", TA_IN_PRICE_HIGH | TA_IN_PRICE_LOW | TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME | TA_IN_POSITIVE | TA_IN_ZERO };
+
 static const TA_InputParameterInfo    *TA_MFI_Inputs[]    =
 {
-  &TA_DEF_UI_Input_Price_HLCV,
+  &TA_MFI_Input0,
   NULL
 };
 
@@ -977,7 +977,7 @@ static const TA_OptInputParameterInfo *TA_MFI_OptInputs[] =
 DEF_FUNCTION_ATTRIBUTES( MFI,
                          TA_GroupId_MomentumIndicators,
                          "Money Flow Index",
-                         TA_FUNC_FLG_STREAM,
+                         TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT,
                          "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}"
                        );
 /* MFI END */

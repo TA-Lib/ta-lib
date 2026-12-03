@@ -304,14 +304,7 @@ Not checked, each for a reason: `TA_OUT_UPPER_LIMIT` >= `TA_OUT_LOWER_LIMIT`
 is not a contract (BBANDS inverts under a negative deviation, ACCBANDS by a
 rounding at 1e11); `period1_identity` needs to know which parameter is the
 period, which `test_period_boundary.c` does; an unflagged function has no
-unstable period to set, so no call can show that flag missing; an input sign
-admitted that should not be, whenever its bars write no undeclared output value:
-a guard keeps two-sided outputs finite (ROC admitting every sign passes), or the
-function carries `TA_FUNC_FLG_NAN_INF_OUT` and the NaN or Inf is excused (LN
-admitting zero passes); an input sign dropped, when the outputs declare no sign
-(SMA without negative passes); the domain test on any input after the first,
-which only a call feeding that input an out-of-domain bar exercises, and the
-sweep makes none.
+unstable period to set, so no call can show that flag missing.
 
 ## The VARIANT gate — `TA_`/`TA_S_` bitwise parity, no oracle
 

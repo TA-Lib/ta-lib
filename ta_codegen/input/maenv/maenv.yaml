@@ -5,7 +5,6 @@ flags: [overlap, stream]
 inputs:
   - name: inReal
     type: real
-    flags: [positive]
 optional_inputs:
   - name: optInTimePeriod
     type: integer

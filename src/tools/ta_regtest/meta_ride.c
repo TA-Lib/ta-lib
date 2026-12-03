@@ -79,6 +79,7 @@ static Site sites[TA_META_FRAME_SIZE];
 static int  resolved;
 static long mismatches;
 static int  sweeping;
+static int  probing, lastDomain;
 
 static unsigned long long finiteJudged, nonFiniteExcused;
 static unsigned long long shiftJudged, patternJudged, pointerJudged;
@@ -390,6 +391,10 @@ void meta_ride_check( int site, int single, int startIdx, int endIdx,
                s->sweepIn[k] |= input_class( s, k, single, in[k], from, endIdx );
    }
 
+   if( probing )
+      lastDomain = inPlace || nbIn != s->nbIn ? -1
+                 : inputs_in_sign_domain( s, single, in, nbIn, from, endIdx );
+
    rangeJudged++;
    if( first > endIdx )
    {
@@ -610,6 +615,17 @@ static const char *unreached( unsigned int c )
 void meta_ride_sweep( int on )
 {
    sweeping = on;
+}
+
+void meta_ride_probe( int on )
+{
+   probing = on;
+   lastDomain = -1;
+}
+
+int meta_ride_last_domain( void )
+{
+   return lastDomain;
 }
 
 /* Exact zero is not asked of a two-sided output: a sweep lands on it only by accident. */
