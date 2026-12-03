@@ -21,7 +21,7 @@ and $p_{\text{up}}$, $p_{\text{dn}}$ the upper and lower percentages.
 
 - The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.
 - Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.
-- Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the upper band sits below the lower.
+- Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the two bands trade places.
 - A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.
 
 ## Inputs

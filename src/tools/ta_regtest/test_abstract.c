@@ -5235,14 +5235,14 @@ typedef struct
 } SignProbeOut;
 
 enum { PROBE_ZERO_ADMITTED, PROBE_OTHER_ADMITTED, PROBE_ZERO_DROPPED, PROBE_OTHER_DROPPED,
-       PROBE_STRADDLE };
+       PROBE_STRADDLE, PROBE_STRADDLE_ADMITTED, PROBE_MIRROR_ADMITTED, PROBE_AXES };
 
 static SignProbeBars signProbeHome[2][SIGN_SWEEP_SLOTS]; /* positive, and mirrored through zero */
 static SignProbeBars signProbeIn[SIGN_SWEEP_INPUTS];
 static SignProbeOut signProbeBase, signProbeAlt, signProbeA, signProbeB;
 static double signProbeScale[SIGN_PROBE_OUT];
 static int signProbeFailed, signProbeInput, signProbeDomainOff;
-static unsigned long long signProbeJudged[5], signProbeLaterOutside;
+static unsigned long long signProbeJudged[PROBE_AXES], signProbeLaterOutside;
 
 /* A walk in [0.5, 1) with narrow shadows: smooth enough that a relative threshold
  * (a reversal percent) still sees legs, small enough that ACOS, ASIN, EXP and TAN
@@ -5724,6 +5724,8 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       o = otherIn ? realOut : ~0u;
       otherIgnored = o && signProbeSame( funcInfo, &signProbeA, &signProbeB, o ) &&
                      !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, o );
+      if( otherIn && o )
+         signProbeJudged[PROBE_MIRROR_ADMITTED]++;
 
       /* A bar whose high and low cancel: a real output jumping from the same bar
        * shifted 2^-30 either way. */
@@ -5736,13 +5738,23 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
          signProbeStraddle( funcInfo, (int)k, p, m, 0.0, otherIn, &signProbeA );
          signProbeStraddle( funcInfo, (int)k, p, m, e, otherIn, &signProbeAlt );
          otherStraddle = signProbeApart( funcInfo, &signProbeA, &signProbeAlt, at ) & realOut;
-         straddleOut = signProbeFirst( otherStraddle );
+         straddleSide = 0.0;
+         if( otherStraddle )
+         {
+            signProbeStraddle( funcInfo, (int)k, p, m, -e, otherIn, &signProbeB );
+            otherStraddle &= signProbeApart( funcInfo, &signProbeA, &signProbeB, j );
+            if( otherStraddle )
+            {
+               straddleOut = signProbeFirst( otherStraddle );
+               straddleSide = signProbeAlt.out[straddleOut][at[straddleOut]];
+            }
+         }
          straddleBar = p;
          straddleE = e;
-         straddleZero = signProbeA.out[straddleOut][at[straddleOut]];
-         straddleSide = signProbeAlt.out[straddleOut][at[straddleOut]];
-         signProbeStraddle( funcInfo, (int)k, p, m, -e, otherIn, &signProbeAlt );
-         otherStraddle &= signProbeApart( funcInfo, &signProbeA, &signProbeAlt, j );
+         if( otherStraddle )
+            straddleZero = signProbeA.out[straddleOut][at[straddleOut]];
+         if( otherIn )
+            signProbeJudged[PROBE_STRADDLE_ADMITTED]++;
       }
 
       if( otherIn )
@@ -5797,7 +5809,9 @@ static ErrorNumber test_sign_probe( void )
 {
    static const char *const axis[] = { "an input admitting zero", "an input admitting both signs",
                                        "an input refusing zero", "an input refusing a sign",
-                                       "a bar straddling zero" };
+                                       "a bar straddling zero",
+                                       "an admitted sign on a straddling bar",
+                                       "an admitted sign on two mirrored series" };
    unsigned int a;
 
    signProbeInit();
@@ -5812,7 +5826,7 @@ static ErrorNumber test_sign_probe( void )
    for( a = 0; a < sizeof(axis) / sizeof(axis[0]); a++ )
       if( signProbeJudged[a] == 0 )
       {
-         printf( "Failed: the sign probes judged no %s\n", axis[a] );
+         printf( "Failed: the sign probes judged no case of %s\n", axis[a] );
          return TA_SIGN_PROBE_VACUOUS;
       }
    if( signProbeLaterOutside == 0 )
