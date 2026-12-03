@@ -292963,7 +292963,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.acImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ac(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.acLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -293086,7 +293086,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.acImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ac(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -293143,7 +293143,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.accbandsImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.accbands(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.accbandsLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -293315,7 +293315,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.accbandsImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.accbands(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -293369,7 +293369,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.acosImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.acos(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.acosLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -293487,7 +293487,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.acosImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.acos(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -293541,7 +293541,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.adImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.ad(0, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.adLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -293659,7 +293659,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.adImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ad(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -293713,7 +293713,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.addImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.add(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.addLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -293831,7 +293831,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.addImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.add(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -293888,7 +293888,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.adoscImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.adosc(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.adoscLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294011,7 +294011,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.adoscImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.adosc(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -294066,7 +294066,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.adrImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.adr(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.adrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294189,7 +294189,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.adrImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.adr(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -294245,7 +294245,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[0] = svK;
             RetCode rc;
-            try { rc = c2.adxImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.adx(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.adxLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294368,7 +294368,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.adxImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.adx(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -294424,7 +294424,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[0] = svK;
             RetCode rc;
-            try { rc = c2.adxrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.adxr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.adxrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294547,7 +294547,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.adxrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.adxr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -294610,7 +294610,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[24] = svK;
             RetCode rc;
-            try { rc = c2.alligatorImpl(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.alligator(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.alligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294782,7 +294782,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.alligatorImpl(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.alligator(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -294839,7 +294839,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.almaImpl(0, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, beg, nb, b0); }
+            try { OutRange _svr = c2.alma(0, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.almaLookback(optInTimePeriod, optInSigma, optInOffset);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -294962,7 +294962,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.almaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, begS, nbS, b0); }
+                    try { OutRange _svr = c2.alma(Sidx, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295018,7 +295018,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.aoImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ao(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.aoLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -295141,7 +295141,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.aoImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ao(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295211,7 +295211,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.apoImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.apo(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.apoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -295334,7 +295334,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.apoImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.apo(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295390,7 +295390,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.aroonImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.aroon(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.aroonLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -295542,7 +295542,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.aroonImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.aroon(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295597,7 +295597,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.aroonoscImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.aroonosc(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.aroonoscLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -295720,7 +295720,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.aroonoscImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.aroonosc(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295775,7 +295775,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.asiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, beg, nb, b0); }
+            try { OutRange _svr = c2.asi(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.asiLookback(optInLimitMove);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -295893,7 +295893,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.asiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, begS, nbS, b0); }
+                    try { OutRange _svr = c2.asi(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -295947,7 +295947,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.asinImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.asin(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.asinLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -296065,7 +296065,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.asinImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.asin(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -296119,7 +296119,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.atanImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.atan(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.atanLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -296237,7 +296237,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.atanImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.atan(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -296293,7 +296293,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[2] = svK;
             RetCode rc;
-            try { rc = c2.atrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.atr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.atrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -296416,7 +296416,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.atrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.atr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -296471,7 +296471,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.avgdevImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.avgdev(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.avgdevLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -296594,7 +296594,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.avgdevImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.avgdev(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -296648,7 +296648,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.avgpriceImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.avgprice(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.avgpriceLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -296766,7 +296766,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.avgpriceImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.avgprice(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -296839,7 +296839,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.bbandsImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.bbands(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.bbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297011,7 +297011,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.bbandsImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.bbands(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297082,7 +297082,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.bbwImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.bbw(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.bbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297205,7 +297205,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.bbwImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.bbw(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297260,7 +297260,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.betaImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.beta(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.betaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297383,7 +297383,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.betaImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.beta(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297437,7 +297437,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.bopImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.bop(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.bopLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297555,7 +297555,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.bopImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.bop(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297610,7 +297610,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cciImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cci(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cciLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297733,7 +297733,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cciImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cci(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297787,7 +297787,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl2crowsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -297902,7 +297902,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl2crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl2crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -297956,7 +297956,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3blackcrowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3blackcrows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3blackcrowsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298071,7 +298071,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3blackcrowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3blackcrows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298125,7 +298125,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3insideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3inside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3insideLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298240,7 +298240,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3insideImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3inside(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298294,7 +298294,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3linestrikeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3linestrike(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3linestrikeLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298409,7 +298409,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3linestrikeImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3linestrike(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298463,7 +298463,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3outsideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3outside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3outsideLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298578,7 +298578,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3outsideImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3outside(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298632,7 +298632,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3starsinsouthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3starsinsouth(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3starsinsouthLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298747,7 +298747,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3starsinsouthImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3starsinsouth(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298801,7 +298801,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdl3whitesoldiersImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdl3whitesoldiers(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdl3whitesoldiersLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -298916,7 +298916,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdl3whitesoldiersImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdl3whitesoldiers(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -298971,7 +298971,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlabandonedbabyImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlabandonedbaby(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlabandonedbabyLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299086,7 +299086,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlabandonedbabyImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlabandonedbaby(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299140,7 +299140,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdladvanceblockImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdladvanceblock(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdladvanceblockLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299255,7 +299255,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdladvanceblockImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdladvanceblock(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299309,7 +299309,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlbeltholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlbelthold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlbeltholdLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299424,7 +299424,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlbeltholdImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlbelthold(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299478,7 +299478,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlbreakawayImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlbreakaway(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlbreakawayLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299593,7 +299593,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlbreakawayImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlbreakaway(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299647,7 +299647,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlclosingmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlclosingmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlclosingmarubozuLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299762,7 +299762,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlclosingmarubozuImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlclosingmarubozu(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299816,7 +299816,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlconcealbabyswallImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlconcealbabyswall(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlconcealbabyswallLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -299931,7 +299931,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlconcealbabyswallImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlconcealbabyswall(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -299985,7 +299985,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlcounterattackImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlcounterattack(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlcounterattackLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300100,7 +300100,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlcounterattackImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlcounterattack(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -300155,7 +300155,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdldarkcloudcoverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdldarkcloudcover(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdldarkcloudcoverLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300270,7 +300270,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdldarkcloudcoverImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdldarkcloudcover(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -300324,7 +300324,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdldojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdldoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdldojiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300439,7 +300439,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdldojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdldoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -300493,7 +300493,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdldojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdldojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdldojistarLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300608,7 +300608,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdldojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdldojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -300662,7 +300662,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdldragonflydojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdldragonflydoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdldragonflydojiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300777,7 +300777,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdldragonflydojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdldragonflydoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -300831,7 +300831,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlengulfingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlengulfing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlengulfingLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -300946,7 +300946,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlengulfingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlengulfing(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301001,7 +301001,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdleveningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdleveningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdleveningdojistarLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301116,7 +301116,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdleveningdojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdleveningdojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301171,7 +301171,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdleveningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdleveningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdleveningstarLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301286,7 +301286,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdleveningstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdleveningstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301340,7 +301340,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlgapsidesidewhiteImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlgapsidesidewhite(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlgapsidesidewhiteLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301455,7 +301455,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlgapsidesidewhiteImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlgapsidesidewhite(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301509,7 +301509,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlgravestonedojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlgravestonedoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlgravestonedojiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301624,7 +301624,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlgravestonedojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlgravestonedoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301678,7 +301678,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhammerLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301793,7 +301793,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhammerImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhammer(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -301847,7 +301847,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhangingmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhangingman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhangingmanLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -301962,7 +301962,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhangingmanImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhangingman(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302016,7 +302016,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlharamiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlharami(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlharamiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302131,7 +302131,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlharamiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlharami(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302185,7 +302185,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlharamicrossImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlharamicross(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlharamicrossLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302300,7 +302300,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlharamicrossImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlharamicross(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302354,7 +302354,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhighwaveImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhighwave(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhighwaveLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302469,7 +302469,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhighwaveImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhighwave(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302523,7 +302523,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhikkakeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhikkake(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhikkakeLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302638,7 +302638,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhikkakeImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhikkake(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302692,7 +302692,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhikkakemodImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhikkakemod(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhikkakemodLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302807,7 +302807,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhikkakemodImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhikkakemod(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -302861,7 +302861,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlhomingpigeonImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlhomingpigeon(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlhomingpigeonLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -302976,7 +302976,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlhomingpigeonImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlhomingpigeon(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303030,7 +303030,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlidentical3crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlidentical3crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlidentical3crowsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303145,7 +303145,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlidentical3crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlidentical3crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303199,7 +303199,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlinneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlinneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlinneckLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303314,7 +303314,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlinneckImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlinneck(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303368,7 +303368,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlinvertedhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlinvertedhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlinvertedhammerLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303483,7 +303483,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlinvertedhammerImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlinvertedhammer(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303537,7 +303537,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlkickingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlkicking(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlkickingLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303652,7 +303652,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlkickingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlkicking(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303706,7 +303706,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlkickingbylengthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlkickingbylength(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlkickingbylengthLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303821,7 +303821,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlkickingbylengthImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlkickingbylength(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -303875,7 +303875,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlladderbottomImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlladderbottom(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlladderbottomLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -303990,7 +303990,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlladderbottomImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlladderbottom(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304044,7 +304044,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdllongleggeddojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdllongleggeddoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdllongleggeddojiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -304159,7 +304159,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdllongleggeddojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdllongleggeddoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304213,7 +304213,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdllonglineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdllongline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdllonglineLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -304328,7 +304328,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdllonglineImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdllongline(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304382,7 +304382,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlmarubozuLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -304497,7 +304497,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlmarubozuImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlmarubozu(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304551,7 +304551,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlmatchinglowImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlmatchinglow(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlmatchinglowLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -304666,7 +304666,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlmatchinglowImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlmatchinglow(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304721,7 +304721,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlmatholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlmathold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlmatholdLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -304836,7 +304836,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlmatholdImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlmathold(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -304891,7 +304891,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlmorningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlmorningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlmorningdojistarLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305006,7 +305006,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlmorningdojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlmorningdojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305061,7 +305061,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlmorningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlmorningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlmorningstarLookback(optInPenetration);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305176,7 +305176,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlmorningstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlmorningstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305230,7 +305230,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlonneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlonneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlonneckLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305345,7 +305345,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlonneckImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlonneck(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305399,7 +305399,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlpiercingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlpiercing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlpiercingLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305514,7 +305514,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlpiercingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlpiercing(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305568,7 +305568,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlrickshawmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlrickshawman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlrickshawmanLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305683,7 +305683,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlrickshawmanImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlrickshawman(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305737,7 +305737,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlrisefall3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlrisefall3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlrisefall3methodsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -305852,7 +305852,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlrisefall3methodsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlrisefall3methods(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -305906,7 +305906,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlseparatinglinesImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlseparatinglines(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlseparatinglinesLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306021,7 +306021,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlseparatinglinesImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlseparatinglines(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306075,7 +306075,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlshootingstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlshootingstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlshootingstarLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306190,7 +306190,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlshootingstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlshootingstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306244,7 +306244,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlshortlineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlshortline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlshortlineLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306359,7 +306359,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlshortlineImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlshortline(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306413,7 +306413,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlspinningtopImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlspinningtop(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlspinningtopLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306528,7 +306528,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlspinningtopImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlspinningtop(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306582,7 +306582,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlstalledpatternImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlstalledpattern(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlstalledpatternLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306697,7 +306697,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlstalledpatternImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlstalledpattern(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306751,7 +306751,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlsticksandwichImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlsticksandwich(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlsticksandwichLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -306866,7 +306866,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlsticksandwichImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlsticksandwich(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -306920,7 +306920,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdltakuriImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdltakuri(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdltakuriLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307035,7 +307035,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdltakuriImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdltakuri(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307089,7 +307089,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdltasukigapImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdltasukigap(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdltasukigapLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307204,7 +307204,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdltasukigapImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdltasukigap(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307258,7 +307258,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlthrustingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlthrusting(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlthrustingLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307373,7 +307373,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlthrustingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlthrusting(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307427,7 +307427,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdltristarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdltristar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdltristarLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307542,7 +307542,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdltristarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdltristar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307596,7 +307596,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlunique3riverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlunique3river(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlunique3riverLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307711,7 +307711,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlunique3riverImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlunique3river(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307765,7 +307765,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlupsidegap2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlupsidegap2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlupsidegap2crowsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -307880,7 +307880,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlupsidegap2crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlupsidegap2crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -307934,7 +307934,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             svApplyCandleRound(c2, rd);
             RetCode rc;
-            try { rc = c2.cdlxsidegap3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cdlxsidegap3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cdlxsidegap3methodsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308049,7 +308049,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cdlxsidegap3methodsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cdlxsidegap3methods(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -308107,7 +308107,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[2] = svK;
             RetCode rc;
-            try { rc = c2.ceImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.ce(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ceLookback(optInTimePeriod, optInMultiplier);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308259,7 +308259,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ceImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.ce(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -308313,7 +308313,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ceilImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.ceil(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ceilLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308431,7 +308431,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ceilImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ceil(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -308486,7 +308486,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cgImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cg(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cgLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308609,7 +308609,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cgImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cg(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -308664,7 +308664,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.chopImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.chop(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.chopLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308787,7 +308787,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.chopImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.chop(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -308842,7 +308842,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.choptrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.choptr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.choptrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -308965,7 +308965,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.choptrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.choptr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309024,7 +309024,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[2] = svK;
             RetCode rc;
-            try { rc = c2.ckspImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.cksp(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ckspLookback(optInTimePeriod, optInMultiplier, optInStopPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -309176,7 +309176,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ckspImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.cksp(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309231,7 +309231,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cmfImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cmf(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cmfLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -309354,7 +309354,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cmfImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cmf(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309410,7 +309410,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[3] = svK;
             RetCode rc;
-            try { rc = c2.cmoImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cmo(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cmoLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -309533,7 +309533,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cmoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cmo(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309588,7 +309588,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cmouImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cmou(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cmouLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -309711,7 +309711,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cmouImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cmou(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309768,7 +309768,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.coppockImpl(0, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, beg, nb, b0); }
+            try { OutRange _svr = c2.coppock(0, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.coppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -309891,7 +309891,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.coppockImpl(Sidx, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, begS, nbS, b0); }
+                    try { OutRange _svr = c2.coppock(Sidx, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -309946,7 +309946,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.correlImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.correl(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.correlLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310069,7 +310069,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.correlImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.correl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -310123,7 +310123,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cosImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cos(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cosLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310241,7 +310241,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cosImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cos(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -310295,7 +310295,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.coshImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cosh(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.coshLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310413,7 +310413,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.coshImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cosh(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -310469,7 +310469,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cprImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.cpr(0, svN - 1, fz_h, fz_l, fz_c, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cprLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310632,7 +310632,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cprImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.cpr(Sidx, svN - 1, fz_h, fz_l, fz_c, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -310690,7 +310690,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[21] = svK;
             RetCode rc;
-            try { rc = c2.crsiImpl(0, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.crsi(0, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.crsiLookback(optInTimePeriod, optInStreakPeriod, optInRankPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310813,7 +310813,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.crsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.crsi(Sidx, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -310868,7 +310868,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ctiImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cti(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ctiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -310991,7 +310991,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ctiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cti(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311045,7 +311045,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.cumsumImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.cumsum(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cumsumLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -311163,7 +311163,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cumsumImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cumsum(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311220,7 +311220,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.cviImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.cvi(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.cviLookback(optInTimePeriod, optInROCPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -311343,7 +311343,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.cviImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.cvi(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311399,7 +311399,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.demaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.dema(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.demaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -311522,7 +311522,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.demaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.dema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311576,7 +311576,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.divImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.div(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.divLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -311694,7 +311694,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.divImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.div(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311751,7 +311751,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.donchianImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.donchian(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.donchianLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -311923,7 +311923,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.donchianImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.donchian(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -311983,7 +311983,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[5] = svK;
             c2.unstablePeriod[21] = svK;
             RetCode rc;
-            try { rc = c2.doscImpl(0, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.dosc(0, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.doscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -312106,7 +312106,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.doscImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.dosc(Sidx, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -312161,7 +312161,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.dpoImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.dpo(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.dpoLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -312284,7 +312284,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.dpoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.dpo(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -312340,7 +312340,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[4] = svK;
             RetCode rc;
-            try { rc = c2.dxImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.dx(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.dxLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -312463,7 +312463,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.dxImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.dx(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -312519,7 +312519,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.efiImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.efi(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.efiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -312642,7 +312642,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.efiImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.efi(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -312698,7 +312698,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.emaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ema(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.emaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -312821,7 +312821,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.emaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -312877,7 +312877,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.emvImpl(0, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, beg, nb, b0); }
+            try { OutRange _svr = c2.emv(0, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.emvLookback(optInTimePeriod, optInVolumeDivisor);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313000,7 +313000,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.emvImpl(Sidx, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, begS, nbS, b0); }
+                    try { OutRange _svr = c2.emv(Sidx, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313055,7 +313055,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.erImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.er(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.erLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313178,7 +313178,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.erImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.er(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313235,7 +313235,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.eriImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.eri(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.eriLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313387,7 +313387,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.eriImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.eri(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313441,7 +313441,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.expImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.exp(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.expLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313559,7 +313559,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.expImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.exp(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313616,7 +313616,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[36] = svK;
             RetCode rc;
-            try { rc = c2.fisherImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.fisher(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.fisherLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313768,7 +313768,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.fisherImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.fisher(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313822,7 +313822,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.floorImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.floor(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.floorLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -313940,7 +313940,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.floorImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.floor(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -313995,7 +313995,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.foscImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.fosc(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.foscLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -314118,7 +314118,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.foscImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.fosc(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -314175,7 +314175,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.fractalImpl(0, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.fractal(0, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.fractalLookback(optInLeftBars, optInRightBars);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -314325,7 +314325,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.fractalImpl(Sidx, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.fractal(Sidx, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -314381,7 +314381,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[27] = svK;
             RetCode rc;
-            try { rc = c2.framaImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.frama(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.framaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -314504,7 +314504,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.framaImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.frama(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -314566,7 +314566,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[24] = svK;
             RetCode rc;
-            try { rc = c2.gatorImpl(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.gator(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.gatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -314718,7 +314718,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.gatorImpl(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.gator(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -314776,7 +314776,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[25] = svK;
             RetCode rc;
-            try { rc = c2.haImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, beg, nb, b0, b1, b2, b3); }
+            try { OutRange _svr = c2.ha(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0, b1, b2, b3); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.haLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -314958,7 +314958,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.haImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, begS, nbS, b0, b1, b2, b3); }
+                    try { OutRange _svr = c2.ha(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0, b1, b2, b3); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315013,7 +315013,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.hmaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.hma(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.hmaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -315136,7 +315136,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.hmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.hma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315191,7 +315191,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[6] = svK;
             RetCode rc;
-            try { rc = c2.htDcperiodImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.htDcperiod(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htDcperiodLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -315309,7 +315309,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htDcperiodImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.htDcperiod(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315364,7 +315364,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[7] = svK;
             RetCode rc;
-            try { rc = c2.htDcphaseImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.htDcphase(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htDcphaseLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -315482,7 +315482,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htDcphaseImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.htDcphase(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315538,7 +315538,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[8] = svK;
             RetCode rc;
-            try { rc = c2.htPhasorImpl(0, svN - 1, fz_c, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.htPhasor(0, svN - 1, fz_c, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htPhasorLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -315682,7 +315682,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htPhasorImpl(Sidx, svN - 1, fz_c, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.htPhasor(Sidx, svN - 1, fz_c, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315738,7 +315738,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[9] = svK;
             RetCode rc;
-            try { rc = c2.htSineImpl(0, svN - 1, fz_c, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.htSine(0, svN - 1, fz_c, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htSineLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -315882,7 +315882,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htSineImpl(Sidx, svN - 1, fz_c, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.htSine(Sidx, svN - 1, fz_c, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -315937,7 +315937,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[10] = svK;
             RetCode rc;
-            try { rc = c2.htTrendlineImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.htTrendline(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htTrendlineLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -316055,7 +316055,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htTrendlineImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.htTrendline(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -316110,7 +316110,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[11] = svK;
             RetCode rc;
-            try { rc = c2.htTrendmodeImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.htTrendmode(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.htTrendmodeLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -316227,7 +316227,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.htTrendmodeImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.htTrendmode(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -316281,7 +316281,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ibsImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.ibs(0, svN - 1, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ibsLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -316399,7 +316399,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ibsImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ibs(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -316459,7 +316459,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ichimokuImpl(0, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, beg, nb, b0, b1, b2, b3); }
+            try { OutRange _svr = c2.ichimoku(0, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, b0, b1, b2, b3); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ichimokuLookback(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -316651,7 +316651,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ichimokuImpl(Sidx, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, begS, nbS, b0, b1, b2, b3); }
+                    try { OutRange _svr = c2.ichimoku(Sidx, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, b0, b1, b2, b3); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -316706,7 +316706,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.imiImpl(0, svN - 1, fz_o, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.imi(0, svN - 1, fz_o, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.imiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -316829,7 +316829,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.imiImpl(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.imi(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -316885,7 +316885,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.kamaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.kama(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kamaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -317008,7 +317008,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kamaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.kama(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -317069,7 +317069,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[2] = svK;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.kcImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.kc(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -317241,7 +317241,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kcImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.kc(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -317321,7 +317321,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.kdjImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.kdj(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -317493,7 +317493,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kdjImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.kdj(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -317557,7 +317557,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.kstImpl(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.kst(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -317709,7 +317709,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kstImpl(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.kst(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -317794,7 +317794,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.kstextImpl(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.kstext(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -317946,7 +317946,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kstextImpl(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.kstext(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318001,7 +318001,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.kurtosisImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.kurtosis(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kurtosisLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -318124,7 +318124,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kurtosisImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.kurtosis(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318183,7 +318183,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.kvoImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.kvo(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.kvoLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -318335,7 +318335,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.kvoImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.kvo(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318390,7 +318390,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.linearregImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.linearreg(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.linearregLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -318513,7 +318513,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.linearregImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.linearreg(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318568,7 +318568,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.linearregAngleImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.linearregAngle(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.linearregAngleLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -318691,7 +318691,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.linearregAngleImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.linearregAngle(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318746,7 +318746,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.linearregInterceptImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.linearregIntercept(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.linearregInterceptLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -318869,7 +318869,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.linearregInterceptImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.linearregIntercept(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -318924,7 +318924,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.linearregSlopeImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.linearregSlope(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.linearregSlopeLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -319047,7 +319047,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.linearregSlopeImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.linearregSlope(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -319101,7 +319101,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.lnImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.ln(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.lnLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -319219,7 +319219,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.lnImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ln(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -319273,7 +319273,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.log10Impl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.log10(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.log10Lookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -319391,7 +319391,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.log10Impl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.log10(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -319460,7 +319460,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.maImpl(0, svN - 1, fz_c, optInTimePeriod, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.ma(0, svN - 1, fz_c, optInTimePeriod, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.maLookback(optInTimePeriod, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -319583,7 +319583,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.maImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ma(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -319643,7 +319643,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.macdImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.macd(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.macdLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -319815,7 +319815,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.macdImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.macd(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -319902,7 +319902,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.macdextImpl(0, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.macdext(0, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.macdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -320074,7 +320074,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.macdextImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.macdext(Sidx, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -320132,7 +320132,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.macdfixImpl(0, svN - 1, fz_c, optInSignalPeriod, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.macdfix(0, svN - 1, fz_c, optInSignalPeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.macdfixLookback(optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -320304,7 +320304,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.macdfixImpl(Sidx, svN - 1, fz_c, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.macdfix(Sidx, svN - 1, fz_c, optInSignalPeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -320365,7 +320365,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[5] = svK;
             c2.unstablePeriod[2] = svK;
             RetCode rc;
-            try { rc = c2.macdvImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.macdv(0, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.macdvLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -320537,7 +320537,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.macdvImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.macdv(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -320610,7 +320610,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.maenvImpl(0, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.maenv(0, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.maenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -320782,7 +320782,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.maenvImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.maenv(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -320840,7 +320840,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[14] = svK;
             RetCode rc;
-            try { rc = c2.mamaImpl(0, svN - 1, fz_c, optInFastLimit, optInSlowLimit, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.mama(0, svN - 1, fz_c, optInFastLimit, optInSlowLimit, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.mamaLookback(optInFastLimit, optInSlowLimit);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -320984,7 +320984,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.mamaImpl(Sidx, svN - 1, fz_c, optInFastLimit, optInSlowLimit, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.mama(Sidx, svN - 1, fz_c, optInFastLimit, optInSlowLimit, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321038,7 +321038,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.marketfiImpl(0, svN - 1, fz_h, fz_l, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.marketfi(0, svN - 1, fz_h, fz_l, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.marketfiLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -321156,7 +321156,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.marketfiImpl(Sidx, svN - 1, fz_h, fz_l, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.marketfi(Sidx, svN - 1, fz_h, fz_l, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321213,7 +321213,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.massiImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.massi(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.massiLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -321336,7 +321336,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.massiImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.massi(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321407,7 +321407,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.mavpImpl(0, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.mavp(0, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.mavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -321530,7 +321530,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.mavpImpl(Sidx, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.mavp(Sidx, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321585,7 +321585,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.maxImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.max(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.maxLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -321708,7 +321708,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.maxImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.max(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321763,7 +321763,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.maxindexImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.maxindex(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.maxindexLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -321885,7 +321885,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.maxindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.maxindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -321941,7 +321941,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[28] = svK;
             RetCode rc;
-            try { rc = c2.mcgdImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.mcgd(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.mcgdLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322064,7 +322064,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.mcgdImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.mcgd(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -322119,7 +322119,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.medianImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.median(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.medianLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322242,7 +322242,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.medianImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.median(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -322296,7 +322296,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.medpriceImpl(0, svN - 1, fz_h, fz_l, beg, nb, b0); }
+            try { OutRange _svr = c2.medprice(0, svN - 1, fz_h, fz_l, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.medpriceLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322414,7 +322414,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.medpriceImpl(Sidx, svN - 1, fz_h, fz_l, begS, nbS, b0); }
+                    try { OutRange _svr = c2.medprice(Sidx, svN - 1, fz_h, fz_l, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -322469,7 +322469,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.mfiImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.mfi(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.mfiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322592,7 +322592,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.mfiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.mfi(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -322647,7 +322647,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.midpointImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.midpoint(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.midpointLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322770,7 +322770,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.midpointImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.midpoint(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -322825,7 +322825,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.midpriceImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.midprice(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.midpriceLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -322948,7 +322948,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.midpriceImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.midprice(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323003,7 +323003,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.minImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.min(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -323126,7 +323126,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.min(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323181,7 +323181,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.minindexImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.minindex(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minindexLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -323303,7 +323303,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.minindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323359,7 +323359,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.minmaxImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.minmax(0, svN - 1, fz_c, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minmaxLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -323511,7 +323511,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minmaxImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.minmax(Sidx, svN - 1, fz_c, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323567,7 +323567,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.minmaxindexImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.minmaxindex(0, svN - 1, fz_c, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minmaxindexLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -323717,7 +323717,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minmaxindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.minmaxindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323773,7 +323773,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[16] = svK;
             RetCode rc;
-            try { rc = c2.minusDiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.minusDi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minusDiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -323896,7 +323896,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minusDiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.minusDi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -323952,7 +323952,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[17] = svK;
             RetCode rc;
-            try { rc = c2.minusDmImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.minusDm(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.minusDmLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324075,7 +324075,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.minusDmImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.minusDm(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -324130,7 +324130,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.momImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.mom(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.momLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324253,7 +324253,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.momImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.mom(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -324307,7 +324307,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.multImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.mult(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.multLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324425,7 +324425,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.multImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.mult(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -324481,7 +324481,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[18] = svK;
             RetCode rc;
-            try { rc = c2.natrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.natr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.natrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324604,7 +324604,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.natrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.natr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -324658,7 +324658,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.nviImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.nvi(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.nviLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324776,7 +324776,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.nviImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.nvi(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -324830,7 +324830,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.obvImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.obv(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.obvLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -324948,7 +324948,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.obvImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.obv(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325019,7 +325019,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.percentbImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.percentb(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.percentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -325142,7 +325142,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.percentbImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.percentb(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325198,7 +325198,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.percentileImpl(0, svN - 1, fz_c, optInTimePeriod, optInPercentile, beg, nb, b0); }
+            try { OutRange _svr = c2.percentile(0, svN - 1, fz_c, optInTimePeriod, optInPercentile, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.percentileLookback(optInTimePeriod, optInPercentile);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -325321,7 +325321,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.percentileImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentile, begS, nbS, b0); }
+                    try { OutRange _svr = c2.percentile(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentile, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325376,7 +325376,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.percentrankImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.percentrank(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.percentrankLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -325499,7 +325499,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.percentrankImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.percentrank(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325555,7 +325555,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[19] = svK;
             RetCode rc;
-            try { rc = c2.plusDiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.plusDi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.plusDiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -325678,7 +325678,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.plusDiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.plusDi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325734,7 +325734,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[20] = svK;
             RetCode rc;
-            try { rc = c2.plusDmImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.plusDm(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.plusDmLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -325857,7 +325857,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.plusDmImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.plusDm(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -325927,7 +325927,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.ppoImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.ppo(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ppoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326050,7 +326050,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ppoImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ppo(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -326107,7 +326107,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.psoImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.pso(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.psoLookback(optInFastK_Period, optInEMAPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326230,7 +326230,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.psoImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.pso(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -326285,7 +326285,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.psyImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.psy(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.psyLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326408,7 +326408,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.psyImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.psy(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -326462,7 +326462,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.pviImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.pvi(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.pviLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326580,7 +326580,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.pviImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.pvi(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -326650,7 +326650,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.pvoImpl(0, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, beg, nb, b0); }
+            try { OutRange _svr = c2.pvo(0, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.pvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326773,7 +326773,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.pvoImpl(Sidx, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, begS, nbS, b0); }
+                    try { OutRange _svr = c2.pvo(Sidx, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -326827,7 +326827,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.pvtImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.pvt(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.pvtLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -326945,7 +326945,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.pvtImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.pvt(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327000,7 +327000,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.qstickImpl(0, svN - 1, fz_o, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.qstick(0, svN - 1, fz_o, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.qstickLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -327123,7 +327123,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.qstickImpl(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.qstick(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327179,7 +327179,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[24] = svK;
             RetCode rc;
-            try { rc = c2.rmaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rma(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rmaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -327302,7 +327302,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327357,7 +327357,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rocImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.roc(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rocLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -327480,7 +327480,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rocImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.roc(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327535,7 +327535,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rocpImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rocp(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rocpLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -327658,7 +327658,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rocpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rocp(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327713,7 +327713,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rocrImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rocr(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rocrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -327836,7 +327836,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rocrImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rocr(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -327891,7 +327891,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rocr100Impl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rocr100(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rocr100Lookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328014,7 +328014,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rocr100Impl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rocr100(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328070,7 +328070,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rogerssatchellImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, beg, nb, b0); }
+            try { OutRange _svr = c2.rogerssatchell(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rogerssatchellLookback(optInTimePeriod, optInAnnualization);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328193,7 +328193,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rogerssatchellImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rogerssatchell(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328249,7 +328249,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[21] = svK;
             RetCode rc;
-            try { rc = c2.rsiImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rsi(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rsiLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328372,7 +328372,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rsi(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328429,7 +328429,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[26] = svK;
             RetCode rc;
-            try { rc = c2.rviImpl(0, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rvi(0, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rviLookback(optInTimePeriod, optInStdDevPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328552,7 +328552,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rviImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rvi(Sidx, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328609,7 +328609,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[26] = svK;
             RetCode rc;
-            try { rc = c2.rvirImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rvir(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rvirLookback(optInTimePeriod, optInStdDevPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328732,7 +328732,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rvirImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rvir(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328787,7 +328787,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.rvolImpl(0, svN - 1, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.rvol(0, svN - 1, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.rvolLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -328910,7 +328910,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.rvolImpl(Sidx, svN - 1, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.rvol(Sidx, svN - 1, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -328966,7 +328966,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sarImpl(0, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, beg, nb, b0); }
+            try { OutRange _svr = c2.sar(0, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sarLookback(optInAcceleration, optInMaximum);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329084,7 +329084,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sarImpl(Sidx, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sar(Sidx, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -329146,7 +329146,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sarextImpl(0, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, beg, nb, b0); }
+            try { OutRange _svr = c2.sarext(0, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sarextLookback(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329264,7 +329264,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sarextImpl(Sidx, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sarext(Sidx, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -329321,7 +329321,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sharpeImpl(0, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, beg, nb, b0); }
+            try { OutRange _svr = c2.sharpe(0, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sharpeLookback(optInTimePeriod, optInRiskFreeRate, optInAnnualization);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329444,7 +329444,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sharpeImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sharpe(Sidx, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -329499,7 +329499,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.siImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, beg, nb, b0); }
+            try { OutRange _svr = c2.si(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.siLookback(optInLimitMove);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329617,7 +329617,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.siImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, begS, nbS, b0); }
+                    try { OutRange _svr = c2.si(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -329671,7 +329671,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sinImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.sin(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sinLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329789,7 +329789,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sinImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sin(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -329843,7 +329843,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sinhImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.sinh(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sinhLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -329961,7 +329961,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sinhImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sinh(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330016,7 +330016,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.skewImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.skew(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.skewLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -330139,7 +330139,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.skewImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.skew(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330194,7 +330194,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.smaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.sma(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.smaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -330317,7 +330317,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.smaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330377,7 +330377,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.smiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.smi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.smiLookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -330529,7 +330529,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.smiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.smi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330586,7 +330586,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sortinoImpl(0, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, beg, nb, b0); }
+            try { OutRange _svr = c2.sortino(0, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sortinoLookback(optInTimePeriod, optInMAR, optInAnnualization);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -330709,7 +330709,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sortinoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sortino(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330763,7 +330763,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sqrtImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.sqrt(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sqrtLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -330881,7 +330881,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sqrtImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sqrt(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -330942,7 +330942,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sqzmomImpl(0, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.sqzmom(0, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -331093,7 +331093,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sqzmomImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.sqzmom(Sidx, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -331149,7 +331149,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[37] = svK;
             RetCode rc;
-            try { rc = c2.ssfImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ssf(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ssfLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -331272,7 +331272,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ssfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ssf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -331331,7 +331331,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[30] = svK;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.stcImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.stc(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.stcLookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -331454,7 +331454,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.stcImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.stc(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -331510,7 +331510,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.stddevImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, beg, nb, b0); }
+            try { OutRange _svr = c2.stddev(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.stddevLookback(optInTimePeriod, optInNbDev);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -331633,7 +331633,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.stddevImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, begS, nbS, b0); }
+                    try { OutRange _svr = c2.stddev(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -331712,7 +331712,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.stochImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.stoch(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.stochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -331864,7 +331864,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.stochImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.stoch(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -331935,7 +331935,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[14] = svK;
             c2.unstablePeriod[13] = svK;
             RetCode rc;
-            try { rc = c2.stochfImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.stochf(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.stochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -332087,7 +332087,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.stochfImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.stochf(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -332160,7 +332160,7 @@ public class TaCodegenServe {
             c2.unstablePeriod[13] = svK;
             c2.unstablePeriod[21] = svK;
             RetCode rc;
-            try { rc = c2.stochrsiImpl(0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.stochrsi(0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.stochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -332312,7 +332312,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.stochrsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.stochrsi(Sidx, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -332366,7 +332366,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.subImpl(0, svN - 1, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.sub(0, svN - 1, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.subLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -332484,7 +332484,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.subImpl(Sidx, svN - 1, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sub(Sidx, svN - 1, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -332539,7 +332539,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.sumImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.sum(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.sumLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -332662,7 +332662,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.sumImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.sum(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -332720,7 +332720,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[2] = svK;
             RetCode rc;
-            try { rc = c2.supertrendImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.supertrend(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.supertrendLookback(optInTimePeriod, optInMultiplier);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -332871,7 +332871,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.supertrendImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.supertrend(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -332927,7 +332927,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[34] = svK;
             RetCode rc;
-            try { rc = c2.swak2phpImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.swak2php(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.swak2phpLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333050,7 +333050,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.swak2phpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.swak2php(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -333107,7 +333107,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[35] = svK;
             RetCode rc;
-            try { rc = c2.swakBpImpl(0, svN - 1, fz_c, optInTimePeriod, optInDelta, beg, nb, b0); }
+            try { OutRange _svr = c2.swakBp(0, svN - 1, fz_c, optInTimePeriod, optInDelta, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.swakBpLookback(optInTimePeriod, optInDelta);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333230,7 +333230,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.swakBpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInDelta, begS, nbS, b0); }
+                    try { OutRange _svr = c2.swakBp(Sidx, svN - 1, fz_c, optInTimePeriod, optInDelta, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -333286,7 +333286,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[32] = svK;
             RetCode rc;
-            try { rc = c2.swakButterImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.swakButter(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.swakButterLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333409,7 +333409,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.swakButterImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.swakButter(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -333465,7 +333465,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[31] = svK;
             RetCode rc;
-            try { rc = c2.swakGaussImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.swakGauss(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.swakGaussLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333588,7 +333588,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.swakGaussImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.swakGauss(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -333644,7 +333644,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[33] = svK;
             RetCode rc;
-            try { rc = c2.swakHpImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.swakHp(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.swakHpLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333767,7 +333767,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.swakHpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.swakHp(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -333824,7 +333824,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[23] = svK;
             RetCode rc;
-            try { rc = c2.t3Impl(0, svN - 1, fz_c, optInTimePeriod, optInVFactor, beg, nb, b0); }
+            try { OutRange _svr = c2.t3(0, svN - 1, fz_c, optInTimePeriod, optInVFactor, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.t3Lookback(optInTimePeriod, optInVFactor);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -333947,7 +333947,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.t3Impl(Sidx, svN - 1, fz_c, optInTimePeriod, optInVFactor, begS, nbS, b0); }
+                    try { OutRange _svr = c2.t3(Sidx, svN - 1, fz_c, optInTimePeriod, optInVFactor, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334001,7 +334001,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.tanImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.tan(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.tanLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334119,7 +334119,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.tanImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.tan(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334173,7 +334173,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.tanhImpl(0, svN - 1, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.tanh(0, svN - 1, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.tanhLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334291,7 +334291,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.tanhImpl(Sidx, svN - 1, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.tanh(Sidx, svN - 1, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334347,7 +334347,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.temaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.tema(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.temaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334470,7 +334470,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.temaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.tema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334524,7 +334524,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.trangeImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.trange(0, svN - 1, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.trangeLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334642,7 +334642,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.trangeImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.trange(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334697,7 +334697,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.trimaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.trima(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.trimaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334820,7 +334820,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.trimaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.trima(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -334876,7 +334876,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.trixImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.trix(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.trixLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -334999,7 +334999,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.trixImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.trix(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335054,7 +335054,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.tsfImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.tsf(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.tsfLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -335177,7 +335177,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.tsfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.tsf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335234,7 +335234,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.tsiImpl(0, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.tsi(0, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.tsiLookback(optInFirstPeriod, optInSecondPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -335357,7 +335357,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.tsiImpl(Sidx, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.tsi(Sidx, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335411,7 +335411,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.typpriceImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.typprice(0, svN - 1, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.typpriceLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -335529,7 +335529,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.typpriceImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.typprice(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335584,7 +335584,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ulcerImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ulcer(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ulcerLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -335707,7 +335707,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ulcerImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ulcer(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335762,7 +335762,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ulcerRollImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.ulcerRoll(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ulcerRollLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -335885,7 +335885,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ulcerRollImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ulcerRoll(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -335942,7 +335942,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.ultoscImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, beg, nb, b0); }
+            try { OutRange _svr = c2.ultosc(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.ultoscLookback(optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336065,7 +336065,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.ultoscImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, begS, nbS, b0); }
+                    try { OutRange _svr = c2.ultosc(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -336121,7 +336121,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.varImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, beg, nb, b0); }
+            try { OutRange _svr = c2.var(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.varLookback(optInTimePeriod, optInNbDev);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336244,7 +336244,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.varImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, begS, nbS, b0); }
+                    try { OutRange _svr = c2.var(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -336299,7 +336299,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.vhfImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.vhf(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.vhfLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336422,7 +336422,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.vhfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.vhf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -336479,7 +336479,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[29] = svK;
             RetCode rc;
-            try { rc = c2.vidyaImpl(0, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.vidya(0, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.vidyaLookback(optInTimePeriod, optInCMOPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336602,7 +336602,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.vidyaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.vidya(Sidx, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -336658,7 +336658,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.vortexImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.vortex(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.vortexLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336810,7 +336810,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.vortexImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.vortex(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -336864,7 +336864,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.vwapImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, beg, nb, b0); }
+            try { OutRange _svr = c2.vwap(0, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.vwapLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -336982,7 +336982,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.vwapImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, begS, nbS, b0); }
+                    try { OutRange _svr = c2.vwap(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337037,7 +337037,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.vwmaImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.vwma(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.vwmaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -337160,7 +337160,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.vwmaImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.vwma(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337214,7 +337214,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.wadImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.wad(0, svN - 1, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.wadLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -337332,7 +337332,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.wadImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.wad(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337391,7 +337391,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.wavetrendImpl(0, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, beg, nb, b0, b1); }
+            try { OutRange _svr = c2.wavetrend(0, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, b0, b1); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.wavetrendLookback(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -337543,7 +337543,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.wavetrendImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, begS, nbS, b0, b1); }
+                    try { OutRange _svr = c2.wavetrend(Sidx, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, b0, b1); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337597,7 +337597,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.wclpriceImpl(0, svN - 1, fz_h, fz_l, fz_c, beg, nb, b0); }
+            try { OutRange _svr = c2.wclprice(0, svN - 1, fz_h, fz_l, fz_c, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.wclpriceLookback();
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -337715,7 +337715,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.wclpriceImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, begS, nbS, b0); }
+                    try { OutRange _svr = c2.wclprice(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337770,7 +337770,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.willrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.willr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.willrLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -337893,7 +337893,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.willrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.willr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -337948,7 +337948,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.wmaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.wma(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.wmaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -338071,7 +338071,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.wmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.wma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -338129,7 +338129,7 @@ public class TaCodegenServe {
             Core c2 = new Core();
             c2.emaVariation = core.emaVariation;
             RetCode rc;
-            try { rc = c2.zigzagImpl(0, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, beg, nb, b0, b1, b2); }
+            try { OutRange _svr = c2.zigzag(0, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, b0, b1, b2); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.zigzagLookback(optInSensitivity, optInMinTrendLength);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -338300,7 +338300,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.zigzagImpl(Sidx, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, begS, nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.zigzag(Sidx, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, b0, b1, b2); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {
@@ -338356,7 +338356,7 @@ public class TaCodegenServe {
             c2.emaVariation = core.emaVariation;
             c2.unstablePeriod[5] = svK;
             RetCode rc;
-            try { rc = c2.zlemaImpl(0, svN - 1, fz_c, optInTimePeriod, beg, nb, b0); }
+            try { OutRange _svr = c2.zlema(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
             catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
             int lb = c2.zlemaLookback(optInTimePeriod);
             if (rc != RetCode.SUCCESS || nb.value == 0) {
@@ -338479,7 +338479,7 @@ public class TaCodegenServe {
                     MInteger begS = new MInteger();
                     MInteger nbS = new MInteger();
                     RetCode rcS;
-                    try { rcS = c2.zlemaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, begS, nbS, b0); }
+                    try { OutRange _svr = c2.zlema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
                     catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
                     if (rcS == RetCode.SUCCESS && nbS.value > 0) {
                         try {

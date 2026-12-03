@@ -157,7 +157,6 @@ fn emit_java_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
         .map(|p| p.name.clone())
         .collect::<Vec<_>>()
         .join(", ");
-    let opts_lead = if opts.is_empty() { String::new() } else { format!("{opts}, ") };
     let opts_tail = if opts.is_empty() { String::new() } else { format!(", {opts}") };
     let bar_args = |t: &str| -> String {
         arrays
@@ -248,7 +247,7 @@ fn emit_java_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     // Batch leg.
     let _ = writeln!(
         s,
-        "            RetCode rc;\n            try {{ rc = c2.{base}Impl(0, svN - 1, {full_ins}, {opts_lead}beg, nb{bargs}); }}\n            catch (RuntimeException _sve) {{ if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }}"
+        "            RetCode rc;\n            try {{ OutRange _svr = c2.{base}(0, svN - 1, {full_ins}{opts_tail}{bargs}); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }}\n            catch (RuntimeException _sve) {{ if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }}"
     );
     let _ = writeln!(s, "            int lb = c2.{base}Lookback({opts});");
     s.push_str("            if (rc != RetCode.SUCCESS || nb.value == 0) {\n");
@@ -689,7 +688,7 @@ fn emit_java_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, 
     s.push_str("                    RetCode rcS;\n");
     let _ = writeln!(
         s,
-        "                    try {{ rcS = c2.{base}Impl(Sidx, svN - 1, {full_ins}, {opts_lead}begS, nbS{bargs}); }}\n\
+        "                    try {{ OutRange _svr = c2.{base}(Sidx, svN - 1, {full_ins}{opts_tail}{bargs}); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }}\n\
          \x20                   catch (RuntimeException _sve) {{ if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }}"
     );
     s.push_str("                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {\n");

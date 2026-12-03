@@ -294,7 +294,10 @@ Every request, correctness or timed (`"timed":1`, sent only by `ta_bench`), goes
 through each language's PUBLIC API, so a benchmark times what a user calls,
 argument checks included. The server normalises the exception back into the
 `retCode` / `outBegIdx` / `outNBElement` wire shape; that is the server's job, not
-the library's.
+the library's. Apart from each public tier, only the phantom-I/O sweeps and the
+libraries' own unit suites call a body tier (`_Impl`). A test hook may add an entry
+point like that, but never changes the path a public function takes; the one
+exception is the phantom-I/O sweep's empty-range escape in Rust's bounds asserts.
 
 A new ta_regtest source file must be registered in BOTH `CMakeLists.txt` and the
 autotools `Makefile.am` — the dist-verification CI path builds with autotools, so

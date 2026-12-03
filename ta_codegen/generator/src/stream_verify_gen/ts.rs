@@ -29,7 +29,6 @@ fn emit_ts_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     use std::fmt::Write as _;
     let names = ts_names(&func.name);
     let ns = &func.name;
-    let impl_fn = format!("{ns}.{}", names.body);
     let api = crate::server_gen::TsPublic::new(func);
     let open_internal = format!("{ns}.{}", names.open_internal);
     let ocls = format!("{ns}.{}", names.out_class);
@@ -104,14 +103,12 @@ fn emit_ts_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
         }
     }
 
-    let full_ins = arrays.join(", ");
     let opt_names: Vec<String> = func.optional_inputs.iter().map(|o| o.name.clone()).collect();
     let pfx_ins = |n: &str| -> Vec<String> { arrays.iter().map(|a| format!("{a}.slice(0, {n})")).collect() };
     let open = |ins: &[String]| api.open(ins, &opt_names, "c2");
     let open_fill = |ins: &[String], outs: &[String]| api.open_and_fill(ins, &opt_names, "c2", outs);
     let full: Vec<String> = arrays.iter().map(|a| (*a).to_string()).collect();
     let opts = opt_names.join(", ");
-    let opts_lead = if opts.is_empty() { String::new() } else { format!("{opts}, ") };
     let opts_tail = if opts.is_empty() { String::new() } else { format!(", {opts}") };
     let bar_args = |t: &str| -> String {
         arrays.iter().map(|a| format!("{a}[{t}]")).collect::<Vec<_>>().join(", ")
@@ -119,13 +116,13 @@ fn emit_ts_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     let bars_t = bar_args("t");
 
     let mut bdecls = String::new();
-    let mut bargs = String::new();
+    let bouts: Vec<String> = (0..n_out).map(|i| format!("b{i}")).collect();
+    let first_key = api.result_keys().swap_remove(0);
     let mut fdecls = String::new();
     let mut fouts: Vec<String> = Vec::new();
     for (i, is_int) in out_is_int.iter().enumerate() {
         let ty = if *is_int { "Int32Array" } else { "Float64Array" };
         let _ = writeln!(bdecls, "  const b{i} = new {ty}(svN);");
-        let _ = write!(bargs, ", b{i}");
         // Canary-filled: the slack above the produced range is asserted untouched.
         let canary = if *is_int { "-987654321" } else { "-1.2345678901234e300" };
         let _ = writeln!(fdecls, "      const f{i} = new {ty}(svN).fill({canary});");
@@ -190,11 +187,11 @@ fn emit_ts_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
         s.push_str("    }\n");
     }
 
-    // Batch leg: the body, so the gate sees the code the public tier throws.
     let _ = writeln!(s, "    let rc: number;");
     let _ = writeln!(
         s,
-        "    try {{ rc = {impl_fn}(c2, 0, svN - 1, {full_ins}, {opts_lead}beg, nb{bargs}); }}\n    catch (e) {{ if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }}"
+        "    try {{ const _svr = {}; beg.value = _svr.begIdx; nb.value = _svr.{first_key}.length; rc = RetCode.SUCCESS; }}\n    catch (e) {{ if (!(e instanceof TALibError)) throw e; rc = e.retCode; beg.value = 0; nb.value = 0; }}",
+        api.batch(&full, &opt_names, ("0", "svN - 1"), "c2", &bouts)
     );
     let _ = writeln!(s, "    const lb = {};", api.lookback(&opt_names, "c2"));
     s.push_str("    if (rc !== RetCode.SUCCESS || nb.value === 0) {\n");
@@ -522,7 +519,8 @@ fn emit_ts_sv_func(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, En
     s.push_str("        let rcS: number;\n");
     let _ = writeln!(
         s,
-        "        try {{ rcS = {impl_fn}(c2, Sidx, svN - 1, {full_ins}, {opts_lead}begS, nbS{bargs}); }}\n        catch (e) {{ if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }}"
+        "        try {{ const _svr = {}; begS.value = _svr.begIdx; nbS.value = _svr.{first_key}.length; rcS = RetCode.SUCCESS; }}\n        catch (e) {{ if (!(e instanceof TALibError)) throw e; rcS = e.retCode; }}",
+        api.batch(&full, &opt_names, ("Sidx", "svN - 1"), "c2", &bouts)
     );
     s.push_str("        if (rcS === RetCode.SUCCESS && nbS.value > 0) {\n");
     let _ = writeln!(

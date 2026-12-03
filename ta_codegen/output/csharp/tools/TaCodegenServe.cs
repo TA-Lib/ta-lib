@@ -1468,7 +1468,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AcImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ac(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AcLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -1623,7 +1623,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AcImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ac(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -1685,7 +1685,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AccbandsImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Accbands(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AccbandsLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -1913,7 +1913,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AccbandsImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Accbands(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -1972,7 +1972,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AcosImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Acos(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AcosLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -2118,7 +2118,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AcosImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Acos(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -2177,7 +2177,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AdImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ad(0, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AdLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -2329,7 +2329,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AdImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ad(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -2388,7 +2388,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AddImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Add(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AddLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -2536,7 +2536,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AddImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Add(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -2598,7 +2598,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AdoscImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Adosc(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AdoscLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -2757,7 +2757,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AdoscImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Adosc(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -2817,7 +2817,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AdrImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Adr(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AdrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -2972,7 +2972,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AdrImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Adr(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -3033,7 +3033,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AdxImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Adx(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AdxLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -3190,7 +3190,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AdxImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Adx(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -3251,7 +3251,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AdxrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Adxr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AdxrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -3408,7 +3408,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AdxrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Adxr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -3476,7 +3476,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AlligatorImpl(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Alligator(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AlligatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
             if (rc != RetCode.Success || nb == 0) {
@@ -3698,7 +3698,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AlligatorImpl(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Alligator(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -3760,7 +3760,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AlmaImpl(0, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Alma(0, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AlmaLookback(optInTimePeriod, optInSigma, optInOffset);
             if (rc != RetCode.Success || nb == 0) {
@@ -3913,7 +3913,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AlmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Alma(Sidx, svN - 1, fz_c, optInTimePeriod, optInSigma, optInOffset, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -3974,7 +3974,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AoImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ao(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AoLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -4129,7 +4129,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AoImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ao(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -4211,7 +4211,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ApoImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Apo(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ApoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -4364,7 +4364,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ApoImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Apo(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -4425,7 +4425,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AroonImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Aroon(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AroonLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -4611,7 +4611,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AroonImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Aroon(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -4671,7 +4671,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AroonoscImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Aroonosc(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AroonoscLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -4826,7 +4826,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AroonoscImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Aroonosc(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -4886,7 +4886,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AsiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Asi(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AsiLookback(optInLimitMove);
             if (rc != RetCode.Success || nb == 0) {
@@ -5038,7 +5038,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AsiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Asi(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -5097,7 +5097,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AsinImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Asin(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AsinLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -5243,7 +5243,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AsinImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Asin(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -5302,7 +5302,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AtanImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Atan(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AtanLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -5448,7 +5448,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AtanImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Atan(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -5509,7 +5509,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AtrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Atr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AtrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -5666,7 +5666,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AtrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Atr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -5726,7 +5726,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AvgdevImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Avgdev(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AvgdevLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -5879,7 +5879,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AvgdevImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Avgdev(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -5938,7 +5938,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.AvgpriceImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Avgprice(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.AvgpriceLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -6090,7 +6090,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.AvgpriceImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Avgprice(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -6179,7 +6179,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.BbandsImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Bbands(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.BbandsLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -6395,7 +6395,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.BbandsImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Bbands(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -6478,7 +6478,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.BbwImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Bbw(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.BbwLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -6631,7 +6631,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.BbwImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Bbw(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -6691,7 +6691,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.BetaImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Beta(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.BetaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -6846,7 +6846,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.BetaImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Beta(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -6905,7 +6905,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.BopImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Bop(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.BopLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -7057,7 +7057,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.BopImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Bop(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -7117,7 +7117,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CciImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cci(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CciLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -7274,7 +7274,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CciImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cci(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -7336,7 +7336,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl2crowsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -7468,7 +7468,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -7500,7 +7500,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl2crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl2crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -7563,7 +7563,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3blackcrowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3blackcrows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3blackcrowsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -7695,7 +7695,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3blackcrowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3blackcrows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -7727,7 +7727,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3blackcrowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3blackcrows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -7790,7 +7790,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3insideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3inside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3insideLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -7922,7 +7922,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3insideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3inside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -7954,7 +7954,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3insideImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3inside(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -8017,7 +8017,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3linestrikeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3linestrike(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3linestrikeLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -8149,7 +8149,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3linestrikeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3linestrike(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -8181,7 +8181,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3linestrikeImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3linestrike(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -8244,7 +8244,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3outsideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3outside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3outsideLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -8376,7 +8376,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3outsideImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3outside(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -8408,7 +8408,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3outsideImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3outside(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -8471,7 +8471,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3starsinsouthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3starsinsouth(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3starsinsouthLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -8603,7 +8603,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3starsinsouthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3starsinsouth(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -8635,7 +8635,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3starsinsouthImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3starsinsouth(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -8698,7 +8698,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdl3whitesoldiersImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdl3whitesoldiers(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdl3whitesoldiersLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -8830,7 +8830,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdl3whitesoldiersImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdl3whitesoldiers(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -8862,7 +8862,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdl3whitesoldiersImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdl3whitesoldiers(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -8926,7 +8926,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlabandonedbabyImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlabandonedbaby(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlabandonedbabyLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -9058,7 +9058,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlabandonedbabyImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlabandonedbaby(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -9090,7 +9090,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlabandonedbabyImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlabandonedbaby(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -9153,7 +9153,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdladvanceblockImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdladvanceblock(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdladvanceblockLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -9285,7 +9285,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdladvanceblockImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdladvanceblock(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -9317,7 +9317,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdladvanceblockImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdladvanceblock(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -9380,7 +9380,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlbeltholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlbelthold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlbeltholdLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -9512,7 +9512,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlbeltholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlbelthold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -9544,7 +9544,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlbeltholdImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlbelthold(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -9607,7 +9607,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlbreakawayImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlbreakaway(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlbreakawayLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -9739,7 +9739,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlbreakawayImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlbreakaway(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -9771,7 +9771,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlbreakawayImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlbreakaway(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -9834,7 +9834,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlclosingmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlclosingmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlclosingmarubozuLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -9966,7 +9966,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlclosingmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlclosingmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -9998,7 +9998,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlclosingmarubozuImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlclosingmarubozu(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -10061,7 +10061,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlconcealbabyswallImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlconcealbabyswall(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlconcealbabyswallLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -10193,7 +10193,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlconcealbabyswallImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlconcealbabyswall(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -10225,7 +10225,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlconcealbabyswallImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlconcealbabyswall(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -10288,7 +10288,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlcounterattackImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlcounterattack(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlcounterattackLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -10420,7 +10420,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlcounterattackImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlcounterattack(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -10452,7 +10452,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlcounterattackImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlcounterattack(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -10516,7 +10516,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdldarkcloudcoverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdldarkcloudcover(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdldarkcloudcoverLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -10648,7 +10648,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdldarkcloudcoverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdldarkcloudcover(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -10680,7 +10680,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdldarkcloudcoverImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdldarkcloudcover(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -10743,7 +10743,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdldojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdldoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdldojiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -10875,7 +10875,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdldojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdldoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -10907,7 +10907,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdldojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdldoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -10970,7 +10970,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdldojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdldojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdldojistarLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -11102,7 +11102,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdldojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdldojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -11134,7 +11134,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdldojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdldojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -11197,7 +11197,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdldragonflydojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdldragonflydoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdldragonflydojiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -11329,7 +11329,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdldragonflydojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdldragonflydoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -11361,7 +11361,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdldragonflydojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdldragonflydoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -11424,7 +11424,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlengulfingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlengulfing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlengulfingLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -11556,7 +11556,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlengulfingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlengulfing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -11588,7 +11588,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlengulfingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlengulfing(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -11652,7 +11652,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdleveningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdleveningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdleveningdojistarLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -11784,7 +11784,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdleveningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdleveningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -11816,7 +11816,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdleveningdojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdleveningdojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -11880,7 +11880,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdleveningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdleveningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdleveningstarLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -12012,7 +12012,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdleveningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdleveningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -12044,7 +12044,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdleveningstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdleveningstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -12107,7 +12107,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlgapsidesidewhiteImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlgapsidesidewhite(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlgapsidesidewhiteLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -12239,7 +12239,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlgapsidesidewhiteImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlgapsidesidewhite(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -12271,7 +12271,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlgapsidesidewhiteImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlgapsidesidewhite(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -12334,7 +12334,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlgravestonedojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlgravestonedoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlgravestonedojiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -12466,7 +12466,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlgravestonedojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlgravestonedoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -12498,7 +12498,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlgravestonedojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlgravestonedoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -12561,7 +12561,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhammerLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -12693,7 +12693,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -12725,7 +12725,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhammerImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhammer(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -12788,7 +12788,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhangingmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhangingman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhangingmanLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -12920,7 +12920,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhangingmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhangingman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -12952,7 +12952,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhangingmanImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhangingman(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -13015,7 +13015,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlharamiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlharami(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlharamiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -13147,7 +13147,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlharamiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlharami(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -13179,7 +13179,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlharamiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlharami(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -13242,7 +13242,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlharamicrossImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlharamicross(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlharamicrossLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -13374,7 +13374,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlharamicrossImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlharamicross(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -13406,7 +13406,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlharamicrossImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlharamicross(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -13469,7 +13469,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhighwaveImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhighwave(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhighwaveLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -13601,7 +13601,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhighwaveImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhighwave(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -13633,7 +13633,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhighwaveImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhighwave(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -13696,7 +13696,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhikkakeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhikkake(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhikkakeLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -13828,7 +13828,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhikkakeImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhikkake(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -13860,7 +13860,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhikkakeImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhikkake(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -13923,7 +13923,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhikkakemodImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhikkakemod(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhikkakemodLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -14055,7 +14055,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhikkakemodImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhikkakemod(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -14087,7 +14087,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhikkakemodImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhikkakemod(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -14150,7 +14150,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlhomingpigeonImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlhomingpigeon(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlhomingpigeonLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -14282,7 +14282,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlhomingpigeonImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlhomingpigeon(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -14314,7 +14314,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlhomingpigeonImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlhomingpigeon(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -14377,7 +14377,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdlidentical3crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlidentical3crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdlidentical3crowsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -14509,7 +14509,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdlidentical3crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlidentical3crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -14541,7 +14541,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdlidentical3crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlidentical3crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -14604,7 +14604,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlinneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlinneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlinneckLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -14736,7 +14736,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlinneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlinneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -14768,7 +14768,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlinneckImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlinneck(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -14831,7 +14831,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlinvertedhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlinvertedhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlinvertedhammerLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -14963,7 +14963,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlinvertedhammerImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlinvertedhammer(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -14995,7 +14995,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlinvertedhammerImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlinvertedhammer(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -15058,7 +15058,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlkickingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlkicking(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlkickingLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -15190,7 +15190,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlkickingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlkicking(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -15222,7 +15222,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlkickingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlkicking(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -15285,7 +15285,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlkickingbylengthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlkickingbylength(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlkickingbylengthLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -15417,7 +15417,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlkickingbylengthImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlkickingbylength(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -15449,7 +15449,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlkickingbylengthImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlkickingbylength(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -15512,7 +15512,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlladderbottomImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlladderbottom(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlladderbottomLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -15644,7 +15644,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlladderbottomImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlladderbottom(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -15676,7 +15676,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlladderbottomImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlladderbottom(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -15739,7 +15739,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdllongleggeddojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdllongleggeddoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdllongleggeddojiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -15871,7 +15871,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdllongleggeddojiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdllongleggeddoji(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -15903,7 +15903,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdllongleggeddojiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdllongleggeddoji(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -15966,7 +15966,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdllonglineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdllongline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdllonglineLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -16098,7 +16098,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdllonglineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdllongline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -16130,7 +16130,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdllonglineImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdllongline(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -16193,7 +16193,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlmarubozuLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -16325,7 +16325,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlmarubozuImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlmarubozu(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -16357,7 +16357,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlmarubozuImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlmarubozu(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -16420,7 +16420,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlmatchinglowImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlmatchinglow(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlmatchinglowLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -16552,7 +16552,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlmatchinglowImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlmatchinglow(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -16584,7 +16584,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlmatchinglowImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlmatchinglow(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -16648,7 +16648,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlmatholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlmathold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlmatholdLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -16780,7 +16780,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlmatholdImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlmathold(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -16812,7 +16812,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlmatholdImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlmathold(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -16876,7 +16876,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlmorningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlmorningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlmorningdojistarLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -17008,7 +17008,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlmorningdojistarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlmorningdojistar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -17040,7 +17040,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlmorningdojistarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlmorningdojistar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -17104,7 +17104,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlmorningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlmorningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlmorningstarLookback(optInPenetration);
             if (rc != RetCode.Success || nb == 0) {
@@ -17236,7 +17236,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlmorningstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlmorningstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -17268,7 +17268,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlmorningstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlmorningstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInPenetration, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -17331,7 +17331,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlonneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlonneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlonneckLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -17463,7 +17463,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlonneckImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlonneck(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -17495,7 +17495,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlonneckImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlonneck(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -17558,7 +17558,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlpiercingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlpiercing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlpiercingLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -17690,7 +17690,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlpiercingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlpiercing(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -17722,7 +17722,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlpiercingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlpiercing(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -17785,7 +17785,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlrickshawmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlrickshawman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlrickshawmanLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -17917,7 +17917,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlrickshawmanImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlrickshawman(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -17949,7 +17949,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlrickshawmanImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlrickshawman(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -18012,7 +18012,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdlrisefall3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlrisefall3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdlrisefall3methodsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -18144,7 +18144,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdlrisefall3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlrisefall3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -18176,7 +18176,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdlrisefall3methodsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlrisefall3methods(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -18239,7 +18239,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlseparatinglinesImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlseparatinglines(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlseparatinglinesLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -18371,7 +18371,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlseparatinglinesImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlseparatinglines(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -18403,7 +18403,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlseparatinglinesImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlseparatinglines(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -18466,7 +18466,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlshootingstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlshootingstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlshootingstarLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -18598,7 +18598,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlshootingstarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlshootingstar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -18630,7 +18630,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlshootingstarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlshootingstar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -18693,7 +18693,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlshortlineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlshortline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlshortlineLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -18825,7 +18825,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlshortlineImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlshortline(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -18857,7 +18857,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlshortlineImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlshortline(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -18920,7 +18920,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlspinningtopImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlspinningtop(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlspinningtopLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -19052,7 +19052,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlspinningtopImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlspinningtop(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -19084,7 +19084,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlspinningtopImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlspinningtop(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -19147,7 +19147,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlstalledpatternImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlstalledpattern(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlstalledpatternLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -19279,7 +19279,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlstalledpatternImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlstalledpattern(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -19311,7 +19311,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlstalledpatternImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlstalledpattern(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -19374,7 +19374,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlsticksandwichImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlsticksandwich(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlsticksandwichLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -19506,7 +19506,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlsticksandwichImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlsticksandwich(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -19538,7 +19538,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlsticksandwichImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlsticksandwich(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -19601,7 +19601,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdltakuriImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdltakuri(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdltakuriLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -19733,7 +19733,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdltakuriImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdltakuri(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -19765,7 +19765,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdltakuriImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdltakuri(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -19828,7 +19828,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdltasukigapImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdltasukigap(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdltasukigapLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -19960,7 +19960,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdltasukigapImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdltasukigap(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -19992,7 +19992,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdltasukigapImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdltasukigap(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -20055,7 +20055,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdlthrustingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlthrusting(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdlthrustingLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -20187,7 +20187,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdlthrustingImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlthrusting(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -20219,7 +20219,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdlthrustingImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlthrusting(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -20282,7 +20282,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CdltristarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdltristar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CdltristarLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -20414,7 +20414,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.CdltristarImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdltristar(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -20446,7 +20446,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CdltristarImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdltristar(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -20509,7 +20509,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdlunique3riverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlunique3river(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdlunique3riverLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -20641,7 +20641,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdlunique3riverImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlunique3river(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -20673,7 +20673,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdlunique3riverImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlunique3river(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -20736,7 +20736,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdlupsidegap2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlupsidegap2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdlupsidegap2crowsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -20868,7 +20868,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdlupsidegap2crowsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlupsidegap2crows(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -20900,7 +20900,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdlupsidegap2crowsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlupsidegap2crows(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -20963,7 +20963,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Cdlxsidegap3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cdlxsidegap3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Cdlxsidegap3methodsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -21095,7 +21095,7 @@ public class TaCodegenServe {
                         candleMutRan = 1;
                         int mBeg = 0, mNb = 0;
                         RetCode mrc;
-                        try { mrc = c2.Cdlxsidegap3methodsImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out mBeg, out mNb, m0); }
+                        try { OutRange _svr = c2.Cdlxsidegap3methods(0, svN - 1, fz_o, fz_h, fz_l, fz_c, m0); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }
                         catch (Exception _mve) when (_mve is ITALibFailure) { mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }
                         if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;
                         else {
@@ -21127,7 +21127,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Cdlxsidegap3methodsImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cdlxsidegap3methods(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -21191,7 +21191,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CeImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Ce(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CeLookback(optInTimePeriod, optInMultiplier);
             if (rc != RetCode.Success || nb == 0) {
@@ -21381,7 +21381,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CeImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Ce(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -21440,7 +21440,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CeilImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ceil(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CeilLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -21586,7 +21586,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CeilImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ceil(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -21646,7 +21646,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CgImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cg(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CgLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -21799,7 +21799,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CgImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cg(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -21859,7 +21859,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ChopImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Chop(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ChopLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -22016,7 +22016,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ChopImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Chop(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -22076,7 +22076,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ChoptrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Choptr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ChoptrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -22233,7 +22233,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ChoptrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Choptr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -22297,7 +22297,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CkspImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Cksp(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CkspLookback(optInTimePeriod, optInMultiplier, optInStopPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -22487,7 +22487,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CkspImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Cksp(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, optInStopPeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -22547,7 +22547,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CmfImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cmf(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CmfLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -22706,7 +22706,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CmfImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cmf(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -22767,7 +22767,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CmoImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cmo(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CmoLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -22920,7 +22920,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CmoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cmo(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -22980,7 +22980,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CmouImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cmou(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CmouLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -23133,7 +23133,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CmouImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cmou(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -23195,7 +23195,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CoppockImpl(0, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Coppock(0, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CoppockLookback(optInWMAPeriod, optInROC1Period, optInROC2Period);
             if (rc != RetCode.Success || nb == 0) {
@@ -23348,7 +23348,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CoppockImpl(Sidx, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Coppock(Sidx, svN - 1, fz_c, optInWMAPeriod, optInROC1Period, optInROC2Period, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -23408,7 +23408,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CorrelImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Correl(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CorrelLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -23563,7 +23563,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CorrelImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Correl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -23622,7 +23622,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CosImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cos(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CosLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -23768,7 +23768,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CosImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cos(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -23827,7 +23827,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CoshImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cosh(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CoshLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -23973,7 +23973,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CoshImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cosh(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -24034,7 +24034,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CprImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Cpr(0, svN - 1, fz_h, fz_l, fz_c, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CprLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -24253,7 +24253,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CprImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Cpr(Sidx, svN - 1, fz_h, fz_l, fz_c, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -24316,7 +24316,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CrsiImpl(0, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Crsi(0, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CrsiLookback(optInTimePeriod, optInStreakPeriod, optInRankPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -24469,7 +24469,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CrsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Crsi(Sidx, svN - 1, fz_c, optInTimePeriod, optInStreakPeriod, optInRankPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -24529,7 +24529,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CtiImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cti(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CtiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -24682,7 +24682,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CtiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cti(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -24741,7 +24741,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CumsumImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cumsum(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CumsumLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -24887,7 +24887,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CumsumImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cumsum(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -24949,7 +24949,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.CviImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Cvi(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.CviLookback(optInTimePeriod, optInROCPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -25104,7 +25104,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.CviImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Cvi(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInROCPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -25165,7 +25165,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DemaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Dema(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DemaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -25318,7 +25318,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DemaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Dema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -25377,7 +25377,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DivImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Div(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DivLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -25525,7 +25525,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DivImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Div(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -25587,7 +25587,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DonchianImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Donchian(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DonchianLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -25809,7 +25809,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DonchianImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Donchian(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -25874,7 +25874,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DoscImpl(0, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Dosc(0, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DoscLookback(optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -26027,7 +26027,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DoscImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Dosc(Sidx, svN - 1, fz_c, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -26087,7 +26087,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DpoImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Dpo(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DpoLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -26240,7 +26240,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DpoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Dpo(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -26301,7 +26301,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.DxImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Dx(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.DxLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -26458,7 +26458,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.DxImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Dx(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -26519,7 +26519,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.EfiImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Efi(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.EfiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -26674,7 +26674,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.EfiImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Efi(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -26735,7 +26735,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.EmaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ema(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.EmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -26888,7 +26888,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.EmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -26949,7 +26949,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.EmvImpl(0, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Emv(0, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.EmvLookback(optInTimePeriod, optInVolumeDivisor);
             if (rc != RetCode.Success || nb == 0) {
@@ -27106,7 +27106,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.EmvImpl(Sidx, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Emv(Sidx, svN - 1, fz_h, fz_l, fz_v, optInTimePeriod, optInVolumeDivisor, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -27166,7 +27166,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ErImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Er(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ErLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -27319,7 +27319,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ErImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Er(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -27381,7 +27381,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.EriImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Eri(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.EriLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -27571,7 +27571,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.EriImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Eri(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -27630,7 +27630,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ExpImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Exp(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ExpLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -27776,7 +27776,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ExpImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Exp(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -27838,7 +27838,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.FisherImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Fisher(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.FisherLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -28024,7 +28024,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.FisherImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Fisher(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -28083,7 +28083,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.FloorImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Floor(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.FloorLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -28229,7 +28229,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.FloorImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Floor(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -28289,7 +28289,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.FoscImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Fosc(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.FoscLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -28442,7 +28442,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.FoscImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Fosc(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -28504,7 +28504,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.FractalImpl(0, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Fractal(0, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.FractalLookback(optInLeftBars, optInRightBars);
             if (rc != RetCode.Success || nb == 0) {
@@ -28676,7 +28676,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.FractalImpl(Sidx, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Fractal(Sidx, svN - 1, fz_h, fz_l, optInLeftBars, optInRightBars, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -28737,7 +28737,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.FramaImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Frama(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.FramaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -28892,7 +28892,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.FramaImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Frama(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -28959,7 +28959,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.GatorImpl(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Gator(0, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.GatorLookback(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
             if (rc != RetCode.Success || nb == 0) {
@@ -29145,7 +29145,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.GatorImpl(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Gator(Sidx, svN - 1, fz_h, fz_l, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -29208,7 +29208,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HaImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, out beg, out nb, b0, b1, b2, b3); }
+            try { OutRange _svr = c2.Ha(0, svN - 1, fz_o, fz_h, fz_l, fz_c, b0, b1, b2, b3); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HaLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -29478,7 +29478,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HaImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, out begS, out nbS, b0, b1, b2, b3); }
+                    try { OutRange _svr = c2.Ha(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, b0, b1, b2, b3); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -29538,7 +29538,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HmaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Hma(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -29691,7 +29691,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Hma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -29751,7 +29751,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtDcperiodImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.HtDcperiod(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtDcperiodLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -29897,7 +29897,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtDcperiodImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.HtDcperiod(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -29957,7 +29957,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtDcphaseImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.HtDcphase(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtDcphaseLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -30103,7 +30103,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtDcphaseImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.HtDcphase(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -30164,7 +30164,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtPhasorImpl(0, svN - 1, fz_c, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.HtPhasor(0, svN - 1, fz_c, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtPhasorLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -30338,7 +30338,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtPhasorImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.HtPhasor(Sidx, svN - 1, fz_c, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -30399,7 +30399,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtSineImpl(0, svN - 1, fz_c, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.HtSine(0, svN - 1, fz_c, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtSineLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -30573,7 +30573,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtSineImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.HtSine(Sidx, svN - 1, fz_c, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -30633,7 +30633,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtTrendlineImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.HtTrendline(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtTrendlineLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -30779,7 +30779,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtTrendlineImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.HtTrendline(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -30839,7 +30839,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.HtTrendmodeImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.HtTrendmode(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.HtTrendmodeLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -30979,7 +30979,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.HtTrendmodeImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.HtTrendmode(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -31038,7 +31038,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.IbsImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ibs(0, svN - 1, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.IbsLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -31188,7 +31188,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.IbsImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ibs(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -31253,7 +31253,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.IchimokuImpl(0, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, out beg, out nb, b0, b1, b2, b3); }
+            try { OutRange _svr = c2.Ichimoku(0, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, b0, b1, b2, b3); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.IchimokuLookback(optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -31517,7 +31517,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.IchimokuImpl(Sidx, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, out begS, out nbS, b0, b1, b2, b3); }
+                    try { OutRange _svr = c2.Ichimoku(Sidx, svN - 1, fz_h, fz_l, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, b0, b1, b2, b3); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -31577,7 +31577,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ImiImpl(0, svN - 1, fz_o, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Imi(0, svN - 1, fz_o, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ImiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -31732,7 +31732,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ImiImpl(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Imi(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -31793,7 +31793,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KamaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Kama(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KamaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -31946,7 +31946,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KamaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Kama(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -32012,7 +32012,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KcImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Kc(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KcLookback(optInTimePeriod, optInATRPeriod, optInNbDev);
             if (rc != RetCode.Success || nb == 0) {
@@ -32240,7 +32240,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KcImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Kc(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInATRPeriod, optInNbDev, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -32331,7 +32331,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KdjImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Kdj(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KdjLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -32559,7 +32559,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KdjImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Kdj(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -32628,7 +32628,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KstImpl(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Kst(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KstLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -32810,7 +32810,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KstImpl(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Kst(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -32904,7 +32904,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KstextImpl(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Kstext(0, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KstextLookback(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -33086,7 +33086,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KstextImpl(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Kstext(Sidx, svN - 1, fz_c, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -33146,7 +33146,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KurtosisImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Kurtosis(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KurtosisLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -33299,7 +33299,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KurtosisImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Kurtosis(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -33363,7 +33363,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.KvoImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Kvo(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.KvoLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -33557,7 +33557,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.KvoImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Kvo(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -33617,7 +33617,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.LinearregImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Linearreg(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.LinearregLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -33770,7 +33770,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.LinearregImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Linearreg(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -33830,7 +33830,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.LinearregAngleImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.LinearregAngle(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.LinearregAngleLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -33983,7 +33983,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.LinearregAngleImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.LinearregAngle(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -34043,7 +34043,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.LinearregInterceptImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.LinearregIntercept(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.LinearregInterceptLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -34196,7 +34196,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.LinearregInterceptImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.LinearregIntercept(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -34256,7 +34256,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.LinearregSlopeImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.LinearregSlope(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.LinearregSlopeLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -34409,7 +34409,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.LinearregSlopeImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.LinearregSlope(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -34468,7 +34468,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.LnImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ln(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.LnLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -34614,7 +34614,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.LnImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ln(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -34673,7 +34673,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Log10Impl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Log10(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Log10Lookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -34819,7 +34819,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Log10Impl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Log10(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -34900,7 +34900,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MaImpl(0, svN - 1, fz_c, optInTimePeriod, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ma(0, svN - 1, fz_c, optInTimePeriod, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MaLookback(optInTimePeriod, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -35053,7 +35053,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ma(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -35118,7 +35118,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MacdImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Macd(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MacdLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -35334,7 +35334,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MacdImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Macd(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -35427,7 +35427,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MacdextImpl(0, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Macdext(0, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MacdextLookback(optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -35643,7 +35643,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MacdextImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Macdext(Sidx, svN - 1, fz_c, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -35706,7 +35706,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MacdfixImpl(0, svN - 1, fz_c, optInSignalPeriod, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Macdfix(0, svN - 1, fz_c, optInSignalPeriod, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MacdfixLookback(optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -35922,7 +35922,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MacdfixImpl(Sidx, svN - 1, fz_c, optInSignalPeriod, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Macdfix(Sidx, svN - 1, fz_c, optInSignalPeriod, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -35988,7 +35988,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MacdvImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Macdv(0, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MacdvLookback(optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -36216,7 +36216,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MacdvImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Macdv(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -36305,7 +36305,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MaenvImpl(0, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Maenv(0, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MaenvLookback(optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -36521,7 +36521,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MaenvImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Maenv(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -36584,7 +36584,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MamaImpl(0, svN - 1, fz_c, optInFastLimit, optInSlowLimit, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Mama(0, svN - 1, fz_c, optInFastLimit, optInSlowLimit, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MamaLookback(optInFastLimit, optInSlowLimit);
             if (rc != RetCode.Success || nb == 0) {
@@ -36758,7 +36758,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MamaImpl(Sidx, svN - 1, fz_c, optInFastLimit, optInSlowLimit, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Mama(Sidx, svN - 1, fz_c, optInFastLimit, optInSlowLimit, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -36817,7 +36817,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MarketfiImpl(0, svN - 1, fz_h, fz_l, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Marketfi(0, svN - 1, fz_h, fz_l, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MarketfiLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -36967,7 +36967,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MarketfiImpl(Sidx, svN - 1, fz_h, fz_l, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Marketfi(Sidx, svN - 1, fz_h, fz_l, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -37029,7 +37029,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MassiImpl(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Massi(0, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MassiLookback(optInFastPeriod, optInSlowPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -37184,7 +37184,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MassiImpl(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Massi(Sidx, svN - 1, fz_h, fz_l, optInFastPeriod, optInSlowPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -37267,7 +37267,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MavpImpl(0, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Mavp(0, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MavpLookback(optInMinPeriod, optInMaxPeriod, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -37422,7 +37422,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MavpImpl(Sidx, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Mavp(Sidx, svN - 1, fz_c, fz_v, optInMinPeriod, optInMaxPeriod, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -37482,7 +37482,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MaxImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Max(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MaxLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -37635,7 +37635,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MaxImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Max(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -37695,7 +37695,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MaxindexImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Maxindex(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MaxindexLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -37842,7 +37842,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MaxindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Maxindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -37903,7 +37903,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.McgdImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Mcgd(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.McgdLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -38056,7 +38056,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.McgdImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Mcgd(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -38116,7 +38116,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MedianImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Median(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MedianLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -38269,7 +38269,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MedianImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Median(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -38328,7 +38328,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MedpriceImpl(0, svN - 1, fz_h, fz_l, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Medprice(0, svN - 1, fz_h, fz_l, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MedpriceLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -38476,7 +38476,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MedpriceImpl(Sidx, svN - 1, fz_h, fz_l, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Medprice(Sidx, svN - 1, fz_h, fz_l, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -38536,7 +38536,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MfiImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Mfi(0, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MfiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -38695,7 +38695,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MfiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Mfi(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -38755,7 +38755,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MidpointImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Midpoint(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MidpointLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -38908,7 +38908,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MidpointImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Midpoint(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -38968,7 +38968,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MidpriceImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Midprice(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MidpriceLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -39123,7 +39123,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MidpriceImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Midprice(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -39183,7 +39183,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Min(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -39336,7 +39336,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Min(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -39396,7 +39396,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinindexImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Minindex(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinindexLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -39543,7 +39543,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Minindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -39604,7 +39604,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinmaxImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Minmax(0, svN - 1, fz_c, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinmaxLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -39786,7 +39786,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinmaxImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Minmax(Sidx, svN - 1, fz_c, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -39847,7 +39847,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinmaxindexImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Minmaxindex(0, svN - 1, fz_c, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinmaxindexLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -40019,7 +40019,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinmaxindexImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Minmaxindex(Sidx, svN - 1, fz_c, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -40080,7 +40080,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinusDiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.MinusDi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinusDiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -40237,7 +40237,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinusDiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.MinusDi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -40298,7 +40298,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MinusDmImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.MinusDm(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MinusDmLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -40453,7 +40453,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MinusDmImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.MinusDm(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -40513,7 +40513,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MomImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Mom(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MomLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -40666,7 +40666,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MomImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Mom(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -40725,7 +40725,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.MultImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Mult(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.MultLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -40873,7 +40873,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.MultImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Mult(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -40934,7 +40934,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.NatrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Natr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.NatrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -41091,7 +41091,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.NatrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Natr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -41150,7 +41150,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.NviImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Nvi(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.NviLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -41298,7 +41298,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.NviImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Nvi(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -41357,7 +41357,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ObvImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Obv(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ObvLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -41505,7 +41505,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ObvImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Obv(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -41588,7 +41588,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PercentbImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Percentb(0, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PercentbLookback(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -41741,7 +41741,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PercentbImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Percentb(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -41802,7 +41802,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PercentileImpl(0, svN - 1, fz_c, optInTimePeriod, optInPercentile, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Percentile(0, svN - 1, fz_c, optInTimePeriod, optInPercentile, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PercentileLookback(optInTimePeriod, optInPercentile);
             if (rc != RetCode.Success || nb == 0) {
@@ -41955,7 +41955,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PercentileImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentile, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Percentile(Sidx, svN - 1, fz_c, optInTimePeriod, optInPercentile, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -42015,7 +42015,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PercentrankImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Percentrank(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PercentrankLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -42168,7 +42168,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PercentrankImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Percentrank(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -42229,7 +42229,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PlusDiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.PlusDi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PlusDiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -42386,7 +42386,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PlusDiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.PlusDi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -42447,7 +42447,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PlusDmImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.PlusDm(0, svN - 1, fz_h, fz_l, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PlusDmLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -42602,7 +42602,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PlusDmImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.PlusDm(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -42684,7 +42684,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PpoImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ppo(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PpoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -42837,7 +42837,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PpoImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ppo(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -42899,7 +42899,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PsoImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Pso(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PsoLookback(optInFastK_Period, optInEMAPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -43056,7 +43056,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PsoImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Pso(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInEMAPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -43116,7 +43116,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PsyImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Psy(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PsyLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -43269,7 +43269,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PsyImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Psy(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -43328,7 +43328,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PviImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Pvi(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PviLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -43476,7 +43476,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PviImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Pvi(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -43558,7 +43558,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PvoImpl(0, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Pvo(0, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PvoLookback(optInFastPeriod, optInSlowPeriod, optInMAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -43711,7 +43711,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PvoImpl(Sidx, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Pvo(Sidx, svN - 1, fz_v, optInFastPeriod, optInSlowPeriod, optInMAType, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -43770,7 +43770,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.PvtImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Pvt(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.PvtLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -43918,7 +43918,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.PvtImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Pvt(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -43978,7 +43978,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.QstickImpl(0, svN - 1, fz_o, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Qstick(0, svN - 1, fz_o, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.QstickLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -44133,7 +44133,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.QstickImpl(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Qstick(Sidx, svN - 1, fz_o, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -44194,7 +44194,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RmaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rma(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -44347,7 +44347,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -44407,7 +44407,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RocImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Roc(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RocLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -44560,7 +44560,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RocImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Roc(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -44620,7 +44620,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RocpImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rocp(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RocpLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -44773,7 +44773,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RocpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rocp(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -44833,7 +44833,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RocrImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rocr(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RocrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -44986,7 +44986,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RocrImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rocr(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -45046,7 +45046,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Rocr100Impl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rocr100(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Rocr100Lookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -45199,7 +45199,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Rocr100Impl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rocr100(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -45260,7 +45260,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RogerssatchellImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rogerssatchell(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RogerssatchellLookback(optInTimePeriod, optInAnnualization);
             if (rc != RetCode.Success || nb == 0) {
@@ -45419,7 +45419,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RogerssatchellImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rogerssatchell(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInTimePeriod, optInAnnualization, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -45480,7 +45480,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RsiImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rsi(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RsiLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -45633,7 +45633,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rsi(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -45695,7 +45695,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RviImpl(0, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rvi(0, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RviLookback(optInTimePeriod, optInStdDevPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -45848,7 +45848,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RviImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rvi(Sidx, svN - 1, fz_c, optInTimePeriod, optInStdDevPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -45910,7 +45910,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RvirImpl(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rvir(0, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RvirLookback(optInTimePeriod, optInStdDevPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -46065,7 +46065,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RvirImpl(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rvir(Sidx, svN - 1, fz_h, fz_l, optInTimePeriod, optInStdDevPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -46125,7 +46125,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.RvolImpl(0, svN - 1, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Rvol(0, svN - 1, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.RvolLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -46278,7 +46278,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.RvolImpl(Sidx, svN - 1, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Rvol(Sidx, svN - 1, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -46339,7 +46339,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SarImpl(0, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sar(0, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SarLookback(optInAcceleration, optInMaximum);
             if (rc != RetCode.Success || nb == 0) {
@@ -46487,7 +46487,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SarImpl(Sidx, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sar(Sidx, svN - 1, fz_h, fz_l, optInAcceleration, optInMaximum, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -46554,7 +46554,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SarextImpl(0, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sarext(0, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SarextLookback(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
             if (rc != RetCode.Success || nb == 0) {
@@ -46702,7 +46702,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SarextImpl(Sidx, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sarext(Sidx, svN - 1, fz_h, fz_l, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -46764,7 +46764,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SharpeImpl(0, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sharpe(0, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SharpeLookback(optInTimePeriod, optInRiskFreeRate, optInAnnualization);
             if (rc != RetCode.Success || nb == 0) {
@@ -46917,7 +46917,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SharpeImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sharpe(Sidx, svN - 1, fz_c, optInTimePeriod, optInRiskFreeRate, optInAnnualization, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -46977,7 +46977,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SiImpl(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Si(0, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SiLookback(optInLimitMove);
             if (rc != RetCode.Success || nb == 0) {
@@ -47129,7 +47129,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SiImpl(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Si(Sidx, svN - 1, fz_o, fz_h, fz_l, fz_c, optInLimitMove, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -47188,7 +47188,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SinImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sin(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SinLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -47334,7 +47334,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SinImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sin(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -47393,7 +47393,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SinhImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sinh(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SinhLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -47539,7 +47539,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SinhImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sinh(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -47599,7 +47599,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SkewImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Skew(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SkewLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -47752,7 +47752,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SkewImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Skew(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -47812,7 +47812,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SmaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sma(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -47965,7 +47965,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -48030,7 +48030,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SmiImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Smi(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SmiLookback(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -48220,7 +48220,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SmiImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Smi(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -48282,7 +48282,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SortinoImpl(0, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sortino(0, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SortinoLookback(optInTimePeriod, optInMAR, optInAnnualization);
             if (rc != RetCode.Success || nb == 0) {
@@ -48435,7 +48435,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SortinoImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sortino(Sidx, svN - 1, fz_c, optInTimePeriod, optInMAR, optInAnnualization, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -48494,7 +48494,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SqrtImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sqrt(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SqrtLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -48640,7 +48640,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SqrtImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sqrt(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -48706,7 +48706,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SqzmomImpl(0, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Sqzmom(0, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SqzmomLookback(optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
             if (rc != RetCode.Success || nb == 0) {
@@ -48881,7 +48881,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SqzmomImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Sqzmom(Sidx, svN - 1, fz_h, fz_l, fz_c, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -48942,7 +48942,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SsfImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ssf(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SsfLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -49095,7 +49095,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SsfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ssf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -49159,7 +49159,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.StcImpl(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Stc(0, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.StcLookback(optInFastPeriod, optInSlowPeriod, optInCyclePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -49312,7 +49312,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.StcImpl(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Stc(Sidx, svN - 1, fz_c, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -49373,7 +49373,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.StddevImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Stddev(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.StddevLookback(optInTimePeriod, optInNbDev);
             if (rc != RetCode.Success || nb == 0) {
@@ -49526,7 +49526,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.StddevImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Stddev(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -49614,7 +49614,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.StochImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Stoch(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.StochLookback(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -49804,7 +49804,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.StochImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Stoch(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -49889,7 +49889,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.StochfImpl(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Stochf(0, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.StochfLookback(optInFastK_Period, optInFastD_Period, optInFastD_MAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -50079,7 +50079,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.StochfImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Stochf(Sidx, svN - 1, fz_h, fz_l, fz_c, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -50166,7 +50166,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.StochrsiImpl(0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Stochrsi(0, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.StochrsiLookback(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
             if (rc != RetCode.Success || nb == 0) {
@@ -50348,7 +50348,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.StochrsiImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Stochrsi(Sidx, svN - 1, fz_c, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -50407,7 +50407,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SubImpl(0, svN - 1, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sub(0, svN - 1, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SubLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -50555,7 +50555,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SubImpl(Sidx, svN - 1, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sub(Sidx, svN - 1, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -50615,7 +50615,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SumImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Sum(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SumLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -50768,7 +50768,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SumImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Sum(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -50831,7 +50831,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SupertrendImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Supertrend(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SupertrendLookback(optInTimePeriod, optInMultiplier);
             if (rc != RetCode.Success || nb == 0) {
@@ -51006,7 +51006,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SupertrendImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Supertrend(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, optInMultiplier, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -51067,7 +51067,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.Swak2phpImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Swak2php(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.Swak2phpLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -51220,7 +51220,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.Swak2phpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Swak2php(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -51282,7 +51282,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SwakBpImpl(0, svN - 1, fz_c, optInTimePeriod, optInDelta, out beg, out nb, b0); }
+            try { OutRange _svr = c2.SwakBp(0, svN - 1, fz_c, optInTimePeriod, optInDelta, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SwakBpLookback(optInTimePeriod, optInDelta);
             if (rc != RetCode.Success || nb == 0) {
@@ -51435,7 +51435,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SwakBpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInDelta, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.SwakBp(Sidx, svN - 1, fz_c, optInTimePeriod, optInDelta, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -51496,7 +51496,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SwakButterImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.SwakButter(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SwakButterLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -51649,7 +51649,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SwakButterImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.SwakButter(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -51710,7 +51710,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SwakGaussImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.SwakGauss(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SwakGaussLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -51863,7 +51863,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SwakGaussImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.SwakGauss(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -51924,7 +51924,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.SwakHpImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.SwakHp(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.SwakHpLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -52077,7 +52077,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.SwakHpImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.SwakHp(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -52139,7 +52139,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.T3Impl(0, svN - 1, fz_c, optInTimePeriod, optInVFactor, out beg, out nb, b0); }
+            try { OutRange _svr = c2.T3(0, svN - 1, fz_c, optInTimePeriod, optInVFactor, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.T3Lookback(optInTimePeriod, optInVFactor);
             if (rc != RetCode.Success || nb == 0) {
@@ -52292,7 +52292,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.T3Impl(Sidx, svN - 1, fz_c, optInTimePeriod, optInVFactor, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.T3(Sidx, svN - 1, fz_c, optInTimePeriod, optInVFactor, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -52351,7 +52351,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TanImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Tan(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TanLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -52497,7 +52497,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TanImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Tan(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -52556,7 +52556,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TanhImpl(0, svN - 1, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Tanh(0, svN - 1, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TanhLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -52702,7 +52702,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TanhImpl(Sidx, svN - 1, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Tanh(Sidx, svN - 1, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -52763,7 +52763,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TemaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Tema(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TemaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -52916,7 +52916,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TemaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Tema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -52975,7 +52975,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TrangeImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Trange(0, svN - 1, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TrangeLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -53125,7 +53125,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TrangeImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Trange(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -53185,7 +53185,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TrimaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Trima(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TrimaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -53338,7 +53338,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TrimaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Trima(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -53399,7 +53399,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TrixImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Trix(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TrixLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -53552,7 +53552,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TrixImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Trix(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -53612,7 +53612,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TsfImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Tsf(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TsfLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -53765,7 +53765,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TsfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Tsf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -53827,7 +53827,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TsiImpl(0, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Tsi(0, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TsiLookback(optInFirstPeriod, optInSecondPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -53980,7 +53980,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TsiImpl(Sidx, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Tsi(Sidx, svN - 1, fz_c, optInFirstPeriod, optInSecondPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -54039,7 +54039,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.TyppriceImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Typprice(0, svN - 1, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.TyppriceLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -54189,7 +54189,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.TyppriceImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Typprice(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -54249,7 +54249,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.UlcerImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ulcer(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.UlcerLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -54402,7 +54402,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.UlcerImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ulcer(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -54462,7 +54462,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.UlcerRollImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.UlcerRoll(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.UlcerRollLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -54615,7 +54615,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.UlcerRollImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.UlcerRoll(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -54677,7 +54677,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.UltoscImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Ultosc(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.UltoscLookback(optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
             if (rc != RetCode.Success || nb == 0) {
@@ -54834,7 +54834,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.UltoscImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Ultosc(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -54895,7 +54895,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VarImpl(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Var(0, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VarLookback(optInTimePeriod, optInNbDev);
             if (rc != RetCode.Success || nb == 0) {
@@ -55048,7 +55048,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VarImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Var(Sidx, svN - 1, fz_c, optInTimePeriod, optInNbDev, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -55108,7 +55108,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VhfImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Vhf(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VhfLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -55261,7 +55261,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VhfImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Vhf(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -55323,7 +55323,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VidyaImpl(0, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Vidya(0, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VidyaLookback(optInTimePeriod, optInCMOPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -55476,7 +55476,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VidyaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Vidya(Sidx, svN - 1, fz_c, optInTimePeriod, optInCMOPeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -55537,7 +55537,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VortexImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Vortex(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VortexLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -55727,7 +55727,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VortexImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Vortex(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -55786,7 +55786,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VwapImpl(0, svN - 1, fz_h, fz_l, fz_c, fz_v, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Vwap(0, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VwapLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -55938,7 +55938,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VwapImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Vwap(Sidx, svN - 1, fz_h, fz_l, fz_c, fz_v, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -55998,7 +55998,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.VwmaImpl(0, svN - 1, fz_c, fz_v, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Vwma(0, svN - 1, fz_c, fz_v, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.VwmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -56153,7 +56153,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.VwmaImpl(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Vwma(Sidx, svN - 1, fz_c, fz_v, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -56212,7 +56212,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.WadImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Wad(0, svN - 1, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.WadLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -56362,7 +56362,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.WadImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Wad(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -56426,7 +56426,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.WavetrendImpl(0, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, out beg, out nb, b0, b1); }
+            try { OutRange _svr = c2.Wavetrend(0, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, b0, b1); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.WavetrendLookback(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -56616,7 +56616,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.WavetrendImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, out begS, out nbS, b0, b1); }
+                    try { OutRange _svr = c2.Wavetrend(Sidx, svN - 1, fz_h, fz_l, fz_c, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, b0, b1); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -56675,7 +56675,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.WclpriceImpl(0, svN - 1, fz_h, fz_l, fz_c, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Wclprice(0, svN - 1, fz_h, fz_l, fz_c, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.WclpriceLookback();
             if (rc != RetCode.Success || nb == 0) {
@@ -56825,7 +56825,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.WclpriceImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Wclprice(Sidx, svN - 1, fz_h, fz_l, fz_c, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -56885,7 +56885,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.WillrImpl(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Willr(0, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.WillrLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -57042,7 +57042,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.WillrImpl(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Willr(Sidx, svN - 1, fz_h, fz_l, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -57102,7 +57102,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.WmaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Wma(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.WmaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -57255,7 +57255,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.WmaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Wma(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -57318,7 +57318,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ZigzagImpl(0, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, out beg, out nb, b0, b1, b2); }
+            try { OutRange _svr = c2.Zigzag(0, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, b0, b1, b2); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ZigzagLookback(optInSensitivity, optInMinTrendLength);
             if (rc != RetCode.Success || nb == 0) {
@@ -57516,7 +57516,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ZigzagImpl(Sidx, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, out begS, out nbS, b0, b1, b2); }
+                    try { OutRange _svr = c2.Zigzag(Sidx, svN - 1, fz_h, fz_l, optInSensitivity, optInMinTrendLength, b0, b1, b2); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {
@@ -57577,7 +57577,7 @@ public class TaCodegenServe {
                 return "{\"error\":\"unstablePeriod out of range\"}";
             }
             RetCode rc;
-            try { rc = c2.ZlemaImpl(0, svN - 1, fz_c, optInTimePeriod, out beg, out nb, b0); }
+            try { OutRange _svr = c2.Zlema(0, svN - 1, fz_c, optInTimePeriod, b0); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }
             catch (Exception _sve) when (_sve is ITALibFailure) { rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }
             int lb = c2.ZlemaLookback(optInTimePeriod);
             if (rc != RetCode.Success || nb == 0) {
@@ -57730,7 +57730,7 @@ public class TaCodegenServe {
                 if (Sidx > lb && Sidx < svN - 1) {
                     int begS = 0, nbS = 0;
                     RetCode rcS;
-                    try { rcS = c2.ZlemaImpl(Sidx, svN - 1, fz_c, optInTimePeriod, out begS, out nbS, b0); }
+                    try { OutRange _svr = c2.Zlema(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }
                     catch (Exception _sve) when (_sve is ITALibFailure) { rcS = ((ITALibFailure)_sve).RetCode; }
                     if (rcS == RetCode.Success && nbS > 0) {
                         try {

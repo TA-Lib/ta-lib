@@ -374,9 +374,6 @@ fn generate_unpruned(
         out.push_str(&gen_private(func, false, enums, registry, helpers)); // double
         out.push_str(&gen_private(func, true, enums, registry, helpers)); // float overload
     }
-    // Internal cores keep the RetCode + out-int shape: the JSON-RPC server calls
-    // these directly, so the harness's retCode ints and output hashes are
-    // untouched by the public surface below.
     out.push_str(&gen_func(func, false, enums, registry, helpers)); // double guarded
     out.push_str(&gen_func(func, true, enums, registry, helpers)); // float guarded
     // Public surface: OutRange-returning wrappers over the cores above.
@@ -733,9 +730,8 @@ fn gen_public_wrapper(
         out.push_str(param);
     }
     out.push_str(" )\n   {\n");
-    // Argument checks. Public wrappers only — the internal cores are reached by
-    // cross-indicator calls and the JSON-RPC server with buffers the generator
-    // itself created.
+    // Argument checks sit in the public wrapper alone: only it and the phantom-I/O
+    // test reach the internal core.
     //
     // A span is never null: `(double[])null` converts to a span of length 0. So
     // C#'s null check IS the emptiness check, and the type system supplies the

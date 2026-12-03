@@ -210,7 +210,6 @@ fn emit_csharp_sv_func(
         .map(|p| p.name.clone())
         .collect::<Vec<_>>()
         .join(", ");
-    let opts_lead = if opts.is_empty() { String::new() } else { format!("{opts}, ") };
     let opts_tail = if opts.is_empty() { String::new() } else { format!(", {opts}") };
     let bar_args = |t: &str| -> String {
         arrays
@@ -372,12 +371,9 @@ fn emit_csharp_sv_func(
     }
 
     // ---- batch leg ----
-    // `c2.<NAME>(...)` with `out` args and output arrays binds the INTERNAL
-    // RetCode overload, not the public `OutRange` one: the gate needs the return
-    // code, including the ones the public surface converts into throws.
     let _ = writeln!(
         s,
-        "            RetCode rc;\n            try {{ rc = c2.{base}Impl(0, svN - 1, {full_ins}, {opts_lead}out beg, out nb{bargs}); }}\n            catch (Exception _sve) when (_sve is ITALibFailure) {{ rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }}"
+        "            RetCode rc;\n            try {{ OutRange _svr = c2.{base}(0, svN - 1, {full_ins}{opts_tail}{bargs}); beg = _svr.BegIdx; nb = _svr.Count; rc = RetCode.Success; }}\n            catch (Exception _sve) when (_sve is ITALibFailure) {{ rc = ((ITALibFailure)_sve).RetCode; beg = 0; nb = 0; }}"
     );
     let _ = writeln!(s, "            int lb = c2.{base}Lookback({opts});");
     s.push_str("            if (rc != RetCode.Success || nb == 0) {\n");
@@ -959,7 +955,7 @@ fn emit_csharp_sv_func(
         s.push_str("                        int mBeg = 0, mNb = 0;\n");
         let _ = writeln!(
             s,
-            "                        RetCode mrc;\n                        try {{ mrc = c2.{base}Impl(0, svN - 1, {full_ins}, {opts_lead}out mBeg, out mNb{margs}); }}\n                        catch (Exception _mve) when (_mve is ITALibFailure) {{ mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }}"
+            "                        RetCode mrc;\n                        try {{ OutRange _svr = c2.{base}(0, svN - 1, {full_ins}{opts_tail}{margs}); mBeg = _svr.BegIdx; mNb = _svr.Count; mrc = RetCode.Success; }}\n                        catch (Exception _mve) when (_mve is ITALibFailure) {{ mrc = ((ITALibFailure)_mve).RetCode; mBeg = 0; mNb = 0; }}"
         );
         s.push_str("                        if (mrc != RetCode.Success || mNb != nb || mBeg != beg) candleMutMoved = 1;\n");
         s.push_str("                        else {\n");
@@ -1076,7 +1072,7 @@ fn emit_csharp_sv_func(
     s.push_str("                    RetCode rcS;\n");
     let _ = writeln!(
         s,
-        "                    try {{ rcS = c2.{base}Impl(Sidx, svN - 1, {full_ins}, {opts_lead}out begS, out nbS{bargs}); }}\n\
+        "                    try {{ OutRange _svr = c2.{base}(Sidx, svN - 1, {full_ins}{opts_tail}{bargs}); begS = _svr.BegIdx; nbS = _svr.Count; rcS = RetCode.Success; }}\n\
          \x20                   catch (Exception _sve) when (_sve is ITALibFailure) {{ rcS = ((ITALibFailure)_sve).RetCode; }}"
     );
     s.push_str("                    if (rcS == RetCode.Success && nbS > 0) {\n");

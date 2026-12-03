@@ -623,3 +623,37 @@ fn the_ts_server_legs_call_the_public_tier() {
     }
     assert!(sv_seen > 0 && ride_seen > 0, "ts: no stream-verify or ride-along leg was checked");
 }
+
+/// Java, C# and TypeScript keep the transcribed body (`<n>Impl`) beside the
+/// public tier, and nothing at run time tells a server that calls one from a
+/// server that calls the other: the values agree and the timing just measures
+/// less. Every server request, timed or not, must go through the public tier.
+/// The Java server carries its own `class Core`, whose public tier calls its
+/// body, so only the code after it is the server's.
+#[test]
+fn managed_servers_call_no_body_tier() {
+    let body_calls = |src: &str| -> Vec<String> {
+        src.match_indices("Impl(")
+            .filter_map(|(i, _)| {
+                let head = &src[..i];
+                let start = head
+                    .char_indices()
+                    .rev()
+                    .find(|&(_, c)| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .map_or(0, |(p, c)| p + c.len_utf8());
+                let name = &src[start..i + 4];
+                (name != "MethodImpl").then(|| name.to_string())
+            })
+            .collect()
+    };
+    for (lang, public_call) in [("java", "OutRange _pr = core."), ("csharp", "OutRange _pr = core."), ("ts", "const r = ")] {
+        let mut src = server(lang);
+        if lang == "java" {
+            src = &src[src.find("public class TaCodegenServe").expect("java: no server class")..];
+        }
+        assert!(src.contains(public_call), "{lang}: no public batch call found");
+        assert!(src.contains("_svr = "), "{lang}: no public stream-verify batch call found");
+        let calls = body_calls(src);
+        assert!(calls.is_empty(), "{lang}: the server calls a body tier: {:?}", &calls[..calls.len().min(5)]);
+    }
+}
