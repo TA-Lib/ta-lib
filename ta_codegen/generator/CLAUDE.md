@@ -37,6 +37,12 @@ ta_codegen/output/       per-language products: library/ (shipped) + tools/ (ser
                                    by `scripts/build.py wasm` into bin/ta_lib.wasm
 ```
 
+**Why the C is generated in place and not symlinked** to `ta_codegen/output/c`: a
+whole-dir symlink breaks autotools' per-dir libtool recursion (`make` enters the
+symlink's *physical* path, so the Makefile's relative `../../libtool` fails with
+`Error 127`), and it would force a packaging dereference step. Real files in
+`src/` avoid both.
+
 **Hand-written library templates** live under `templates/` — the generator's own
 assets, kept out of `input/` (indicator definitions only) and out of `output/`
 (100% generated):
@@ -116,30 +122,6 @@ strips exactly `sp->`, `sp.` and `cur_` to decide integer-vs-float typing, so a
 backend inventing its own spelling silently changes which sites fuse `a*b+c` —
 ~1 ULP, with nothing pointing at the cause.
 
-## Commands
-
-```bash
-# Runnable from ANY directory: the binary locates the repo via its own path (the
-# `ta_codegen/input/` marker). Override with TA_CODEGEN_ROOT=/path/to/ta-lib.
-cargo run -- generate                        # Everything: libraries + servers + benches
-cargo run -- generate --func=SMA,RSI         # Specific functions
-cargo run -- generate --backend=rust         # Specific backend
-cargo run -- generate-servers [--backend=c]  # Only the JSON-RPC servers
-cargo run -- build [--backend=c,java]        # Compile generated servers into bin/
-cargo run -- build-libraries [--backend=java] # Build + test the publishable libraries
-```
-
-`generate` writes **everything committed**, so "regenerate, then `git status` is
-clean" is a total gate over the tree. `generate-servers` and `generate-bench` are
-narrowings for callers that rebuild a server without a full regeneration; they
-own no path `generate` does not write. Emitting `.java`, `.cs`, `.ts` or `.go` is text,
-so none of this needs a JDK, the .NET SDK, Node or Go: those belong to `build`.
-
-The exception is `--func=`: whole-corpus files (`Core.java`, the servers, the
-benches) are skipped, because rendering them from a filtered set would drop every
-function the filter excluded. A `--func` iteration loop must end with one bare
-`generate` before committing.
-
 ## Testing
 
 ```bash
@@ -159,6 +141,112 @@ answers the needle with the gate still green. The suites' `mentions_word` does t
 Cross-language verification is `ta_regtest`'s job, and
 `src/tools/ta_regtest/CLAUDE.md` is its spec — including the wire format and the
 traps in driving a server by hand.
+
+## API tiers and entry points
+
+The managed backends have **two** batch tiers: `public OutRange <N>(...)`, which
+validates array lengths and throws on a rejection, and `<N>_Impl` — the
+transcribed numerics, package-private in Java, `internal` in C#, and in
+TypeScript exported from its module, tagged `@internal` and left out of the
+package barrel, keeping C's `RetCode` + out-param shape. There is no third,
+catch-and-convert tier. TypeScript's public tier has two signatures: the exported
+function maps its options object onto `<n>Positional` (`@internal`), which holds
+the checks in C's argument order and is what the Abstract API and cross-calls
+call. TypeScript adds that one word to the vocabulary below: there, each public
+entry point is its `Positional` function behind that wrapper, so the aliasing
+guard sits in `<n>OpenAndFillPositional`. Go has the same two tiers: the
+exported `<N>` returns `(OutRange, error)`, and the unexported `<n>Impl` keeps
+C's shape.
+
+**Two suffixes, one meaning each:**
+
+| suffix | means |
+|---|---|
+| `_Impl` | the numerics — a transcribed body, nothing else |
+| `_Internal` | a **variant** of an entry point, not a tier: the `startIdx`-anchored seams `_OpenInternal` / `_OpenAndFillInternal` |
+
+That is the whole vocabulary, deliberately — one word per concept. C spells them
+`<N>_OpenImpl` / `<N>_StepImpl` (plus its own `TA_<N>_ReleaseImpl`; Rust has
+`Drop`, the managed backends have GC) and stays the reference spelling below.
+Rust, Java, C#, TypeScript and Go recase `<N>` and the verb to their own idiom
+rather than mirroring C: Rust `<n>_open_impl`, Java, TypeScript and Go
+`<n>OpenImpl`, C# `<N>OpenImpl` (`<n>` =
+camelCase, `<N>` = PascalCase, the acronym single-capitalized — `Sma`, not
+`SMA`). Neither tier is public anywhere, so no runtime gate can see the spelling:
+`the_transition_tier_is_step_impl_in_every_backend` pins the *shape* — one word
+per concept, in that backend's casing — not one literal string. Go alone runs the
+step inside `Update` and keeps `<n>StepImpl` only where another frame calls it
+(a tape entry, MAVP's fill).
+
+**The `_Open*` family is five methods, symmetric, two hops deep** (C's spelling;
+the other backends carry the same five hops in their own casing):
+
+```
+PUB  <N>_Open(in, params)                   -> <N>_OpenInternal(in, 0, params)
+PKG  <N>_OpenInternal(in, startIdx, params) -> one sink per output; <N>_OpenImpl(.., 0)
+PUB  <N>_OpenAndFill(in, params, outs)      -> aliasing guard; <N>_OpenAndFillInternal(in, 0, ..)
+PKG  <N>_OpenAndFillInternal(in, sIdx, ..)  -> <N>_OpenImpl(.., 1)
+PRV  <N>_OpenImpl(sp, in, sIdx, params, outBeg, outNb, outs, outStride)
+```
+
+A fused `_OpenImpl` (C, Rust) runs in a private frame compiled for hardware
+FMA or in a plain one, picked per call on the running CPU. Kept on one path: Rust
+stateless maps and `HT_TRENDMODE`. In C the public
+`Open` has an FMA frame of its own that declares the sinks: a sink a frame is
+handed is stored on every bar, with everything that feeds it, where a local one
+is computed once. Both seams still call the shared frame, one per stride; drop
+either call and the compiler specialises the fill's loop differently.
+
+The exception to the table: in Java, C#, TypeScript and Go a candlestick's
+`_OpenInternal` calls a private sink frame (`OpenSinkFrame`) in place of
+`_OpenImpl(.., 0)`: `_OpenImpl`'s checks, then a pass over the history that
+keeps only the carried state and decides the last bar once. Its `_OpenImpl`
+then serves stride 1 alone; leave it byte for byte: in the first three, an exit
+to the frame ahead of its body, or a folded stride, makes the JIT compile the
+fill loop differently and moves single functions' fill time either way around
+an unchanged median. CDLHIKKAKE and CDLHIKKAKEMOD assign pattern state in their
+decisions and keep the table's form.
+
+Both public entries delegate at anchor 0, so **no seam is emitted unreachable**.
+The guard sits on the public frame because that is the only one handed an array
+it did not vet: the plain open sinks into fresh arrays, and a composed call's
+destination is already proved disjoint by `SubCallStep::is_fusable`. Rust emits
+none — two aliasing `&mut` slices are unspellable in safe code. `MA` (Dispatch)
+and `MAVP` (PeriodBank) are exempt and hand-roll a body per entry point — theirs
+differ by which callee tier they call and by an anchor clamp, not by a stride —
+so their `_OpenImpl` takes no `outStride`, which is the discriminator the gates
+key on rather than a name list.
+
+A cross-call inside a body calls the callee's *public* tier, in every backend,
+and lets its rejection surface: a throw in Java, C# and TypeScript, an
+`Err(RetCode)` in Rust, a returned error in Go, a returned code in C. The callers that need a code back
+convert it themselves: the JSON-RPC servers, and C#'s `ParamHolder.TryCall`
+(whose conversion is the direct path's too — its thunk calls the function's own
+public overload, like C's frames and Java's `Dispatch`).
+
+**Every metadata tier calls the public tier.** C (`ta_frame.c`), Java
+(`Dispatch`), C# (`FunctionCatalog`'s `invoke` thunk), Rust
+(`ParamHolder::call`), TypeScript (`ParamHolder.call`) and Go (the `abstract`
+package's thunks) all do, so binding a leg shorter than the requested range is
+`TA_BAD_PARAM` in every port and inexpressible in C, whose setters take a bare
+pointer and carry no length.
+
+**And a rejected setter leaves the holder as it found it** — the price setter
+validates every consumed component before it writes any. The case that makes it
+worth a rule is a *re-bind*: on a fresh holder a partial write is masked by the
+unbound-component report, but over a bundle that already worked, the rejected
+call leaves the components at and after the offending one holding the previous
+bundle, and the next call succeeds over a mixture of the two — in C# with no code
+and no exception. C is deliberately NOT the ports' whole-struct assignment: its
+macro keeps the flag guard so an unconsumed component is skipped rather than
+clobbered, which makes the fix a no-op on every call that succeeds.
+`metadata_price_setter_validates_before_writing` pins every backend on the PR
+gate, because the runtime probes are nightly-only.
+
+Apart from each public tier, only the phantom-I/O sweeps and the
+libraries' own unit suites call a body tier (`_Impl`). A test hook may add an entry
+point like that, but never changes the path a public function takes; the one
+exception is the phantom-I/O sweep's empty-range escape in Rust's bounds asserts.
 
 ## Alternate implementations (`PRAGMA TA_ALT`)
 
@@ -224,6 +312,10 @@ in sync and no way to name a method that does not exist.
 
 ## Rust Backend Details
 
+Indicators are methods on a `Core` struct, one file per indicator. The crate is
+`#![forbid(unsafe_code)]`, so a violated bounds precondition panics rather than
+being undefined behavior.
+
 Concrete `f64` only: `&[f64]` / `&mut [f64]`, `usize` indices, `i32` optional
 params. No generic `<T: TaFloat>`, no `f32` variants.
 
@@ -231,13 +323,12 @@ params. No generic `<T: TaFloat>`, no `f32` variants.
 |---------|---------|
 | `pub fn <n>_lookback(...) -> Result<usize, RetCode>` | First valid output index |
 | `pub fn <n>_display_shift(..., outputIdx) -> Result<i32, RetCode>` | Chart offset of one output. Calls its own lookback first: that is what makes the two reject the same parameters |
-| `pub fn <n>(...) -> Result<OutRange, RetCode>` | The batch API, and the tier that **owns the argument contract**: index range, then parameters, then every input and output length, before it calls `<n>_impl` |
+| `pub fn <n>(...) -> Result<OutRange, RetCode>` | The batch API, and the tier that **owns the argument contract**: index range, then parameters, then every input and output length, before it calls `<n>_impl`. Its input bound takes no sub-lookback escape, so a `pub fn` call cannot reach a body assert that would reject it, on the direct or the composed path |
 | `pub(crate) fn <n>_impl(...) -> RetCode` | The body. Keeps C's shape — a code plus `&mut outBegIdx` / `&mut outNBElement` — because that is what the transcribed bodies are written against, and it is where the FMA dispatch sits. Not a cross-call target |
 | `fn <n>_private(...)` | Only where the definition declares one; extra pre-computed params, no validation prologue. No shipped indicator declares one — the construct is carried by the `SYNTH4` gate fixture |
 
-Cross-indicator calls target the **public** wrapper, as in C, Java and C# (in TS,
-its checked positional form `<n>Positional`). `?` is
-unavailable at those sites (the caller returns a bare `RetCode`), so
+At a cross-indicator call `?` is
+unavailable (the caller returns a bare `RetCode`), so
 `render_cross_indicator_call` drops the two out-meta arguments, binds the
 returned range with a `match`, assigns both out-params from it, and sets
 `retCode = Success`. The `if( retCode != SUCCESS )` that followed can no longer

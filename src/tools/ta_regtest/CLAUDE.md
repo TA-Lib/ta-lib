@@ -481,6 +481,11 @@ when a server with one ran.
 
 ## Building
 
+A new ta_regtest source file must be registered in BOTH `CMakeLists.txt` and the
+autotools `Makefile.am` — the dist-verification CI path builds with autotools, so
+a missing entry there breaks the nightly. `scripts/build.py check-source-lists`
+verifies the two agree.
+
 ```bash
 cd cmake-build && cmake .. -DCMAKE_BUILD_TYPE=Release && make ta_regtest -j4
 cd ../bin && ./ta_regtest --codegen --language=c,rust --function=SMA,RSI
