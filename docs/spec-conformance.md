@@ -131,7 +131,9 @@ cannot read a length from an array that is not there. A Rust slice cannot be
 absent, and a C# null array arrives as an empty span, so rS7 is how an absent
 history is reported (footnote [2]). A Go history is a slice, nil or empty,
 and a Go opener answers one condition ahead of rS2: an integer parameter
-outside `int32` (rB9).
+outside `int32` (rB9). A TypeScript opener answers every parameter's type
+(rB9) ahead of it, and the presence of the first history leg, whose length
+rS2 reads.
 
 rS3 includes a combination whose every value is in range but that the
 lookback refuses: FRAMA's odd period, SQZMOM's factors out of order, MAVP's
@@ -326,7 +328,7 @@ of the candle settings matrix (`test_candlestick.c`), under regtest
 `--xlang-hash`), with every id on the level, on every accepted vector of the
 lookback leg plus one with every integer parameter at its maximum, the only
 way into VIDYA's saturating arm. An Auto count depends on the parameters, so
-this is the one check that the four renderings of every rule agree; it fails
+this is the one check that every backend's rendering of each rule agrees; it fails
 when too few of its cases are lengthened by a level. The ports' display-shift calls are compared with C's at default
 settings only.
 
@@ -476,10 +478,10 @@ answers ahead of that guard, and
 `csharp_public_openers_leave_an_empty_history_to_the_core` that no C# public
 frame does.
 `an_opener_never_answers_the_code_its_sub_call_handed_back` pins rS7 for composed
-openers in the three ported backends; C is outside that sweep (rationale rS7).
+openers in every ported backend; C is outside that sweep (rationale rS7).
 
-rS5 is probed from **both sides** in each of the three backends that can express
-it (an exactly sized output accepted and filled, one element shorter rejected),
+rS5 is probed from **both sides** in Rust, Java, C# and TypeScript (Go: [34])
+(an exactly sized output accepted and filled, one element shorter rejected),
 because only the pair pins the arithmetic: a bound of `historyLen` would reject
 the first, and no bound at all would accept the second. Each also drives the
 tiers that hand-roll their fill (the dispatch tier including its identity arm,
@@ -1053,7 +1055,7 @@ handle to mint over a range holding nothing. C is outside the sweep that pins it
 no fold pass runs for C, so its transcribed guard still tests both halves and
 returns the sub-call's own code. No opener answers `TA_SUCCESS` over zero
 elements today, but a composed indicator that made one would hand C's caller
-`TA_SUCCESS` and a NULL handle where the other three answer rS7.
+`TA_SUCCESS` and a NULL handle where every port answers rS7.
 
 ### rU4, rH5, rH6: advancing
 
