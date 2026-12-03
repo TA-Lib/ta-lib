@@ -138,7 +138,7 @@ fn parse_input_type(p: &mut YamlInput, path: &Path) -> (ParamType, Series, Optio
 
 /// An input's `flags`: its sign classes, all three when it lists none. Listing all
 /// three is refused, so an unrestricted input has one spelling.
-fn parse_input_signs(p: &mut YamlInput, path: &Path) -> Signs {
+fn parse_input_signs(p: &mut YamlInput, pt: &ParamType, path: &Path) -> Signs {
     let tokens = std::mem::take(&mut p.flags).into_vec();
     let signs = Signs::from_tokens(&tokens)
         .unwrap_or_else(|e| panic!("{}: input `{}`: {e}", path.display(), p.name));
@@ -148,6 +148,14 @@ fn parse_input_signs(p: &mut YamlInput, path: &Path) -> Signs {
         path.display(),
         p.name
     );
+    if let ParamType::Price(components) = pt {
+        assert!(
+            signs == Signs::ALL || components.iter().any(|c| c != "volume"),
+            "{}: input `{}`: the sign flags speak for open, high, low and close; volume takes none",
+            path.display(),
+            p.name
+        );
+    }
     signs
 }
 
@@ -338,15 +346,7 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
         .into_iter()
         .flat_map(|mut p| {
             let (pt, series, domain) = parse_input_type(&mut p, path);
-            let signs = parse_input_signs(&mut p, path);
-            if let ParamType::Price(components) = &pt {
-                assert!(
-                    signs == Signs::ALL || components.iter().any(|c| c != "volume"),
-                    "{}: input `{}`: the sign flags speak for open, high, low and close; volume takes none",
-                    path.display(),
-                    p.name
-                );
-            }
+            let signs = parse_input_signs(&mut p, &pt, path);
             match pt {
                 ParamType::Price(components) => {
                     let group = next_price_group;
