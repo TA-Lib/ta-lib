@@ -93,6 +93,9 @@ def install(name: str, sha256: str, cache: str, dest: str):
 
 
 def main():
+    if sys.argv[1:] in (["-h"], ["--help"]):
+        print(__doc__.strip())
+        sys.exit(0)
     if len(sys.argv) != 2:
         fail("usage: go_toolchain.py <key>")
     with open(PIN_FILE, encoding="utf-8") as f:
