@@ -30,10 +30,11 @@ Two more are on other pages: one thread per holder ([confine](/spec/settings-thr
 | function descriptor | `TA_GetFuncInfo` | `FuncId::info` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` |
 | a function's [flags](/spec/abstract/#flags) | `flags` of `TA_FuncInfo` | `flags` | `flags()`, `hasFlags` | `Flags` | `flags`, `hasFlags` | `Flags()`, `HasFlags` |
 | a function's [attributes](/spec/abstract/#attributes) | `TA_GetFuncAttributes` | `attributes` | `attributes()` | `Attributes` | `attributes` | `Attributes()` |
+| a function's unstable-period id | none: `TA_FUNC_UNST_<name>` | `unst_id` | `unstableId()` | `UnstableId` | `unstableId` | `UnstableID()` |
 | input, optional parameter, output descriptors | `TA_GetInputParameterInfo`, `TA_GetOptInputParameterInfo`, `TA_GetOutputParameterInfo` | `inputs`, `opt_inputs`, `outputs` | `inputs()`, `optInputs()`, `outputs()` | `Inputs`, `OptInputs`, `Outputs` | `inputs`, `optInputs`, `outputs` | `Inputs()`, `OptInputs()`, `Outputs()` |
 | make a parameter holder | `TA_ParamHolderAlloc` | `FuncId::new_call` | `FuncInfo.newCall` | `FuncInfo.CreateCall` | `FuncInfo.newCall` | `FuncInfo.NewCall` |
 | bind an input | `TA_SetInputParamRealPtr`, `TA_SetInputParamIntegerPtr`, `TA_SetInputParamPricePtr` | `set_input`, `set_int_input`, `set_price_input` | `setInput`, `setPriceInput` | `SetInput`, `SetPriceInput` | `setInput`, `setPriceInput` | `SetInput`, `SetIntInput`, `SetPriceInput`, `SetPriceInputComponent` |
-| bind an optional parameter | `TA_SetOptInputParamInteger`, `TA_SetOptInputParamReal` | `set_opt_input` | `setOptInput` | `SetOptInput` | `setOptInput` | `SetOptInputInteger`, `SetOptInputReal`, `SetOptInputMAType`, `SetOptInputByName` |
+| bind an optional parameter | `TA_SetOptInputParamInteger`, `TA_SetOptInputParamReal` | `set_opt_input` | `setOptInput` | `SetOptInput` | `setOptInput` | `SetOptInputInteger`, `SetOptInputReal`, `SetOptInputMAType` |
 | bind an output | `TA_SetOutputParamRealPtr`, `TA_SetOutputParamIntegerPtr` | `set_output`, `set_int_output` | `setOutput` | `SetOutput` | `setOutput` | `SetOutput`, `SetIntOutput` |
 | call | `TA_CallFunc` | `call` | `call` | `Call`, `TryCall` | `call` | `Call` |
 | lookback | `TA_GetLookback` | `lookback` | `lookback` | `Lookback` | `lookback` | `Lookback` |
@@ -47,12 +48,12 @@ What a descriptor holds:
 
 | Descriptor | Holds |
 |---|---|
-| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) (not in C's `TA_FuncInfo`) |
+| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) and the unstable-period id (neither in C's `TA_FuncInfo`) |
 | input | name, kind, the [signs it admits](/spec/abstract/#input-signs), and for a price input the [series it consumes](/spec/abstract/#flags-price) |
 | optional parameter | name, display name, hint, [flags](/spec/abstract/#flags-display), kind, default, and its accepted values ([rP2](/spec/inputs-outputs/#rp2)): for a range its bounds, a suggested sweep (start, end, increment) and, for a real range, a display precision; for a list its named values |
 | output | name, kind, [flags](/spec/abstract/#flags) |
 
-A slot is one input, one optional parameter or one output. A bind call names it by its position among the function's inputs, optional parameters or outputs, from 0 (TypeScript Caveat: [rJ6](/spec/#rj6)). A price input is one input, whatever number of series it consumes. An MA-type parameter is an integer list of the MA types. The kind types are `TA_InputParameterType`, `TA_OptInputParameterType` and `TA_OutputParameterType` in C; `InputType`, `OptInputType` and `OutputType` in Rust, Java and TypeScript; `InputKind`, `OptInputDomain` and `OutputKind` in C#; `InputKind`, `OptInputKind` and `OutputKind` in Go, where an optional parameter's accepted values are a `Domain`.
+A slot is one input, one optional parameter or one output. A bind call names it by its position among the function's inputs, optional parameters or outputs, from 0 (TypeScript Caveat: [rJ6](/spec/#rj6)). A price input is one input, whatever number of series it consumes. An MA-type parameter is an integer list of the MA types. The kind types are `TA_InputParameterType`, `TA_OptInputParameterType` and `TA_OutputParameterType` in C; `InputType`, `OptInputType` and `OutputType` in Rust, Java and TypeScript, where Java's accepted values are an `OptInputDomain`; `InputKind`, `OptInputDomain` and `OutputKind` in C#; `InputKind`, `OptInputKind` and `OutputKind` in Go, where an optional parameter's accepted values are a `Domain`.
 
 ## Rules {#rules}
 

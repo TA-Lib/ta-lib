@@ -128,14 +128,14 @@ func TestDescription(t *testing.T) {
 	if len(opts) != 4 || opts[0].ParamName != "optInTimePeriod" || opts[0].DefaultValue != 20 {
 		t.Fatalf("BBANDS optional parameters %+v", opts)
 	}
-	if d, ok := opts[0].Domain.(IntegerRange); !ok || opts[0].Kind != OptIntegerRange || d.Default != 20 || len(d.Sweep()) == 0 {
+	if d, ok := opts[0].Domain.(IntegerRange); !ok || opts[0].Kind != OptIntegerRange || d.Default != 20 {
 		t.Errorf("BBANDS period domain %+v", opts[0].Domain)
 	}
-	if d, ok := opts[1].Domain.(RealRange); !ok || opts[1].Kind != OptRealRange || len(d.Sweep()) == 0 {
+	if _, ok := opts[1].Domain.(RealRange); !ok || opts[1].Kind != OptRealRange {
 		t.Errorf("BBANDS deviation domain %+v", opts[1].Domain)
 	}
 	d, ok := opts[3].Domain.(IntegerList)
-	if !ok || !strings.HasPrefix(d.ValueList(), "0=SMA;1=EMA;") {
+	if !ok || len(d.Values) < 2 || d.Values[0] != (NamedValue{0, "SMA"}) || d.Values[1] != (NamedValue{1, "EMA"}) {
 		t.Errorf("BBANDS MA type domain %+v", opts[3].Domain)
 	}
 	if out := f.Outputs(); len(out) != 3 || out[0].Kind != OutputReal || out[0].Flags&OutUpperLimit == 0 {
@@ -143,7 +143,7 @@ func TestDescription(t *testing.T) {
 	}
 	adx := lookup(t, "ADX").Inputs()
 	if len(adx) != 1 || adx[0].Kind != InputPrice || !adx[0].Requires(PriceHigh|PriceLow|PriceClose) ||
-		adx[0].Requires(PriceOpen) || len(adx[0].SignatureOrder) != 3 {
+		adx[0].Requires(PriceOpen) {
 		t.Errorf("ADX inputs %+v", adx)
 	}
 	const prices = InPriceOpen | InPriceHigh | InPriceLow | InPriceClose | InPriceVolume | InPriceOpenInterest
@@ -152,11 +152,6 @@ func TestDescription(t *testing.T) {
 		for _, x := range f.Inputs() {
 			if x.Flags&signs == 0 || x.Flags&^(prices|signs) != 0 || (x.Kind == InputPrice) != (x.Flags&prices != 0) {
 				t.Errorf("%s.%s flags %#x", f.Name(), x.ParamName, x.Flags)
-			}
-			for _, c := range x.SignatureOrder {
-				if !x.Requires(c) {
-					t.Errorf("%s.%s: signature order names %#x, which flags %#x lack", f.Name(), x.ParamName, c, x.Flags)
-				}
 			}
 		}
 	}
@@ -173,13 +168,9 @@ func TestAccessorsReturnCopies(t *testing.T) {
 	opts := f.OptInputs()
 	opts[1].Domain.(IntegerList).Values[0].Name = "changed"
 	opts[0].ParamName = "changed"
-	lookup(t, "ADX").Inputs()[0].SignatureOrder[0] = PriceOpen
 	again := lookup(t, "MA").OptInputs()
 	if again[0].ParamName != "optInTimePeriod" || again[1].Domain.(IntegerList).Values[0].Name != "SMA" {
 		t.Errorf("a caller's change reached the registry: %+v", again)
-	}
-	if lookup(t, "ADX").Inputs()[0].SignatureOrder[0] != PriceHigh {
-		t.Error("a caller's change reached the registry")
 	}
 }
 
@@ -194,7 +185,7 @@ func TestCallMatchesDirect(t *testing.T) {
 	}
 	h := lookup(t, "SMA").NewCall(core)
 	got := make([]float64, n)
-	for _, err := range []error{h.SetInput(0, in), h.SetOptInputByName("optInTimePeriod", 20), h.SetOutput(0, got)} {
+	for _, err := range []error{h.SetInput(0, in), h.SetOptInputInteger(0, 20), h.SetOutput(0, got)} {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -280,10 +271,7 @@ func TestRejections(t *testing.T) {
 	check("price input slot", h.SetPriceInput(0, PriceInput{}), talib.InvalidParamHolderType)
 	check("real parameter slot", h.SetOptInputReal(0, 3), talib.InvalidParamHolderType)
 	check("MA type on a period", h.SetOptInputMAType(0, talib.MATypeEMA), talib.InvalidParamHolderType)
-	check("unknown name", h.SetOptInputByName("optInNothing", 3), talib.BadParam)
-	check("fraction", h.SetOptInputByName("optInTimePeriod", 2.5), talib.BadParam)
-	check("NaN", h.SetOptInputByName("optInTimePeriod", math.NaN()), talib.BadParam)
-	check("beyond int32", h.SetOptInputByName("optInTimePeriod", 1e10), talib.BadParam)
+	check("parameter index", h.SetOptInputInteger(1, 3), talib.BadParam)
 	check("integer output slot", h.SetIntOutput(0, make([]int32, n)), talib.InvalidParamHolderType)
 	check("short output accepted at bind", h.SetOutput(0, make([]float64, 5)), nil)
 	_, err = h.Call(0, n-1)

@@ -48,7 +48,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { MAType } from '../src/enums.ts';
+import { FuncUnstId, MAType } from '../src/enums.ts';
 import { atr } from '../src/func/atr.ts';
 import { bbands } from '../src/func/bbands.ts';
 import { minmaxindex } from '../src/func/minmaxindex.ts';
@@ -105,8 +105,23 @@ test('the registry enumerates every function once, name-sorted', () => {
   const names = all.map((f) => f.name);
   assert.deepEqual(names, [...names].sort());
   assert.equal(new Set(names).size, names.length);
-  assert.deepEqual(Functions.groups(), [...new Set(all.map((f) => f.group))]);
+  assert.deepEqual(Functions.groups(), [...new Set(all.map((f) => f.group))].sort());
   assert.ok(Object.isFrozen(all) && Object.isFrozen(all[0]) && Object.isFrozen(all[0].inputs));
+});
+
+test('unstableId is the FuncUnstId of exactly the functions flagged UNSTABLE_PERIOD', () => {
+  const ids: Record<string, number> = FuncUnstId;
+  let flagged = 0;
+  for (const f of Functions.all()) {
+    if (f.hasFlags(FuncFlags.UNSTABLE_PERIOD)) {
+      flagged++;
+      assert.equal(f.unstableId, ids[f.name], f.name);
+      assert.notEqual(f.unstableId, undefined, f.name);
+    } else {
+      assert.equal(f.unstableId, undefined, f.name);
+    }
+  }
+  assert.ok(flagged > 0);
 });
 
 test('byName folds ASCII case only', () => {

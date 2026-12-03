@@ -35,11 +35,7 @@
 
 package abstract
 
-import (
-	"strconv"
-
-	talib "ta-lib.github.io/go"
-)
+import talib "ta-lib.github.io/go"
 
 // FuncInfo is everything the library knows about one function's batch form.
 // Obtain one from [Lookup], [All] or [InGroup]. Its accessors return copies, so
@@ -82,15 +78,9 @@ func (f FuncInfo) UnstableID() (talib.FuncUnstId, bool) {
 }
 
 // Inputs returns the inputs, in call order. The components of a price input
-// are one input, so ADX has one input, not three: see
-// [InputInfo.SignatureOrder].
+// are one input, so ADX has one input, not three: see [InputInfo.Requires].
 func (f FuncInfo) Inputs() []InputInfo {
-	out := make([]InputInfo, len(f.inputs))
-	for i, in := range f.inputs {
-		in.SignatureOrder = append([]PriceComponents(nil), in.SignatureOrder...)
-		out[i] = in
-	}
-	return out
+	return append([]InputInfo(nil), f.inputs...)
 }
 
 // OptInputs returns the optional parameters, in call order.
@@ -158,10 +148,6 @@ type InputInfo struct {
 	// Flags are C's whole flag word for the input: for a price input the
 	// components it consumes, and for every input its signs.
 	Flags InputFlags
-	// SignatureOrder lists, for a price input, its components in the order the
-	// [talib.Core] method takes them as separate slices, and is empty
-	// otherwise.
-	SignatureOrder []PriceComponents
 }
 
 // Requires reports whether the input consumes every component of c.
@@ -224,28 +210,6 @@ type RealRange struct {
 
 func (RealRange) domain() {}
 
-// Sweep returns the suggested sweep values, low to high: Default alone when
-// SuggestedIncrement is not positive, otherwise SuggestedStart plus each
-// multiple of SuggestedIncrement that does not pass SuggestedEnd. Each value
-// is computed from its index, so the step cannot drift.
-func (d RealRange) Sweep() []float64 {
-	if !(d.SuggestedIncrement > 0) {
-		return []float64{d.Default}
-	}
-	// The slack absorbs representation error and no more: SAREXT's
-	// 0.01..0.15 step 0.01 lands 2.8e-17 past its end, while half a step would
-	// admit T3's 1.01, outside its own range.
-	limit := d.SuggestedEnd + d.SuggestedIncrement*1e-9
-	var out []float64
-	for i := 0; ; i++ {
-		v := d.SuggestedStart + float64(i)*d.SuggestedIncrement
-		if v > limit {
-			return out
-		}
-		out = append(out, v)
-	}
-}
-
 // IntegerRange is a domain of integers within [Min, Max].
 type IntegerRange struct {
 	// Min is the smallest accepted value.
@@ -263,19 +227,6 @@ type IntegerRange struct {
 }
 
 func (IntegerRange) domain() {}
-
-// Sweep returns the suggested sweep values, low to high: Default alone when
-// SuggestedIncrement is not positive.
-func (d IntegerRange) Sweep() []int {
-	if d.SuggestedIncrement <= 0 {
-		return []int{d.Default}
-	}
-	var out []int
-	for v := d.SuggestedStart; v <= d.SuggestedEnd; v += d.SuggestedIncrement {
-		out = append(out, v)
-	}
-	return out
-}
 
 // NamedValue is one choice of an [IntegerList].
 type NamedValue struct {
@@ -295,18 +246,6 @@ type IntegerList struct {
 
 func (IntegerList) domain() {}
 
-// ValueList returns the list in C's form, "0=SMA;1=EMA;...".
-func (d IntegerList) ValueList() string {
-	s := ""
-	for i, v := range d.Values {
-		if i > 0 {
-			s += ";"
-		}
-		s += strconv.Itoa(v.Value) + "=" + v.Name
-	}
-	return s
-}
-
 // NamedRealValue is one choice of a [RealList].
 type NamedRealValue struct {
 	// Value is the value to pass.
@@ -325,15 +264,3 @@ type RealList struct {
 }
 
 func (RealList) domain() {}
-
-// ValueList returns the list in C's form, "value=name;...".
-func (d RealList) ValueList() string {
-	s := ""
-	for i, v := range d.Values {
-		if i > 0 {
-			s += ";"
-		}
-		s += strconv.FormatFloat(v.Value, 'g', -1, 64) + "=" + v.Name
-	}
-	return s
-}

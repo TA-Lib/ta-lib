@@ -53,6 +53,7 @@ import io.github.talib.metadata.Functions;
 import io.github.talib.metadata.InputFlags;
 import io.github.talib.metadata.InputInfo;
 import io.github.talib.metadata.InputType;
+import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
 
 import java.lang.reflect.Array;
@@ -504,8 +505,10 @@ public class NoPhantomIoTest {
             for (int k = 0; k < n; k++) {
                 Class<?> t = pt[sig.optPos[k]];
                 OptInputInfo oi = sig.info.optInputs().get(k);
-                mins[k] = t == int.class ? (Object) oi.intMin()
-                        : t == double.class ? (Object) oi.min()
+                mins[k] = t == int.class && oi.domain() instanceof OptInputDomain.IntegerRange r
+                        ? (Object) r.min()
+                        : t == double.class && oi.domain() instanceof OptInputDomain.RealRange rr
+                        ? (Object) rr.min()
                         : defaults[k];
             }
             candidates.put("minimums", mins);
@@ -524,7 +527,10 @@ public class NoPhantomIoTest {
                 continue;
             }
             OptInputInfo oi = sig.info.optInputs().get(k);
-            int doubled = (int) Math.min(2.0 * oi.defaultValue(), (double) oi.intMax());
+            if (!(oi.domain() instanceof OptInputDomain.IntegerRange r)) {
+                continue;
+            }
+            int doubled = (int) Math.min(2.0 * oi.defaultValue(), (double) r.max());
             if (doubled > (int) oi.defaultValue()) {
                 raised[k] = doubled;
                 anyRaised = true;

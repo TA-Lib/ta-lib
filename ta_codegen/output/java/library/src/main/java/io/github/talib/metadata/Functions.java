@@ -38,6 +38,7 @@
 
 package io.github.talib.metadata;
 
+import io.github.talib.FuncUnstId;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -94,10 +95,51 @@ public final class Functions {
       Map.entry("WILLR", "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}")
    );
 
+   private static final Map<String, FuncUnstId> UNSTABLE = Map.ofEntries(
+      Map.entry("ADX", FuncUnstId.ADX),
+      Map.entry("ATR", FuncUnstId.ATR),
+      Map.entry("CMO", FuncUnstId.CMO),
+      Map.entry("DX", FuncUnstId.DX),
+      Map.entry("EMA", FuncUnstId.EMA),
+      Map.entry("FISHER", FuncUnstId.FISHER),
+      Map.entry("FRAMA", FuncUnstId.FRAMA),
+      Map.entry("HA", FuncUnstId.HA),
+      Map.entry("HT_DCPERIOD", FuncUnstId.HT_DCPERIOD),
+      Map.entry("HT_DCPHASE", FuncUnstId.HT_DCPHASE),
+      Map.entry("HT_PHASOR", FuncUnstId.HT_PHASOR),
+      Map.entry("HT_SINE", FuncUnstId.HT_SINE),
+      Map.entry("HT_TRENDLINE", FuncUnstId.HT_TRENDLINE),
+      Map.entry("HT_TRENDMODE", FuncUnstId.HT_TRENDMODE),
+      Map.entry("KAMA", FuncUnstId.KAMA),
+      Map.entry("MAMA", FuncUnstId.MAMA),
+      Map.entry("MCGD", FuncUnstId.MCGD),
+      Map.entry("MINUS_DI", FuncUnstId.MINUS_DI),
+      Map.entry("MINUS_DM", FuncUnstId.MINUS_DM),
+      Map.entry("NATR", FuncUnstId.NATR),
+      Map.entry("PLUS_DI", FuncUnstId.PLUS_DI),
+      Map.entry("PLUS_DM", FuncUnstId.PLUS_DM),
+      Map.entry("RMA", FuncUnstId.RMA),
+      Map.entry("RSI", FuncUnstId.RSI),
+      Map.entry("RVI", FuncUnstId.RVI),
+      Map.entry("SSF", FuncUnstId.SSF),
+      Map.entry("STC", FuncUnstId.STC),
+      Map.entry("SWAK_2PHP", FuncUnstId.SWAK_2PHP),
+      Map.entry("SWAK_BP", FuncUnstId.SWAK_BP),
+      Map.entry("SWAK_BUTTER", FuncUnstId.SWAK_BUTTER),
+      Map.entry("SWAK_GAUSS", FuncUnstId.SWAK_GAUSS),
+      Map.entry("SWAK_HP", FuncUnstId.SWAK_HP),
+      Map.entry("T3", FuncUnstId.T3),
+      Map.entry("VIDYA", FuncUnstId.VIDYA)
+   );
+
    private static final Map<String, FuncInfo> BY_NAME = build();
 
    static String attributesOf(String name) {
       return name == null ? "{}" : ATTRIBUTES.getOrDefault(name, "{}");
+   }
+
+   static FuncUnstId unstableIdOf(String name) {
+      return name == null ? null : UNSTABLE.get(name);
    }
 
    /** Every function, in canonical name order. */
@@ -145,10 +187,12 @@ public final class Functions {
       return out == null ? s : new String(out);
    }
 
-   /** The distinct group names, in first-appearance order. */
+   /** Every group name, alphabetically. */
    public static List<String> groups() {
-      return BY_NAME.values().stream().map(FuncInfo::group).distinct().toList();
+      return GROUPS;
    }
+
+   private static final List<String> GROUPS = List.of("Cycle Indicators", "Math Operators", "Math Transform", "Momentum Indicators", "Overlap Studies", "Pattern Recognition", "Price Transform", "Statistic Functions", "Volatility Indicators", "Volume Indicators");
 
    private static Map<String, FuncInfo> build() {
       Map<String, FuncInfo> m = new LinkedHashMap<>();
@@ -419,18 +463,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 34.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000710)
@@ -447,8 +488,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
@@ -504,13 +544,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -527,8 +565,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -545,8 +582,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -563,8 +599,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -581,33 +616,27 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInJawPeriod", 0x00000000,
                "Jaw Period", "Time period for the jaw line", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInJawShift", 0x00000000,
                "Jaw Shift", "Bars ahead the jaw line is drawn", 8.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null),
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTeethPeriod", 0x00000000,
                "Teeth Period", "Time period for the teeth line", 8.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTeethShift", 0x00000000,
                "Teeth Shift", "Bars ahead the teeth line is drawn", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null),
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInLipsPeriod", 0x00000000,
                "Lips Period", "Time period for the lips line", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInLipsShift", 0x00000000,
                "Lips Shift", "Bars ahead the lips line is drawn", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null)
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outJaw", 0x00004001),
@@ -626,18 +655,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInSigma", 0x00000000,
                "Sigma", "Gaussian width divisor", 6.0,
-               0.01, 3e37, 2, 1.0, 20.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.01, 3e37, 2, 1.0, 20.0, 0.5)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInOffset", 0x00000000,
                "Offset", "Position of the peak weight", 0.85,
-               0.0, 1.0, 2, 0.0, 1.0, 0.05,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 1.0, 2, 0.0, 1.0, 0.05))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -654,13 +680,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 34.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000710)
@@ -677,18 +701,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -705,8 +726,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outAroonDown", 0x00000504),
@@ -724,8 +744,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -742,8 +761,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInLimitMove", 0x00000000,
                "Limit Move", "Largest one-bar price move the index is scaled against, in price units", 3.0,
-               1e-8, 3e37, 4, 0.5, 30.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(1e-8, 3e37, 4, 0.5, 30.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -784,8 +802,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -802,8 +819,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -832,23 +848,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevDn", 0x00000000,
                "Deviations down", "Deviation multiplier for lower band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
@@ -867,23 +879,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevDn", 0x00000000,
                "Deviations down", "Deviation multiplier for lower band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -901,8 +909,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -931,8 +938,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1033,8 +1039,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.3,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000740)
@@ -1123,8 +1128,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.5,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000640)
@@ -1189,8 +1193,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.3,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000640)
@@ -1207,8 +1210,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.3,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000640)
@@ -1465,8 +1467,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.5,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000540)
@@ -1483,8 +1484,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.3,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000540)
@@ -1501,8 +1501,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPenetration", 0x00000000,
                "Penetration", "Percentage of penetration of a candle within another candle", 0.3,
-               0.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000540)
@@ -1723,13 +1722,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "ATR and extreme window", 22.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInMultiplier", 0x00000000,
                "Multiplier", "ATR multiplier", 3.0,
-               0.0, 3e37, 2, 1.0, 5.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 5.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealLong", 0x00001000),
@@ -1759,8 +1756,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the window", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000201)
@@ -1777,8 +1773,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -1795,8 +1790,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -1813,18 +1807,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "ATR and extreme window", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInMultiplier", 0x00000000,
                "Multiplier", "ATR multiplier", 1.0,
-               0.0, 3e37, 2, 0.5, 5.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 0.5, 5.0, 0.5)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInStopPeriod", 0x00000000,
                "Stop Period", "Stop window", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outHighStop", 0x00000001),
@@ -1842,8 +1833,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1860,8 +1850,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1878,8 +1867,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1896,18 +1884,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInWMAPeriod", 0x00000000,
                "WMA Period", "Smoothing period for the ROC sum", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC1Period", 0x00000000,
                "ROC-1 Period", "Short rate-of-change period", 11.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC2Period", 0x00000000,
                "ROC-2 Period", "Long rate-of-change period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1925,8 +1910,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -1981,18 +1965,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 20, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 20, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInStreakPeriod", 0x00000000,
                "Streak Period", "Time period of the RSI of the up/down streak", 2.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 20, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 20, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInRankPeriod", 0x00000000,
                "Rank Period", "Number of previous one-bar returns the current one is ranked against", 100.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 20, 200, 20, null)
+               new OptInputDomain.IntegerRange(2, 10000, 20, 200, 20))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -2009,8 +1990,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars correlated against the ramp", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 5, 50, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 5, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2039,13 +2019,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Period of the EMA smoothing the high-low spread", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROCPeriod", 0x00000000,
                "ROC Period", "Number of bars the rate of change reaches back", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2062,8 +2040,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2093,8 +2070,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
@@ -2113,23 +2089,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Period of the RSI", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFirstPeriod", 0x00000000,
                "First Smoothing Period", "Period of the first smoothing, applied to the RSI", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 50, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 50, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSecondPeriod", 0x00000000,
                "Second Smoothing Period", "Period of the second smoothing, applied to the first", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 50, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 50, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Period of the simple average subtracted from the smoothed line", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 50, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000710)
@@ -2146,8 +2118,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 10, 60, 5, null)
+               new OptInputDomain.IntegerRange(2, 100000, 10, 60, 5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00004701)
@@ -2164,8 +2135,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -2182,8 +2152,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2200,8 +2169,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2218,13 +2186,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Bars in the SMA of the one-bar values (1 = unsmoothed)", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInVolumeDivisor", 0x00000000,
                "Volume Divisor", "Volume is divided by this before forming the box ratio", 10000.0,
-               1.0, 3e37, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(1.0, 3e37, 0, 0.0, 0.0, 0.0))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2241,8 +2207,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of one-bar changes in the path sum", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 100, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 100, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -2259,8 +2224,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the EMA of close", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outBullPower", 0x00000701),
@@ -2290,8 +2254,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 5, 50, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 5, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outFisher", 0x00000701),
@@ -2321,8 +2284,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2339,13 +2301,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInLeftBars", 0x00000000,
                "Left Bars", "Number of bars required to be lower/higher before the pivot", 2.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 10, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 10, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInRightBars", 0x00000000,
                "Right Bars", "Number of bars required to be lower/higher after the pivot", 2.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 10, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 10, 1))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outSwingHigh", 0x00004520),
@@ -2363,8 +2323,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars, even; the window is split into two halves of optInTimePeriod/2 bars", 16.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 2, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 2))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2381,33 +2340,27 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInJawPeriod", 0x00000000,
                "Jaw Period", "Time period for the jaw line", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInJawShift", 0x00000000,
                "Jaw Shift", "Bars ahead the jaw line is drawn", 8.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null),
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTeethPeriod", 0x00000000,
                "Teeth Period", "Time period for the teeth line", 8.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTeethShift", 0x00000000,
                "Teeth Shift", "Bars ahead the teeth line is drawn", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null),
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInLipsPeriod", 0x00000000,
                "Lips Period", "Time period for the lips line", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInLipsShift", 0x00000000,
                "Lips Shift", "Bars ahead the lips line is drawn", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 100000, 0, 30, 1, null)
+               new OptInputDomain.IntegerRange(0, 100000, 0, 30, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outUpper", 0x00004510),
@@ -2440,8 +2393,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2544,18 +2496,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTenkanPeriod", 0x00000000,
                "Tenkan Period", "Period of the conversion line", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInKijunPeriod", 0x00000000,
                "Kijun Period", "Period of the base line, and the forward shift of the two spans", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSenkouBPeriod", 0x00000000,
                "Senkou B Period", "Period of the second leading span", 52.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outTenkanSen", 0x00000001),
@@ -2575,8 +2524,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -2593,8 +2541,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2611,18 +2558,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period for the typical price moving average", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInATRPeriod", 0x00000000,
                "ATR Period", "Time period for the Average True Range", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDev", 0x00000000,
                "Deviations", "Multiplier applied to the Average True Range", 2.0,
-               -3e37, 3e37, 2, 1.0, 3.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, 1.0, 3.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
@@ -2641,28 +2585,23 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastK_Period", 0x00000000,
                "Fast-K Period", "Time period for building the Fast-K line", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowK_Period", 0x00000000,
                "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowK_MAType", 0x00000000,
                "Slow-K MA", "Type of Moving Average for Slow-K", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"),
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF")))),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowD_Period", 0x00000000,
                "Slow-D Period", "Smoothing for making the Slow-D line", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowD_MAType", 0x00000000,
                "Slow-D MA", "Type of Moving Average for Slow-D", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outK", 0x00000701),
@@ -2681,48 +2620,39 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC1Period", 0x00000000,
                "ROC-1 Period", "Rate-of-change period of leg 1", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC2Period", 0x00000000,
                "ROC-2 Period", "Rate-of-change period of leg 2", 15.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC3Period", 0x00000000,
                "ROC-3 Period", "Rate-of-change period of leg 3", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC4Period", 0x00000000,
                "ROC-4 Period", "Rate-of-change period of leg 4", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSMA1Period", 0x00000000,
                "SMA-1 Period", "Smoothing period of leg 1", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSMA2Period", 0x00000000,
                "SMA-2 Period", "Smoothing period of leg 2", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSMA3Period", 0x00000000,
                "SMA-3 Period", "Smoothing period of leg 3", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSMA4Period", 0x00000000,
                "SMA-4 Period", "Smoothing period of leg 4", 15.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing period of the signal line", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outKST", 0x00000701),
@@ -2740,58 +2670,47 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC1Period", 0x00000000,
                "ROC-1 Period", "Rate-of-change period of leg 1", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC2Period", 0x00000000,
                "ROC-2 Period", "Rate-of-change period of leg 2", 15.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC3Period", 0x00000000,
                "ROC-3 Period", "Rate-of-change period of leg 3", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInROC4Period", 0x00000000,
                "ROC-4 Period", "Rate-of-change period of leg 4", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA1Period", 0x00000000,
                "MA-1 Period", "Smoothing period of leg 1", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA2Period", 0x00000000,
                "MA-2 Period", "Smoothing period of leg 2", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA3Period", 0x00000000,
                "MA-3 Period", "Smoothing period of leg 3", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMA4Period", 0x00000000,
                "MA-4 Period", "Smoothing period of leg 4", 15.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing period of the signal line", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInROCMAType", 0x00000000,
                "ROC MA", "Type of Moving Average smoothing the four legs", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"),
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF")))),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSignalMAType", 0x00000000,
                "Signal MA", "Type of Moving Average for signal line", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outKST", 0x00000701),
@@ -2809,8 +2728,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               4, 10000, 10, 200, 5, null)
+               new OptInputDomain.IntegerRange(4, 10000, 10, 200, 5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2827,18 +2745,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the faster smoothing of the volume force", 34.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slower smoothing of the volume force", 55.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the trigger line", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outKVO", 0x00000701),
@@ -2856,8 +2771,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2874,8 +2788,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2892,8 +2805,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2910,8 +2822,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -2952,13 +2863,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -2975,18 +2884,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMACD", 0x00000701),
@@ -3005,33 +2911,27 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastMAType", 0x00000000,
                "Fast MA", "Type of Moving Average for fast MA", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"),
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF")))),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowMAType", 0x00000000,
                "Slow MA", "Type of Moving Average for slow MA", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"),
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF")))),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSignalMAType", 0x00000000,
                "Signal MA", "Type of Moving Average for signal line", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMACD", 0x00000701),
@@ -3050,8 +2950,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMACD", 0x00000701),
@@ -3070,18 +2969,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA and of the ATR", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMACDV", 0x00000701),
@@ -3100,23 +2996,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPercentUp", 0x00100000,
                "Percent up", "Percent of the moving average added to form the upper band", 10.0,
-               -3e37, 3e37, 2, 0.5, 20.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, 0.5, 20.0, 0.5)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPercentDn", 0x00100000,
                "Percent down", "Percent of the moving average subtracted to form the lower band", 10.0,
-               -3e37, 3e37, 2, 0.5, 20.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, 0.5, 20.0, 0.5)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outRealUpperBand", 0x00000800),
@@ -3135,13 +3027,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInFastLimit", 0x00000000,
                "Fast Limit", "Upper limit use in the adaptive algorithm", 0.5,
-               0.01, 0.99, 2, 0.21, 0.8, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.01, 0.99, 2, 0.21, 0.8, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInSlowLimit", 0x00000000,
                "Slow Limit", "Lower limit use in the adaptive algorithm", 0.05,
-               0.01, 0.99, 2, 0.01, 0.6, 0.01,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.01, 0.99, 2, 0.01, 0.6, 0.01))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMAMA", 0x00000001),
@@ -3171,13 +3061,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of both exponential averages of the high-low range", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 50, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 50, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Number of bars the ratio is summed over", 25.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 10, 50, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 10, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000101)
@@ -3195,18 +3083,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMinPeriod", 0x00000000,
                "Minimum Period", "Value less than minimum will be changed to Minimum period", 2.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMaxPeriod", 0x00000000,
                "Maximum Period", "Value higher than maximum will be changed to Maximum period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3223,8 +3108,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3241,8 +3125,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00010001)
@@ -3259,8 +3142,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3277,8 +3159,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the window", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3307,8 +3188,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3325,8 +3205,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3343,8 +3222,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3361,8 +3239,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3379,8 +3256,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00010001)
@@ -3397,8 +3273,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMin", 0x00000001),
@@ -3416,8 +3291,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outMinIdx", 0x00010001),
@@ -3435,8 +3309,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3453,8 +3326,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3471,8 +3343,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3502,8 +3373,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3545,23 +3415,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevUp", 0x00000000,
                "Deviations up", "Deviation multiplier for upper band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDevDn", 0x00000000,
                "Deviations down", "Deviation multiplier for lower band", 2.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3578,13 +3444,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the window", 100.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInPercentile", 0x00100000,
                "Percentile", "Percentile to report", 50.0,
-               0.0, 100.0, 2, 10.0, 90.0, 5.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 100.0, 2, 10.0, 90.0, 5.0))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3601,8 +3465,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 100.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 20, 200, 20, null)
+               new OptInputDomain.IntegerRange(2, 10000, 20, 200, 20))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3619,8 +3482,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3637,8 +3499,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3655,18 +3516,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3683,13 +3541,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastK_Period", 0x00000000,
                "Fast-K Period", "Time period for building the Fast-K line", 8.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInEMAPeriod", 0x00000000,
                "EMA Period", "Period of each of the two smoothing passes", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3706,8 +3562,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3736,18 +3591,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast MA", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow MA", 26.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInMAType", 0x00000000,
                "MA Type", "Type of Moving Average", 1.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3776,8 +3628,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3794,8 +3645,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -3812,8 +3662,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3830,8 +3679,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -3848,8 +3696,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000101)
@@ -3866,8 +3713,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000101)
@@ -3884,13 +3730,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the window", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 2, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 2, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAnnualization", 0x00000000,
                "Annualization", "Periods per year; 1 leaves the per-bar figure", 252.0,
-               0.0, 3e37, 2, 1.0, 365.0, 1.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 365.0, 1.0))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3907,8 +3751,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3925,13 +3768,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period of the Wilder smoothing applied to both legs", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInStdDevPeriod", 0x00000000,
                "StdDev Period", "Time period of the standard deviation", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3948,13 +3789,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period of the Wilder smoothing applied to both indices", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInStdDevPeriod", 0x00000000,
                "StdDev Period", "Time period of the standard deviation", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3971,8 +3810,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -3989,13 +3827,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAcceleration", 0x00000000,
                "Acceleration Factor", "Acceleration Factor used up to the Maximum value", 0.02,
-               0.0, 3e37, 4, 0.01, 0.2, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.2, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInMaximum", 0x00000000,
                "AF Maximum", "Acceleration Factor Maximum value", 0.2,
-               0.0, 3e37, 4, 0.2, 0.4, 0.01,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.2, 0.4, 0.01))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000008)
@@ -4012,43 +3848,35 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInStartValue", 0x00000000,
                "Start Value", "Start value and direction. 0 for Auto, >0 for Long, <0 for Short", 0.0,
-               -3e37, 3e37, 4, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 4, 0.0, 0.0, 0.0)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInOffsetOnReverse", 0x00000000,
                "Offset on Reverse", "Percent offset added/removed to initial stop on short/long reversal", 0.0,
-               0.0, 3e37, 4, 0.01, 0.15, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.15, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationInitLong", 0x00000000,
                "AF Init Long", "Acceleration Factor initial value for the Long direction", 0.02,
-               0.0, 3e37, 4, 0.01, 0.19, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.19, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationLong", 0x00000000,
                "AF Long", "Acceleration Factor for the Long direction", 0.02,
-               0.0, 3e37, 4, 0.01, 0.2, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.2, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationMaxLong", 0x00000000,
                "AF Max Long", "Acceleration Factor maximum value for the Long direction", 0.2,
-               0.0, 3e37, 4, 0.2, 0.4, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.2, 0.4, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationInitShort", 0x00000000,
                "AF Init Short", "Acceleration Factor initial value for the Short direction", 0.02,
-               0.0, 3e37, 4, 0.01, 0.19, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.19, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationShort", 0x00000000,
                "AF Short", "Acceleration Factor for the Short direction", 0.02,
-               0.0, 3e37, 4, 0.01, 0.2, 0.01,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.01, 0.2, 0.01)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAccelerationMaxShort", 0x00000000,
                "AF Max Short", "Acceleration Factor maximum value for the Short direction", 0.2,
-               0.0, 3e37, 4, 0.2, 0.4, 0.01,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 4, 0.2, 0.4, 0.01))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000008)
@@ -4065,18 +3893,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of returns in the window", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInRiskFreeRate", 0x00000000,
                "Risk-Free Rate per Bar", "Risk-free return per bar", 0.0,
-               -3e37, 3e37, 8, 0.0, 0.001, 0.0001,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 8, 0.0, 0.001, 0.0001)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAnnualization", 0x00000000,
                "Annualization", "Bars per year", 252.0,
-               0.0, 3e37, 2, 1.0, 365.0, 1.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 365.0, 1.0))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4093,8 +3918,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInLimitMove", 0x00000000,
                "Limit Move", "Largest one-bar price move the index is scaled against, in price units", 3.0,
-               1e-8, 3e37, 4, 0.5, 30.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(1e-8, 3e37, 4, 0.5, 30.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4135,8 +3959,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               3, 100000, 10, 200, 5, null)
+               new OptInputDomain.IntegerRange(3, 100000, 10, 200, 5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4153,8 +3976,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4171,23 +3993,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Period of the high/low range", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the second smoothing, applied to the first", 2.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the first smoothing, applied to the raw momentum", 25.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Smoothing for the signal line (period length)", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outSMI", 0x00000701),
@@ -4205,18 +4023,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of returns in the window", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInMAR", 0x00000000,
                "Minimum Acceptable Return per Bar", "Minimum acceptable return per bar", 0.0,
-               -3e37, 3e37, 8, 0.0, 0.001, 0.0001,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(-3e37, 3e37, 8, 0.0, 0.001, 0.0001)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInAnnualization", 0x00000000,
                "Annualization", "Bars per year", 252.0,
-               0.0, 3e37, 2, 1.0, 365.0, 1.0,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 365.0, 1.0))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4245,33 +4060,27 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInBBPeriod", 0x00000000,
                "BB Period", "Period of the Bollinger Bands", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDev", 0x00000000,
                "Deviations", "Deviation multiplier for both Bollinger Bands", 2.0,
-               0.0, 3e37, 2, 1.0, 3.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 3.0, 0.5)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInKCPeriod", 0x00000000,
                "KC Period", "Period of the Keltner Channel, and of the momentum regression", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInFactorWide", 0x00000000,
                "Wide Factor", "Keltner width for the widest compression test", 2.0,
-               0.0, 3e37, 1, 1.0, 3.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 1, 1.0, 3.0, 0.5)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInFactorNormal", 0x00000000,
                "Normal Factor", "Keltner width for the classic squeeze test", 1.5,
-               0.0, 3e37, 1, 1.0, 3.0, 0.5,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 3e37, 1, 1.0, 3.0, 0.5)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInFactorNarrow", 0x00000000,
                "Narrow Factor", "Keltner width for the tightest compression test", 1.0,
-               0.0, 3e37, 1, 0.5, 2.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 1, 0.5, 2.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outMomentum", 0x00000710),
@@ -4289,8 +4098,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Critical period", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 5, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 10000, 5, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4307,18 +4115,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastPeriod", 0x00000000,
                "Fast Period", "Period of the fast EMA", 23.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowPeriod", 0x00000000,
                "Slow Period", "Period of the slow EMA", 50.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInCyclePeriod", 0x00000000,
                "Cycle Period", "Window of both stochastic stages", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -4335,13 +4140,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDev", 0x00000000,
                "Deviations", "Nb of deviations", 1.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4358,28 +4161,23 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastK_Period", 0x00000000,
                "Fast-K Period", "Time period for building the Fast-K line", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowK_Period", 0x00000000,
                "Slow-K Period", "Smoothing for making the Slow-K line. Usually set to 3", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowK_MAType", 0x00000000,
                "Slow-K MA", "Type of Moving Average for Slow-K", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF"),
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF")))),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSlowD_Period", 0x00000000,
                "Slow-D Period", "Smoothing for making the Slow-D line", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInSlowD_MAType", 0x00000000,
                "Slow-D MA", "Type of Moving Average for Slow-D", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outSlowK", 0x00000701),
@@ -4397,18 +4195,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastK_Period", 0x00000000,
                "Fast-K Period", "Time period for building the Fast-K line", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastD_Period", 0x00000000,
                "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastD_MAType", 0x00000000,
                "Fast-D MA", "Type of Moving Average for Fast-D", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outFastK", 0x00000501),
@@ -4426,23 +4221,19 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastK_Period", 0x00000000,
                "Fast-K Period", "Time period for building the Fast-K line", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFastD_Period", 0x00000000,
                "Fast-D Period", "Smoothing for making the Fast-D line. Usually set to 3", 3.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 10000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 10000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_LIST, "optInFastD_MAType", 0x00000000,
                "Fast-D MA", "Type of Moving Average for Fast-D", 0.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               0, 0, 0, 0, 0, "0=SMA;1=EMA;2=WMA;3=DEMA;4=TEMA;5=TRIMA;6=KAMA;7=MAMA;8=T3;9=HMA;10=DISABLED;11=DEFAULT;12=ZLEMA;13=RMA;14=VIDYA;15=ALMA;16=SSF")
+               new OptInputDomain.IntegerList(List.of(new OptInputDomain.NamedValue(0, "SMA"), new OptInputDomain.NamedValue(1, "EMA"), new OptInputDomain.NamedValue(2, "WMA"), new OptInputDomain.NamedValue(3, "DEMA"), new OptInputDomain.NamedValue(4, "TEMA"), new OptInputDomain.NamedValue(5, "TRIMA"), new OptInputDomain.NamedValue(6, "KAMA"), new OptInputDomain.NamedValue(7, "MAMA"), new OptInputDomain.NamedValue(8, "T3"), new OptInputDomain.NamedValue(9, "HMA"), new OptInputDomain.NamedValue(10, "DISABLED"), new OptInputDomain.NamedValue(11, "DEFAULT"), new OptInputDomain.NamedValue(12, "ZLEMA"), new OptInputDomain.NamedValue(13, "RMA"), new OptInputDomain.NamedValue(14, "VIDYA"), new OptInputDomain.NamedValue(15, "ALMA"), new OptInputDomain.NamedValue(16, "SSF"))))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outFastK", 0x00000501),
@@ -4473,8 +4264,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4491,13 +4281,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period for the Average True Range", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInMultiplier", 0x00000000,
                "Multiplier", "ATR multiplier for band width", 3.0,
-               0.0, 3e37, 1, 1.0, 4.0, 0.5,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 3e37, 1, 1.0, 4.0, 0.5))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outSupertrend", 0x00020001),
@@ -4515,8 +4303,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Cutoff period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 5, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 5, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4533,13 +4320,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Center period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               5, 2000, 5, 200, 1, null),
+               new OptInputDomain.IntegerRange(5, 2000, 5, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInDelta", 0x00000000,
                "Delta", "Half-bandwidth as a fraction of the center period", 0.1,
-               0.05, 0.5, 2, 0.05, 0.5, 0.05,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.05, 0.5, 2, 0.05, 0.5, 0.05))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4556,8 +4341,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Cutoff period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 5, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 5, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4574,8 +4358,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Cutoff period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 5, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 5, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4592,8 +4375,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Cutoff period", 20.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               5, 100000, 5, 200, 1, null)
+               new OptInputDomain.IntegerRange(5, 100000, 5, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4610,13 +4392,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInVFactor", 0x00000000,
                "Volume Factor", "Volume Factor", 0.7,
-               0.0, 1.0, 2, 0.01, 1.0, 0.05,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(0.0, 1.0, 2, 0.01, 1.0, 0.05))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4657,8 +4437,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4687,8 +4466,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4705,8 +4483,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4723,8 +4500,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4741,13 +4517,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInFirstPeriod", 0x00000000,
                "First Smoothing Period", "Period of the first smoothing, applied to the raw momentum", 25.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 100, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 100, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSecondPeriod", 0x00000000,
                "Second Smoothing Period", "Period of the second smoothing, applied to the first", 13.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 50, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 2, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
@@ -4776,8 +4550,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4794,8 +4567,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 10000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4812,18 +4584,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod1", 0x00000000,
                "First Period", "Number of bars for 1st period.", 7.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod2", 0x00000000,
                "Second Period", "Number of bars fro 2nd period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod3", 0x00000000,
                "Third Period", "Number of bars for 3rd period", 28.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -4840,13 +4609,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 5.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInNbDev", 0x00000000,
                "Deviations", "Nb of deviations", 1.0,
-               -3e37, 3e37, 2, -2.0, 2.0, 0.2,
-               0, 0, 0, 0, 0, null)
+               new OptInputDomain.RealRange(-3e37, 3e37, 2, -2.0, 2.0, 0.2))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -4863,8 +4630,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 28.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 14, 56, 7, null)
+               new OptInputDomain.IntegerRange(2, 100000, 14, 56, 7))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
@@ -4881,13 +4647,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "EMA-equivalent smoothing period, alpha = 2/(n+1)", 12.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 4, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 4, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInCMOPeriod", 0x00000000,
                "CMO Period", "Period of the unsmoothed CMO that scales alpha", 9.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4904,8 +4668,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Number of bars in the rolling sums", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outPlusVI", 0x00000501),
@@ -4936,8 +4699,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -4966,18 +4728,15 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInChannelPeriod", 0x00000000,
                "Channel Period", "Period of the price channel, used by both the average and the deviation", 10.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 2, 200, 1, null),
+               new OptInputDomain.IntegerRange(2, 100000, 2, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInAveragePeriod", 0x00000000,
                "Average Period", "Smoothing for the oscillator line", 21.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null),
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInSignalPeriod", 0x00000000,
                "Signal Period", "Simple average of the oscillator line, making the signal line", 4.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 50, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 50, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outWT1", 0x00000701),
@@ -5007,8 +4766,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 14.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               2, 100000, 4, 200, 1, null)
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000601)
@@ -5025,8 +4783,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
@@ -5043,13 +4800,11 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.REAL_RANGE, "optInSensitivity", 0x00100000,
                "Sensitivity", "Minimum move away from the current extreme that reverses the leg, in percent", 5.0,
-               0.0, 100.0, 2, 1.0, 20.0, 1.0,
-               0, 0, 0, 0, 0, null),
+               new OptInputDomain.RealRange(0.0, 100.0, 2, 1.0, 20.0, 1.0)),
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInMinTrendLength", 0x00000000,
                "Minimum Trend Length", "Minimum number of bars between two pivots", 1.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 20, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 20, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outZigZag", 0x00000001),
@@ -5068,8 +4823,7 @@ public final class Functions {
             new OptInputInfo(
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
-               0.0, 0.0, 0, 0.0, 0.0, 0.0,
-               1, 100000, 1, 200, 1, null)
+               new OptInputDomain.IntegerRange(1, 100000, 1, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)

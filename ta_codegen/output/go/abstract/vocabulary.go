@@ -211,7 +211,7 @@ const (
 	FuncUsesTranscendental FuncFlags = 0x00000004
 )
 
-// PriceComponents are price components, as [InputInfo.Requires], [InputInfo.SignatureOrder] and
+// PriceComponents are price components, as [InputInfo.Requires] and
 // [ParamHolder.SetPriceInputComponent] take them. The values are C's TA_IN_PRICE_*, the price
 // bits of [InputFlags].
 type PriceComponents uint32

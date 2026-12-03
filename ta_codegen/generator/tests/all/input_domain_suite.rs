@@ -199,3 +199,15 @@ fn the_refdata_header_lists_the_series_kind() {
     assert_eq!(text.matches("'r'").count(), 19, "{text}");
     assert_eq!(text.matches("'s'").count(), 4, "{text}");
 }
+
+#[test]
+#[should_panic(expected = "in the order")]
+fn price_components_out_of_canonical_order_are_rejected() {
+    parse_yaml_str(&yaml("  - name: inPriceCV\n    type: price\n    price_components: [volume, close]\n"), Path::new(PATH));
+}
+
+#[test]
+#[should_panic(expected = "in the order")]
+fn a_repeated_price_component_is_rejected() {
+    parse_yaml_str(&yaml("  - name: inPriceHH\n    type: price\n    price_components: [high, high]\n"), Path::new(PATH));
+}

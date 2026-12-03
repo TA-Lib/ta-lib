@@ -1,7 +1,5 @@
 //! The shared abstract row model (`backends::abstract_rows`): the one
-//! derivation the Rust registry, the Java server table, the shipped Java
-//! registry and the shipped C# registry all render. Split out of the
-//! former `backend_suite.rs`.
+//! derivation every registry-shaped backend renders.
 
 use crate::common;
 
@@ -133,7 +131,7 @@ fn abstract_rows_unreachable_domains_stay_unreachable() {
             assert!(
                 !matches!(o.domain, OptDomain::RealList { .. }),
                 "{}.{} is the first real-list parameter — re-check the RealList arm in \
-                 rust_abstract, java_abstract, java_metadata, csharp_metadata, ts_abstract \
+                 rust_abstract, java_metadata, csharp_metadata, ts_abstract \
                  and go_abstract",
                 r.name,
                 o.param_name

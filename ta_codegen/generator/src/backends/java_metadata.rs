@@ -20,7 +20,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use super::abstract_rows::{rows, FuncRow, InputKind, OptDomain, OutputKind};
+use super::abstract_rows::{rows, FuncRow, Group, InputKind, OptDomain, OutputKind};
 use crate::ir::{EnumDef, FuncDef};
 
 /// Java package (and directory) the registry is emitted into.
@@ -202,6 +202,7 @@ pub fn generate(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, lib_src: &P
         ("OutputFlags.java", output_flags_class()),
         ("InputInfo.java", input_info_record()),
         ("OptInputInfo.java", opt_input_info_record()),
+        ("OptInputDomain.java", opt_input_domain_interface()),
         ("OutputInfo.java", output_info_record()),
         ("FuncInfo.java", function_info_record()),
         ("Functions.java", functions_registry(&rows)),
@@ -341,8 +342,8 @@ fn opt_input_type_enum() -> String {
     s.push_str(
         "/**\n\
          \x20* The domain of an optional parameter. Mirrors C's\n\
-         \x20* {@code TA_OptInputParameterType} and selects which {@link OptInputInfo}\n\
-         \x20* accessors carry meaning.\n\
+         \x20* {@code TA_OptInputParameterType} and names which {@link OptInputDomain}\n\
+         \x20* record {@link OptInputInfo#domain()} is.\n\
          \x20*/\n\
          public enum OptInputType {\n\
          \x20   /** A {@code double} within {@code [min, max]}. */\n\
@@ -351,7 +352,7 @@ fn opt_input_type_enum() -> String {
          \x20   REAL_LIST,\n\
          \x20   /** An {@code int} within {@code [min, max]}. */\n\
          \x20   INTEGER_RANGE,\n\
-         \x20   /** An {@code int} from the enumerated {@link OptInputInfo#valueList()}. */\n\
+         \x20   /** An {@code int} from the enumerated {@link OptInputDomain.IntegerList}. */\n\
          \x20   INTEGER_LIST;\n\
          \n\
          \x20   /** The C type code (RealRange=0, RealList=1, IntegerRange=2, IntegerList=3). */\n\
@@ -605,19 +606,14 @@ fn opt_input_info_record() -> String {
         "/**\n\
          \x20* One optional parameter of an indicator, with its domain.\n\
          \x20*\n\
-         \x20* <p>Which fields carry meaning depends on {@link #type()}:\n\
-         \x20* {@link OptInputType#REAL_RANGE} uses {@code min}/{@code max}/{@code precision}\n\
-         \x20* and the {@code suggested*} triple; {@link OptInputType#INTEGER_RANGE} uses\n\
-         \x20* {@code intMin}/{@code intMax} and {@code intSuggested*};\n\
-         \x20* {@link OptInputType#INTEGER_LIST} uses {@link #valueList()}.\n\
-         \x20*\n\
-         \x20* @param type         the parameter's domain\n\
+         \x20* @param type         which {@link OptInputDomain} record {@code domain} is\n\
          \x20* @param paramName    the parameter's name, e.g. {@code optInTimePeriod}\n\
          \x20* @param flags        display hints (see {@link OptInputFlags})\n\
          \x20* @param displayName  a human-readable label, e.g. {@code Time Period}\n\
          \x20* @param hint         per-parameter help text ({@code \"\"} when none)\n\
          \x20* @param defaultValue the value {@code Integer.MIN_VALUE} (or the real-default\n\
          \x20*                     sentinel) selects\n\
+         \x20* @param domain       the values the parameter accepts\n\
          \x20*/\n\
          public record OptInputInfo(\n\
          \x20      OptInputType type,\n\
@@ -626,18 +622,82 @@ fn opt_input_info_record() -> String {
          \x20      String displayName,\n\
          \x20      String hint,\n\
          \x20      double defaultValue,\n\
-         \x20      double min,\n\
-         \x20      double max,\n\
-         \x20      int precision,\n\
-         \x20      double suggestedStart,\n\
-         \x20      double suggestedEnd,\n\
-         \x20      double suggestedIncrement,\n\
-         \x20      int intMin,\n\
-         \x20      int intMax,\n\
-         \x20      int intSuggestedStart,\n\
-         \x20      int intSuggestedEnd,\n\
-         \x20      int intSuggestedIncrement,\n\
-         \x20      String valueList) {\n\
+         \x20      OptInputDomain domain) {\n\
+         }\n",
+    );
+    s
+}
+
+fn opt_input_domain_interface() -> String {
+    let mut s = header("MF,CC");
+    s.push_str(
+        "import java.util.List;\n\n\
+         /**\n\
+         \x20* The values an optional parameter accepts. {@link OptInputInfo#type()} names\n\
+         \x20* the record, for a {@code switch} on Java 17.\n\
+         \x20*/\n\
+         public sealed interface OptInputDomain {\n\
+         \n\
+         \x20   /**\n\
+         \x20    * A {@code double} within {@code [min, max]}.\n\
+         \x20    *\n\
+         \x20    * @param min                the smallest accepted value\n\
+         \x20    * @param max                the largest accepted value\n\
+         \x20    * @param precision          the decimals a UI should show\n\
+         \x20    * @param suggestedStart     where a parameter sweep starts\n\
+         \x20    * @param suggestedEnd       where a parameter sweep ends\n\
+         \x20    * @param suggestedIncrement a parameter sweep's step\n\
+         \x20    */\n\
+         \x20   record RealRange(double min, double max, int precision, double suggestedStart,\n\
+         \x20                    double suggestedEnd, double suggestedIncrement) implements OptInputDomain {\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
+         \x20    * An {@code int} within {@code [min, max]}.\n\
+         \x20    *\n\
+         \x20    * @param min                the smallest accepted value\n\
+         \x20    * @param max                the largest accepted value\n\
+         \x20    * @param suggestedStart     where a parameter sweep starts\n\
+         \x20    * @param suggestedEnd       where a parameter sweep ends\n\
+         \x20    * @param suggestedIncrement a parameter sweep's step\n\
+         \x20    */\n\
+         \x20   record IntegerRange(int min, int max, int suggestedStart, int suggestedEnd,\n\
+         \x20                       int suggestedIncrement) implements OptInputDomain {\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
+         \x20    * An {@code int} from a fixed set, such as a moving-average type.\n\
+         \x20    *\n\
+         \x20    * @param values the accepted values, each with its display name\n\
+         \x20    */\n\
+         \x20   record IntegerList(List<NamedValue> values) implements OptInputDomain {\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
+         \x20    * A {@code double} from a fixed set.\n\
+         \x20    *\n\
+         \x20    * @param values the accepted values, each with its display name\n\
+         \x20    */\n\
+         \x20   record RealList(List<NamedRealValue> values) implements OptInputDomain {\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
+         \x20    * One choice of an {@link IntegerList}.\n\
+         \x20    *\n\
+         \x20    * @param value the value to bind\n\
+         \x20    * @param name  its display name, e.g. {@code SMA}\n\
+         \x20    */\n\
+         \x20   record NamedValue(int value, String name) {\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
+         \x20    * One choice of a {@link RealList}.\n\
+         \x20    *\n\
+         \x20    * @param value the value to bind\n\
+         \x20    * @param name  its display name\n\
+         \x20    */\n\
+         \x20   record NamedRealValue(double value, String name) {\n\
+         \x20   }\n\
          }\n",
     );
     s
@@ -647,9 +707,11 @@ fn function_info_record() -> String {
     let mut s = header("MF,CC");
     s.push_str(
         "import io.github.talib.Core;\n\
+         import io.github.talib.FuncUnstId;\n\
          import io.github.talib.RetCode;\n\
          import io.github.talib.TALibArgumentException;\n\
-         import java.util.List;\n\n\
+         import java.util.List;\n\
+         import java.util.Optional;\n\n\
          /**\n\
          \x20* Everything the library knows about one indicator's guarded,\n\
          \x20* double-precision batch form.\n\
@@ -690,6 +752,17 @@ fn function_info_record() -> String {
          \x20   }\n\
          \n\
          \x20   /**\n\
+         \x20    * The id that sets this function's unstable period through\n\
+         \x20    * {@link io.github.talib.CoreBuilder#unstablePeriod}.\n\
+         \x20    *\n\
+         \x20    * @return the id; empty when the function has no unstable period or this\n\
+         \x20    *         record names no function\n\
+         \x20    */\n\
+         \x20   public Optional<FuncUnstId> unstableId() {\n\
+         \x20      return Optional.ofNullable(Functions.unstableIdOf(name));\n\
+         \x20   }\n\
+         \n\
+         \x20   /**\n\
          \x20    * Begins a call to this function with arguments bound at run time,\n\
          \x20    * against {@link Core#DEFAULT}. See {@link ParamHolder}.\n\
          \x20    */\n\
@@ -722,7 +795,8 @@ fn function_info_record() -> String {
 fn functions_registry(rows: &[FuncRow]) -> String {
     let mut s = header("MF,CC");
     s.push_str(
-        "import java.util.Collections;\n\
+        "import io.github.talib.FuncUnstId;\n\
+         import java.util.Collections;\n\
          import java.util.LinkedHashMap;\n\
          import java.util.List;\n\
          import java.util.Locale;\n\
@@ -757,10 +831,21 @@ fn functions_registry(rows: &[FuncRow]) -> String {
         let _ = writeln!(s, "      Map.entry({}, {}){sep}", js(&row.name), js(&row.attributes));
     }
     s.push_str("   );\n\n");
+    s.push_str("   private static final Map<String, FuncUnstId> UNSTABLE = Map.ofEntries(\n");
+    let unstable: Vec<(&str, &str)> =
+        rows.iter().filter_map(|r| r.unst.as_ref().map(|u| (r.name.as_str(), u.name.as_str()))).collect();
+    for (i, (func, id)) in unstable.iter().enumerate() {
+        let sep = if i + 1 == unstable.len() { "" } else { "," };
+        let _ = writeln!(s, "      Map.entry({}, FuncUnstId.{id}){sep}", js(func));
+    }
+    s.push_str("   );\n\n");
     s.push_str("   private static final Map<String, FuncInfo> BY_NAME = build();\n\n");
     s.push_str(
         "   static String attributesOf(String name) {\n\
          \x20     return name == null ? \"{}\" : ATTRIBUTES.getOrDefault(name, \"{}\");\n\
+         \x20  }\n\n\
+         \x20  static FuncUnstId unstableIdOf(String name) {\n\
+         \x20     return name == null ? null : UNSTABLE.get(name);\n\
          \x20  }\n\n",
     );
     s.push_str(
@@ -806,11 +891,13 @@ fn functions_registry(rows: &[FuncRow]) -> String {
          \x20     }\n\
          \x20     return out == null ? s : new String(out);\n\
          \x20  }\n\n\
-         \x20  /** The distinct group names, in first-appearance order. */\n\
+         \x20  /** Every group name, alphabetically. */\n\
          \x20  public static List<String> groups() {\n\
-         \x20     return BY_NAME.values().stream().map(FuncInfo::group).distinct().toList();\n\
+         \x20     return GROUPS;\n\
          \x20  }\n\n",
     );
+    let groups: Vec<String> = Group::ALL.iter().map(|g| js(g.as_str())).collect();
+    let _ = writeln!(s, "   private static final List<String> GROUPS = List.of({});\n", groups.join(", "));
 
     // The table. One private static method per function keeps each initializer
     // well under the 64 KB bytecode limit a single <clinit> would blow past.
@@ -882,39 +969,10 @@ fn emit_function_factory(s: &mut String, f: &FuncRow) {
         s.push_str("         List.of(\n");
         for (i, o) in f.opt_inputs.iter().enumerate() {
             let sep = if i + 1 == f.opt_inputs.len() { "" } else { "," };
-            // Every domain's slots are carried positionally; the ones this
-            // domain does not use stay literal 0 / null, and `type()` is what
-            // tells a consumer which to read. The arms are spelled out rather
-            // than caught by `_` so a new OptDomain variant fails to compile
-            // here too: a catch-all would hand it zeros and a null value list,
-            // which is a plausible-looking row rather than a build error.
-            let (rmin, rmax, prec, rs, re, ri) = match &o.domain {
-                OptDomain::RealRange { min, max, precision, suggested, .. } => {
-                    (*min, *max, *precision, suggested.0, suggested.1, suggested.2)
-                }
-                OptDomain::IntegerRange { .. }
-                | OptDomain::IntegerList { .. }
-                | OptDomain::RealList { .. } => (0.0, 0.0, 0, 0.0, 0.0, 0.0),
-            };
-            let (imin, imax, is, ie, ii) = match &o.domain {
-                OptDomain::IntegerRange { min, max, suggested, .. } => {
-                    (*min, *max, suggested.0, suggested.1, suggested.2)
-                }
-                OptDomain::RealRange { .. }
-                | OptDomain::IntegerList { .. }
-                | OptDomain::RealList { .. } => (0, 0, 0, 0, 0),
-            };
-            let vl = match &o.domain {
-                OptDomain::IntegerList { .. } | OptDomain::RealList { .. } => {
-                    js(&o.domain.value_list_string())
-                }
-                OptDomain::RealRange { .. } | OptDomain::IntegerRange { .. } => "null".to_string(),
-            };
             let _ = writeln!(s, "            new OptInputInfo(");
             let _ = writeln!(s, "               OptInputType.{}, {}, 0x{:08X},", opt_type_name(&o.domain), js(&o.param_name), o.flags);
             let _ = writeln!(s, "               {}, {}, {},", js(&o.display_name), js(&o.hint), jd(o.domain.default_as_f64()));
-            let _ = writeln!(s, "               {}, {}, {prec}, {}, {}, {},", jd(rmin), jd(rmax), jd(rs), jd(re), jd(ri));
-            let _ = writeln!(s, "               {imin}, {imax}, {is}, {ie}, {ii}, {vl}){sep}");
+            let _ = writeln!(s, "               {}){sep}", java_domain(&o.domain));
         }
         s.push_str("         ),\n");
     }
@@ -936,6 +994,33 @@ fn emit_function_factory(s: &mut String, f: &FuncRow) {
         s.push_str("         )");
     }
     s.push_str(");\n   }\n\n");
+}
+
+fn java_domain(domain: &OptDomain) -> String {
+    match domain {
+        OptDomain::RealRange { min, max, precision, suggested, .. } => format!(
+            "new OptInputDomain.RealRange({}, {}, {precision}, {}, {}, {})",
+            jd(*min), jd(*max), jd(suggested.0), jd(suggested.1), jd(suggested.2)
+        ),
+        OptDomain::IntegerRange { min, max, suggested, .. } => format!(
+            "new OptInputDomain.IntegerRange({min}, {max}, {}, {}, {})",
+            suggested.0, suggested.1, suggested.2
+        ),
+        OptDomain::IntegerList { values, .. } => {
+            let vals: Vec<String> = values
+                .iter()
+                .map(|(v, n)| format!("new OptInputDomain.NamedValue({v}, {})", js(n)))
+                .collect();
+            format!("new OptInputDomain.IntegerList(List.of({}))", vals.join(", "))
+        }
+        OptDomain::RealList { values, .. } => {
+            let vals: Vec<String> = values
+                .iter()
+                .map(|(v, n)| format!("new OptInputDomain.NamedRealValue({}, {})", jd(*v), js(n)))
+                .collect();
+            format!("new OptInputDomain.RealList(List.of({}))", vals.join(", "))
+        }
+    }
 }
 
 fn input_type_name(kind: InputKind) -> &'static str {

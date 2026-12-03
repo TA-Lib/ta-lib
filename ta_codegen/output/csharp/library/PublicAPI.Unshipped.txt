@@ -20,3 +20,5 @@ TALib.Metadata.InputFlags.PriceOpenInterest = 32 -> TALib.Metadata.InputFlags
 TALib.Metadata.InputFlags.PriceVolume = 16 -> TALib.Metadata.InputFlags
 TALib.Metadata.InputFlags.Zero = 1024 -> TALib.Metadata.InputFlags
 TALib.Metadata.InputInfo.Flags.get -> TALib.Metadata.InputFlags
+TALib.Metadata.NamedValue.Value.get -> int
+TALib.Metadata.OptInputDomain.IntegerList.Default.get -> int

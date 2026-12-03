@@ -3722,7 +3722,6 @@ TALib.Metadata.InputInfo.Equals(TALib.Metadata.InputInfo? other) -> bool
 TALib.Metadata.InputInfo.Kind.get -> TALib.Metadata.InputKind
 TALib.Metadata.InputInfo.ParamName.get -> string!
 TALib.Metadata.InputInfo.Requires(TALib.Metadata.PriceComponents component) -> bool
-TALib.Metadata.InputInfo.SignatureOrder.get -> System.Collections.Immutable.ImmutableArray<TALib.Metadata.PriceComponents>
 TALib.Metadata.InputKind
 TALib.Metadata.InputKind.Integer = 2 -> TALib.Metadata.InputKind
 TALib.Metadata.InputKind.Price = 0 -> TALib.Metadata.InputKind
@@ -3736,12 +3735,9 @@ TALib.Metadata.NamedValue
 TALib.Metadata.NamedValue.<Clone>$() -> TALib.Metadata.NamedValue!
 TALib.Metadata.NamedValue.Equals(TALib.Metadata.NamedValue? other) -> bool
 TALib.Metadata.NamedValue.Name.get -> string!
-TALib.Metadata.NamedValue.Value.get -> long
 TALib.Metadata.OptInputDomain
 TALib.Metadata.OptInputDomain.IntegerList
-TALib.Metadata.OptInputDomain.IntegerList.Default.get -> long
 TALib.Metadata.OptInputDomain.IntegerList.Equals(TALib.Metadata.OptInputDomain.IntegerList? other) -> bool
-TALib.Metadata.OptInputDomain.IntegerList.ToValueListString() -> string!
 TALib.Metadata.OptInputDomain.IntegerList.Values.get -> System.Collections.Immutable.ImmutableArray<TALib.Metadata.NamedValue!>
 TALib.Metadata.OptInputDomain.IntegerRange
 TALib.Metadata.OptInputDomain.IntegerRange.Default.get -> int
@@ -3751,12 +3747,10 @@ TALib.Metadata.OptInputDomain.IntegerRange.Min.get -> int
 TALib.Metadata.OptInputDomain.IntegerRange.SuggestedEnd.get -> int
 TALib.Metadata.OptInputDomain.IntegerRange.SuggestedIncrement.get -> int
 TALib.Metadata.OptInputDomain.IntegerRange.SuggestedStart.get -> int
-TALib.Metadata.OptInputDomain.IntegerRange.Sweep() -> System.Collections.Generic.IEnumerable<int>!
 TALib.Metadata.OptInputDomain.OptInputDomain(TALib.Metadata.OptInputDomain! original) -> void
 TALib.Metadata.OptInputDomain.RealList
 TALib.Metadata.OptInputDomain.RealList.Default.get -> double
 TALib.Metadata.OptInputDomain.RealList.Equals(TALib.Metadata.OptInputDomain.RealList? other) -> bool
-TALib.Metadata.OptInputDomain.RealList.ToValueListString() -> string!
 TALib.Metadata.OptInputDomain.RealList.Values.get -> System.Collections.Immutable.ImmutableArray<TALib.Metadata.NamedRealValue!>
 TALib.Metadata.OptInputDomain.RealRange
 TALib.Metadata.OptInputDomain.RealRange.Default.get -> double
@@ -3767,7 +3761,6 @@ TALib.Metadata.OptInputDomain.RealRange.Precision.get -> int
 TALib.Metadata.OptInputDomain.RealRange.SuggestedEnd.get -> double
 TALib.Metadata.OptInputDomain.RealRange.SuggestedIncrement.get -> double
 TALib.Metadata.OptInputDomain.RealRange.SuggestedStart.get -> double
-TALib.Metadata.OptInputDomain.RealRange.Sweep() -> System.Collections.Generic.IEnumerable<double>!
 TALib.Metadata.OptInputFlags
 TALib.Metadata.OptInputFlags.Advanced = 16777216 -> TALib.Metadata.OptInputFlags
 TALib.Metadata.OptInputFlags.IsCurrency = 4194304 -> TALib.Metadata.OptInputFlags

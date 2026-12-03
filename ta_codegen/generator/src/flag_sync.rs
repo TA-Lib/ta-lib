@@ -6,8 +6,8 @@
 //!
 //! 1. `backends/ta_abstract_c.rs` — C constant names (`TA_FUNC_FLG_STREAM`)
 //! 2. `backends/abstract_rows.rs` — the numeric bits every registry-shaped
-//!    backend renders (Rust's `abstract_api`, the Java server table, the shipped
-//!    Java and C# registries all read them from there)
+//!    backend renders (Rust's `abstract_api` and the shipped Java, C#, TS and Go
+//!    registries all read them from there)
 //! 3. `backends/func_api_xml.rs` — XML display labels
 //! 4. `include/ta_abstract.h` — the C ABI's authoritative `#define`s
 //!
@@ -200,7 +200,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::func_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::func_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::func_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::FUNC_FLAGS.iter().any(|(k, _)| *k == key),
@@ -229,7 +229,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::opt_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::opt_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::opt_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::OPT_INPUT_FLAGS.iter().any(|(k, _)| *k == key),
@@ -272,7 +272,7 @@ mod tests {
             assert_eq!(
                 crate::backends::abstract_rows::output_flag_bits(&one(key)),
                 bits,
-                "abstract_rows::output_flag_bits out of sync for `{key}` (also feeds java_abstract)"
+                "abstract_rows::output_flag_bits out of sync for `{key}`"
             );
             assert!(
                 crate::backends::func_api_xml::OUTPUT_FLAGS.iter().any(|(k, _)| *k == key),

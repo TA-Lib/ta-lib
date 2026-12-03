@@ -191,6 +191,20 @@ fn parse_param_type(s: &str, price_components: Option<Vec<String>>) -> ParamType
     }
 }
 
+/// The abstract API describes a bundle by its component flags alone, so a caller
+/// can only rebuild the argument order from the canonical one.
+fn assert_canonical_bundle(bundle: &[Input], path: &Path, name: &str) {
+    assert!(
+        {
+            let comps: Vec<PriceComponent> = bundle.iter().filter_map(|i| i.price.map(|r| r.component)).collect();
+            crate::backends::price_bundle::canonical(&comps) == comps
+        },
+        "{}: price_components on input {name:?} must list each component once, in the order \
+         open, high, low, close, volume, openInterest",
+        path.display()
+    );
+}
+
 /// True for non-indicator subdirectories of `ta_codegen/input/` (shared
 /// `helpers/`, library scaffolding `lib/`) that never carry a `<name>.yaml`
 /// indicator definition and therefore contribute nothing to generated output.
@@ -351,7 +365,7 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
                 ParamType::Price(components) => {
                     let group = next_price_group;
                     next_price_group += 1;
-                    components
+                    let bundle: Vec<Input> = components
                         .into_iter()
                         .map(|c| {
                             let component =
@@ -368,7 +382,9 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
                                 ..Input::new(component.input_name(), ParamType::Real)
                             }
                         })
-                        .collect::<Vec<_>>()
+                        .collect();
+                    assert_canonical_bundle(&bundle, path, &p.name);
+                    bundle
                 }
                 other => vec![Input { name: p.name.clone(), param_type: other, price: None, series, domain, signs }],
             }

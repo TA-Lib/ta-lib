@@ -39,9 +39,11 @@
 package io.github.talib.metadata;
 
 import io.github.talib.Core;
+import io.github.talib.FuncUnstId;
 import io.github.talib.RetCode;
 import io.github.talib.TALibArgumentException;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Everything the library knows about one indicator's guarded,
@@ -80,6 +82,17 @@ public record FuncInfo(
      */
     public String attributes() {
        return Functions.attributesOf(name);
+    }
+
+    /**
+     * The id that sets this function's unstable period through
+     * {@link io.github.talib.CoreBuilder#unstablePeriod}.
+     *
+     * @return the id; empty when the function has no unstable period or this
+     *         record names no function
+     */
+    public Optional<FuncUnstId> unstableId() {
+       return Optional.ofNullable(Functions.unstableIdOf(name));
     }
 
     /**

@@ -611,9 +611,17 @@ func absOptInputInfo(p params) string {
 			`,"suggestedStart":` + strconv.Itoa(d.SuggestedStart) + `,"suggestedEnd":` + strconv.Itoa(d.SuggestedEnd) +
 			`,"suggestedIncrement":` + strconv.Itoa(d.SuggestedIncrement)
 	case abstract.IntegerList:
-		s += `,"valueList":` + jstr(d.ValueList())
+		parts := make([]string, len(d.Values))
+		for k, v := range d.Values {
+			parts[k] = strconv.Itoa(v.Value) + "=" + v.Name
+		}
+		s += `,"valueList":` + jstr(strings.Join(parts, ";"))
 	case abstract.RealList:
-		s += `,"valueList":` + jstr(d.ValueList())
+		parts := make([]string, len(d.Values))
+		for k, v := range d.Values {
+			parts[k] = strconv.FormatFloat(v.Value, 'g', -1, 64) + "=" + v.Name
+		}
+		s += `,"valueList":` + jstr(strings.Join(parts, ";"))
 	default:
 		panic(fmt.Sprintf("unhandled optional-parameter domain %T", d))
 	}

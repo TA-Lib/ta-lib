@@ -84,16 +84,16 @@ for_each_func(|f| {
 import io.github.talib.metadata.FuncFlags;
 import io.github.talib.metadata.FuncInfo;
 import io.github.talib.metadata.Functions;
+import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
-import io.github.talib.metadata.OptInputType;
 
 FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes()
 
 boolean overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
 OptInputInfo opt = f.optInputs().get(0);   // paramName() "optInTimePeriod"
-if (opt.type() == OptInputType.INTEGER_RANGE) {
-    System.out.println(opt.intMin() + " " + opt.intMax() + " " + opt.defaultValue());   // 1 100000 30.0
+if (opt.domain() instanceof OptInputDomain.IntegerRange r) {
+    System.out.println(r.min() + " " + r.max() + " " + opt.defaultValue());   // 1 100000 30.0
 }
 
 // Every function that uses a transcendental math function.

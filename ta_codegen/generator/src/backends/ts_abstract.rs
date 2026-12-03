@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use super::abstract_rows::{
-    func_flag_bits, opt_flag_bits, output_flag_bits, rows, FuncRow, InputKind, OptDomain, OutputKind,
+    func_flag_bits, opt_flag_bits, output_flag_bits, rows, FuncRow, Group, InputKind, OptDomain, OutputKind,
 };
 use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
@@ -319,6 +319,7 @@ fn func_info() -> String {
 
 const FUNC_INFO: &str = r"import { Core } from '../runtime/core.ts';
 import { RetCode, TALibError } from '../runtime/errors.ts';
+import type { FuncUnstId } from '../enums.ts';
 import type { Thunks } from './dispatch.ts';
 import type { InputType, OptInputType, OutputType } from './flags.ts';
 import { ParamHolder } from './paramHolder.ts';
@@ -464,6 +465,8 @@ export class FuncInfo {
    * ([keys](https://ta-lib.org/spec/abstract/#attributes)).
    */
   readonly attributes: string;
+  /** The id `CoreBuilder.unstablePeriod` takes for this function; `undefined` when it has no unstable period. */
+  readonly unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined;
   readonly #dispatch: ReadonlyMap<string, Thunks>;
 
   private constructor(
@@ -475,6 +478,7 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ) {
     this.name = name;
@@ -485,6 +489,7 @@ export class FuncInfo {
     this.optInputs = freezeAll(optInputs);
     this.outputs = freezeAll(outputs);
     this.attributes = attributes;
+    this.unstableId = unstableId;
     this.#dispatch = dispatch;
     Object.freeze(this);
   }
@@ -499,9 +504,10 @@ export class FuncInfo {
     optInputs: readonly OptInputInfo[],
     outputs: readonly OutputInfo[],
     attributes: string,
+    unstableId: Exclude<FuncUnstId, typeof FuncUnstId.ALL> | undefined,
     dispatch: ReadonlyMap<string, Thunks>,
   ): FuncInfo {
-    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, dispatch);
+    return new FuncInfo(name, group, hint, flags, inputs, optInputs, outputs, attributes, unstableId, dispatch);
   }
 
   /**
@@ -885,7 +891,8 @@ fn dispatch(rows: &[FuncRow], by_name: &HashMap<&str, &FuncDef>, module_of: &dyn
 fn functions(rows: &[FuncRow]) -> String {
     let mut s = header();
     s.push_str(
-        r"import type { Thunks } from './dispatch.ts';
+        r"import { FuncUnstId } from '../enums.ts';
+import type { Thunks } from './dispatch.ts';
 import { FuncInfo } from './funcInfo.ts';
 import { InputType, OptInputType, OutputType } from './flags.ts';
 
@@ -899,7 +906,7 @@ export interface FunctionCatalog {
    * @param name - The function's registry name.
    */
   byName(name: string): FuncInfo | undefined;
-  /** The distinct group names, in first-appearance order. */
+  /** Every group name, alphabetically. */
   groups(): readonly string[];
 }
 
@@ -923,7 +930,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
     s.push_str(
         r"  ]);
   const byName: ReadonlyMap<string, FuncInfo> = new Map(all.map((f) => [f.name, f]));
-  const groups: readonly string[] = Object.freeze([...new Set(all.map((f) => f.group))]);
+  const groups: readonly string[] = Object.freeze([@@GROUPS@@]);
   return Object.freeze({
     all(): readonly FuncInfo[] {
       return all;
@@ -938,7 +945,8 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
 }
 ",
     );
-    s
+    let groups: Vec<String> = Group::ALL.iter().map(|g| lit(g.as_str())).collect();
+    s.replace("@@GROUPS@@", &groups.join(", "))
 }
 
 /// The typed call's name for an input row: the positional parameter, or `prices`.
@@ -1056,7 +1064,8 @@ fn emit_row(s: &mut String, r: &FuncRow) {
             s.push_str("    ],\n");
         }
     }
-    let _ = writeln!(s, "    {}, dispatch),", lit(&r.attributes));
+    let unst = r.unst.as_ref().map_or_else(|| "undefined".to_string(), |u| format!("FuncUnstId.{}", u.name));
+    let _ = writeln!(s, "    {}, {unst}, dispatch),", lit(&r.attributes));
 }
 
 // ---------------------------------------------------------------------------

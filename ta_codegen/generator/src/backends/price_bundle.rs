@@ -285,29 +285,6 @@ mod tests {
         assert_eq!(suffix(&cs), "OHLC");
     }
 
-    /// The descriptor canonicalises; anything positional must not. A YAML declaring
-    /// `price_components: [volume, close]` takes `(inVolume, inClose)` in that order, and
-    /// a backend that emitted the arguments canonically would bind them to the wrong
-    /// parameters — compiling cleanly and computing the wrong numbers.
-    #[test]
-    fn signature_order_survives_a_non_canonical_declaration() {
-        let inputs = vec![
-            comp(PriceComponent::Volume, 0),
-            comp(PriceComponent::Close, 0),
-        ];
-        let g = group(&inputs);
-        let Grouped::Price(bundle) = &g[0] else {
-            panic!("expected a bundle")
-        };
-        assert_eq!(
-            signature_order(bundle),
-            vec![PriceComponent::Volume, PriceComponent::Close]
-        );
-        // ...while the ABI descriptor is canonical regardless.
-        assert_eq!(canonical_name(&components(bundle)), "inPriceCV");
-        assert_eq!(flags(&components(bundle)), 0x8 | 0x10);
-    }
-
     /// A repeated component must not carry into the neighbouring bit.
     #[test]
     fn flags_are_or_ed_not_summed() {

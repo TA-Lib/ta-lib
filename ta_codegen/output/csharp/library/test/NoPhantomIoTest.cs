@@ -360,7 +360,7 @@ public static class NoPhantomIoTest
             foreach (NamedValue v in list.Values)
             {
                 int slot = i;
-                int value = (int)v.Value;
+                int value = v.Value;
                 candidates.Add(($"{p.ParamName}={v.Name}", c => c.SetOptInput(slot, value)));
                 if (raise.Count > 0)
                 {

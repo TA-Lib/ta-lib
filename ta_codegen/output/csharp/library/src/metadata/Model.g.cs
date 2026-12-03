@@ -39,11 +39,8 @@
 
 #nullable enable
 
-using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Linq;
 using System.Text;
 
 namespace TALib.Metadata;
@@ -73,10 +70,10 @@ internal delegate OutRange InvokeThunk(Core core, ParamHolder call, int startIdx
 /// <summary>One entry of a named choice list.</summary>
 public sealed record NamedValue
 {
-    internal NamedValue(long value, string name) => (Value, Name) = (value, name);
+    internal NamedValue(int value, string name) => (Value, Name) = (value, name);
 
     /// <summary>The numeric value the function is given.</summary>
-    public long Value { get; }
+    public int Value { get; }
 
     /// <summary>The short label, for example <c>"SMA"</c>.</summary>
     public string Name { get; }
@@ -150,39 +147,6 @@ public abstract record OptInputDomain
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The suggested sweep values, low to high.</summary>
-        /// <returns><see cref="Default"/> alone when <see cref="SuggestedIncrement"/>
-        /// is not positive; otherwise <c>SuggestedStart + i * SuggestedIncrement</c>
-        /// while that does not exceed <see cref="SuggestedEnd"/>. Computed from the
-        /// index rather than accumulated, so the step cannot drift.</returns>
-        public IEnumerable<double> Sweep()
-        {
-            if (SuggestedIncrement <= 0)
-            {
-                yield return Default;
-                yield break;
-            }
-
-            /* The slack absorbs accumulated representation error and nothing
-               more. SAREXT's 0.01..0.15 step 0.01 computes its endpoint as
-               0.15000000000000002 — 2.8e-17 over — so a bare `v > SuggestedEnd`
-               silently drops the last value the metadata advertises. It must
-               NOT be a half-step: T3's optInVFactor is 0.01..1.0 step 0.05,
-               whose grid overshoots to 1.01, and half a step would admit a
-               value outside the parameter's own [0, 1] range. */
-            double limit = SuggestedEnd + (Math.Abs(SuggestedIncrement) * 1e-9);
-            for (int i = 0; ; i++)
-            {
-                double v = SuggestedStart + (i * SuggestedIncrement);
-                if (v > limit)
-                {
-                    yield break;
-                }
-
-                yield return v;
-            }
-        }
     }
 
     /// <summary>A range of integer values.</summary>
@@ -221,23 +185,6 @@ public abstract record OptInputDomain
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The suggested sweep values, low to high.</summary>
-        /// <returns><see cref="Default"/> alone when <see cref="SuggestedIncrement"/>
-        /// is not positive.</returns>
-        public IEnumerable<int> Sweep()
-        {
-            if (SuggestedIncrement <= 0)
-            {
-                yield return Default;
-                yield break;
-            }
-
-            for (long v = SuggestedStart; v <= SuggestedEnd; v += SuggestedIncrement)
-            {
-                yield return (int)v;
-            }
-        }
     }
 
     /// <summary>A fixed set of named integer choices.</summary>
@@ -245,23 +192,19 @@ public abstract record OptInputDomain
     /// are equal only when they share the array, as the catalogue's do.</remarks>
     public sealed record IntegerList : OptInputDomain
     {
-        internal IntegerList(ImmutableArray<NamedValue> values, long defaultValue)
+        internal IntegerList(ImmutableArray<NamedValue> values, int defaultValue)
             => (Values, Default) = (values, defaultValue);
 
         /// <summary>The choices, in declaration order.</summary>
         public ImmutableArray<NamedValue> Values { get; }
 
         /// <summary>The documented default value (a value, not an index).</summary>
-        public long Default { get; }
+        public int Default { get; }
 
         /// <inheritdoc/>
         public override double DefaultValue => Default;
 
         private protected override void Closed() { }
-
-        /// <summary>The list in C's <c>"0=SMA;1=EMA;..."</c> form.</summary>
-        /// <returns>Semicolon-separated <c>value=name</c> pairs.</returns>
-        public string ToValueListString() => string.Join(";", Values.Select(v => FormattableString.Invariant($"{v.Value}={v.Name}")));
 
         /// <inheritdoc/>
         protected override bool PrintMembers(StringBuilder builder)
@@ -299,10 +242,6 @@ public abstract record OptInputDomain
 
         private protected override void Closed() { }
 
-        /// <summary>The list in C's <c>"value=name;..."</c> form.</summary>
-        /// <returns>Semicolon-separated <c>value=name</c> pairs.</returns>
-        public string ToValueListString() => string.Join(";", Values.Select(v => FormattableString.Invariant($"{v.Value}={v.Name}")));
-
         /// <inheritdoc/>
         protected override bool PrintMembers(StringBuilder builder)
         {
@@ -319,17 +258,13 @@ public abstract record OptInputDomain
 }
 
 /// <summary>One required input of a function.</summary>
-/// <remarks>Equality compares <see cref="SignatureOrder"/> by reference: two
-/// instances are equal only when they share the array, as the catalogue's do.</remarks>
 public sealed record InputInfo
 {
-    internal InputInfo(InputKind kind, string paramName, InputFlags flags,
-                       ImmutableArray<PriceComponents> signatureOrder)
+    internal InputInfo(InputKind kind, string paramName, InputFlags flags)
     {
         Kind = kind;
         ParamName = paramName;
         Flags = flags;
-        SignatureOrder = signatureOrder;
     }
 
     /// <summary>What the input carries.</summary>
@@ -342,29 +277,10 @@ public sealed record InputInfo
     /// input the components it consumes, and for every input its signs.</summary>
     public InputFlags Flags { get; }
 
-    /// <summary>The components in the order the typed method takes them as
-    /// separate arrays. Empty for a non-price input.</summary>
-    public ImmutableArray<PriceComponents> SignatureOrder { get; }
-
     /// <summary>Whether this input requires a given price component.</summary>
     /// <param name="component">The component to test for.</param>
     /// <returns><see langword="true"/> when the function needs it.</returns>
     public bool Requires(PriceComponents component) => ((uint)Flags & (uint)component) == (uint)component;
-
-    /// <summary>Prints every member, with <see cref="SignatureOrder"/> expanded.</summary>
-    /// <param name="builder">The buffer the record printer is building.</param>
-    /// <returns>Always <see langword="true"/>: this record has members to print.</returns>
-    /// <remarks>This record has no base record, so declaring a printer replaces the
-    /// generated one outright rather than extending it, and every member is listed
-    /// here.</remarks>
-    private bool PrintMembers(StringBuilder builder)
-    {
-        builder.Append("Kind = ").Append(Kind)
-               .Append(", ParamName = ").Append(ParamName)
-               .Append(", Flags = ").Append(Flags)
-               .Append(", SignatureOrder = ").Append(MemberPrinter.List(SignatureOrder));
-        return true;
-    }
 }
 
 /// <summary>One optional parameter of a function.</summary>
@@ -467,7 +383,7 @@ public sealed record FuncInfo
 
     /// <summary>The required inputs, in call order. Price components are folded
     /// into one bundle, so <c>ADX</c> has <b>one</b> input, not three — see
-    /// <see cref="InputInfo.SignatureOrder"/>.</summary>
+    /// <see cref="InputInfo.Requires"/>.</summary>
     public ImmutableArray<InputInfo> Inputs { get; }
 
     /// <summary>The optional parameters, in call order.</summary>

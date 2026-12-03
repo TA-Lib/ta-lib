@@ -827,8 +827,7 @@ pub struct OutputInfo {
 ///
 /// C keeps these apart — `TA_OptInputParameterType` names the shape and
 /// `const void *dataSet` carries the values, cast by hand. Here they are fused, so the
-/// pairing is checked by the compiler. Named for the C tag it replaces, matching Java's
-/// `OptInputType`; C# ships this same fused shape under `OptInputDomain`.
+/// pairing is checked by the compiler. Named for the C tag it replaces.
 #[derive(Debug, Clone, Copy)]
 pub enum OptInputType {
     /// A real parameter, valid anywhere in `min..=max`.
@@ -865,9 +864,9 @@ pub enum OptInputType {
     /// An integer parameter drawn from a closed list — a moving-average type, say.
     IntegerList {
         /// The accepted values, each with its display string.
-        values: &'static [(i64, &'static str)],
+        values: &'static [(i32, &'static str)],
         /// The value [`Core::INTEGER_DEFAULT`](crate::Core::INTEGER_DEFAULT) selects.
-        default: i64,
+        default: i32,
     },
 }
 
@@ -8582,10 +8581,8 @@ mod binder_tests {
             let explicit = |h: &mut ParamHolder<'_>| {
                 for (k, o) in f.opt_inputs.iter().enumerate() {
                     match o.kind {
-                        OptInputType::IntegerRange { default, .. } => { h.set_opt_input(k, default).unwrap(); }
-                        OptInputType::IntegerList { default, .. } => {
-                            h.set_opt_input(k, i32::try_from(default).unwrap()).unwrap();
-                        }
+                        OptInputType::IntegerRange { default, .. }
+                        | OptInputType::IntegerList { default, .. } => { h.set_opt_input(k, default).unwrap(); }
                         OptInputType::RealRange { default, .. }
                         | OptInputType::RealList { default, .. } => { h.set_opt_input(k, default).unwrap(); }
                     }

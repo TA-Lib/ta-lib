@@ -56,7 +56,7 @@ import { test } from 'node:test';
 import { FuncFlags, Functions } from '../src/js/abstract/index.ts';
 
 const TESTS: Record<string, number> = {
-  'abstract.test.ts': 12,
+  'abstract.test.ts': 13,
   'abstractEngine.test.ts': 1,
   'abstractSweep.test.ts': 6,
   'batchArgs.test.ts': 10,

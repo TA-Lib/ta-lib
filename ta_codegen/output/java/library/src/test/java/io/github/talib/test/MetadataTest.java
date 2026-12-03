@@ -60,6 +60,7 @@ import io.github.talib.metadata.Functions;
 import io.github.talib.metadata.InputFlags;
 import io.github.talib.metadata.InputInfo;
 import io.github.talib.metadata.InputType;
+import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
 import io.github.talib.metadata.OptInputType;
 import io.github.talib.metadata.OutputInfo;
@@ -159,6 +160,20 @@ public class MetadataTest {
         check(Functions.byName("sma") == Functions.byName("SMA"),
               "byName is case-insensitive and still reports the canonical instance");
         check(!Functions.groups().isEmpty(), "groups() is populated");
+        check(Functions.groups().equals(Functions.groups().stream().sorted().toList()),
+              "groups() is alphabetical");
+
+        int unstable = 0;
+        for (FuncInfo f : Functions.all()) {
+            if (f.hasFlags(FuncFlags.UNSTABLE_PERIOD)) {
+                unstable++;
+                check(f.unstableId().equals(java.util.Optional.of(io.github.talib.FuncUnstId.valueOf(f.name()))),
+                      f.name() + ": unstableId() names its FuncUnstId");
+            } else {
+                check(f.unstableId().isEmpty(), f.name() + ": no unstableId() without the flag");
+            }
+        }
+        check(unstable > 0, "some function has an unstable period");
 
         // groups() and the rows are two views of one thing; they cannot drift
         // apart without this failing. Counting per group and summing also means
@@ -358,7 +373,8 @@ public class MetadataTest {
 
         OptInputInfo maType = Functions.byName("MA").optInputs().get(1);
         check(maType.type() == OptInputType.INTEGER_LIST, "MA's matype is an enumerated list");
-        check(maType.valueList() != null && maType.valueList().contains("0=SMA"),
+        check(maType.domain() instanceof OptInputDomain.IntegerList l
+                && l.values().get(0).equals(new OptInputDomain.NamedValue(0, "SMA")),
               "MA's matype enumerates its values");
     }
 
@@ -876,7 +892,8 @@ public class MetadataTest {
                 OptInputInfo o = f.optInputs().get(p);
                 switch (o.type()) {
                     case INTEGER_RANGE -> {
-                        int v = Math.min(o.intMin() + 2 + p, o.intMax());
+                        OptInputDomain.IntegerRange r = (OptInputDomain.IntegerRange) o.domain();
+                        int v = Math.min(r.min() + 2 + p, r.max());
                         h.setOptInput(p, v);
                         distinct = true;
                     }

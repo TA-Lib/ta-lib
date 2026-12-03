@@ -1421,6 +1421,9 @@ fn build_java(out_base: &Path, bin_dir: &Path) -> Vec<BuildStep> {
             "-d",
             class_dir.to_str().unwrap(),
             java_dir.join("TaCodegenServe.java").to_str().unwrap(),
+            // Named: the server reads it only by reflection, which implicit
+            // compilation off --source-path cannot see.
+            lib_src.join("io/github/talib/BuildStamp.java").to_str().unwrap(),
         ]),
     )]
 }

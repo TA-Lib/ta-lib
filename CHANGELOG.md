@@ -20,6 +20,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   `TA_IN_ZERO` in `TA_InputParameterInfo.flags` (the bits of the output sign flags), e.g. SQRT's
   input admits positive and zero. `TA_FUNC_FLG_POSITIVE_INPUT` is deprecated and stays set on the
   same functions. See https://ta-lib.org/spec/abstract/#input-signs (#631)
+- Java and TypeScript: `FuncInfo.unstableId` names the id that sets a function's unstable period. (#660)
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
@@ -56,6 +57,12 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 - CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
 - C#: `InputInfo.Components` is replaced by `InputInfo.Flags` (`InputFlags`), which carries an input's
   price components and its sign flags (`TA_IN_POSITIVE`, `TA_IN_NEGATIVE`, `TA_IN_ZERO`). (#631)
+- Java: an optional parameter's accepted values are a typed `OptInputInfo.domain()` (`OptInputDomain.RealRange`,
+  `IntegerRange`, `IntegerList`, `RealList`), replacing the record's range, precision, suggested-sweep and
+  `valueList` fields. `Functions.groups()` lists the groups alphabetically. `BuildStamp` is no longer public. (#660)
+- C#: `RealRange.Sweep()`, `IntegerRange.Sweep()`, `ToValueListString()` and `InputInfo.SignatureOrder` are removed,
+  and an integer list's values and default are `int`. (#660)
+- Rust: an `OptInputType::IntegerList`'s values and default are `i32`. (#660)
 
 ### Fixed
 - (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.

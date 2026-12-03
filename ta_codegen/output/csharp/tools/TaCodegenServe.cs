@@ -1111,6 +1111,15 @@ public class TaCodegenServe {
         _ => throw new InvalidOperationException("unhandled OptInputDomain"),
     };
 
+    static string AbsValueList<T>(System.Collections.Generic.IEnumerable<T> values, Func<T, FormattableString> pair) {
+        var b = new System.Text.StringBuilder();
+        foreach (var v in values) {
+            if (b.Length > 0) b.Append(';');
+            b.Append(FormattableString.Invariant(pair(v)));
+        }
+        return b.ToString();
+    }
+
     static FuncInfo? AbsLookup(JsonElement p) =>
         FunctionCatalog.Default.TryGet(p.GetProperty("funcName").GetString()!, out var f) ? f : null;
 
@@ -1169,10 +1178,10 @@ public class TaCodegenServe {
                  .Append($",\"suggestedIncrement\":{r.SuggestedIncrement}");
                 break;
             case OptInputDomain.IntegerList l:
-                b.Append($",\"valueList\":{AbsStr(l.ToValueListString())}");
+                b.Append($",\"valueList\":{AbsStr(AbsValueList(l.Values, v => $"{v.Value}={v.Name}"))}");
                 break;
             case OptInputDomain.RealList l:
-                b.Append($",\"valueList\":{AbsStr(l.ToValueListString())}");
+                b.Append($",\"valueList\":{AbsStr(AbsValueList(l.Values, v => $"{v.Value}={v.Name}"))}");
                 break;
             default:
                 throw new InvalidOperationException("unhandled OptInputDomain");
@@ -1229,6 +1238,11 @@ public class TaCodegenServe {
         return totalReal == 1 ? f.Inputs[slot].ParamName : $"inReal{rank}";
     }
 
+    static readonly PriceComponents[] AbsComponents = [
+        PriceComponents.Open, PriceComponents.High, PriceComponents.Low,
+        PriceComponents.Close, PriceComponents.Volume, PriceComponents.OpenInterest,
+    ];
+
     static string AbsComponentKey(PriceComponents c) => c switch {
         PriceComponents.Open => "inOpen",
         PriceComponents.High => "inHigh",
@@ -1269,8 +1283,8 @@ public class TaCodegenServe {
             if (i + 1 == skipInput) continue;
             var info = f.Inputs[i];
             if (info.Kind == InputKind.Price) {
-                foreach (var comp in info.SignatureOrder) {
-                    call.SetPriceInput(i, comp, GetDoubleArray(p, AbsComponentKey(comp)));
+                foreach (var comp in AbsComponents) {
+                    if (info.Requires(comp)) call.SetPriceInput(i, comp, GetDoubleArray(p, AbsComponentKey(comp)));
                 }
             } else if (info.Kind == InputKind.Real) {
                 call.SetInput(i, GetDoubleArray(p, AbsRealInputKey(f, i)));

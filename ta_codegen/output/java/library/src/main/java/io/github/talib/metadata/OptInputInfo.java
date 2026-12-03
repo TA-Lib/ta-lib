@@ -41,19 +41,14 @@ package io.github.talib.metadata;
 /**
  * One optional parameter of an indicator, with its domain.
  *
- * <p>Which fields carry meaning depends on {@link #type()}:
- * {@link OptInputType#REAL_RANGE} uses {@code min}/{@code max}/{@code precision}
- * and the {@code suggested*} triple; {@link OptInputType#INTEGER_RANGE} uses
- * {@code intMin}/{@code intMax} and {@code intSuggested*};
- * {@link OptInputType#INTEGER_LIST} uses {@link #valueList()}.
- *
- * @param type         the parameter's domain
+ * @param type         which {@link OptInputDomain} record {@code domain} is
  * @param paramName    the parameter's name, e.g. {@code optInTimePeriod}
  * @param flags        display hints (see {@link OptInputFlags})
  * @param displayName  a human-readable label, e.g. {@code Time Period}
  * @param hint         per-parameter help text ({@code ""} when none)
  * @param defaultValue the value {@code Integer.MIN_VALUE} (or the real-default
  *                     sentinel) selects
+ * @param domain       the values the parameter accepts
  */
 public record OptInputInfo(
        OptInputType type,
@@ -62,16 +57,5 @@ public record OptInputInfo(
        String displayName,
        String hint,
        double defaultValue,
-       double min,
-       double max,
-       int precision,
-       double suggestedStart,
-       double suggestedEnd,
-       double suggestedIncrement,
-       int intMin,
-       int intMax,
-       int intSuggestedStart,
-       int intSuggestedEnd,
-       int intSuggestedIncrement,
-       String valueList) {
+       OptInputDomain domain) {
 }

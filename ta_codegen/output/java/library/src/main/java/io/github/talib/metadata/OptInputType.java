@@ -40,8 +40,8 @@ package io.github.talib.metadata;
 
 /**
  * The domain of an optional parameter. Mirrors C's
- * {@code TA_OptInputParameterType} and selects which {@link OptInputInfo}
- * accessors carry meaning.
+ * {@code TA_OptInputParameterType} and names which {@link OptInputDomain}
+ * record {@link OptInputInfo#domain()} is.
  */
 public enum OptInputType {
     /** A {@code double} within {@code [min, max]}. */
@@ -50,7 +50,7 @@ public enum OptInputType {
     REAL_LIST,
     /** An {@code int} within {@code [min, max]}. */
     INTEGER_RANGE,
-    /** An {@code int} from the enumerated {@link OptInputInfo#valueList()}. */
+    /** An {@code int} from the enumerated {@link OptInputDomain.IntegerList}. */
     INTEGER_LIST;
 
     /** The C type code (RealRange=0, RealList=1, IntegerRange=2, IntegerList=3). */

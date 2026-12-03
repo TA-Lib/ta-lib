@@ -141,7 +141,7 @@ public enum FuncFlags : uint
     PositiveInput = 0x00000008,
 }
 
-/// <summary>OHLCV components, as <see cref="InputInfo.Requires"/>, <see cref="InputInfo.SignatureOrder"/> and the price setter take them. Values match C's <c>TA_IN_PRICE_*</c>, the price bits of <see cref="InputFlags"/>.</summary>
+/// <summary>OHLCV components, as <see cref="InputInfo.Requires"/> and the price setter take them. Values match C's <c>TA_IN_PRICE_*</c>, the price bits of <see cref="InputFlags"/>.</summary>
 [Flags]
 public enum PriceComponents : uint
 {

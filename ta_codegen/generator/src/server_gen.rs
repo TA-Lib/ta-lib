@@ -1703,6 +1703,17 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     // generate_server from the fragments actually read off disk, so it names the
     // text of THIS file's Core, not the shipped library's (#322).
     s.push_str("    static final String SPLICED_GENCODE_DIGEST = \"@@GENCODE_DIGEST@@\";\n");
+    s.push_str(
+        "    static String shippedGencodeDigest() {\n\
+        \x20       try {\n\
+        \x20           java.lang.reflect.Field f = Class.forName(\"io.github.talib.BuildStamp\").getDeclaredField(\"GENCODE_DIGEST\");\n\
+        \x20           f.setAccessible(true);\n\
+        \x20           return (String) f.get(null);\n\
+        \x20       } catch (ReflectiveOperationException e) {\n\
+        \x20           return \"unreadable: \" + e;\n\
+        \x20       }\n\
+        \x20   }\n",
+    );
     s.push_str("    static final int MAX_ARRAY_SIZE = 200000;\n");
     s.push_str("    static double[] refOpen = new double[MAX_ARRAY_SIZE];\n");
     s.push_str("    static double[] refHigh = new double[MAX_ARRAY_SIZE];\n");
@@ -1864,8 +1875,8 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     s.push_str("        return json.substring(idx, end);\n");
     s.push_str("    }\n\n");
 
-    // ta_abstract metadata table + introspection RPC handlers (issue #114).
-    s.push_str(&crate::backends::java_abstract::generate(funcs, enums));
+    // ta_abstract introspection RPC handlers, answered from the shipped registry.
+    s.push_str(&crate::backends::java_abstract::generate());
     s.push_str(crate::backends::runtime_info::JAVA_SERVER_HANDLER);
 
     s.push_str("    static final String[] FUNC_NAMES = {\n");
@@ -1923,7 +1934,7 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     // visible here.
     s.push_str("        if (json.contains(\"\\\"gencode_digest\\\"\")) {\n");
     s.push_str("            return \"{\\\"spliced\\\":\\\"\" + SPLICED_GENCODE_DIGEST\n");
-    s.push_str("                 + \"\\\",\\\"shipped\\\":\\\"\" + io.github.talib.BuildStamp.GENCODE_DIGEST\n");
+    s.push_str("                 + \"\\\",\\\"shipped\\\":\\\"\" + shippedGencodeDigest()\n");
     s.push_str("                 + \"\\\"}\";\n");
     s.push_str("        }\n");
 
@@ -5113,6 +5124,15 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
         _ => throw new InvalidOperationException("unhandled OptInputDomain"),
     };
 
+    static string AbsValueList<T>(System.Collections.Generic.IEnumerable<T> values, Func<T, FormattableString> pair) {
+        var b = new System.Text.StringBuilder();
+        foreach (var v in values) {
+            if (b.Length > 0) b.Append(';');
+            b.Append(FormattableString.Invariant(pair(v)));
+        }
+        return b.ToString();
+    }
+
     static FuncInfo? AbsLookup(JsonElement p) =>
         FunctionCatalog.Default.TryGet(p.GetProperty("funcName").GetString()!, out var f) ? f : null;
 
@@ -5171,10 +5191,10 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
                  .Append($",\"suggestedIncrement\":{r.SuggestedIncrement}");
                 break;
             case OptInputDomain.IntegerList l:
-                b.Append($",\"valueList\":{AbsStr(l.ToValueListString())}");
+                b.Append($",\"valueList\":{AbsStr(AbsValueList(l.Values, v => $"{v.Value}={v.Name}"))}");
                 break;
             case OptInputDomain.RealList l:
-                b.Append($",\"valueList\":{AbsStr(l.ToValueListString())}");
+                b.Append($",\"valueList\":{AbsStr(AbsValueList(l.Values, v => $"{v.Value}={v.Name}"))}");
                 break;
             default:
                 throw new InvalidOperationException("unhandled OptInputDomain");
@@ -5231,6 +5251,11 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
         return totalReal == 1 ? f.Inputs[slot].ParamName : $"inReal{rank}";
     }
 
+    static readonly PriceComponents[] AbsComponents = [
+        PriceComponents.Open, PriceComponents.High, PriceComponents.Low,
+        PriceComponents.Close, PriceComponents.Volume, PriceComponents.OpenInterest,
+    ];
+
     static string AbsComponentKey(PriceComponents c) => c switch {
         PriceComponents.Open => "inOpen",
         PriceComponents.High => "inHigh",
@@ -5271,8 +5296,8 @@ const CSHARP_ABSTRACT_HANDLERS: &str = r#"    static string AbsStr(string? v) {
             if (i + 1 == skipInput) continue;
             var info = f.Inputs[i];
             if (info.Kind == InputKind.Price) {
-                foreach (var comp in info.SignatureOrder) {
-                    call.SetPriceInput(i, comp, GetDoubleArray(p, AbsComponentKey(comp)));
+                foreach (var comp in AbsComponents) {
+                    if (info.Requires(comp)) call.SetPriceInput(i, comp, GetDoubleArray(p, AbsComponentKey(comp)));
                 }
             } else if (info.Kind == InputKind.Real) {
                 call.SetInput(i, GetDoubleArray(p, AbsRealInputKey(f, i)));
@@ -7011,9 +7036,17 @@ func absOptInputInfo(p params) string {
 			`,"suggestedStart":` + strconv.Itoa(d.SuggestedStart) + `,"suggestedEnd":` + strconv.Itoa(d.SuggestedEnd) +
 			`,"suggestedIncrement":` + strconv.Itoa(d.SuggestedIncrement)
 	case abstract.IntegerList:
-		s += `,"valueList":` + jstr(d.ValueList())
+		parts := make([]string, len(d.Values))
+		for k, v := range d.Values {
+			parts[k] = strconv.Itoa(v.Value) + "=" + v.Name
+		}
+		s += `,"valueList":` + jstr(strings.Join(parts, ";"))
 	case abstract.RealList:
-		s += `,"valueList":` + jstr(d.ValueList())
+		parts := make([]string, len(d.Values))
+		for k, v := range d.Values {
+			parts[k] = strconv.FormatFloat(v.Value, 'g', -1, 64) + "=" + v.Name
+		}
+		s += `,"valueList":` + jstr(strings.Join(parts, ";"))
 	default:
 		panic(fmt.Sprintf("unhandled optional-parameter domain %T", d))
 	}
