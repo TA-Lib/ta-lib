@@ -416,7 +416,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -443,7 +443,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -470,7 +470,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -492,7 +492,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -514,8 +514,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -537,7 +537,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -563,7 +563,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -588,7 +588,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.ADX,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -613,7 +613,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -638,7 +638,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -670,7 +670,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -697,7 +697,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -723,7 +723,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -750,7 +750,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -776,7 +776,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -801,7 +801,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -826,7 +826,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -848,7 +848,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -870,7 +870,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.ATR,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -895,7 +895,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -920,7 +920,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -942,7 +942,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -972,7 +972,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -1000,8 +1000,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -1026,7 +1026,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1048,7 +1048,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -1073,7 +1073,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1095,7 +1095,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1117,7 +1117,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1139,7 +1139,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1161,7 +1161,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1183,7 +1183,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1205,7 +1205,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1227,7 +1227,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -1252,7 +1252,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1274,7 +1274,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1296,7 +1296,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1318,7 +1318,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1340,7 +1340,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1362,7 +1362,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1384,7 +1384,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -1409,7 +1409,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1431,7 +1431,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1453,7 +1453,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1475,7 +1475,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1497,7 +1497,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -1522,7 +1522,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -1547,7 +1547,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1569,7 +1569,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1591,7 +1591,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1613,7 +1613,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1635,7 +1635,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1657,7 +1657,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1679,7 +1679,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1701,7 +1701,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1723,7 +1723,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1745,7 +1745,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1767,7 +1767,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1789,7 +1789,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1811,7 +1811,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1833,7 +1833,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1855,7 +1855,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1877,7 +1877,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1899,7 +1899,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1921,7 +1921,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1943,7 +1943,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1965,7 +1965,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -1987,7 +1987,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2012,7 +2012,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2037,7 +2037,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2062,7 +2062,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2084,7 +2084,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2106,7 +2106,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2128,7 +2128,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2150,7 +2150,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2172,7 +2172,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2194,7 +2194,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2216,7 +2216,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2238,7 +2238,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2260,7 +2260,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2282,7 +2282,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2304,7 +2304,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2326,7 +2326,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2348,7 +2348,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2370,7 +2370,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2392,7 +2392,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2414,7 +2414,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2436,7 +2436,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2463,7 +2463,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -2485,7 +2485,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -2510,7 +2510,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2535,7 +2535,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2560,7 +2560,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -2588,7 +2588,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -2613,7 +2613,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.CMO,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2638,7 +2638,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2663,7 +2663,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -2690,8 +2690,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2716,7 +2716,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -2738,7 +2738,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -2760,7 +2760,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -2784,7 +2784,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2811,7 +2811,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2836,7 +2836,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -2858,7 +2858,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -2884,7 +2884,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2909,8 +2909,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive | InputFlags.Negative, []),
         ],
         optInputs: [],
         outputs:
@@ -2932,7 +2932,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -2959,7 +2959,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -2987,7 +2987,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3012,7 +3012,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.DX,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -3037,7 +3037,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceCV", PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceCV", InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -3062,7 +3062,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.EMA,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3087,7 +3087,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLV", PriceComponents.High | PriceComponents.Low | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -3113,7 +3113,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3138,7 +3138,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -3164,7 +3164,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3186,7 +3186,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.FISHER,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -3212,7 +3212,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3234,7 +3234,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -3259,7 +3259,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -3286,7 +3286,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.FRAMA,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -3311,7 +3311,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -3342,7 +3342,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HA,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -3367,7 +3367,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3392,7 +3392,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_DCPERIOD,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3414,7 +3414,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_DCPHASE,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3436,7 +3436,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_PHASOR,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3459,7 +3459,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_SINE,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3482,7 +3482,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_TRENDLINE,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3504,7 +3504,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.HT_TRENDMODE,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -3526,7 +3526,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -3548,7 +3548,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -3578,7 +3578,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOC", PriceComponents.Open | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOC", InputFlags.PriceOpen | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -3603,7 +3603,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.KAMA,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3628,7 +3628,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -3657,7 +3657,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -3688,7 +3688,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -3722,7 +3722,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -3758,7 +3758,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3783,7 +3783,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -3811,7 +3811,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3836,7 +3836,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3861,7 +3861,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3886,7 +3886,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3911,7 +3911,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs: [],
         outputs:
@@ -3933,7 +3933,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs: [],
         outputs:
@@ -3955,7 +3955,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -3981,7 +3981,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4010,7 +4010,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4042,7 +4042,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4069,7 +4069,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -4098,7 +4098,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -4128,7 +4128,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.MAMA,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4155,7 +4155,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLV", PriceComponents.High | PriceComponents.Low | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -4177,7 +4177,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -4203,8 +4203,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inPeriods", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inPeriods", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4231,7 +4231,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4256,7 +4256,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4281,7 +4281,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.MCGD,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -4306,7 +4306,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4331,7 +4331,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs: [],
         outputs:
@@ -4353,7 +4353,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -4378,7 +4378,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4403,7 +4403,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -4428,7 +4428,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4453,7 +4453,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4478,7 +4478,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4504,7 +4504,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4530,7 +4530,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.MINUS_DI,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -4555,7 +4555,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.MINUS_DM,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -4580,7 +4580,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4605,8 +4605,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -4628,7 +4628,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.NATR,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -4653,7 +4653,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceCV", PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive, [PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceCV", InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive, [PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -4675,8 +4675,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Price, "inPriceV", PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Volume]),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Price, "inPriceV", InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -4698,7 +4698,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4726,7 +4726,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4752,7 +4752,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4777,7 +4777,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.PLUS_DI,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -4802,7 +4802,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.PLUS_DM,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -4827,7 +4827,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -4854,7 +4854,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -4880,7 +4880,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -4905,7 +4905,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceCV", PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive, [PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceCV", InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive, [PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -4927,7 +4927,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceV", PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceV", InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -4954,7 +4954,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceCV", PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive, [PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceCV", InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive, [PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -4976,7 +4976,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOC", PriceComponents.Open | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOC", InputFlags.PriceOpen | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5001,7 +5001,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.RMA,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5026,7 +5026,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5051,7 +5051,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5076,7 +5076,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5101,7 +5101,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5126,7 +5126,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5152,7 +5152,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.RSI,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5177,7 +5177,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.RVI,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5203,7 +5203,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -5229,7 +5229,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceV", PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceV", InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -5254,7 +5254,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -5280,7 +5280,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -5312,7 +5312,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5339,7 +5339,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceOHLC", PriceComponents.Open | PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceOHLC", InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Open, PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5364,7 +5364,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -5386,7 +5386,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -5408,7 +5408,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5433,7 +5433,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5458,7 +5458,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5487,7 +5487,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -5514,7 +5514,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -5536,7 +5536,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5567,7 +5567,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SSF,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5592,7 +5592,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.STC,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5619,7 +5619,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5645,7 +5645,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5675,7 +5675,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5703,7 +5703,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5732,8 +5732,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal0", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -5755,7 +5755,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5780,7 +5780,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -5807,7 +5807,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SWAK_2PHP,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5832,7 +5832,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SWAK_BP,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5858,7 +5858,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SWAK_BUTTER,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5883,7 +5883,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SWAK_GAUSS,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5908,7 +5908,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.SWAK_HP,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5933,7 +5933,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.T3,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -5959,7 +5959,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -5981,7 +5981,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs: [],
         outputs:
@@ -6003,7 +6003,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6028,7 +6028,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -6050,7 +6050,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6075,7 +6075,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -6100,7 +6100,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6125,7 +6125,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6151,7 +6151,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -6173,7 +6173,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -6198,7 +6198,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive, []),
         ],
         optInputs:
         [
@@ -6223,7 +6223,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -6250,7 +6250,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6276,7 +6276,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6301,7 +6301,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: FuncUnstId.VIDYA,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6327,7 +6327,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -6353,7 +6353,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLCV", PriceComponents.High | PriceComponents.Low | PriceComponents.Close | PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
+            new InputInfo(InputKind.Price, "inPriceHLCV", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close, PriceComponents.Volume]),
         ],
         optInputs: [],
         outputs:
@@ -6375,8 +6375,8 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Price, "inPriceV", PriceComponents.Volume, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.Volume]),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
+            new InputInfo(InputKind.Price, "inPriceV", InputFlags.PriceVolume | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.Volume]),
         ],
         optInputs:
         [
@@ -6401,7 +6401,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -6423,7 +6423,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -6451,7 +6451,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs: [],
         outputs:
@@ -6473,7 +6473,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHLC", PriceComponents.High | PriceComponents.Low | PriceComponents.Close, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
+            new InputInfo(InputKind.Price, "inPriceHLC", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, [PriceComponents.High, PriceComponents.Low, PriceComponents.Close]),
         ],
         optInputs:
         [
@@ -6498,7 +6498,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [
@@ -6523,7 +6523,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Price, "inPriceHL", PriceComponents.High | PriceComponents.Low, InputSigns.Positive, [PriceComponents.High, PriceComponents.Low]),
+            new InputInfo(InputKind.Price, "inPriceHL", InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.Positive, [PriceComponents.High, PriceComponents.Low]),
         ],
         optInputs:
         [
@@ -6551,7 +6551,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         unstableId: null,
         inputs:
         [
-            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero, []),
         ],
         optInputs:
         [

@@ -469,13 +469,13 @@ public static class MetadataTest
 
     private static void FlagsAreExact()
     {
-        uint func = 0, price = 0, opt = 0, output = 0;
+        uint func = 0, input = 0, opt = 0, output = 0;
         foreach (FuncInfo f in FunctionCatalog.Default)
         {
             func |= (uint)f.Flags;
             foreach (InputInfo i in f.Inputs)
             {
-                price |= (uint)i.Components;
+                input |= (uint)i.Flags;
             }
             foreach (OptInputInfo o in f.OptInputs)
             {
@@ -492,8 +492,8 @@ public static class MetadataTest
         // would pass a presence test and fails this one.
         Check(func == CatalogFacts.AllFunctionFlags,
             $"function flags OR to 0x{CatalogFacts.AllFunctionFlags:X8} (got 0x{func:X8})");
-        Check(price == CatalogFacts.AllPriceComponents,
-            $"price components OR to 0x{CatalogFacts.AllPriceComponents:X8} (got 0x{price:X8})");
+        Check(input == CatalogFacts.AllInputFlags,
+            $"input flags OR to 0x{CatalogFacts.AllInputFlags:X8} (got 0x{input:X8})");
         Check(opt == CatalogFacts.AllOptInputFlags,
             $"optional-parameter flags OR to 0x{CatalogFacts.AllOptInputFlags:X8} (got 0x{opt:X8})");
         Check(output == CatalogFacts.AllOutputFlags,
@@ -548,28 +548,36 @@ public static class MetadataTest
 
         FuncInfo sma = FunctionCatalog.Default["SMA"];
         Check(sma.Inputs[0].Kind == InputKind.Real, "SMA takes a plain real series");
-        Check(sma.Inputs[0].Components == PriceComponents.None, "a real input carries no components");
+        Check((sma.Inputs[0].Flags & ~(InputFlags.Positive | InputFlags.Negative | InputFlags.Zero)) == InputFlags.None,
+            "a real input carries no components");
         Check(sma.Inputs[0].SignatureOrder.IsEmpty, "a real input has an empty signature order");
     }
 
-    private static void InputSignsAreDeclaredPerInput()
+    private static void InputFlagsCarryComponentsAndSigns()
     {
-        const InputSigns all = InputSigns.Positive | InputSigns.Negative | InputSigns.Zero;
+        const InputFlags all = InputFlags.Positive | InputFlags.Negative | InputFlags.Zero;
+        const InputFlags prices = InputFlags.PriceOpen | InputFlags.PriceHigh | InputFlags.PriceLow
+                                  | InputFlags.PriceClose | InputFlags.PriceVolume | InputFlags.PriceOpenInterest;
         foreach (FuncInfo f in FunctionCatalog.Default)
         {
             foreach (InputInfo i in f.Inputs)
             {
-                Check(i.Signs != InputSigns.None && (i.Signs & ~all) == 0,
-                    $"{f.Name}.{i.ParamName}: signs are a non-empty set of the three ({i.Signs})");
+                Check((i.Flags & all) != InputFlags.None && (i.Flags & ~(all | prices)) == 0,
+                    $"{f.Name}.{i.ParamName}: flags are price bits and a non-empty set of the three signs ({i.Flags})");
+                Check((i.Kind == InputKind.Price) == ((i.Flags & prices) != InputFlags.None)
+                        && i.SignatureOrder.All(i.Requires),
+                    $"{f.Name}.{i.ParamName}: price bits exactly on a price input, covering its signature order ({i.Flags})");
             }
         }
 
         FunctionCatalog c = FunctionCatalog.Default;
-        Check(c["SMA"].Inputs[0].Signs == all, "SMA admits every sign");
-        Check(c["SQRT"].Inputs[0].Signs == (InputSigns.Positive | InputSigns.Zero), "SQRT admits positive and zero");
-        Check(c["ROC"].Inputs[0].Signs == InputSigns.Positive, "ROC admits positive only");
-        Check(c["NATR"].Inputs[0].Signs == InputSigns.Positive, "NATR's price bundle admits positive only");
-        Check(c["BETA"].Inputs.All(i => i.Signs == InputSigns.Positive), "both BETA inputs admit positive only");
+        Check(c["SMA"].Inputs[0].Flags == all, "SMA admits every sign");
+        Check(c["SQRT"].Inputs[0].Flags == (InputFlags.Positive | InputFlags.Zero), "SQRT admits positive and zero");
+        Check(c["ROC"].Inputs[0].Flags == InputFlags.Positive, "ROC admits positive only");
+        Check(c["NATR"].Inputs[0].Flags
+                == (InputFlags.PriceHigh | InputFlags.PriceLow | InputFlags.PriceClose | InputFlags.Positive),
+            "NATR's price bundle admits positive only");
+        Check(c["BETA"].Inputs.All(i => i.Flags == InputFlags.Positive), "both BETA inputs admit positive only");
     }
 
     /* ------------------------------------------------------------ binder misuse */
@@ -1592,7 +1600,7 @@ public static class MetadataTest
         FlagsAreExact();
         UnstableIdAgreesWithTheFlag();
         PriceBundlesAreOneInput();
-        InputSignsAreDeclaredPerInput();
+        InputFlagsCarryComponentsAndSigns();
         BinderRejectsMisuse();
         ARejectedSetterLeavesTheCallAsItFoundIt();
         CreateCallCarriesTheGivenCore();

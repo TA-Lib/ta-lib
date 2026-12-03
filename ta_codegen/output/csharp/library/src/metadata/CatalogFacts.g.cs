@@ -53,7 +53,7 @@ internal static class CatalogFacts
 {
     internal const int FunctionCount = 250;
     internal const uint AllFunctionFlags = 0x7B00000FU;
-    internal const uint AllPriceComponents = 0x0000001FU;
+    internal const uint AllInputFlags = 0x0000071FU;
     internal const uint AllOptInputFlags = 0x00100000U;
     internal const uint AllOutputFlags = 0x0007DFFDU;
 
@@ -61,11 +61,12 @@ internal static class CatalogFacts
       these are the C vocabulary, and the day a definition starts using
       one this list is what tells you, instead of the fact changing
       quietly under consumers. */
-    internal const int DeadFlagCount = 7;
+    internal const int DeadFlagCount = 8;
     internal static readonly string[] DeadFlags =
     [
         "FuncFlags.VolumeUsed",
         "PriceComponents.OpenInterest",
+        "InputFlags.PriceOpenInterest",
         "OptInputFlags.IsDegree",
         "OptInputFlags.IsCurrency",
         "OptInputFlags.Advanced",

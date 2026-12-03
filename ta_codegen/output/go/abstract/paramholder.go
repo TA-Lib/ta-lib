@@ -132,7 +132,7 @@ func (h *ParamHolder) SetPriceInput(idx int, p PriceInput) error {
 	}
 	given := [6][]float64{p.Open, p.High, p.Low, p.Close, p.Volume, p.OpenInterest}
 	for k, s := range given {
-		if in.Components&(1<<k) != 0 && s == nil {
+		if in.Flags&(1<<k) != 0 && s == nil {
 			return talib.BadParam
 		}
 	}
@@ -307,7 +307,7 @@ func (h *ParamHolder) Call(startIdx, endIdx int) (talib.OutRange, error) {
 			bound = h.ints[i] != nil
 		default:
 			for k := 0; k < 6; k++ {
-				if in.Components&(1<<k) != 0 && h.prices[i][k] == nil {
+				if in.Flags&(1<<k) != 0 && h.prices[i][k] == nil {
 					bound = false
 				}
 			}

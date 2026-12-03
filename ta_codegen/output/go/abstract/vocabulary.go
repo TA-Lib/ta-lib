@@ -102,7 +102,7 @@ type InputKind int32
 
 // The InputKind values.
 const (
-	// InputPrice: a bundle of price components; [InputInfo.Components] says which.
+	// InputPrice: a bundle of price components; [InputInfo.Flags] says which.
 	InputPrice InputKind = 0
 	// InputReal: one real series.
 	InputReal InputKind = 1
@@ -211,7 +211,9 @@ const (
 	FuncUsesTranscendental FuncFlags = 0x00000004
 )
 
-// PriceComponents are the components a price input consumes. The values are C's TA_IN_PRICE_*.
+// PriceComponents are price components, as [InputInfo.Requires], [InputInfo.SignatureOrder] and
+// [ParamHolder.SetPriceInputComponent] take them. The values are C's TA_IN_PRICE_*, the price
+// bits of [InputFlags].
 type PriceComponents uint32
 
 // The PriceComponents bits.
@@ -230,18 +232,36 @@ const (
 	PriceOpenInterest PriceComponents = 0x00000020
 )
 
-// InputSigns are the signs an input's bars may hold for the result to mean something; an input
-// admitting every sign sets all three. The values are C's TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO.
-type InputSigns uint32
+// InputFlags are an input's flag word, [InputInfo.Flags]: the components a price input consumes
+// (InPrice*), and the signs any input's bars may hold for the result to mean something
+// (InPositive, InNegative, InZero). The values are C's TA_IN_*. Every input sets at least one
+// sign, so test single bits, never compare the word whole. A sign is admitted only where a bar
+// of it gives the formula's true value, not a guarded placeholder; an input admitting every sign
+// sets all three. On a price input they speak for the open, high, low and close; volume is never
+// negative. Declaration only: the data is not checked, and a bar outside them gets a successful
+// call and a value that may have no meaning.
+type InputFlags uint32
 
-// The InputSigns bits.
+// The InputFlags bits.
 const (
-	// InputPositive: positive values are admitted.
-	InputPositive InputSigns = 0x00000100
-	// InputNegative: negative values are admitted.
-	InputNegative InputSigns = 0x00000200
-	// InputZero: zero is admitted.
-	InputZero InputSigns = 0x00000400
+	// InPriceOpen: the open price.
+	InPriceOpen InputFlags = 0x00000001
+	// InPriceHigh: the high price.
+	InPriceHigh InputFlags = 0x00000002
+	// InPriceLow: the low price.
+	InPriceLow InputFlags = 0x00000004
+	// InPriceClose: the close price.
+	InPriceClose InputFlags = 0x00000008
+	// InPriceVolume: the traded volume.
+	InPriceVolume InputFlags = 0x00000010
+	// InPriceOpenInterest: the open interest.
+	InPriceOpenInterest InputFlags = 0x00000020
+	// InPositive: positive values are admitted.
+	InPositive InputFlags = 0x00000100
+	// InNegative: negative values are admitted.
+	InNegative InputFlags = 0x00000200
+	// InZero: zero is admitted.
+	InZero InputFlags = 0x00000400
 )
 
 // OptInputFlags are the display hints of an optional parameter. The values are C's TA_OPTIN_*.

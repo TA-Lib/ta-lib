@@ -3718,7 +3718,6 @@ TALib.Metadata.FunctionGroup.VolumeIndicators = 9 -> TALib.Metadata.FunctionGrou
 TALib.Metadata.FunctionGroupExtensions
 TALib.Metadata.InputInfo
 TALib.Metadata.InputInfo.<Clone>$() -> TALib.Metadata.InputInfo!
-TALib.Metadata.InputInfo.Components.get -> TALib.Metadata.PriceComponents
 TALib.Metadata.InputInfo.Equals(TALib.Metadata.InputInfo? other) -> bool
 TALib.Metadata.InputInfo.Kind.get -> TALib.Metadata.InputKind
 TALib.Metadata.InputInfo.ParamName.get -> string!

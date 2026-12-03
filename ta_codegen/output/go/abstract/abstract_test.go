@@ -146,6 +146,23 @@ func TestDescription(t *testing.T) {
 		adx[0].Requires(PriceOpen) || len(adx[0].SignatureOrder) != 3 {
 		t.Errorf("ADX inputs %+v", adx)
 	}
+	const prices = InPriceOpen | InPriceHigh | InPriceLow | InPriceClose | InPriceVolume | InPriceOpenInterest
+	const signs = InPositive | InNegative | InZero
+	for _, f := range All() {
+		for _, x := range f.Inputs() {
+			if x.Flags&signs == 0 || x.Flags&^(prices|signs) != 0 || (x.Kind == InputPrice) != (x.Flags&prices != 0) {
+				t.Errorf("%s.%s flags %#x", f.Name(), x.ParamName, x.Flags)
+			}
+			for _, c := range x.SignatureOrder {
+				if !x.Requires(c) {
+					t.Errorf("%s.%s: signature order names %#x, which flags %#x lack", f.Name(), x.ParamName, c, x.Flags)
+				}
+			}
+		}
+	}
+	if sqrt := lookup(t, "SQRT").Inputs()[0].Flags; sqrt&signs != InPositive|InZero {
+		t.Errorf("SQRT flags %#x", sqrt)
+	}
 	if lookup(t, "RSI").Attributes() == "{}" || lookup(t, "SMA").Attributes() != "{}" {
 		t.Error("attributes")
 	}

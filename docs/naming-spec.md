@@ -149,7 +149,7 @@ Go returns the `RetCode` itself as the `error`; `errors.Is` matches it.
 | display shift | `TA_GetDisplayShift` | `display_shift` | `displayShift` | `DisplayShift` | `displayShift` | `DisplayShift` |
 | invoke | `TA_CallFunc` | `call` | `call` | `Call`, `TryCall` | `call` | `Call` |
 | descriptor | `TA_FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` |
-| flags | `TA_FuncFlags`, `TA_InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `PriceComponents` |
+| flags | `TA_FuncFlags`, `TA_InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `InputFlags` | `FuncFlags`, `InputFlags` |
 
 This is the one area where the backends could disagree about *words*, not
 casing. The tier exists to mirror C, so it takes C's words and recases them:

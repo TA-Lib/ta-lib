@@ -307,7 +307,7 @@ fn vocabulary() -> String {
         "InputKind",
         "InputKind says what an input carries. The values are C's TA_InputParameterType.",
         &[
-            ("InputPrice", "Price", "a bundle of price components; [InputInfo.Components] says which."),
+            ("InputPrice", "Price", "a bundle of price components; [InputInfo.Flags] says which."),
             ("InputReal", "Real", "one real series."),
             ("InputInteger", "Integer", "one integer series."),
         ],
@@ -341,20 +341,32 @@ fn vocabulary() -> String {
     flag_block(
         &mut s,
         "PriceComponents",
-        "PriceComponents are the components a price input consumes. The values are C's TA_IN_PRICE_*.",
+        "PriceComponents are price components, as [InputInfo.Requires], [InputInfo.SignatureOrder] and\n\
+         // [ParamHolder.SetPriceInputComponent] take them. The values are C's TA_IN_PRICE_*, the price\n\
+         // bits of [InputFlags].",
         &price,
     );
     let sign = |positive, negative, zero| Signs { positive, negative, zero }.bits();
+    let price_flags: Vec<String> = PRICE_COMPONENTS.iter().map(|(_, n, _)| format!("In{n}")).collect();
+    let mut input: Vec<(&str, u32, &str)> =
+        price_flags.iter().zip(&price).map(|(n, (_, bits, doc))| (n.as_str(), *bits, *doc)).collect();
+    input.extend([
+        ("InPositive", sign(true, false, false), "positive values are admitted."),
+        ("InNegative", sign(false, true, false), "negative values are admitted."),
+        ("InZero", sign(false, false, true), "zero is admitted."),
+    ]);
     flag_block(
         &mut s,
-        "InputSigns",
-        "InputSigns are the signs an input's bars may hold for the result to mean something; an input\n\
-         // admitting every sign sets all three. The values are C's TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO.",
-        &[
-            ("InputPositive", sign(true, false, false), "positive values are admitted."),
-            ("InputNegative", sign(false, true, false), "negative values are admitted."),
-            ("InputZero", sign(false, false, true), "zero is admitted."),
-        ],
+        "InputFlags",
+        "InputFlags are an input's flag word, [InputInfo.Flags]: the components a price input consumes\n\
+         // (InPrice*), and the signs any input's bars may hold for the result to mean something\n\
+         // (InPositive, InNegative, InZero). The values are C's TA_IN_*. Every input sets at least one\n\
+         // sign, so test single bits, never compare the word whole. A sign is admitted only where a bar\n\
+         // of it gives the formula's true value, not a guarded placeholder; an input admitting every sign\n\
+         // sets all three. On a price input they speak for the open, high, low and close; volume is never\n\
+         // negative. Declaration only: the data is not checked, and a bar outside them gets a successful\n\
+         // call and a value that may have no meaning.",
+        &input,
     );
     let opt: Vec<(&str, u32, &str)> = OPT_FLAGS.iter().map(|(t, n, d)| (*n, token(opt_flag_bits, t), *d)).collect();
     flag_block(
@@ -495,14 +507,9 @@ type InputInfo struct {
 	Kind InputKind
 	// ParamName is the parameter's name, such as inReal or inPriceHLC.
 	ParamName string
-	// Components are, for a price input, the components it consumes, and 0
-	// otherwise.
-	Components PriceComponents
-	// Signs are the signs the input's bars may hold for the result to mean
-	// something; on a price input they speak for the open, high, low and close,
-	// as volume is never negative. The data is not checked: a bar outside them
-	// gets a successful call and a value that may have no meaning.
-	Signs InputSigns
+	// Flags are C's whole flag word for the input: for a price input the
+	// components it consumes, and for every input its signs.
+	Flags InputFlags
 	// SignatureOrder lists, for a price input, its components in the order the
 	// [talib.Core] method takes them as separate slices, and is empty
 	// otherwise.
@@ -510,7 +517,7 @@ type InputInfo struct {
 }
 
 // Requires reports whether the input consumes every component of c.
-func (i InputInfo) Requires(c PriceComponents) bool { return i.Components&c == c }
+func (i InputInfo) Requires(c PriceComponents) bool { return i.Flags&InputFlags(c) == InputFlags(c) }
 
 // OutputInfo is one output of a function.
 type OutputInfo struct {
@@ -787,7 +794,7 @@ func (h *ParamHolder) SetPriceInput(idx int, p PriceInput) error {
 	}
 	given := [6][]float64{p.Open, p.High, p.Low, p.Close, p.Volume, p.OpenInterest}
 	for k, s := range given {
-		if in.Components&(1<<k) != 0 && s == nil {
+		if in.Flags&(1<<k) != 0 && s == nil {
 			return talib.BadParam
 		}
 	}
@@ -962,7 +969,7 @@ func (h *ParamHolder) Call(startIdx, endIdx int) (talib.OutRange, error) {
 			bound = h.ints[i] != nil
 		default:
 			for k := 0; k < 6; k++ {
-				if in.Components&(1<<k) != 0 && h.prices[i][k] == nil {
+				if in.Flags&(1<<k) != 0 && h.prices[i][k] == nil {
 					bound = false
 				}
 			}
@@ -1063,7 +1070,7 @@ fn emit_row(s: &mut String, r: &FuncRow) {
                     .collect();
                 format!("[]PriceComponents{{{}}}", c.join(", "))
             };
-            format!("{{{kind}, {}, 0x{:08X}, 0x{:08X}, {order}}}", lit(&i.param_name), i.flags, i.signs)
+            format!("{{{kind}, {}, 0x{:08X}, {order}}}", lit(&i.param_name), i.flags | i.signs)
         })
         .collect();
     let opts: Vec<String> = r

@@ -373,7 +373,7 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
     (
         "positive_input",
         "PositiveInput",
-        "Deprecated: read each input's <see cref=\"InputInfo.Signs\"/> instead. Still set on \
+        "Deprecated: read each input's <see cref=\"InputInfo.Flags\"/> instead. Still set on \
          every function with an input that does not admit negative values.",
     ),
 ];
@@ -424,9 +424,9 @@ const OUTPUT_FLAGS: &[(&str, &str, &str)] = &[
 
 /// `(yaml_token, C# member name, doc sentence)` for every input sign class.
 const INPUT_SIGNS: &[(&str, &str, &str)] = &[
-    ("positive", "Positive", "A positive bar gives the formula's true value."),
-    ("negative", "Negative", "A negative bar gives the formula's true value."),
-    ("zero", "Zero", "A zero bar gives the formula's true value."),
+    ("positive", "Positive", "Positive values are admitted."),
+    ("negative", "Negative", "Negative values are admitted."),
+    ("zero", "Zero", "Zero is admitted."),
 ];
 
 /// The bit of one input sign token; 0 for anything else.
@@ -514,11 +514,16 @@ fn flags_enum(
     s.push_str("}\n\n");
 }
 
-/// `PriceComponents` and `InputSigns`: the two words an input carries.
+/// `PriceComponents`, the component selector, and `InputFlags`: C's whole word,
+/// its price bits under the same values.
 fn input_vocabularies(s: &mut String, c: &FlagCensus) {
     // Price components are their own vocabulary: the bits come from
     // `price_bundle`, which is also what the C abstract tables use.
-    s.push_str("/// <summary>Which OHLCV components a price input consumes. Values match C's <c>TA_IN_PRICE_*</c>.</summary>\n");
+    s.push_str(
+        "/// <summary>OHLCV components, as <see cref=\"InputInfo.Requires\"/>, <see cref=\"InputInfo.SignatureOrder\"/> \
+         and the price setter take them. Values match C's <c>TA_IN_PRICE_*</c>, the price bits of \
+         <see cref=\"InputFlags\"/>.</summary>\n",
+    );
     s.push_str("[Flags]\npublic enum PriceComponents : uint\n{\n");
     s.push_str("    /// <summary>Not a price input.</summary>\n    None = 0,\n");
     for (comp, member, doc) in PRICE_COMPONENTS {
@@ -531,18 +536,39 @@ fn input_vocabularies(s: &mut String, c: &FlagCensus) {
     }
     s.push_str("}\n\n");
 
-    flags_enum(
-        s,
-        "InputSigns",
-        "The signs an input's bars may hold for the result to mean something; an input that admits \
-         every sign sets all three. On a price input they speak for the open, high, low and close; \
-         volume is never negative. Declaration only: the data is not checked. Values match C's \
-         <c>TA_IN_POSITIVE</c>, <c>TA_IN_NEGATIVE</c> and <c>TA_IN_ZERO</c>.",
-        INPUT_SIGNS,
-        input_sign_bits,
-        c.signs,
-        &[],
+    s.push_str(
+        "/// <summary>An input's flag word, <see cref=\"InputInfo.Flags\"/>: the OHLCV components a \
+         <see cref=\"InputKind.Price\"/> input consumes (<c>Price*</c>), and the signs any input's bars \
+         may hold for the result to mean something (<see cref=\"Positive\"/>, <see cref=\"Negative\"/>, \
+         <see cref=\"Zero\"/>). Values match C's <c>TA_IN_*</c>. Every input sets at least one sign, so \
+         test single bits, never compare the word whole.</summary>\n\
+         /// <remarks>A sign is admitted only where a bar of it gives the formula's true value, not a \
+         guarded placeholder; an input admitting every sign sets all three. On a \
+         <see cref=\"InputKind.Price\"/> input they speak for the open, high, low and close; volume is \
+         never negative. Declaration only: the data is not checked, and a bar outside them gets a \
+         successful call and a value that may have no meaning.</remarks>\n\
+         [Flags]\npublic enum InputFlags : uint\n{\n\
+         \x20   /// <summary>No flags.</summary>\n    None = 0,\n",
     );
+    for (member, bit, doc, seen) in input_flag_members(c) {
+        let _ = write!(
+            s,
+            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
+            dead_remark(bit, seen)
+        );
+    }
+    s.push_str("}\n\n");
+}
+
+/// `(member, bit, doc, census)` for every `InputFlags` member, price bits first.
+fn input_flag_members(c: &FlagCensus) -> Vec<(String, u32, &'static str, u32)> {
+    let price = PRICE_COMPONENTS
+        .iter()
+        .map(|(comp, member, doc)| (format!("Price{member}"), super::price_bundle::flags(&[*comp]), *doc, c.input));
+    let signs = INPUT_SIGNS
+        .iter()
+        .map(|(token, member, doc)| ((*member).to_string(), input_sign_bits(&[(*token).to_string()]), *doc, c.signs));
+    price.chain(signs).collect()
 }
 
 fn vocabulary(rows: &[FuncRow]) -> String {
@@ -622,7 +648,7 @@ fn vocabulary(rows: &[FuncRow]) -> String {
     s.push_str(
         "/// <summary>What a required input carries. Mirrors C's <c>TA_InputParameterType</c>.</summary>\n\
          public enum InputKind\n{\n\
-         \x20   /// <summary>An OHLCV bundle; see <see cref=\"InputInfo.Components\"/>.</summary>\n\
+         \x20   /// <summary>An OHLCV bundle; see <see cref=\"InputInfo.Flags\"/>.</summary>\n\
          \x20   Price = 0,\n\n\
          \x20   /// <summary>A single <c>double[]</c> series.</summary>\n\
          \x20   Real = 1,\n\n\
@@ -777,8 +803,25 @@ fn func_flags_expr(bits: u32) -> String {
     flag_expr("FuncFlags", bits, FUNC_FLAGS, func_flag_bits)
 }
 
-fn input_signs_expr(bits: u32) -> String {
-    flag_expr("InputSigns", bits, INPUT_SIGNS, input_sign_bits)
+/// An input's whole word, its price bits and its signs, as an OR of `InputFlags` members.
+fn input_flags_expr(price: u32, signs: u32) -> String {
+    let mut named = Vec::new();
+    let mut covered = 0u32;
+    for (comp, member, _) in PRICE_COMPONENTS {
+        let b = super::price_bundle::flags(&[*comp]);
+        if price & b != 0 {
+            named.push(format!("InputFlags.Price{member}"));
+            covered |= b;
+        }
+    }
+    assert_eq!(covered, price, "csharp_metadata: price bits {price:#010x} carry an unnamed component");
+    named.push(flag_expr("InputFlags", signs, INPUT_SIGNS, input_sign_bits));
+    named.retain(|m| m != "InputFlags.None");
+    if named.is_empty() {
+        "InputFlags.None".to_string()
+    } else {
+        named.join(" | ")
+    }
 }
 
 fn opt_flags_expr(bits: u32) -> String {
@@ -817,24 +860,6 @@ fn flag_expr(
     }
 }
 
-fn price_components_expr(bits: u32) -> String {
-    let mut named = Vec::new();
-    let mut covered = 0u32;
-    for (comp, member, _) in PRICE_COMPONENTS {
-        let b = super::price_bundle::flags(&[*comp]);
-        if bits & b != 0 {
-            named.push(format!("PriceComponents.{member}"));
-            covered |= b;
-        }
-    }
-    assert_eq!(covered, bits, "csharp_metadata: price bits {bits:#010x} carry an unnamed component");
-    if named.is_empty() {
-        "PriceComponents.None".to_string()
-    } else {
-        named.join(" | ")
-    }
-}
-
 fn component_member(c: PriceComponent) -> &'static str {
     match c {
         PriceComponent::Open => "Open",
@@ -865,10 +890,9 @@ fn input_expr(inp: &InputRow) -> String {
         InputKind::Integer => "Integer",
     };
     format!(
-        "new InputInfo(InputKind.{kind}, {}, {}, {}, {order})",
+        "new InputInfo(InputKind.{kind}, {}, {}, {order})",
         cs(&inp.param_name),
-        price_components_expr(inp.flags),
-        input_signs_expr(inp.signs)
+        input_flags_expr(inp.flags, inp.signs)
     )
 }
 
@@ -1100,7 +1124,7 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     s.push_str("internal static class CatalogFacts\n{\n");
     let _ = writeln!(s, "    internal const int FunctionCount = {};", rows.len());
     let _ = writeln!(s, "    internal const uint AllFunctionFlags = 0x{:08X}U;", c.func);
-    let _ = writeln!(s, "    internal const uint AllPriceComponents = 0x{:08X}U;", c.input);
+    let _ = writeln!(s, "    internal const uint AllInputFlags = 0x{:08X}U;", c.input | c.signs);
     let _ = writeln!(s, "    internal const uint AllOptInputFlags = 0x{:08X}U;", c.opt);
     let _ = writeln!(s, "    internal const uint AllOutputFlags = 0x{:08X}U;", c.output);
 
@@ -1115,9 +1139,9 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
             dead.push(format!("PriceComponents.{member}"));
         }
     }
-    for (token, member, _) in INPUT_SIGNS {
-        if input_sign_bits(&[(*token).to_string()]) & c.signs == 0 {
-            dead.push(format!("InputSigns.{member}"));
+    for (member, bit, _, seen) in input_flag_members(&c) {
+        if bit & seen == 0 {
+            dead.push(format!("InputFlags.{member}"));
         }
     }
     for (token, member, _) in OPT_FLAGS {
@@ -1497,13 +1521,12 @@ public abstract record OptInputDomain
 /// instances are equal only when they share the array, as the catalogue's do.</remarks>
 public sealed record InputInfo
 {
-    internal InputInfo(InputKind kind, string paramName, PriceComponents components,
-                       InputSigns signs, ImmutableArray<PriceComponents> signatureOrder)
+    internal InputInfo(InputKind kind, string paramName, InputFlags flags,
+                       ImmutableArray<PriceComponents> signatureOrder)
     {
         Kind = kind;
         ParamName = paramName;
-        Components = components;
-        Signs = signs;
+        Flags = flags;
         SignatureOrder = signatureOrder;
     }
 
@@ -1513,13 +1536,9 @@ public sealed record InputInfo
     /// <summary>The parameter's name, for example <c>inReal</c> or <c>inPriceHLC</c>.</summary>
     public string ParamName { get; }
 
-    /// <summary>For a <see cref="InputKind.Price"/> input, the components it
-    /// consumes; otherwise <see cref="PriceComponents.None"/>.</summary>
-    public PriceComponents Components { get; }
-
-    /// <summary>The signs the input's bars may hold for the result to mean
-    /// something; never <see cref="InputSigns.None"/>.</summary>
-    public InputSigns Signs { get; }
+    /// <summary>C's whole flag word for the input: for a <see cref="InputKind.Price"/>
+    /// input the components it consumes, and for every input its signs.</summary>
+    public InputFlags Flags { get; }
 
     /// <summary>The components in the order the typed method takes them as
     /// separate arrays. Empty for a non-price input.</summary>
@@ -1528,7 +1547,7 @@ public sealed record InputInfo
     /// <summary>Whether this input requires a given price component.</summary>
     /// <param name="component">The component to test for.</param>
     /// <returns><see langword="true"/> when the function needs it.</returns>
-    public bool Requires(PriceComponents component) => (Components & component) == component;
+    public bool Requires(PriceComponents component) => ((uint)Flags & (uint)component) == (uint)component;
 
     /// <summary>Prints every member, with <see cref="SignatureOrder"/> expanded.</summary>
     /// <param name="builder">The buffer the record printer is building.</param>
@@ -1540,8 +1559,7 @@ public sealed record InputInfo
     {
         builder.Append("Kind = ").Append(Kind)
                .Append(", ParamName = ").Append(ParamName)
-               .Append(", Components = ").Append(Components)
-               .Append(", Signs = ").Append(Signs)
+               .Append(", Flags = ").Append(Flags)
                .Append(", SignatureOrder = ").Append(MemberPrinter.List(SignatureOrder));
         return true;
     }

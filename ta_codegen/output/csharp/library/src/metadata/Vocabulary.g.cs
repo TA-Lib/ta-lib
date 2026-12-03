@@ -137,11 +137,11 @@ public enum FuncFlags : uint
     /// <summary>The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.</summary>
     UsesTranscendental = 0x00000004,
 
-    /// <summary>Deprecated: read each input's <see cref="InputInfo.Signs"/> instead. Still set on every function with an input that does not admit negative values.</summary>
+    /// <summary>Deprecated: read each input's <see cref="InputInfo.Flags"/> instead. Still set on every function with an input that does not admit negative values.</summary>
     PositiveInput = 0x00000008,
 }
 
-/// <summary>Which OHLCV components a price input consumes. Values match C's <c>TA_IN_PRICE_*</c>.</summary>
+/// <summary>OHLCV components, as <see cref="InputInfo.Requires"/>, <see cref="InputInfo.SignatureOrder"/> and the price setter take them. Values match C's <c>TA_IN_PRICE_*</c>, the price bits of <see cref="InputFlags"/>.</summary>
 [Flags]
 public enum PriceComponents : uint
 {
@@ -167,20 +167,39 @@ public enum PriceComponents : uint
     OpenInterest = 0x00000020,
 }
 
-/// <summary>The signs an input's bars may hold for the result to mean something; an input that admits every sign sets all three. On a price input they speak for the open, high, low and close; volume is never negative. Declaration only: the data is not checked. Values match C's <c>TA_IN_POSITIVE</c>, <c>TA_IN_NEGATIVE</c> and <c>TA_IN_ZERO</c>.</summary>
+/// <summary>An input's flag word, <see cref="InputInfo.Flags"/>: the OHLCV components a <see cref="InputKind.Price"/> input consumes (<c>Price*</c>), and the signs any input's bars may hold for the result to mean something (<see cref="Positive"/>, <see cref="Negative"/>, <see cref="Zero"/>). Values match C's <c>TA_IN_*</c>. Every input sets at least one sign, so test single bits, never compare the word whole.</summary>
+/// <remarks>A sign is admitted only where a bar of it gives the formula's true value, not a guarded placeholder; an input admitting every sign sets all three. On a <see cref="InputKind.Price"/> input they speak for the open, high, low and close; volume is never negative. Declaration only: the data is not checked, and a bar outside them gets a successful call and a value that may have no meaning.</remarks>
 [Flags]
-public enum InputSigns : uint
+public enum InputFlags : uint
 {
     /// <summary>No flags.</summary>
     None = 0,
 
-    /// <summary>A positive bar gives the formula's true value.</summary>
+    /// <summary>The open price.</summary>
+    PriceOpen = 0x00000001,
+
+    /// <summary>The high price.</summary>
+    PriceHigh = 0x00000002,
+
+    /// <summary>The low price.</summary>
+    PriceLow = 0x00000004,
+
+    /// <summary>The close price.</summary>
+    PriceClose = 0x00000008,
+
+    /// <summary>The traded volume.</summary>
+    PriceVolume = 0x00000010,
+
+    /// <summary>The open interest. No shipped function sets this bit.</summary>
+    PriceOpenInterest = 0x00000020,
+
+    /// <summary>Positive values are admitted.</summary>
     Positive = 0x00000100,
 
-    /// <summary>A negative bar gives the formula's true value.</summary>
+    /// <summary>Negative values are admitted.</summary>
     Negative = 0x00000200,
 
-    /// <summary>A zero bar gives the formula's true value.</summary>
+    /// <summary>Zero is admitted.</summary>
     Zero = 0x00000400,
 }
 
@@ -273,7 +292,7 @@ public enum OutputFlags : uint
 /// <summary>What a required input carries. Mirrors C's <c>TA_InputParameterType</c>.</summary>
 public enum InputKind
 {
-    /// <summary>An OHLCV bundle; see <see cref="InputInfo.Components"/>.</summary>
+    /// <summary>An OHLCV bundle; see <see cref="InputInfo.Flags"/>.</summary>
     Price = 0,
 
     /// <summary>A single <c>double[]</c> series.</summary>

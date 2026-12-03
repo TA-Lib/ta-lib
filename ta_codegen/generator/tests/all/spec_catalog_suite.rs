@@ -97,17 +97,15 @@ fn the_spec_flag_catalog_is_complete() {
             except: None,
             rust: "InputFlags",
             java: "InputFlags",
-            csharp: "PriceComponents",
+            csharp: "InputFlags",
             used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.flags)),
         },
-        // Rust, Java and TypeScript carry the signs in InputFlags beside the price
-        // components, as C does; C# and Go split the word in two.
         Family {
             c_prefix: "TA_IN_",
             except: Some("TA_IN_PRICE_"),
             rust: "InputFlags",
             java: "InputFlags",
-            csharp: "InputSigns",
+            csharp: "InputFlags",
             used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.signs)),
         },
         Family {
@@ -135,8 +133,7 @@ fn the_spec_flag_catalog_is_complete() {
     let go_src = read("ta_codegen/output/go/abstract/vocabulary.go");
     let page = read(PAGE);
 
-    // `| `TA_X` | meaning |` on the catalog page; `| owner | `TA_X_` | rust, java | c# |`
-    // under the names page's flag heading.
+    // `| `TA_X` | meaning |` on the catalog page; `| owner | `TA_X_` | type |` under the names page's flag heading.
     let cells_of = |line: &str| -> Vec<String> {
         line.trim().trim_matches('|').split(" | ").map(|c| c.trim().to_string()).collect()
     };
@@ -153,19 +150,28 @@ fn the_spec_flag_catalog_is_complete() {
         .unwrap_or_else(|| panic!("{NAMES_PAGE}: no `{NAMES_HEADING}`"))
         .1;
     let section = &section[..section.find("\n#").unwrap_or(section.len())];
-    let mut types: Vec<Vec<String>> = section
+    let mut types: Vec<(String, String)> = section
         .lines()
         .map(cells_of)
-        .filter(|cells| cells.len() == 4 && cells[1].starts_with("`TA_"))
-        // A prefix cell may go on to name the longer prefix it excludes.
-        .map(|cells| cells[1..].iter().map(|c| c.split('`').nth(1).unwrap_or(c).to_string()).collect())
+        .filter(|cells| cells.len() == 3 && cells[1].starts_with("`TA_"))
+        .map(|cells| (cells[1].trim_matches('`').to_string(), cells[2].trim_matches('`').to_string()))
         .collect();
     types.sort();
-    let mut defined: Vec<Vec<String>> = families
-        .iter()
-        .inspect(|f| assert_eq!(f.rust, f.java, "{NAMES_PAGE} gives Rust and Java one column"))
-        .map(|f| vec![f.c_prefix.to_string(), f.rust.to_string(), f.csharp.to_string()])
-        .collect();
+    // One row per flag type, under the shortest C prefix of the families it holds.
+    let mut defined: Vec<(String, String)> = Vec::new();
+    for f in &families {
+        assert!(f.rust == f.java && f.java == f.csharp, "{NAMES_PAGE} gives every port one column");
+        let shortest = families
+            .iter()
+            .filter(|g| g.rust == f.rust)
+            .map(|g| g.c_prefix)
+            .min_by_key(|p| p.len())
+            .unwrap();
+        let row = (shortest.trim_end_matches(|c| c != '_').to_string(), f.rust.to_string());
+        if !defined.contains(&row) {
+            defined.push(row);
+        }
+    }
     defined.sort();
     assert_eq!(types, defined, "{NAMES_PAGE}: the flag type rows are not the families the ports define");
 
@@ -185,7 +191,8 @@ fn the_spec_flag_catalog_is_complete() {
         .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with("Flags.java"))
         .count();
     let rust_types = families.iter().map(|f| f.rust).collect::<BTreeSet<_>>().len();
-    let csharp_types = families.iter().map(|f| f.csharp).collect::<BTreeSet<_>>().len();
+    // C# and Go also keep PriceComponents, read against InputFlags below.
+    let csharp_types = families.iter().map(|f| f.csharp).collect::<BTreeSet<_>>().len() + 1;
     assert_eq!(rust_src.matches("\nflag_newtype!(").count(), rust_types, "a Rust flag family this test does not read");
     assert_eq!(csharp_src.matches("[Flags]").count(), csharp_types, "a C# flag family this test does not read");
     assert_eq!(java_flag_files, rust_types, "a Java flag family this test does not read");
@@ -216,6 +223,7 @@ fn the_spec_flag_catalog_is_complete() {
     };
 
     let (mut checked, mut marked, mut absent) = (0, 0, 0);
+    let mut components_checked = false;
     for fam in &families {
         let c = defines(fam);
         assert!(!c.is_empty(), "no {}* define in the header", fam.c_prefix);
@@ -280,14 +288,12 @@ fn the_spec_flag_catalog_is_complete() {
 
         // Go, the newest port with TypeScript, carries exactly TypeScript's flags,
         // as `\tName <family> = 0x...` constants of package abstract.
-        let go_suffix = format!(" {} = ", fam.csharp);
-        let go: Vec<u32> = go_src
-            .lines()
-            .filter_map(|l| l.strip_prefix('\t').and_then(|l| l.split_once(&go_suffix)))
-            .map(|(name, value)| hex(value).unwrap_or_else(|| panic!("vocabulary.go: `{name}` is not `0x...`")))
-            .collect();
-        let go_values: BTreeSet<u32> = go.iter().copied().collect();
-        assert_eq!(go_values.len(), go.len(), "Go {}: two constants carry one value", fam.csharp);
+        let go = go_constants(&go_src, fam.csharp);
+        let go_all: BTreeSet<u32> = go.iter().copied().collect();
+        assert_eq!(go_all.len(), go.len(), "Go {}: two constants carry one value", fam.csharp);
+        let csharp_shared = shared(&|f| f.csharp, fam.csharp);
+        assert!(go_all.is_subset(&csharp_shared), "Go {} constants that carry no {}* value", fam.csharp, fam.c_prefix);
+        let go_values: BTreeSet<u32> = go_all.intersection(&own).copied().collect();
         assert_eq!(go_values, ts_values, "Go {} and TypeScript {} carry different flags", fam.csharp, fam.rust);
         assert_eq!(ts_all.len(), ts.len(), "TypeScript {}: two members carry one value", fam.rust);
         let stray: Vec<&String> = ts.iter().filter(|(_, v)| !rust_shared.contains(v)).map(|(m, _)| m).collect();
@@ -316,6 +322,23 @@ fn the_spec_flag_catalog_is_complete() {
         }
         assert!(lacking[0].is_empty(), "Rust {} lacks {:?}", fam.rust, lacking[0]);
         assert_eq!(lacking[1], lacking[2], "Java and C# lack different {}* flags", fam.c_prefix);
+
+        // PriceComponents, which C# and Go keep beside InputFlags, carries
+        // exactly InputFlags' price bits.
+        if fam.c_prefix == "TA_IN_PRICE_" {
+            let price = |values: BTreeSet<u32>| -> BTreeSet<u32> { values.intersection(&own).copied().collect() };
+            let csharp_flags = price(ports[2].2.values().copied().collect());
+            let csharp_components = members(&csharp_src, "public enum PriceComponents : uint", "\n}", "PriceComponents");
+            let csharp_components_values: BTreeSet<u32> = csharp_components.values().copied().collect();
+            assert_eq!(csharp_components_values.len(), csharp_components.len(), "C# PriceComponents: two members carry one value");
+            assert_eq!(csharp_components_values, csharp_flags, "C# PriceComponents and InputFlags carry different price flags");
+            let go_components = go_constants(&go_src, "PriceComponents");
+            let go_components_values: BTreeSet<u32> = go_components.iter().copied().collect();
+            assert_eq!(go_components_values.len(), go_components.len(), "Go PriceComponents: two constants carry one value");
+            assert_eq!(go_components_values, go_values, "Go PriceComponents and InputFlags carry different price flags");
+            assert!(!go_values.is_empty() && go_values == csharp_flags, "Go and C# InputFlags carry different price flags");
+            components_checked = true;
+        }
         for c_name in c.keys() {
             assert_eq!(
                 catalog[c_name].contains(ABSENT),
@@ -339,4 +362,15 @@ fn the_spec_flag_catalog_is_complete() {
     assert_eq!(checked, catalog.len(), "{PAGE}: a catalog row belongs to no flag family");
     assert!(checked >= 30 && marked > 0 && marked < checked, "checked {checked} flags, {marked} of them unused");
     assert!(absent > 0 && absent < checked, "{absent} of {checked} flags absent from Java and C#");
+    assert!(components_checked, "no family read PriceComponents");
+}
+
+/// The values of the `\tName <ty> = 0x...` constants of Go's package abstract.
+fn go_constants(go_src: &str, ty: &str) -> Vec<u32> {
+    let suffix = format!(" {ty} = ");
+    go_src
+        .lines()
+        .filter_map(|l| l.strip_prefix('\t').and_then(|l| l.split_once(&suffix)))
+        .map(|(name, value)| hex(value).unwrap_or_else(|| panic!("vocabulary.go: `{name}` is not `0x...`")))
+        .collect()
 }

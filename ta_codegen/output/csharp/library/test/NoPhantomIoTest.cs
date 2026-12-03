@@ -195,7 +195,7 @@ public static class NoPhantomIoTest
                     // sweep covers a leg it does not.
                     foreach ((PriceComponents bit, string leg) in PriceLegs)
                     {
-                        if ((input.Components & bit) != 0)
+                        if (input.Requires(bit))
                         {
                             call.SetPriceInput(slot, bit, Series(leg, inLen));
                         }
@@ -244,7 +244,7 @@ public static class NoPhantomIoTest
                 default:
                     foreach ((PriceComponents bit, string _) in PriceLegs)
                     {
-                        if ((input.Components & bit) != 0)
+                        if (input.Requires(bit))
                         {
                             call.SetPriceInput(slot, bit, Array.Empty<double>());
                         }
@@ -734,7 +734,7 @@ public static class NoPhantomIoTest
             {
                 foreach ((PriceComponents bit, string _) in PriceLegs)
                 {
-                    if ((FunctionCatalog.Default[name].Inputs[0].Components & bit) != 0)
+                    if (FunctionCatalog.Default[name].Inputs[0].Requires(bit))
                     {
                         call.SetPriceInput(0, bit, new[] { 0.1 });
                     }

@@ -155,14 +155,9 @@ type InputInfo struct {
 	Kind InputKind
 	// ParamName is the parameter's name, such as inReal or inPriceHLC.
 	ParamName string
-	// Components are, for a price input, the components it consumes, and 0
-	// otherwise.
-	Components PriceComponents
-	// Signs are the signs the input's bars may hold for the result to mean
-	// something; on a price input they speak for the open, high, low and close,
-	// as volume is never negative. The data is not checked: a bar outside them
-	// gets a successful call and a value that may have no meaning.
-	Signs InputSigns
+	// Flags are C's whole flag word for the input: for a price input the
+	// components it consumes, and for every input its signs.
+	Flags InputFlags
 	// SignatureOrder lists, for a price input, its components in the order the
 	// [talib.Core] method takes them as separate slices, and is empty
 	// otherwise.
@@ -170,7 +165,7 @@ type InputInfo struct {
 }
 
 // Requires reports whether the input consumes every component of c.
-func (i InputInfo) Requires(c PriceComponents) bool { return i.Components&c == c }
+func (i InputInfo) Requires(c PriceComponents) bool { return i.Flags&InputFlags(c) == InputFlags(c) }
 
 // OutputInfo is one output of a function.
 type OutputInfo struct {

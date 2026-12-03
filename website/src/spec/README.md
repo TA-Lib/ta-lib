@@ -100,15 +100,14 @@ Constants: C prefixes `TA_` (`TA_INDEX_MAX`); Rust, Java, C# and TypeScript hold
 
 What each flag means: [flags](/spec/abstract/#flags).
 
-| Flags of | C prefix | Rust, Java, TypeScript | C#, Go |
-|---|---|---|---|
-| a function | `TA_FUNC_FLG_` | `FuncFlags` | `FuncFlags` |
-| a price input | `TA_IN_PRICE_` | `InputFlags` | `PriceComponents` |
-| an input's signs | `TA_IN_`, other than `TA_IN_PRICE_` | `InputFlags` | `InputSigns` |
-| an optional parameter | `TA_OPTIN_` | `OptInputFlags` | `OptInputFlags` |
-| an output | `TA_OUT_` | `OutputFlags` | `OutputFlags` |
+| Flags of | C prefix | Rust, Java, C#, TypeScript, Go |
+|---|---|---|
+| a function | `TA_FUNC_FLG_` | `FuncFlags` |
+| an input | `TA_IN_` | `InputFlags` |
+| an optional parameter | `TA_OPTIN_` | `OptInputFlags` |
+| an output | `TA_OUT_` | `OutputFlags` |
 
-Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `Price`, `Input`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set.
+Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
 
 ## How a failure reaches the caller {#failures}
 
