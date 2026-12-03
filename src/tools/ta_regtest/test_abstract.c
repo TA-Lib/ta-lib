@@ -381,25 +381,6 @@ static const double *abstract_real_view( const double *input, unsigned int size,
     return slotBuf[slot];
 }
 
-static int abstract_json_write_double_array(char *buf, int buf_size, int pos,
-                                            const double *data, int count)
-{
-    pos = codegen_appendc(buf, buf_size, pos, '[');
-    for( int i = 0; i < count; i++ )
-    {
-        if( i > 0 ) pos = codegen_appendc(buf, buf_size, pos, ',');
-        /* %.17g, not %.15g: 17 significant digits is what round-trips a double.
-         * At 15 the server computed on subtly different inputs from the C arm,
-         * which is invisible while every price component carries the SAME array
-         * (both sides round identically and the degenerate high==low comparisons
-         * hold either way) and becomes a false mismatch the moment they differ —
-         * a threshold function like a CDL* pattern flips its whole output on one
-         * ULP. Value parity here is a claim about the code, not about printf. */
-        pos = codegen_appendf(buf, buf_size, pos, "%.17g", data[i]);
-    }
-    return codegen_appendc(buf, buf_size, pos, ']');
-}
-
 static int abstract_json_is_error(const char *json)
 {
     return strstr(json, "\"error\"") != NULL;
@@ -1204,31 +1185,31 @@ static ErrorNumber abstract_verify_server_call(
             TA_InputFlags flags = inputInfo->flags;
             if( flags & TA_IN_PRICE_OPEN ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inOpen\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_OPEN), size);
             }
             if( flags & TA_IN_PRICE_HIGH ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inHigh\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_HIGH), size);
             }
             if( flags & TA_IN_PRICE_LOW ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inLow\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_LOW), size);
             }
             if( flags & TA_IN_PRICE_CLOSE ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inClose\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_CLOSE), size);
             }
             if( flags & TA_IN_PRICE_VOLUME ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inVolume\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos, volInput, size);
+                pos = codegen_write_hexbits_array(buf, bufSize, pos, volInput, size);
             }
             if( flags & TA_IN_PRICE_OPENINTEREST ) {
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inOpenInterest\":");
-                pos = abstract_json_write_double_array(buf, bufSize, pos,
+                pos = codegen_write_hexbits_array(buf, bufSize, pos,
                         abstract_price_view(input, (unsigned int)size, TA_IN_PRICE_OPENINTEREST), size);
             }
             break;
@@ -1238,7 +1219,7 @@ static ErrorNumber abstract_verify_server_call(
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inReal\":");
             else
                 pos = codegen_appendf(buf, bufSize, pos, ",\"inReal%d\":", realInputCount);
-            pos = abstract_json_write_double_array(buf, bufSize, pos,
+            pos = codegen_write_hexbits_array(buf, bufSize, pos,
                     abstract_real_view(input, (unsigned int)size, realInputCount), size);
             realInputCount++;
             break;
@@ -1267,7 +1248,7 @@ static ErrorNumber abstract_verify_server_call(
         {
         case TA_OptInput_RealRange:
         case TA_OptInput_RealList:
-            /* %.17g for the same round-trip reason as the input arrays. */
+            /* %.17g: 17 significant digits is what round-trips a double. */
             pos = codegen_appendf(buf, bufSize, pos, "%.17g",
                                   optVals ? optVals[i] : optInfo->defaultValue);
             break;
@@ -1417,8 +1398,13 @@ static ErrorNumber abstract_verify_server_call(
                 }
                 for( int j = 0; j < n && j < crefNbElement; j++ )
                 {
-                    /* Skip sentinel values — callWithDefaults inits to TA_REAL_MIN */
-                    if( crefOutReal[oi][j] <= TA_REAL_MIN ) continue;
+                    if( !isfinite(crefOutReal[oi][j]) || !isfinite(srvOut[j]) )
+                    {
+                        if( codegen_scaled_dev(crefOutReal[oi][j], srvOut[j]) == 0.0 ) continue;
+                        printf("  ABSTRACT ERROR [%s]: real output[%u][%d] C=%.15g server=%.15g\n",
+                               funcName, oi, j, crefOutReal[oi][j], srvOut[j]);
+                        return TA_ABSTRACT_CALL_MISMATCH;
+                    }
                     double diff = crefOutReal[oi][j] - srvOut[j];
                     if( diff < 0 ) diff = -diff;
                     double tol = CODEGEN_EPSILON;
