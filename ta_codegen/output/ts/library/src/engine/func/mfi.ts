@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/mfi.ts';
 
-const WASM_FROM_BARS = 30;
-
 /** @internal */
 export function mfi(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: MfiOptions): MfiResult {
-  let routed: MfiResult | null;
-  try {
-    routed = mfiWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MFI', mfiJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: MfiResult | null;
+    try {
+      routed = mfiWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MFI', mfiJs(prices, options));
+    }
   }
   return mfiJs(prices, options);
 }
@@ -73,17 +73,19 @@ export function mfiPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = mfiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('MFI', mfiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = mfiPositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('MFI', mfiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outReal, core));
+    }
   }
   return mfiPositionalJs(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outReal, core);
 }
@@ -99,9 +101,6 @@ function mfiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -136,9 +135,6 @@ function mfiWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return mfiBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, inVolumeArg, optInTimePeriod, outReal);
   }
@@ -210,9 +206,6 @@ function mfiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -236,9 +229,6 @@ function mfiPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

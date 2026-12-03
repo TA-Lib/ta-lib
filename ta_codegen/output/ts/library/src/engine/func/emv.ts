@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optio
 
 export * from '../../func/emv.ts';
 
-const WASM_FROM_BARS = 30;
-
 /** @internal */
 export function emv(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: EmvOptions): EmvResult {
-  let routed: EmvResult | null;
-  try {
-    routed = emvWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EMV', emvJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: EmvResult | null;
+    try {
+      routed = emvWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EMV', emvJs(prices, options));
+    }
   }
   return emvJs(prices, options);
 }
@@ -73,17 +73,19 @@ export function emvPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = emvPositionalWasm(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('EMV', emvPositionalJs(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = emvPositionalWasm(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('EMV', emvPositionalJs(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, core));
+    }
   }
   return emvPositionalJs(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outReal, core);
 }
@@ -98,9 +100,6 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -137,9 +136,6 @@ function emvWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return emvBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inVolumeArg, optInTimePeriod, optInVolumeDivisor, outReal);
   }
@@ -206,9 +202,6 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -232,9 +225,6 @@ function emvPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

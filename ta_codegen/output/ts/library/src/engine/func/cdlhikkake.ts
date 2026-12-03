@@ -42,21 +42,22 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/cdlhikkake.ts';
 
+const WASM_FROM_BARS = 1000;
+const WASM_TO_BARS = 5000;
+
 /** @internal */
 export function cdlhikkake(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlhikkakeOptions): CdlhikkakeResult {
-  if (engineRoute.mode !== 0) {
-    let routed: CdlhikkakeResult | null;
-    try {
-      routed = cdlhikkakeWasm(prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CDLHIKKAKE', cdlhikkakeJs(prices, options));
-    }
+  let routed: CdlhikkakeResult | null;
+  try {
+    routed = cdlhikkakeWasm(prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CDLHIKKAKE', cdlhikkakeJs(prices, options));
   }
   return cdlhikkakeJs(prices, options);
 }
@@ -72,19 +73,17 @@ export function cdlhikkakePositional(
   outInteger: Int32Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = cdlhikkakePositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outInteger, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('CDLHIKKAKE', cdlhikkakePositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outInteger, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = cdlhikkakePositionalWasm(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outInteger, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('CDLHIKKAKE', cdlhikkakePositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outInteger, core));
   }
   return cdlhikkakePositionalJs(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outInteger, core);
 }
@@ -100,6 +99,9 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
   const n = seriesLength(inOpenArg);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -129,6 +131,9 @@ function cdlhikkakeWasm(prices: { open: ArrayLike<number>; high: ArrayLike<numbe
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outInteger !== undefined) {
     return cdlhikkakeBuffered(first, last, lo, lookback, n, inOpenArg, inHighArg, inLowArg, inCloseArg, outInteger);
   }
@@ -200,6 +205,9 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -220,6 +228,9 @@ function cdlhikkakePositionalWasm(startIdx: number, endIdx: number, inOpen: Arra
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outInteger], [Int32Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

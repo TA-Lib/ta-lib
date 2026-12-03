@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/cdlhikkakemod.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function cdlhikkakemod(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: CdlhikkakemodOptions): CdlhikkakemodResult {

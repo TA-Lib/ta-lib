@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optio
 
 export * from '../../func/zigzag.ts';
 
-const WASM_FROM_BARS = 2500;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: ZigzagOptions): ZigzagResult {

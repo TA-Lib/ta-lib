@@ -42,7 +42,8 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/avgprice.ts';
 
-const WASM_FROM_BARS = 1000;
+const WASM_FROM_BARS = 500;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function avgprice(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AvgpriceOptions): AvgpriceResult {
@@ -130,7 +131,7 @@ function avgpriceWasm(prices: { open: ArrayLike<number>; high: ArrayLike<number>
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outReal !== undefined) {
@@ -227,7 +228,7 @@ function avgpricePositionalWasm(startIdx: number, endIdx: number, inOpen: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inOpen, inHigh, inLow, inClose], [outReal], [Float64Array]);

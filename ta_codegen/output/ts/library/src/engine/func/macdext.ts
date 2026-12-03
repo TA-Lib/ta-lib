@@ -44,6 +44,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 export * from '../../func/macdext.ts';
 
 const WASM_FROM_BARS = 60;
+const WASM_TO_BARS = 50000;
 
 /** @internal */
 export function macdext(real: ArrayLike<number>, options?: MacdextOptions): MacdextResult {
@@ -146,7 +147,7 @@ function macdextWasm(real: ArrayLike<number>, options: MacdextOptions | undefine
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outMACD !== undefined || outMACDSignal !== undefined || outMACDHist !== undefined) {
@@ -236,7 +237,7 @@ function macdextPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLi
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outMACD, outMACDSignal, outMACDHist], [Float64Array, Float64Array, Float64Array]);

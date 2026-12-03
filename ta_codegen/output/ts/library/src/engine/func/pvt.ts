@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/pvt.ts';
 
-const WASM_FROM_BARS = 10000;
-
 /** @internal */
 export function pvt(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: PvtOptions): PvtResult {
-  let routed: PvtResult | null;
-  try {
-    routed = pvtWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('PVT', pvtJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: PvtResult | null;
+    try {
+      routed = pvtWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('PVT', pvtJs(prices, options));
+    }
   }
   return pvtJs(prices, options);
 }
@@ -70,17 +70,19 @@ export function pvtPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = pvtPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('PVT', pvtPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = pvtPositionalWasm(startIdx, endIdx, inClose, inVolume, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('PVT', pvtPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core));
+    }
   }
   return pvtPositionalJs(startIdx, endIdx, inClose, inVolume, outReal, core);
 }
@@ -94,9 +96,6 @@ function pvtWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
   const n = seriesLength(inCloseArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -126,9 +125,6 @@ function pvtWasm(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return pvtBuffered(first, last, lo, lookback, n, inCloseArg, inVolumeArg, outReal);
   }
@@ -190,9 +186,6 @@ function pvtPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -213,9 +206,6 @@ function pvtPositionalWasm(startIdx: number, endIdx: number, inClose: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inClose, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

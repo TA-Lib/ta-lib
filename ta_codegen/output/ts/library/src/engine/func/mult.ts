@@ -43,6 +43,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 export * from '../../func/mult.ts';
 
 const WASM_FROM_BARS = 2500;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function mult(real0: ArrayLike<number>, real1: ArrayLike<number>, options?: MultOptions): MultResult {
@@ -121,7 +122,7 @@ function multWasm(real0: ArrayLike<number>, real1: ArrayLike<number>, options: M
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   if (outReal !== undefined) {
@@ -208,7 +209,7 @@ function multPositionalWasm(startIdx: number, endIdx: number, inReal0: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal0, inReal1], [outReal], [Float64Array]);

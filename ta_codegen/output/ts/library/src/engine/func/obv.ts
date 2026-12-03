@@ -42,21 +42,22 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/obv.ts';
 
+const WASM_FROM_BARS = 250;
+const WASM_TO_BARS = 5000;
+
 /** @internal */
 export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: ObvOptions): ObvResult {
-  if (engineRoute.mode !== 0) {
-    let routed: ObvResult | null;
-    try {
-      routed = obvWasm(real, prices, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('OBV', obvJs(real, prices, options));
-    }
+  let routed: ObvResult | null;
+  try {
+    routed = obvWasm(real, prices, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('OBV', obvJs(real, prices, options));
   }
   return obvJs(real, prices, options);
 }
@@ -70,19 +71,17 @@ export function obvPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = obvPositionalWasm(startIdx, endIdx, inReal, inVolume, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('OBV', obvPositionalJs(startIdx, endIdx, inReal, inVolume, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = obvPositionalWasm(startIdx, endIdx, inReal, inVolume, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('OBV', obvPositionalJs(startIdx, endIdx, inReal, inVolume, outReal, core));
   }
   return obvPositionalJs(startIdx, endIdx, inReal, inVolume, outReal, core);
 }
@@ -95,6 +94,9 @@ function obvWasm(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | u
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -124,6 +126,9 @@ function obvWasm(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | u
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   if (outReal !== undefined) {
     return obvBuffered(first, last, lo, lookback, n, real, inVolumeArg, outReal);
   }
@@ -185,6 +190,9 @@ function obvPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -205,6 +213,9 @@ function obvPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<n
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal, inVolume], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

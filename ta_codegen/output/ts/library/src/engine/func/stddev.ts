@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, isReal, optio
 
 export * from '../../func/stddev.ts';
 
+const WASM_FROM_BARS = 5000;
+
 /** @internal */
 export function stddev(real: ArrayLike<number>, options?: StddevOptions): StddevResult {
-  if (engineRoute.mode !== 0) {
-    let routed: StddevResult | null;
-    try {
-      routed = stddevWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('STDDEV', stddevJs(real, options));
-    }
+  let routed: StddevResult | null;
+  try {
+    routed = stddevWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('STDDEV', stddevJs(real, options));
   }
   return stddevJs(real, options);
 }
@@ -71,19 +71,17 @@ export function stddevPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = stddevPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('STDDEV', stddevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = stddevPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('STDDEV', stddevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outReal, core));
   }
   return stddevPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outReal, core);
 }
@@ -92,6 +90,9 @@ function stddevWasm(real: ArrayLike<number>, options: StddevOptions | undefined)
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -125,6 +126,9 @@ function stddevWasm(real: ArrayLike<number>, options: StddevOptions | undefined)
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return stddevBuffered(first, last, lo, lookback, n, real, optInTimePeriod, optInNbDev, outReal);
   }
@@ -181,6 +185,9 @@ function stddevPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -201,6 +208,9 @@ function stddevPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

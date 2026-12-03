@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/vhf.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 2500;
 
 /** @internal */
 export function vhf(real: ArrayLike<number>, options?: VhfOptions): VhfResult {

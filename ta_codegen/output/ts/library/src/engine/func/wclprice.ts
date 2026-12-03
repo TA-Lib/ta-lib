@@ -42,22 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/wclprice.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 10000;
-
 /** @internal */
 export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: WclpriceOptions): WclpriceResult {
-  let routed: WclpriceResult | null;
-  try {
-    routed = wclpriceWasm(prices, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('WCLPRICE', wclpriceJs(prices, options));
+  if (engineRoute.mode !== 0) {
+    let routed: WclpriceResult | null;
+    try {
+      routed = wclpriceWasm(prices, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('WCLPRICE', wclpriceJs(prices, options));
+    }
   }
   return wclpriceJs(prices, options);
 }
@@ -72,17 +71,19 @@ export function wclpricePositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = wclpricePositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('WCLPRICE', wclpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = wclpricePositionalWasm(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('WCLPRICE', wclpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core));
+    }
   }
   return wclpricePositionalJs(startIdx, endIdx, inHigh, inLow, inClose, outReal, core);
 }
@@ -97,9 +98,6 @@ function wclpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const n = seriesLength(inHighArg);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -129,9 +127,6 @@ function wclpriceWasm(prices: { open?: ArrayLike<number> | undefined; high: Arra
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   if (outReal !== undefined) {
     return wclpriceBuffered(first, last, lo, lookback, n, inHighArg, inLowArg, inCloseArg, outReal);
   }
@@ -198,9 +193,6 @@ function wclpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -221,9 +213,6 @@ function wclpricePositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayL
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/macd.ts';
 
-const WASM_FROM_BARS = 250;
+const WASM_FROM_BARS = 60;
 
 /** @internal */
 export function macd(real: ArrayLike<number>, options?: MacdOptions): MacdResult {

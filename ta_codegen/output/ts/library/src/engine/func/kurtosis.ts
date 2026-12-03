@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/kurtosis.ts';
 
-const WASM_FROM_BARS = 50000;
+const WASM_FROM_BARS = 1000;
 
 /** @internal */
 export function kurtosis(real: ArrayLike<number>, options?: KurtosisOptions): KurtosisResult {

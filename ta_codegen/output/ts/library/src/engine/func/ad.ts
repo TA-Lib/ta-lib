@@ -42,8 +42,8 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/ad.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 5000;
+const WASM_FROM_BARS = 250;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: AdOptions): AdResult {

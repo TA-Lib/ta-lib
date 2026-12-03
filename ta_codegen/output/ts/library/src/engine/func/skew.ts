@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/skew.ts';
 
-const WASM_FROM_BARS = 5000;
-
 /** @internal */
 export function skew(real: ArrayLike<number>, options?: SkewOptions): SkewResult {
-  let routed: SkewResult | null;
-  try {
-    routed = skewWasm(real, options);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('SKEW', skewJs(real, options));
+  if (engineRoute.mode !== 0) {
+    let routed: SkewResult | null;
+    try {
+      routed = skewWasm(real, options);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('SKEW', skewJs(real, options));
+    }
   }
   return skewJs(real, options);
 }
@@ -70,17 +70,19 @@ export function skewPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  let routed: OutRange | null;
-  try {
-    routed = skewPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-  } catch {
-    routed = fellThrough('threw');
-  }
-  if (routed !== null) {
-    return routed;
-  }
-  if (engineRoute.mode === 2) {
-    return strictFallThrough('SKEW', skewPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+  if (engineRoute.mode !== 0) {
+    let routed: OutRange | null;
+    try {
+      routed = skewPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+    } catch {
+      routed = fellThrough('threw');
+    }
+    if (routed !== null) {
+      return routed;
+    }
+    if (engineRoute.mode === 2) {
+      return strictFallThrough('SKEW', skewPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
+    }
   }
   return skewPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -89,9 +91,6 @@ function skewWasm(real: ArrayLike<number>, options: SkewOptions | undefined): Sk
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
-  }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
   }
   if (engineDown()) {
     return null;
@@ -123,9 +122,6 @@ function skewWasm(real: ArrayLike<number>, options: SkewOptions | undefined): Sk
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   if (outReal !== undefined) {
     return skewBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -182,9 +178,6 @@ function skewPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
   if (n < 1) {
     return fellThrough('input');
   }
-  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
-    return null;
-  }
   if (engineDown()) {
     return null;
   }
@@ -205,9 +198,6 @@ function skewPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
-    return null;
-  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');

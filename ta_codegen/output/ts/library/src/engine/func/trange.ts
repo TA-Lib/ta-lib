@@ -42,8 +42,8 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/trange.ts';
 
-const WASM_FROM_BARS = 1000;
-const WASM_TO_BARS = 5000;
+const WASM_FROM_BARS = 500;
+const WASM_TO_BARS = 10000;
 
 /** @internal */
 export function trange(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: TrangeOptions): TrangeResult {

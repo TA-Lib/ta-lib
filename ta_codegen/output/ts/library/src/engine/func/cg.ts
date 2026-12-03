@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/cg.ts';
 
-const WASM_FROM_BARS = 10000;
+const WASM_FROM_BARS = 2500;
 
 /** @internal */
 export function cg(real: ArrayLike<number>, options?: CgOptions): CgResult {
