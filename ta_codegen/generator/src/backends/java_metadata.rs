@@ -455,7 +455,7 @@ fn func_flags_class() -> String {
                 "POSITIVE_INPUT",
                 0x0000_0008,
                 "Deprecated: read the sign bits of each input's {@link InputInfo#flags()} instead. \
-                 Still set on every function with an input that does not admit negative values.",
+                 Set on every function with an input that does not admit negative values.",
             ),
         ],
         &[],

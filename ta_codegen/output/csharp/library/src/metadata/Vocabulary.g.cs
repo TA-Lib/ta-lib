@@ -137,7 +137,7 @@ public enum FuncFlags : uint
     /// <summary>The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.</summary>
     UsesTranscendental = 0x00000004,
 
-    /// <summary>Deprecated: read each input's <see cref="InputInfo.Flags"/> instead. Still set on every function with an input that does not admit negative values.</summary>
+    /// <summary>Deprecated: read each input's <see cref="InputInfo.Flags"/> instead. Set on every function with an input that does not admit negative values.</summary>
     PositiveInput = 0x00000008,
 }
 

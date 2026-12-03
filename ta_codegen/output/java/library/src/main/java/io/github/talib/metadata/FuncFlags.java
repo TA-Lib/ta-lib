@@ -75,7 +75,7 @@ public final class FuncFlags {
    /** The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF. */
    public static final int USES_TRANSCENDENTAL = 0x00000004;
 
-   /** Deprecated: read the sign bits of each input's {@link InputInfo#flags()} instead. Still set on every function with an input that does not admit negative values. */
+   /** Deprecated: read the sign bits of each input's {@link InputInfo#flags()} instead. Set on every function with an input that does not admit negative values. */
    public static final int POSITIVE_INPUT = 0x00000008;
 
 }

@@ -223,7 +223,7 @@ fn the_spec_flag_catalog_is_complete() {
     };
 
     let (mut checked, mut marked, mut absent) = (0, 0, 0);
-    let mut components_checked = false;
+    let (mut components_checked, mut signs_named) = (false, false);
     for fam in &families {
         let c = defines(fam);
         assert!(!c.is_empty(), "no {}* define in the header", fam.c_prefix);
@@ -339,6 +339,28 @@ fn the_spec_flag_catalog_is_complete() {
             assert!(!go_values.is_empty() && go_values == csharp_flags, "Go and C# InputFlags carry different price flags");
             components_checked = true;
         }
+        // The sign words are one word in every port, so each member is held to its
+        // C define by name: a value-set compare cannot see two members swapped.
+        if fam.c_prefix == "TA_IN_" {
+            let go_named = go_members(&go_src, fam.csharp);
+            for word in ["POSITIVE", "NEGATIVE", "ZERO"] {
+                let c_name = format!("TA_IN_{word}");
+                let value = *c.get(&c_name).unwrap_or_else(|| panic!("include/ta_abstract.h: no `{c_name}`"));
+                let pascal = format!("{}{}", &word[..1], word[1..].to_lowercase());
+                let go_name = format!("In{pascal}");
+                let named = [
+                    ("Rust", &ports[0].2, word),
+                    ("Java", &ports[1].2, word),
+                    ("C#", &ports[2].2, pascal.as_str()),
+                    ("TypeScript", &ts, word),
+                    ("Go", &go_named, go_name.as_str()),
+                ];
+                for (lang, port, member) in named {
+                    assert_eq!(port.get(member), Some(&value), "{lang} {}::{member} must carry {c_name} ({value:#x})", fam.rust);
+                }
+            }
+            signs_named = true;
+        }
         for c_name in c.keys() {
             assert_eq!(
                 catalog[c_name].contains(ABSENT),
@@ -363,14 +385,25 @@ fn the_spec_flag_catalog_is_complete() {
     assert!(checked >= 30 && marked > 0 && marked < checked, "checked {checked} flags, {marked} of them unused");
     assert!(absent > 0 && absent < checked, "{absent} of {checked} flags absent from Java and C#");
     assert!(components_checked, "no family read PriceComponents");
+    assert!(signs_named, "no family held the TA_IN_ sign members by name");
 }
 
-/// The values of the `\tName <ty> = 0x...` constants of Go's package abstract.
-fn go_constants(go_src: &str, ty: &str) -> Vec<u32> {
+/// The `\tName <ty> = 0x...` constants of Go's package abstract, in source order.
+fn go_named_constants(go_src: &str, ty: &str) -> Vec<(String, u32)> {
     let suffix = format!(" {ty} = ");
     go_src
         .lines()
         .filter_map(|l| l.strip_prefix('\t').and_then(|l| l.split_once(&suffix)))
-        .map(|(name, value)| hex(value).unwrap_or_else(|| panic!("vocabulary.go: `{name}` is not `0x...`")))
+        .map(|(name, value)| {
+            (name.to_string(), hex(value).unwrap_or_else(|| panic!("vocabulary.go: `{name}` is not `0x...`")))
+        })
         .collect()
+}
+
+fn go_constants(go_src: &str, ty: &str) -> Vec<u32> {
+    go_named_constants(go_src, ty).into_iter().map(|(_, v)| v).collect()
+}
+
+fn go_members(go_src: &str, ty: &str) -> BTreeMap<String, u32> {
+    go_named_constants(go_src, ty).into_iter().collect()
 }

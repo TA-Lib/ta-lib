@@ -172,6 +172,7 @@ static ErrorNumber callWithDefaults( const char *funcName,
 static double inputNegData[200];
 static double inputZeroData[200];
 static int    g_positiveInputZero = 0;
+static int    g_everyInputNegative = 0;
 static double inputRandFltEpsilon[200];
 static double inputRandDblEpsilon[200];
 static double inputRandomData[2000];
@@ -3194,8 +3195,19 @@ static void testDefault( const TA_FuncInfo *funcInfo, void *opaqueData )
        return; \
 	} \
 }
+   if( every_input_admits_negative( funcInfo ) == ((funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0) )
+   {
+      printf( "Failed [%s]: TA_FUNC_FLG_POSITIVE_INPUT is %s but %s input admits negative "
+              "values\n", funcInfo->name,
+              (funcInfo->flags & TA_FUNC_FLG_POSITIVE_INPUT) ? "set" : "clear",
+              every_input_admits_negative( funcInfo ) ? "every" : "not every" );
+      *errorNumber = TA_ABS_TST_FAIL_POSITIVE_INPUT_FLAG;
+      return;
+   }
+
    if( every_input_admits_negative( funcInfo ) )
    {
+      g_everyInputNegative++;
       CALL( inputNegData );
       CALL( inputZeroData );
       CALL( inputRandFltEpsilon );
@@ -5267,12 +5279,13 @@ static ErrorNumber test_default_calls(void)
        inputRandDblEpsilon_int[i] = sign?1:-1;
    }
 
-   g_positiveInputZero = 0;
+   g_positiveInputZero = g_everyInputNegative = 0;
    TA_ForEachFunc( testDefault, &errNumber );
-   if( errNumber == TA_TEST_PASS && g_positiveInputZero == 0 )
+   if( errNumber == TA_TEST_PASS && (g_positiveInputZero == 0 || g_everyInputNegative == 0) )
    {
-      printf( "Failed: no function with an input that does not admit negative "
-              "values was called on the zero dataset\n" );
+      printf( "Failed: %d function(s) have an input that does not admit negative values, "
+              "%d have none; the TA_FUNC_FLG_POSITIVE_INPUT check needs both\n",
+              g_positiveInputZero, g_everyInputNegative );
       errNumber = TA_ABS_TST_FAIL_POSITIVE_INPUT_VACUOUS;
    }
 

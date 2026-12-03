@@ -373,7 +373,7 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
     (
         "positive_input",
         "PositiveInput",
-        "Deprecated: read each input's <see cref=\"InputInfo.Flags\"/> instead. Still set on \
+        "Deprecated: read each input's <see cref=\"InputInfo.Flags\"/> instead. Set on \
          every function with an input that does not admit negative values.",
     ),
 ];

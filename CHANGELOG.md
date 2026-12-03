@@ -51,7 +51,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   flagged as an overlap, and BETA is flagged as needing positive input. (#585)
 - CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
 - C#: `InputInfo.Components` is replaced by `InputInfo.Flags` (`InputFlags`), which carries an input's
-  price components and its new sign flags, as in C, Rust and Java. (#631)
+  price components and its sign flags (`TA_IN_POSITIVE`, `TA_IN_NEGATIVE`, `TA_IN_ZERO`). (#631)
 
 ### Fixed
 - (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.

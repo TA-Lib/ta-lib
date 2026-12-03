@@ -239,8 +239,9 @@ would have the metadata promise a call that returns `TA_BAD_PARAM`.
 
 Omitted, an input admits all three; listing all three fails `generate`. Admit a
 sign only where a bar of it gives the true value, not a guarded placeholder: an
-input divided by, or under a logarithm, is `[positive]`; under a square root,
-`[positive, zero]`. The page's Notes say what a value outside them does.
+input under a logarithm is `[positive]`; under a square root, `[positive, zero]`;
+a divisor admits every sign its bars may take but zero (`[positive]` for a price,
+`[positive, negative]` for a series of either sign). The page's Notes say what a value outside them does.
 
 ```yaml
 inputs:

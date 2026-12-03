@@ -695,7 +695,7 @@ flag_newtype!(
     /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
     /// Deprecated: read the sign bits of each input's [`InputInfo::flags`]
-    /// instead. Still set on every function with an input that does not admit
+    /// instead. Set on every function with an input that does not admit
     /// negative values.
     POSITIVE_INPUT = 0x0000_0008,
 });

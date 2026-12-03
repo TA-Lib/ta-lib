@@ -263,9 +263,9 @@ typedef int TA_FuncFlags;
 #define TA_FUNC_FLG_POSITIVE_INPUT 0x00000008
                                          /* Deprecated: read each input's sign
                                           * flags (TA_IN_POSITIVE, TA_IN_ZERO,
-                                          * TA_IN_NEGATIVE) instead. Still set
-                                          * on every function with an input
-                                          * that does not admit negative values.
+                                          * TA_IN_NEGATIVE) instead. Set on
+                                          * every function with an input that
+                                          * does not admit negative values.
                                           */
 
 typedef struct TA_FuncInfo

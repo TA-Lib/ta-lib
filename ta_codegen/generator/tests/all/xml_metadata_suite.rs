@@ -190,3 +190,94 @@ fn xml_suggested_matches_the_declaration() {
         failures.join("\n")
     );
 }
+
+/// The signs each required input argument lists in `ta_func_api.xml` and on its
+/// function page are the input's declared signs, except a bundle's volume, which
+/// is never negative and admits zero whatever its bundle declares. The
+/// expectation is derived here from the parsed inputs, not through the emitters'
+/// shared helper, so a wrong helper fails both surfaces at once.
+#[test]
+fn listed_input_signs_match_the_declaration() {
+    use ta_codegen_lib::ir::{PriceComponent, Signs};
+    let read = |rel: &str| {
+        std::fs::read_to_string(repo_root().join(rel)).unwrap_or_else(|e| panic!("read {rel}: {e}"))
+    };
+    let xml = read("ta_func_api.xml");
+    let (mut volume, mut narrowed, mut all, mut pages) = (0usize, 0usize, 0usize, 0usize);
+    let mut failures: Vec<String> = Vec::new();
+
+    for func in crate::common::all_indicators() {
+        let f = parser::yaml::parse_yaml(&input_dir().join(&func).join(format!("{func}.yaml")));
+        let expected: Vec<(&str, Signs)> = f
+            .inputs
+            .iter()
+            .filter(|i| matches!(i.param_type, ParamType::Real | ParamType::Integer))
+            .map(|i| {
+                let is_volume = i.price.is_some_and(|p| p.component == PriceComponent::Volume);
+                let signs = if is_volume { Signs { positive: true, negative: false, zero: true } } else { i.signs };
+                match (is_volume, signs == Signs::ALL) {
+                    (true, _) => volume += 1,
+                    (false, true) => all += 1,
+                    (false, false) => narrowed += 1,
+                }
+                (i.name.as_str(), signs)
+            })
+            .collect();
+        let words = |s: Signs, spell: [&'static str; 3]| -> Vec<&'static str> {
+            [s.positive, s.negative, s.zero].into_iter().zip(spell).filter(|(on, _)| *on).map(|(_, w)| w).collect()
+        };
+
+        let name = &f.name;
+        let open = format!("<Abbreviation>{name}</Abbreviation>");
+        let start = xml.find(&open).unwrap_or_else(|| panic!("{name} missing from ta_func_api.xml"));
+        let body = &xml[start..start + xml[start..].find("</FinancialFunction>").expect("an unclosed function")];
+        let required = &body[..body.find("</RequiredInputArguments>").unwrap_or_else(|| panic!("{name}: no required inputs"))];
+        let listed: Vec<Vec<&str>> = required
+            .split("<RequiredInputArgument>")
+            .skip(1)
+            .map(|arg| {
+                let flags = arg.split_once("<Flags>").map_or("", |(_, rest)| rest.split_once("</Flags>").map_or(rest, |(f, _)| f));
+                flags.split("<Flag>").skip(1).map(|f| f.split_once("</Flag>").map_or(f, |(w, _)| w)).collect()
+            })
+            .collect();
+        let want: Vec<Vec<&str>> = expected.iter().map(|(_, s)| words(*s, ["Positive", "Negative", "Zero"])).collect();
+        if listed != want {
+            failures.push(format!("  ta_func_api.xml {name}: lists {listed:?}, the YAML declares {want:?}"));
+        }
+
+        let page_rel = format!("website/src/functions/{}.md", func.to_lowercase());
+        let page = read(&page_rel);
+        // A function with no reference CSV yet has no chart, and so no list.
+        if !page.contains("\n## Chart\n") {
+            continue;
+        }
+        let inputs = page
+            .split_once("**Inputs**\n")
+            .and_then(|(_, rest)| rest.split_once("**Outputs**"))
+            .map_or_else(|| panic!("{page_rel}: no Inputs list"), |(list, _)| list);
+        let shown: Vec<String> = inputs.lines().filter(|l| l.starts_with("- ")).map(str::to_string).collect();
+        let want: Vec<String> = expected
+            .iter()
+            .map(|(name, s)| {
+                let tokens: Vec<String> = words(*s, ["positive", "negative", "zero"]).iter().map(|t| format!("`{t}`")).collect();
+                format!("- `{name}`: {}", tokens.join(" · "))
+            })
+            .collect();
+        if shown != want {
+            failures.push(format!("  {page_rel}: shows {shown:?}, the YAML declares {want:?}"));
+        }
+        pages += 1;
+    }
+
+    assert!(
+        volume > 0 && narrowed > 0 && all > 0,
+        "{volume} volume, {narrowed} narrowed and {all} unrestricted arguments compared"
+    );
+    assert!(pages >= 200, "only {pages} function pages compared");
+    assert!(
+        failures.is_empty(),
+        "the listed input signs disagree with the YAML for {} surface(s):\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
+}
