@@ -100,8 +100,9 @@ name must equal `name` lower-cased.
 `flags:` are per-function claims, not boilerplate — `period1_identity` asserts that
 period 1 returns the input unchanged; copy neither it nor any other flag without
 checking it holds. An input the formula divides by, or takes the logarithm or root
-of, declares the signs it admits on the input (`flags: [positive]`), not on the
-function; nothing fails when it is left out.
+of, declares the signs it admits on the input, not on the function: `[positive]`,
+or `[positive, zero]` where a zero bar still gives the true value, as under a
+square root. Nothing fails when it is left out.
 
 **Decide `stream` deliberately.** It generates the streaming API (Open/Update/Peek/…)
 in all four languages, **every shipped function declares it**, and it fails open in

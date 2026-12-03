@@ -2064,7 +2064,7 @@ static FUNC_TABLE: [FuncInfo; 250] = [
         group: Group::MathOperators,
         hint: "Vector Arithmetic Div",
         flags: FuncFlags(0x42000000),
-        inputs: &[InputInfo { param_name: "inReal0", kind: InputType::Real, flags: InputFlags(0x00000000), signs: InputSigns(0x00000700) }, InputInfo { param_name: "inReal1", kind: InputType::Real, flags: InputFlags(0x00000000), signs: InputSigns(0x00000700) }, ],
+        inputs: &[InputInfo { param_name: "inReal0", kind: InputType::Real, flags: InputFlags(0x00000000), signs: InputSigns(0x00000700) }, InputInfo { param_name: "inReal1", kind: InputType::Real, flags: InputFlags(0x00000000), signs: InputSigns(0x00000300) }, ],
         opt_inputs: &[],
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000701) }, ],
         unst_id: None,

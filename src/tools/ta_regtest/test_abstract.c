@@ -4948,7 +4948,8 @@ typedef struct
 
 /* Every shape but the cliff and the floor takes multiples of 1/8 from 1/8 up; the
  * floor is the random one with an eighth of its bars at 0. Less 2 the random one
- * crosses zero through 0, 1 and -1 exactly; at 1024 times it reaches past exp's
+ * crosses zero through 0, 1 and -1 exactly; less 33/16 it crosses with no bar at
+ * 0, for an input admitting both signs and not zero; at 1024 times it reaches past exp's
  * underflow. A monotone run from the first bar is what a recursive smoother
  * needs to reach its bound exactly, and chained bars (each opening at the last
  * close, no shadow) are a straight run with no box to spare. A close falling by
@@ -4964,6 +4965,7 @@ static const SignSweepSet signSweepSets[] = {
    { SHAPE_FLOOR,  BARS_SHADOW,    1.0,   0.0 },
    { SHAPE_RANDOM, BARS_SHADOW,   -1.0,   0.0 },
    { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0 },
+   { SHAPE_RANDOM, BARS_SHADOW,    1.0,  -2.0625 },
    { SHAPE_RANDOM, BARS_SHADOW, 1024.0, -2048.0 },
    { SHAPE_FLAT,   BARS_FLAT,      0.0,   0.0 },
    { SHAPE_DOWN,   BARS_CHAIN,     1.0, -32.0 },

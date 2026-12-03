@@ -2910,7 +2910,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         inputs:
         [
             new InputInfo(InputKind.Real, "inReal0", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
-            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative | InputSigns.Zero, []),
+            new InputInfo(InputKind.Real, "inReal1", PriceComponents.None, InputSigns.Positive | InputSigns.Negative, []),
         ],
         optInputs: [],
         outputs:

@@ -22,7 +22,7 @@ Element-wise division of two input series.
 **Inputs**
 
 - `inReal0`: `positive` · `negative` · `zero`
-- `inReal1`: `positive` · `negative` · `zero`
+- `inReal1`: `positive` · `negative`
 
 **Outputs**
 

@@ -6790,7 +6790,6 @@ const LINES: readonly string[] = [
   '\t\t\t\t<Flags>',
   '\t\t\t\t\t<Flag>Positive</Flag>',
   '\t\t\t\t\t<Flag>Negative</Flag>',
-  '\t\t\t\t\t<Flag>Zero</Flag>',
   '\t\t\t\t</Flags>',
   '\t\t\t</RequiredInputArgument>',
   '\t\t</RequiredInputArguments>',

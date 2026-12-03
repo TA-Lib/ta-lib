@@ -339,6 +339,14 @@ pub fn parse_yaml_str(content: &str, path: &Path) -> FuncDef {
         .flat_map(|mut p| {
             let (pt, series, domain) = parse_input_type(&mut p, path);
             let signs = parse_input_signs(&mut p, path);
+            if let ParamType::Price(components) = &pt {
+                assert!(
+                    signs == Signs::ALL || components.iter().any(|c| c != "volume"),
+                    "{}: input `{}`: the sign flags speak for open, high, low and close; volume takes none",
+                    path.display(),
+                    p.name
+                );
+            }
             match pt {
                 ParamType::Price(components) => {
                     let group = next_price_group;

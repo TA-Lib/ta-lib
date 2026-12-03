@@ -1450,7 +1450,6 @@ fn match_predefined_output(out: &Output) -> Option<String> {
     None
 }
 
-/// Emit a custom `TA_OutputParameterInfo` and return its C name.
 /// A required input whose signs no shared descriptor carries: `TA_<FUNC>_Input<k>`.
 fn emit_custom_input(o: &mut String, func: &str, k: usize, inp: &Input) -> String {
     let (ty, param_name) = match &inp.param_type {
@@ -1482,6 +1481,7 @@ fn emit_custom_price_input(o: &mut String, func: &str, k: usize, components: &[P
     c_name
 }
 
+/// Emit a custom `TA_OutputParameterInfo` and return its C name.
 fn emit_custom_output(o: &mut String, func: &FuncDef, out: &Output) -> String {
     let out_type = match &out.param_type {
         ParamType::Integer => "TA_Output_Integer",

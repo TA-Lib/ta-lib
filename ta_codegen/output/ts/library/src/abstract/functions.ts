@@ -1138,7 +1138,7 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
     FuncInfo.of('DIV', 'Math Operators', 'Vector Arithmetic Div', 0x42000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000000, signs: 0x00000700 },
-        { type: InputType.REAL, paramName: 'inReal1', key: 'real1', flags: 0x00000000, signs: 0x00000700 },
+        { type: InputType.REAL, paramName: 'inReal1', key: 'real1', flags: 0x00000000, signs: 0x00000300 },
       ],
       [],
       [

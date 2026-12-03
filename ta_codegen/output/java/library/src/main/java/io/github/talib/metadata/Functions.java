@@ -2075,7 +2075,7 @@ public final class Functions {
          "DIV", "Math Operators", "Vector Arithmetic Div", 0x42000000,
          List.of(
             new InputInfo(InputType.REAL, "inReal0", 0x00000000, 0x00000700),
-            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000700)
+            new InputInfo(InputType.REAL, "inReal1", 0x00000000, 0x00000300)
          ),
          List.of(),
          List.of(

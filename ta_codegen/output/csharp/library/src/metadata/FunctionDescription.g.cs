@@ -6808,7 +6808,6 @@ public static class FunctionDescription
 				<Flags>
 					<Flag>Positive</Flag>
 					<Flag>Negative</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>

@@ -11,6 +11,7 @@ inputs:
     type: real
     series: ramp
     domain: [1, 6]
+    flags: [positive, negative]
 outputs:
   - name: outReal
     type: real
