@@ -16,6 +16,10 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   changes no value. See https://ta-lib.org/api/ema-variant-settings/ (#622)
 - Abstract API: `TA_GetFuncAttributes` and new output flags tell a charting app more about
   an output, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
+- Abstract API: each input says which signs it admits, with `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and
+  `TA_IN_ZERO` in `TA_InputParameterInfo.flags` (the bits of the output sign flags), e.g. SQRT's
+  input admits positive and zero. `TA_FUNC_FLG_POSITIVE_INPUT` is deprecated and stays set on the
+  same functions. See https://ta-lib.org/spec/abstract/#input-signs (#631)
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
