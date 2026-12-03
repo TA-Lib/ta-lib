@@ -786,7 +786,7 @@ int filterUnmatchedReport( const char *filter )
    printf( "        (plain run and --codegen) or a function name (--codegen,\n" );
    printf( "        --xlang-hash and --ref).\n" );
    printf( "        Some functions have no hand-written group (the plain vector\n" );
-   printf( "        math, OBV, TYPPRICE, WCLPRICE): reach those with --codegen or\n" );
+   printf( "        math, OBV): reach those with --codegen or\n" );
    printf( "        --xlang-hash, or add the name to its group's tag.\n" );
    return nbUnmatched;
 }

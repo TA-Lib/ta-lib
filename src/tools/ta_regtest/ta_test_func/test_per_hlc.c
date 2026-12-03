@@ -59,7 +59,8 @@
  *
  *     Test functions which have the following characteristic:
  *      - the input arrays are high, low and close.
- *      - the only parameter is a period, if any (WAD takes none).
+ *      - the only parameter is a period, if any
+ *        (WAD, TYPPRICE and WCLPRICE take none).
  *
  */
 
@@ -90,7 +91,9 @@ TA_WILLR_TEST,
 TA_ULTOSC_TEST,
 TA_NATR_TEST,
 TA_ACCBANDS_TEST,
-TA_WAD_TEST
+TA_WAD_TEST,
+TA_TYPPRICE_TEST,
+TA_WCLPRICE_TEST
 } TA_TestId;
 
 typedef struct
@@ -258,7 +261,39 @@ static TA_Test tableTest[] =
     * is the same shape offset by a constant, never the same values. */
    { 0, TA_WAD_TEST, 100, 251, 0, 0, 0, TA_SUCCESS,      0,    0.0,  100, 152 },
    { 0, TA_WAD_TEST, 100, 251, 0, 0, 0, TA_SUCCESS,      1,    0.0,  100, 152 }, /* bar 101 again, now at the range head */
-   { 0, TA_WAD_TEST, 251, 251, 0, 0, 0, TA_SUCCESS,      0,    0.0,  251, 1   }
+   { 0, TA_WAD_TEST, 251, 251, 0, 0, 0, TA_SUCCESS,      0,    0.0,  251, 1   },
+
+   /******************/
+   /* TYPPRICE TEST  */
+   /******************/
+   /* (H + L + C) / 3. No lookback, so outBegIdx is startIdx and out[k] is
+    * the bar at startIdx + k. Hand arithmetic on the daily reference bars
+    * in test_data.c (TA_SREF_{high,low,close}_daily_ref_0_PRIV), not read
+    * back from the implementation. The checker allows 0.01, so a repeating
+    * third is written to 4 decimals.
+    *   bar 0:   (93.25 + 90.75 + 91.5) / 3 = 275.5 / 3 = 91.8333...
+    *   bar 1:   (94.94 + 91.405 + 94.815) / 3 = 281.16 / 3 = 93.72
+    *   bar 100: (116.87 + 112.62 + 116) / 3 = 345.49 / 3 = 115.1633...
+    *   bar 251: (109.5 + 106.62 + 107.87) / 3 = 323.99 / 3 = 107.9966... */
+   { 1, TA_TYPPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS,   0,  91.8333,   0, 252 },
+   { 0, TA_TYPPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS,   1,  93.72,     0, 252 },
+   { 0, TA_TYPPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS, 100, 115.1633,   0, 252 },
+   { 0, TA_TYPPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS, 251, 107.9966,   0, 252 },
+   { 0, TA_TYPPRICE_TEST, 251, 251, 0, 0, 0, TA_SUCCESS,   0, 107.9966, 251,   1 },
+
+   /******************/
+   /* WCLPRICE TEST  */
+   /******************/
+   /* (H + L + 2*C) / 4, same range shape as TYPPRICE. Same bars:
+    *   bar 0:   (93.25 + 90.75 + 2*91.5) / 4 = 367 / 4 = 91.75
+    *   bar 1:   (94.94 + 91.405 + 2*94.815) / 4 = 375.975 / 4 = 93.99375
+    *   bar 100: (116.87 + 112.62 + 2*116) / 4 = 461.49 / 4 = 115.3725
+    *   bar 251: (109.5 + 106.62 + 2*107.87) / 4 = 431.86 / 4 = 107.965 */
+   { 1, TA_WCLPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS,   0,  91.75,     0, 252 },
+   { 0, TA_WCLPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS,   1,  93.99375,  0, 252 },
+   { 0, TA_WCLPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS, 100, 115.3725,   0, 252 },
+   { 0, TA_WCLPRICE_TEST,   0, 251, 0, 0, 0, TA_SUCCESS, 251, 107.965,    0, 252 },
+   { 0, TA_WCLPRICE_TEST, 251, 251, 0, 0, 0, TA_SUCCESS,   0, 107.965,  251,   1 }
 };
 
 #define NB_TEST (sizeof(tableTest)/sizeof(TA_Test))
@@ -1214,6 +1249,30 @@ static TA_RetCode rangeTestFunction( TA_Integer    startIdx,
       *lookback = TA_WAD_Lookback();
       break;
 
+   case TA_TYPPRICE_TEST:
+      retCode = TA_TYPPRICE( startIdx,
+                             endIdx,
+                             testParam->high,
+                             testParam->low,
+                             testParam->close,
+                             outBegIdx,
+                             outNbElement,
+                             outputBuffer );
+      *lookback = TA_TYPPRICE_Lookback();
+      break;
+
+   case TA_WCLPRICE_TEST:
+      retCode = TA_WCLPRICE( startIdx,
+                             endIdx,
+                             testParam->high,
+                             testParam->low,
+                             testParam->close,
+                             outBegIdx,
+                             outNbElement,
+                             outputBuffer );
+      *lookback = TA_WCLPRICE_Lookback();
+      break;
+
    default:
       retCode = TA_INTERNAL_ERROR(132);
    }
@@ -1317,6 +1376,24 @@ static TA_RetCode do_call( const TA_Test *test,
                         output );
       break;
 
+   case TA_TYPPRICE_TEST:
+      retCode = TA_TYPPRICE( test->startIdx,
+                             test->endIdx,
+                             high, low, close,
+                             outBegIdx,
+                             outNbElement,
+                             output );
+      break;
+
+   case TA_WCLPRICE_TEST:
+      retCode = TA_WCLPRICE( test->startIdx,
+                             test->endIdx,
+                             high, low, close,
+                             outBegIdx,
+                             outNbElement,
+                             output );
+      break;
+
    default:
       retCode = TA_INTERNAL_ERROR(133);
    }
@@ -1402,6 +1479,24 @@ static ErrorNumber do_test( const TA_History *history,
          break;
       case TA_WAD_TEST:
          funcName = "WAD";
+         errNb = server_verify(funcName, test->startIdx, test->endIdx, history->nbBars,
+                               retCode, outBegIdx, outNbElement,
+                               (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in,
+                                                   gBuffer[2].in, NULL },
+                               NULL, 0,
+                               (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL);
+         break;
+      case TA_TYPPRICE_TEST:
+         funcName = "TYPPRICE";
+         errNb = server_verify(funcName, test->startIdx, test->endIdx, history->nbBars,
+                               retCode, outBegIdx, outNbElement,
+                               (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in,
+                                                   gBuffer[2].in, NULL },
+                               NULL, 0,
+                               (const TA_Real*[]){ gBuffer[0].out0, NULL }, NULL);
+         break;
+      case TA_WCLPRICE_TEST:
+         funcName = "WCLPRICE";
          errNb = server_verify(funcName, test->startIdx, test->endIdx, history->nbBars,
                                retCode, outBegIdx, outNbElement,
                                (const TA_Real*[]){ gBuffer[0].in, gBuffer[1].in,
