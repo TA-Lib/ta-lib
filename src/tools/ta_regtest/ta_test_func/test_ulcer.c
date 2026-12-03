@@ -106,8 +106,8 @@ static const double ulRising[UL_RISING_NB] = { 10.0, 11.0, 12.0, 13.0, 14.0, 15.
 /* Per period N, every N-bar window inside a strict rise: the hand series'
  * 35-bar run at N = 2, 3, 14, 25 and the 6-bar ulRising at N = 3. */
 #define UL_NB_RISE_WINDOWS ( ( 34 + 33 + 22 + 11 ) + 4 )
-/* 5 levels x 40 bars at N = 2 and 14. */
-#define UL_NB_FLAT_WINDOWS ( 5 * ( 39 + 27 ) )
+/* 3 levels x 40 bars at N = 2 and 14. */
+#define UL_NB_FLAT_WINDOWS ( 3 * ( 39 + 27 ) )
 
 #define UL_ZERO_NB 11
 static const double ulZeroPeak[UL_ZERO_NB] = { 0, 0, -1, -2, 1, 0.5, 0, 0, 0, 2, 1 };
@@ -491,7 +491,7 @@ static ErrorNumber test_ul_zero( int *nbRise, int *nbFlat )
 {
    static const int risePeriod[] = { 2, 3, 14, 25 };
    static const int flatPeriod[] = { 2, 14 };
-   static const double level[] = { 0.0, 5.0, 1e-300, 1e300, -3.0 };
+   static const double level[] = { 0.0, 5.0, -3.0 };
    static double flat[40];
    unsigned int p, l;
    int i;

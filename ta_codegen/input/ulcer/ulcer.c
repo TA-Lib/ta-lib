@@ -126,16 +126,10 @@ TA_RetCode ulcer_ALT1(int startIdx, int endIdx,
       c3 = 0.0;
       if( p3 != 0.0 )
          c3 = 100.0/p3;
-      /* The base adds its first bar's term too: keep it, or a peak whose
-       * scale is not finite gives the two tiers different values. */
-      drawdown = (p0-p0)*c0;
-      s0 = drawdown*drawdown;
-      drawdown = (p1-p1)*c1;
-      s1 = drawdown*drawdown;
-      drawdown = (p2-p2)*c2;
-      s2 = drawdown*drawdown;
-      drawdown = (p3-p3)*c3;
-      s3 = drawdown*drawdown;
+      s0 = 0.0;
+      s1 = 0.0;
+      s2 = 0.0;
+      s3 = 0.0;
       for( j = 1; j < optInTimePeriod; j++ )
       {
          value = inReal[b+j];

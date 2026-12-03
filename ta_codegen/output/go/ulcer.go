@@ -121,14 +121,10 @@ func (c *Core) ulcerImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 		if p3 != 0.0 {
 			c3 = 100.0 / p3
 		}
-		drawdown = float64((p0 - p0) * c0)
-		s0 = float64(drawdown * drawdown)
-		drawdown = float64((p1 - p1) * c1)
-		s1 = float64(drawdown * drawdown)
-		drawdown = float64((p2 - p2) * c2)
-		s2 = float64(drawdown * drawdown)
-		drawdown = float64((p3 - p3) * c3)
-		s3 = float64(drawdown * drawdown)
+		s0 = 0.0
+		s1 = 0.0
+		s2 = 0.0
+		s3 = 0.0
 		j = 1
 		if _n0 := int(optInTimePeriod) - int(j); _n0 > 0 {
 			_r2 := inReal[b+j:][:_n0]
