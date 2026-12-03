@@ -1080,6 +1080,7 @@ fn every_declared_input_is_checked_in_every_backend() {
         let names = backends::ts::ts_names(&func.name);
         let ts = ts_entry(&func, &enums, &names.positional);
         let ts_api = ts_entry(&func, &enums, &names.public);
+        let go = backends::go::generate(&func, &enums, registry, helpers);
         scanned += 1;
         let f = &func.name;
 
@@ -1136,6 +1137,7 @@ fn every_declared_input_is_checked_in_every_backend() {
                     },
                     1,
                 ),
+                ("go", &go, format!("if len({n}) < endIdx+1 {{"), 1),
             ] {
                 assert!(
                     src.matches(&needle).count() >= want,
@@ -1174,6 +1176,7 @@ fn every_declared_input_is_checked_in_every_backend() {
         let out = generate_all(&func, &enums);
         let csharp = backends::csharp::generate(&func, &enums, registry, helpers);
         let ts = ts_entry(&func, &enums, &backends::ts::ts_names(&func.name).positional);
+        let go = backends::go::generate(&func, &enums, registry, helpers);
         let f = &func.name;
         // The body proper: everything after the bounds-assert preamble, so the
         // asserts this test just demanded cannot themselves satisfy "is read".
@@ -1193,7 +1196,7 @@ fn every_declared_input_is_checked_in_every_backend() {
                 "{f}: {leg} is indexed by the body now; it is no longer an unread leg, so \
                  revisit this list"
             );
-            // ...and checked regardless. Restated on the four backends here so a
+            // ...and checked regardless. Restated on every backend here so a
             // sweep that silently stopped covering these still fails.
             assert!(out.c.contains(&format!("if( !{leg} )")), "c: {f}.{leg}");
             assert!(
@@ -1220,6 +1223,7 @@ fn every_declared_input_is_checked_in_every_backend() {
                 ts.contains(&format!("requireLength('{f}', '{}', {leg}, guardInLen);", backends::ts::input_label(&func, leg))),
                 "ts: {f}.{leg}"
             );
+            assert!(go.contains(&format!("if len({leg}) < endIdx+1 {{")), "go: {f}.{leg}");
         }
     }
     assert_eq!(pairs, 7, "the seven never-indexed legs of #260");
