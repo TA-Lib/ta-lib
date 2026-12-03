@@ -10,4 +10,4 @@ inputs:
 outputs:
   - name: outReal
     type: real
-    flags: [line, positive]
+    flags: [line, zero, positive]

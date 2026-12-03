@@ -65,10 +65,18 @@ fn members(text: &str, open: &str, close: &str, what: &str) -> BTreeMap<String, 
 
 struct Family {
     c_prefix: &'static str,
+    /// A longer prefix that names another family.
+    except: Option<&'static str>,
     rust: &'static str,
     java: &'static str,
     csharp: &'static str,
     used: u32,
+}
+
+impl Family {
+    fn owns(&self, name: &str) -> bool {
+        name.starts_with(self.c_prefix) && self.except.is_none_or(|e| !name.starts_with(e))
+    }
 }
 
 #[test]
@@ -78,6 +86,7 @@ fn the_spec_flag_catalog_is_complete() {
     let families = [
         Family {
             c_prefix: "TA_FUNC_FLG_",
+            except: None,
             rust: "FuncFlags",
             java: "FuncFlags",
             csharp: "FuncFlags",
@@ -85,13 +94,23 @@ fn the_spec_flag_catalog_is_complete() {
         },
         Family {
             c_prefix: "TA_IN_PRICE_",
+            except: None,
             rust: "InputFlags",
             java: "InputFlags",
             csharp: "PriceComponents",
             used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.flags)),
         },
         Family {
+            c_prefix: "TA_IN_",
+            except: Some("TA_IN_PRICE_"),
+            rust: "InputSigns",
+            java: "InputSigns",
+            csharp: "InputSigns",
+            used: or(&|r| r.inputs.iter().fold(0, |a, i| a | i.signs)),
+        },
+        Family {
             c_prefix: "TA_OPTIN_",
+            except: None,
             rust: "OptInputFlags",
             java: "OptInputFlags",
             csharp: "OptInputFlags",
@@ -99,6 +118,7 @@ fn the_spec_flag_catalog_is_complete() {
         },
         Family {
             c_prefix: "TA_OUT_",
+            except: None,
             rust: "OutputFlags",
             java: "OutputFlags",
             csharp: "OutputFlags",
@@ -135,7 +155,8 @@ fn the_spec_flag_catalog_is_complete() {
         .lines()
         .map(cells_of)
         .filter(|cells| cells.len() == 4 && cells[1].starts_with("`TA_"))
-        .map(|cells| cells[1..].iter().map(|c| c.trim_matches('`').to_string()).collect())
+        // A prefix cell may go on to name the longer prefix it excludes.
+        .map(|cells| cells[1..].iter().map(|c| c.split('`').nth(1).unwrap_or(c).to_string()).collect())
         .collect();
     types.sort();
     let mut defined: Vec<Vec<String>> = families
@@ -146,12 +167,12 @@ fn the_spec_flag_catalog_is_complete() {
     defined.sort();
     assert_eq!(types, defined, "{NAMES_PAGE}: the flag type rows are not the families the ports define");
 
-    // Four families and no fifth, or "every flag" stops being true unseen.
+    // These families and no other, or "every flag" stops being true unseen.
     for line in header.lines() {
         let mut it = line.split_whitespace();
         if let (Some("#define"), Some(name), Some(_value)) = (it.next(), it.next(), it.next()) {
             assert!(
-                families.iter().any(|f| name.starts_with(f.c_prefix)),
+                families.iter().any(|f| f.owns(name)),
                 "include/ta_abstract.h: `{name}` belongs to no flag family this test reads"
             );
         }
@@ -159,12 +180,15 @@ fn the_spec_flag_catalog_is_complete() {
     let java_dir = repo_root().join("ta_codegen/output/java/library/src/main/java/io/github/talib/metadata");
     let java_flag_files = std::fs::read_dir(&java_dir)
         .unwrap_or_else(|e| panic!("{}: {e}", java_dir.display()))
-        .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with("Flags.java"))
+        .filter(|e| {
+            let name = e.as_ref().unwrap().file_name().to_string_lossy().to_string();
+            name.ends_with("Flags.java") || name.ends_with("Signs.java")
+        })
         .count();
     assert_eq!(rust_src.matches("\nflag_newtype!(").count(), families.len(), "a Rust flag family this test does not read");
     assert_eq!(csharp_src.matches("[Flags]").count(), families.len(), "a C# flag family this test does not read");
     assert_eq!(java_flag_files, families.len(), "a Java flag family this test does not read");
-    let ts_families = ts_src.lines().filter(|l| l.starts_with("export const ") && l.contains("Flags = Object.freeze({")).count();
+    let ts_families = ts_src.lines().filter(|l| l.starts_with("export const ") && (l.contains("Flags = Object.freeze({") || l.contains("Signs = Object.freeze({"))).count();
     assert_eq!(ts_families, families.len(), "a TypeScript flag family this test does not read");
     let go_families = go_src.lines().filter(|l| l.starts_with("type ") && l.ends_with(" uint32")).count();
     assert_eq!(go_families, families.len(), "a Go flag family this test does not read");
@@ -179,13 +203,13 @@ fn the_spec_flag_catalog_is_complete() {
             }
             let (Some(name), Some(value)) = (it.next(), it.next()) else { continue };
             let alias = value.starts_with(fam.c_prefix) && it.next().is_none_or(|t| t.starts_with("/*"));
-            if name.starts_with(fam.c_prefix) && !alias {
+            if fam.owns(name) && !alias {
                 c.insert(name.to_string(), hex(value).unwrap_or_else(|| panic!("{name}: not a hex literal")));
             }
         }
         assert!(!c.is_empty(), "no {}* define in the header", fam.c_prefix);
 
-        let listed: BTreeSet<&String> = catalog.keys().filter(|k| k.starts_with(fam.c_prefix)).collect();
+        let listed: BTreeSet<&String> = catalog.keys().filter(|k| fam.owns(k)).collect();
         assert_eq!(
             listed,
             c.keys().collect::<BTreeSet<_>>(),

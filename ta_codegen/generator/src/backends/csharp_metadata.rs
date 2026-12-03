@@ -40,7 +40,7 @@ use super::abstract_rows::{
     OptDomain, OptRow, OutputKind, OutputRow,
 };
 use super::csharp_doc::xml_escape_raw;
-use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent};
+use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// Namespace (and directory) the registry is emitted into.
 const NAMESPACE: &str = "TALib.Metadata";
@@ -373,9 +373,8 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
     (
         "positive_input",
         "PositiveInput",
-        "The function assumes its input is positive. A series that reaches or crosses zero, such \
-         as an oscillator or a spread, gets a successful call and an output that may have no \
-         meaning: the data is not checked.",
+        "Deprecated: read each input's <see cref=\"InputInfo.Signs\"/> instead. Still set on \
+         every function with an input that does not admit negative values.",
     ),
 ];
 
@@ -423,6 +422,21 @@ const OUTPUT_FLAGS: &[(&str, &str, &str)] = &[
     ("pattern_color", "PatternColor", "The sign is the color of the bar the value is for: positive when close >= open, negative otherwise."),
 ];
 
+/// `(yaml_token, C# member name, doc sentence)` for every input sign class.
+const INPUT_SIGNS: &[(&str, &str, &str)] = &[
+    ("positive", "Positive", "A positive bar gives the formula's true value."),
+    ("negative", "Negative", "A negative bar gives the formula's true value."),
+    ("zero", "Zero", "A zero bar gives the formula's true value."),
+];
+
+/// The bit of one input sign token; 0 for anything else.
+fn input_sign_bits(tokens: &[String]) -> u32 {
+    match tokens {
+        [t] => Signs::from_tokens(std::slice::from_ref(t)).map_or(0, Signs::bits),
+        _ => 0,
+    }
+}
+
 /// Output members kept for compatibility: the C value stays defined, no output sets it.
 const OUTPUT_RETIRED: &[(&str, u32)] = &[("Nullable", 0x0000_2000)];
 
@@ -441,16 +455,18 @@ const PRICE_COMPONENTS: &[(PriceComponent, &str, &str)] = &[
 struct FlagCensus {
     func: u32,
     input: u32,
+    signs: u32,
     opt: u32,
     output: u32,
 }
 
 fn census(rows: &[FuncRow]) -> FlagCensus {
-    let mut c = FlagCensus { func: 0, input: 0, opt: 0, output: 0 };
+    let mut c = FlagCensus { func: 0, input: 0, signs: 0, opt: 0, output: 0 };
     for r in rows {
         c.func |= r.flags;
         for i in &r.inputs {
             c.input |= i.flags;
+            c.signs |= i.signs;
         }
         for o in &r.opt_inputs {
             c.opt |= o.flags;
@@ -496,6 +512,37 @@ fn flags_enum(
         let _ = write!(s, "\n    /// <summary>Never set: every output is required.</summary>\n    [Obsolete(\"Never set: every output is required.\")]\n    {member} = 0x{bit:08X},\n");
     }
     s.push_str("}\n\n");
+}
+
+/// `PriceComponents` and `InputSigns`: the two words an input carries.
+fn input_vocabularies(s: &mut String, c: &FlagCensus) {
+    // Price components are their own vocabulary: the bits come from
+    // `price_bundle`, which is also what the C abstract tables use.
+    s.push_str("/// <summary>Which OHLCV components a price input consumes. Values match C's <c>TA_IN_PRICE_*</c>.</summary>\n");
+    s.push_str("[Flags]\npublic enum PriceComponents : uint\n{\n");
+    s.push_str("    /// <summary>Not a price input.</summary>\n    None = 0,\n");
+    for (comp, member, doc) in PRICE_COMPONENTS {
+        let bit = super::price_bundle::flags(&[*comp]);
+        let _ = write!(
+            s,
+            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
+            dead_remark(bit, c.input)
+        );
+    }
+    s.push_str("}\n\n");
+
+    flags_enum(
+        s,
+        "InputSigns",
+        "The signs an input's bars may hold for the result to mean something; an input that admits \
+         every sign sets all three. On a price input they speak for the open, high, low and close; \
+         volume is never negative. Declaration only: the data is not checked. Values match C's \
+         <c>TA_IN_POSITIVE</c>, <c>TA_IN_NEGATIVE</c> and <c>TA_IN_ZERO</c>.",
+        INPUT_SIGNS,
+        input_sign_bits,
+        c.signs,
+        &[],
+    );
 }
 
 fn vocabulary(rows: &[FuncRow]) -> String {
@@ -550,20 +597,7 @@ fn vocabulary(rows: &[FuncRow]) -> String {
         &[],
     );
 
-    // Price components are their own vocabulary: the bits come from
-    // `price_bundle`, which is also what the C abstract tables use.
-    s.push_str("/// <summary>Which OHLCV components a price input consumes. Values match C's <c>TA_IN_PRICE_*</c>.</summary>\n");
-    s.push_str("[Flags]\npublic enum PriceComponents : uint\n{\n");
-    s.push_str("    /// <summary>Not a price input.</summary>\n    None = 0,\n");
-    for (comp, member, doc) in PRICE_COMPONENTS {
-        let bit = super::price_bundle::flags(&[*comp]);
-        let _ = write!(
-            s,
-            "\n    /// <summary>{doc}{}</summary>\n    {member} = 0x{bit:08X},\n",
-            dead_remark(bit, c.input)
-        );
-    }
-    s.push_str("}\n\n");
+    input_vocabularies(&mut s, &c);
 
     flags_enum(
         &mut s,
@@ -743,6 +777,10 @@ fn func_flags_expr(bits: u32) -> String {
     flag_expr("FuncFlags", bits, FUNC_FLAGS, func_flag_bits)
 }
 
+fn input_signs_expr(bits: u32) -> String {
+    flag_expr("InputSigns", bits, INPUT_SIGNS, input_sign_bits)
+}
+
 fn opt_flags_expr(bits: u32) -> String {
     flag_expr("OptInputFlags", bits, OPT_FLAGS, opt_flag_bits)
 }
@@ -827,9 +865,10 @@ fn input_expr(inp: &InputRow) -> String {
         InputKind::Integer => "Integer",
     };
     format!(
-        "new InputInfo(InputKind.{kind}, {}, {}, {order})",
+        "new InputInfo(InputKind.{kind}, {}, {}, {}, {order})",
         cs(&inp.param_name),
-        price_components_expr(inp.flags)
+        price_components_expr(inp.flags),
+        input_signs_expr(inp.signs)
     )
 }
 
@@ -1074,6 +1113,11 @@ fn catalog_facts(rows: &[FuncRow]) -> String {
     for (comp, member, _) in PRICE_COMPONENTS {
         if super::price_bundle::flags(&[*comp]) & c.input == 0 {
             dead.push(format!("PriceComponents.{member}"));
+        }
+    }
+    for (token, member, _) in INPUT_SIGNS {
+        if input_sign_bits(&[(*token).to_string()]) & c.signs == 0 {
+            dead.push(format!("InputSigns.{member}"));
         }
     }
     for (token, member, _) in OPT_FLAGS {
@@ -1454,11 +1498,12 @@ public abstract record OptInputDomain
 public sealed record InputInfo
 {
     internal InputInfo(InputKind kind, string paramName, PriceComponents components,
-                       ImmutableArray<PriceComponents> signatureOrder)
+                       InputSigns signs, ImmutableArray<PriceComponents> signatureOrder)
     {
         Kind = kind;
         ParamName = paramName;
         Components = components;
+        Signs = signs;
         SignatureOrder = signatureOrder;
     }
 
@@ -1471,6 +1516,10 @@ public sealed record InputInfo
     /// <summary>For a <see cref="InputKind.Price"/> input, the components it
     /// consumes; otherwise <see cref="PriceComponents.None"/>.</summary>
     public PriceComponents Components { get; }
+
+    /// <summary>The signs the input's bars may hold for the result to mean
+    /// something; never <see cref="InputSigns.None"/>.</summary>
+    public InputSigns Signs { get; }
 
     /// <summary>The components in the order the typed method takes them as
     /// separate arrays. Empty for a non-price input.</summary>
@@ -1492,6 +1541,7 @@ public sealed record InputInfo
         builder.Append("Kind = ").Append(Kind)
                .Append(", ParamName = ").Append(ParamName)
                .Append(", Components = ").Append(Components)
+               .Append(", Signs = ").Append(Signs)
                .Append(", SignatureOrder = ").Append(MemberPrinter.List(SignatureOrder));
         return true;
     }

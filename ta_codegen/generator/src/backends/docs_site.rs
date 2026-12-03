@@ -124,7 +124,7 @@ fn load_chart(func: &FuncDef, public_dir: &Path) -> Option<Chart> {
 
 /// The `## Chart` section: the component tag the site inlines the SVG through (its
 /// `alt` carries the drawing sentence), the CSV and SVG links, then a fold listing each
-/// output's flags and levels.
+/// input's signs and each output's flags and levels.
 fn chart_section(func: &FuncDef, chart: &Chart) -> String {
     const TIP: &str = "The chart is drawn automatically from metadata TA-Lib provides. Your app can \
                        get the same through the Abstract API.";
@@ -137,9 +137,23 @@ fn chart_section(func: &FuncDef, chart: &Chart) -> String {
          [Reference data (CSV)](/functions/{dir}.csv) · [Chart (SVG)](/functions/{dir}.svg)\n\n\
          </div>\n\n\
          ::: details Chart metadata <span class=\"flag-tip\" tabindex=\"0\" role=\"note\" aria-label=\"{TIP}\" data-tip=\"{TIP}\">i</span>\n\n\
+         **Inputs**\n\n{}\n\n\
          **Outputs**\n\n{}\n\n:::\n",
-        chart.width, chart.height, output_metadata(func)
+        chart.width, chart.height, input_metadata(func), output_metadata(func)
     )
+}
+
+/// One bullet per input argument: the signs it admits.
+fn input_metadata(func: &FuncDef) -> String {
+    func.inputs
+        .iter()
+        .map(|i| {
+            let signs: Vec<String> =
+                super::price_bundle::argument_signs(i).tokens().iter().map(|t| format!("`{t}`")).collect();
+            format!("- `{}`: {}", i.name, signs.join(" · "))
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 /// One bullet per output: its flags as declared, then its levels.
@@ -681,13 +695,6 @@ fn inject_flags(
              trigonometric or hyperbolic), so a value may differ slightly between languages, \
              between a stream and a batch call, and between machines. TA-Lib targets a \
              difference below 1e-9.",
-        ),
-        (
-            "Input Must Be Positive",
-            has("positive_input"),
-            "Assumes the input is positive, as a price is. A series that reaches or crosses \
-             zero, such as an oscillator or a spread, returns success and an output that may \
-             have no meaning. See Notes for what a zero or a negative value does.",
         ),
     ];
 

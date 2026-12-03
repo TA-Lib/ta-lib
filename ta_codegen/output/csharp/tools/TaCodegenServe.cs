@@ -1133,7 +1133,7 @@ public class TaCodegenServe {
         int i = GetInt(p, "paramIndex", -1);
         if (f is null || i < 0 || i >= f.Inputs.Length) return "{\"retCode\":2}";
         var ii = f.Inputs[i];
-        return $"{{\"type\":{(int)ii.Kind},\"paramName\":{AbsStr(ii.ParamName)},\"flags\":{(uint)ii.Components}}}";
+        return $"{{\"type\":{(int)ii.Kind},\"paramName\":{AbsStr(ii.ParamName)},\"flags\":{(uint)ii.Components},\"signs\":{(uint)ii.Signs}}}";
     }
 
     static string AbsOutputInfo(JsonElement p) {

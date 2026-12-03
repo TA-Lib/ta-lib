@@ -59,10 +59,12 @@ typedef struct
    unsigned int required[MAX_OUT]; /* what some call of the run must show */
    unsigned int seen[MAX_OUT];     /* real outputs: inside the flags' domain only */
    unsigned int sweepSeen[MAX_OUT];
-   unsigned int sweepIn;
    unsigned long long calls, sweepCalls, sweepOutside;
    int nbIn;
    int inKind[MAX_IN];
+   int inSigns[MAX_IN];            /* TA_IN_POSITIVE | TA_IN_NEGATIVE | TA_IN_ZERO */
+   const char *inName[MAX_IN];
+   unsigned int sweepIn[MAX_IN];
 } Site;
 
 /* What one input array of a call held over the bars it could read. */
@@ -71,7 +73,7 @@ typedef struct
 #define I_ALLZERO 0x04u
 #define I_CROSS   0x08u /* both signs */
 #define I_VOLUME  0x10u /* a volume array with a positive bar */
-#define I_SIGNED  (I_ALLPOS | I_ALLNEG | I_ALLZERO | I_CROSS)
+#define I_POSZERO 0x20u /* positive and zero bars, no negative */
 
 static Site sites[TA_META_FRAME_SIZE];
 static int  resolved;
@@ -144,6 +146,8 @@ static void resolve( void )
          static const int priceBit[] = { TA_IN_PRICE_OPEN, TA_IN_PRICE_HIGH, TA_IN_PRICE_LOW,
                                          TA_IN_PRICE_CLOSE, TA_IN_PRICE_VOLUME,
                                          TA_IN_PRICE_OPENINTEREST };
+         static const char *const priceName[] = { "open", "high", "low", "close", "volume",
+                                                  "open interest" };
          unsigned int k;
 
          TA_GetInputParameterInfo( handle, o, &in );
@@ -151,10 +155,18 @@ static void resolve( void )
          {
             for( k = 0; k < sizeof(priceBit) / sizeof(priceBit[0]); k++ )
                if( (in->flags & priceBit[k]) && s->nbIn < MAX_IN )
-                  s->inKind[s->nbIn++] = k < IN_OTHER ? (int)k : IN_OTHER;
+               {
+                  s->inKind[s->nbIn] = k < IN_OTHER ? (int)k : IN_OTHER;
+                  s->inName[s->nbIn] = priceName[k];
+                  s->inSigns[s->nbIn++] = in->signs;
+               }
          }
          else if( in->type == TA_Input_Real && s->nbIn < MAX_IN )
-            s->inKind[s->nbIn++] = IN_OTHER;
+         {
+            s->inKind[s->nbIn] = IN_OTHER;
+            s->inName[s->nbIn] = in->paramName;
+            s->inSigns[s->nbIn++] = in->signs;
+         }
       }
       for( o = 0; o < s->info->nbOutput; o++ )
       {
@@ -238,12 +250,16 @@ static int inputs_ordinary( int single, const void *const in[], int nbIn,
    return 1;
 }
 
+static int sign_of( double x )
+{
+   return x > 0.0 ? TA_IN_POSITIVE : x < 0.0 ? TA_IN_NEGATIVE : x == 0.0 ? TA_IN_ZERO : 0;
+}
+
 /* 1 when every bar the call could read is one the sign flags of a real output
- * speak for: well-formed bars, and positive data under TA_FUNC_FLG_POSITIVE_INPUT. */
+ * speak for: well-formed bars, each in a sign its input admits. A NaN is in none. */
 static int inputs_in_sign_domain( const Site *s, int single, const void *const in[], int nbIn,
                                   int first, int last )
 {
-   int positive = (s->info->flags & TA_FUNC_FLG_POSITIVE_INPUT) != 0;
    int k, i;
 
    for( i = first; i <= last; i++ )
@@ -257,7 +273,7 @@ static int inputs_in_sign_domain( const Site *s, int single, const void *const i
          if( !in[k] )
             continue;
          x = single ? (double)((const float *)in[k])[i] : ((const double *)in[k])[i];
-         if( positive && s->inKind[k] != IN_VOLUME && !(x > 0.0) )
+         if( s->inKind[k] != IN_VOLUME && !(sign_of( x ) & s->inSigns[k]) )
             return 0;
          if( s->inKind[k] < IN_OTHER )
          {
@@ -280,34 +296,39 @@ static int inputs_in_sign_domain( const Site *s, int single, const void *const i
    return 1;
 }
 
-static unsigned int input_classes( const Site *s, int single, const void *const in[], int nbIn,
-                                   int first, int last )
+static unsigned int input_class( const Site *s, int k, int single, const void *in,
+                                 int first, int last )
 {
-   unsigned int c = 0;
-   int k, i;
+   int seen = 0, i;
 
-   for( k = 0; k < nbIn; k++ )
+   for( i = first; i <= last; i++ )
+      seen |= sign_of( single ? (double)((const float *)in)[i] : ((const double *)in)[i] );
+   if( s->inKind[k] == IN_VOLUME )
+      return (seen & TA_IN_POSITIVE) ? I_VOLUME : 0;
+   switch( seen )
    {
-      int pos = 0, neg = 0, zero = 0;
-      if( !in[k] )
-         continue;
-      for( i = first; i <= last; i++ )
-      {
-         double x = single ? (double)((const float *)in[k])[i] : ((const double *)in[k])[i];
-         pos |= x > 0.0;
-         neg |= x < 0.0;
-         zero |= x == 0.0;
-      }
-      if( s->inKind[k] == IN_VOLUME )
-         c |= pos ? I_VOLUME : 0;
-      else if( pos && neg )
-         c |= I_CROSS;
-      else if( (pos || neg) && !zero )
-         c |= pos ? I_ALLPOS : I_ALLNEG;
-      else if( zero && !pos && !neg )
-         c |= I_ALLZERO;
+   case TA_IN_POSITIVE:                return I_ALLPOS;
+   case TA_IN_NEGATIVE:                return I_ALLNEG;
+   case TA_IN_ZERO:                    return I_ALLZERO;
+   case TA_IN_POSITIVE | TA_IN_ZERO:   return I_POSZERO;
+   default: return (seen & TA_IN_POSITIVE) && (seen & TA_IN_NEGATIVE) ? I_CROSS : 0;
    }
-   return c;
+}
+
+/* The kinds of array the sign sweep must feed an input inside its signs. */
+static unsigned int input_kinds_wanted( const Site *s, int k )
+{
+   int f = s->inSigns[k];
+   unsigned int want = 0;
+
+   if( s->inKind[k] == IN_VOLUME )
+      return I_VOLUME;
+   if( f & TA_IN_POSITIVE ) want |= I_ALLPOS;
+   if( f & TA_IN_NEGATIVE ) want |= I_ALLNEG;
+   if( f & TA_IN_ZERO )     want |= I_ALLZERO;
+   if( (f & TA_IN_POSITIVE) && (f & TA_IN_ZERO) )     want |= I_POSZERO;
+   if( (f & TA_IN_POSITIVE) && (f & TA_IN_NEGATIVE) ) want |= I_CROSS;
+   return want;
 }
 
 /* The first finite value of an undeclared sign past the drift slack, or -1. */
@@ -359,13 +380,14 @@ void meta_ride_check( int site, int single, int startIdx, int endIdx,
       inDomain = 0;
    if( sweeping && !inPlace && nbIn == s->nbIn )
    {
-      unsigned int ic = input_classes( s, single, in, nbIn, from, endIdx );
       inDomain = inputs_in_sign_domain( s, single, in, nbIn, from, endIdx );
       s->sweepCalls++;
-      if( (s->info->flags & TA_FUNC_FLG_POSITIVE_INPUT) && !inDomain )
+      if( !inDomain )
          s->sweepOutside++;
-      if( inDomain )
-         s->sweepIn |= ic;
+      else
+         for( k = 0; k < nbIn; k++ )
+            if( in[k] )
+               s->sweepIn[k] |= input_class( s, k, single, in[k], from, endIdx );
    }
 
    rangeJudged++;
@@ -590,25 +612,6 @@ void meta_ride_sweep( int on )
    sweeping = on;
 }
 
-/* A declared class the sweep cannot reach inside the flags' domain. A row the
- * sweep reaches, or whose class is no longer declared, fails: delete it. */
-static const struct { const char *name; unsigned int output, c; } unreachable[] = {
-   { "ROCR",    0, C_ZERO },
-   { "ROCR100", 0, C_ZERO },
-   { "SQRT",    0, C_ZERO },
-};
-#define NB_UNREACHABLE ((int)(sizeof(unreachable) / sizeof(unreachable[0])))
-
-static int unreachable_row( const Site *s, unsigned int o, unsigned int c )
-{
-   int k;
-   for( k = 0; k < NB_UNREACHABLE; k++ )
-      if( unreachable[k].output == o && unreachable[k].c == c &&
-          strcmp( unreachable[k].name, s->info->name ) == 0 )
-         return 1;
-   return 0;
-}
-
 /* Exact zero is not asked of a two-sided output: a sweep lands on it only by accident. */
 static unsigned int sweep_required( unsigned int declared )
 {
@@ -623,90 +626,46 @@ static const char *class_name( unsigned int c )
 
 static const char *missing_input( unsigned int missing )
 {
-   if( missing & I_ALLPOS )  return "an array wholly positive";
-   if( missing & I_ALLNEG )  return "an array wholly negative";
-   if( missing & I_ALLZERO ) return "an array all zero";
-   if( missing & I_CROSS )   return "an array crossing zero";
-   return "a volume array with a positive bar";
-}
-
-static ErrorNumber check_unreachable_rows( void )
-{
-   ErrorNumber retValue = TA_TEST_PASS;
-   int k, i;
-
-   for( k = 0; k < NB_UNREACHABLE; k++ )
-   {
-      const Site *s = NULL;
-      unsigned int o = unreachable[k].output, c = unreachable[k].c;
-
-      for( i = 0; i < TA_META_FRAME_SIZE && !s; i++ )
-         if( sites[i].info && strcmp( sites[i].info->name, unreachable[k].name ) == 0 )
-            s = &sites[i];
-      if( !s || o >= s->info->nbOutput || s->pattern[o] || !(s->declared[o] & c) )
-         printf( "\nMETA RIDE: the unreachable row %s output %u, %s, names no class "
-                 "a function declares: delete it\n", unreachable[k].name, o, class_name( c ) );
-      else if( !(sweep_required( s->declared[o] ) & c) )
-         printf( "\nMETA RIDE [TA_%s]: the unreachable row for %s, %s, waives nothing: "
-                 "the sign sweep does not ask for that class\n",
-                 s->info->name, s->out[o]->paramName, class_name( c ) );
-      else if( (s->sweepSeen[o] & c) && !(s->info->flags & TA_FUNC_FLG_POSITIVE_INPUT) )
-         printf( "\nMETA RIDE [TA_%s]: does not declare TA_FUNC_FLG_POSITIVE_INPUT, so the "
-                 "sign sweep fed it non-positive series, which wrote %s to %s inside the "
-                 "domain: restore the flag if it was dropped, else delete the unreachable row\n",
-                 s->info->name, class_name( c ), s->out[o]->paramName );
-      else if( s->sweepSeen[o] & c )
-         printf( "\nMETA RIDE [TA_%s]: the sign sweep wrote %s to %s inside the flags' "
-                 "domain: delete its unreachable row\n",
-                 s->info->name, class_name( c ), s->out[o]->paramName );
-      else
-         continue;
-      retValue = TA_META_RIDE_SWEEP;
-   }
-   return retValue;
+   if( missing & I_ALLPOS )  return "wholly positive";
+   if( missing & I_ALLNEG )  return "wholly negative";
+   if( missing & I_ALLZERO ) return "all zero";
+   if( missing & I_POSZERO ) return "positive with zero bars";
+   if( missing & I_CROSS )   return "crossing zero";
+   return "with a positive bar";
 }
 
 ErrorNumber meta_ride_sweep_verdict( void )
 {
-   ErrorNumber retValue;
+   ErrorNumber retValue = TA_TEST_PASS;
    unsigned int o, bit;
    int i;
 
    if( !resolved )
       resolve();
-   retValue = check_unreachable_rows();
    for( i = 0; i < TA_META_FRAME_SIZE; i++ )
    {
       const Site *s = &sites[i];
-      int k, hasSigned = 0, hasVolume = 0;
+      int k;
       unsigned int want;
 
       if( !s->info )
          continue;
-      for( k = 0; k < s->nbIn; k++ )
-      {
-         hasSigned |= s->inKind[k] != IN_VOLUME;
-         hasVolume |= s->inKind[k] == IN_VOLUME;
-      }
       if( s->sweepOutside )
       {
-         printf( "\nMETA RIDE [TA_%s]: declares TA_FUNC_FLG_POSITIVE_INPUT and the sign "
-                 "sweep fed it %llu call(s) outside that domain\n",
-                 s->info->name, s->sweepOutside );
+         printf( "\nMETA RIDE [TA_%s]: the sign sweep fed it %llu call(s) outside the "
+                 "domain of its input sign flags\n", s->info->name, s->sweepOutside );
          retValue = TA_META_RIDE_SWEEP;
       }
-      if( s->info->flags & TA_FUNC_FLG_POSITIVE_INPUT )
-         want = I_ALLPOS;
-      else
-         want = hasSigned ? I_SIGNED : 0;
-      if( hasVolume )
-         want |= I_VOLUME;
-      if( s->sweepCalls == 0 || (s->sweepIn & want) != want )
+      for( k = 0; k < s->nbIn; k++ )
       {
-         printf( "\nMETA RIDE [TA_%s]: the sign sweep made %llu call(s), none inside the "
-                 "flags' domain with %s\n", s->info->name, s->sweepCalls,
-                 missing_input( want & ~s->sweepIn ) );
-         retValue = TA_META_RIDE_SWEEP;
+         want = input_kinds_wanted( s, k );
+         if( (s->sweepIn[k] & want) != want )
+         {
+            printf( "\nMETA RIDE [TA_%s]: the sign sweep made %llu call(s), none inside the "
+                    "flags' domain with %s %s\n", s->info->name, s->sweepCalls,
+                    s->inName[k], missing_input( want & ~s->sweepIn[k] ) );
+            retValue = TA_META_RIDE_SWEEP;
+         }
       }
       for( o = 0; o < s->info->nbOutput; o++ )
       {
@@ -714,7 +673,7 @@ ErrorNumber meta_ride_sweep_verdict( void )
             continue;
          want = sweep_required( s->declared[o] );
          for( bit = C_ZERO; bit <= C_NEG; bit <<= 1 )
-            if( (want & bit) && !(s->sweepSeen[o] & bit) && !unreachable_row( s, o, bit ) )
+            if( (want & bit) && !(s->sweepSeen[o] & bit) )
             {
                printf( "\nMETA RIDE [TA_%s]: %s declares %s and the sign sweep wrote none "
                        "inside the flags' domain\n", s->info->name, s->out[o]->paramName,
@@ -778,17 +737,7 @@ ErrorNumber meta_ride_whole_run( void )
       }
       for( o = 0; o < s->info->nbOutput; o++ )
          for( bit = 1; bit <= C_SHIFTED; bit <<= 1 )
-            if( (s->required[o] & bit) && unreachable_row( s, o, bit ) )
-            {
-               if( s->seen[o] & bit )
-               {
-                  printf( "\nMETA RIDE [TA_%s]: %s wrote %s inside the flags' domain: "
-                          "delete its unreachable row\n",
-                          s->info->name, s->out[o]->paramName, class_name( bit ) );
-                  retValue = TA_META_RIDE_UNREACHED;
-               }
-            }
-            else if( (s->required[o] & bit) && !(s->seen[o] & bit) )
+            if( (s->required[o] & bit) && !(s->seen[o] & bit) )
             {
                printf( "\nMETA RIDE [TA_%s]: %s declares %s\n",
                        s->info->name, s->out[o]->paramName, unreached( bit ) );

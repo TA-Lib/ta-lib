@@ -239,8 +239,8 @@ fn emit_input(o: &mut String, inp: &InputRow) {
     };
     let _ = write!(
         o,
-        "InputInfo {{ param_name: {:?}, kind: InputType::{kind}, flags: InputFlags({:#010x}) }}, ",
-        inp.param_name, inp.flags
+        "InputInfo {{ param_name: {:?}, kind: InputType::{kind}, flags: InputFlags({:#010x}), signs: InputSigns({:#010x}) }}, ",
+        inp.param_name, inp.flags, inp.signs
     );
 }
 
@@ -1716,9 +1716,8 @@ flag_newtype!(
     /// between machines. Not set on a function that reaches one only when an
     /// MA-type parameter selects MAMA, ALMA or SSF.
     USES_TRANSCENDENTAL = 0x0000_0004,
-    /// The function assumes its input is positive. A series that reaches or
-    /// crosses zero, such as an oscillator or a spread, gets a successful call
-    /// and an output that may have no meaning: the data is not checked.
+    /// Deprecated: read each input's [`InputInfo::signs`] instead. Still set on
+    /// every function with an input that does not admit negative values.
     POSITIVE_INPUT = 0x0000_0008,
 });
 flag_newtype!(
@@ -1739,6 +1738,21 @@ flag_newtype!(
     PRICE_OPENINTEREST = 0x0000_0020,
     /// Reads the timestamp. No shipped function sets this.
     PRICE_TIMESTAMP = 0x0000_0040,
+});
+flag_newtype!(
+    /// The signs an input's bars may hold for the result to mean something
+    /// (C: the `TA_IN_POSITIVE` / `TA_IN_NEGATIVE` / `TA_IN_ZERO` bits); an
+    /// input that admits every sign sets all three. On an [`InputType::Price`]
+    /// they speak for the open, high, low and close; volume is never negative.
+    /// Declaration only: the data is not checked, and a bar outside them gets a
+    /// successful call and a value that may have no meaning.
+    InputSigns {
+    /// Positive values are admitted.
+    POSITIVE = 0x0000_0100,
+    /// Negative values are admitted.
+    NEGATIVE = 0x0000_0200,
+    /// Zero is admitted.
+    ZERO = 0x0000_0400,
 });
 flag_newtype!(
     /// How a UI should present an optional input (C: the `TA_OPTIN_*` bits).
@@ -1815,6 +1829,8 @@ pub struct InputInfo {
     pub kind: InputType,
     /// For an [`InputType::Price`], the OHLCV components it reads; empty otherwise.
     pub flags: InputFlags,
+    /// The signs the input's bars may hold.
+    pub signs: InputSigns,
 }
 
 /// An output parameter.

@@ -48,7 +48,7 @@ What a descriptor holds:
 | Descriptor | Holds |
 |---|---|
 | function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) (not in C's `TA_FuncInfo`) |
-| input | name, kind, and for a price input the [series it consumes](/spec/abstract/#flags-price) |
+| input | name, kind, the [signs it admits](/spec/abstract/#input-signs), and for a price input the [series it consumes](/spec/abstract/#flags-price) |
 | optional parameter | name, display name, hint, [flags](/spec/abstract/#flags-display), kind, default, and its accepted values ([rP2](/spec/inputs-outputs/#rp2)): for a range its bounds, a suggested sweep (start, end, increment) and, for a real range, a display precision; for a list its named values |
 | output | name, kind, [flags](/spec/abstract/#flags) |
 
@@ -115,7 +115,7 @@ RSI's: `{"outputs":{"outReal":{"levels":[30,70]}}}`.
 
 ## Flags {#flags}
 
-A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf or assumes positive input, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
+A function, an input, an optional parameter and an output each carry one word of flags, a bitmask, and an input a second word, its signs. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
 
 ### Capability {#flags-capability}
 
@@ -152,7 +152,10 @@ What a function assumes of its input, and what can be said of the values it writ
 | `TA_FUNC_FLG_NAN_INF_OUT` | Can output NaN or ±Inf ([rW5](/spec/inputs-outputs/#rw5)). |
 | `TA_FUNC_FLG_PERIOD1_IDENTITY` | Identity at period 1 ([rL8](/spec/lookback/#rl8)). |
 | `TA_FUNC_FLG_USES_TRANSCENDENTAL` | The function calls a transcendental function ([rD1](/spec/versions/#rd1), [transcendental functions](/spec/versions/#transcendental)). Not set on a function that reaches one only through an MA-type parameter. |
-| `TA_FUNC_FLG_POSITIVE_INPUT` | The input must be positive, as a price is. The data is not checked: a series that reaches or crosses zero, such as an oscillator or a spread, gets a successful call and an output that may have no meaning. The function's page says what a zero or a negative value does. |
+| `TA_FUNC_FLG_POSITIVE_INPUT` | Deprecated: read each input's `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` instead. Set on a function with an input that does not admit negative values. TypeScript and Go have no member for it. |
+| `TA_IN_POSITIVE` | The input admits positive values ([input signs](/spec/abstract/#input-signs)). |
+| `TA_IN_NEGATIVE` | The input admits negative values ([input signs](/spec/abstract/#input-signs)). |
+| `TA_IN_ZERO` | The input admits 0 ([input signs](/spec/abstract/#input-signs)). |
 | `TA_OUT_POSITIVE` | Positive values occur ([rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_NEGATIVE` | Negative values occur ([rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_ZERO` | 0 occurs ([rW7](/spec/inputs-outputs/#rw7)). |
@@ -164,6 +167,8 @@ What a function assumes of its input, and what can be said of the values it writ
 | `TA_OUT_BAR_INDEX` | The value is an absolute index into the input arrays. |
 
 On a real output, the sign flags say which signs can occur for some valid parameter values over well-formed bars (low <= open, close <= high, volume >= 0) and inputs the function documents as valid. Rounding in a running sum can leave a value a few units in the last place past zero, which the flags do not count.
+
+<a id="input-signs"></a>An input's sign flags are a word of their own: `signs` of C's `TA_InputParameterInfo`, never in its `flags`, which holds a price input's series. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
 
 ### Display hint {#flags-display}
 

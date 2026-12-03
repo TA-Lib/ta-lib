@@ -577,7 +577,8 @@ func absInputInfo(p params) string {
 	}
 	x := f.Inputs()[i]
 	return `{"type":` + strconv.Itoa(int(x.Kind)) + `,"paramName":` + jstr(x.ParamName) +
-		`,"flags":` + strconv.FormatUint(uint64(x.Components), 10) + `}`
+		`,"flags":` + strconv.FormatUint(uint64(x.Components), 10) +
+		`,"signs":` + strconv.FormatUint(uint64(x.Signs), 10) + `}`
 }
 
 func absOutputInfo(p params) string {

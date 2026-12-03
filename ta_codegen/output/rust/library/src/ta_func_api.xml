@@ -12,10 +12,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -87,14 +97,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -152,6 +177,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -181,18 +211,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -222,10 +271,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -255,18 +314,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -324,10 +402,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -373,14 +461,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -425,14 +528,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -478,10 +596,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -608,6 +736,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -677,10 +810,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -738,6 +881,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -802,10 +950,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -858,10 +1016,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -907,18 +1075,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -966,6 +1154,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -996,6 +1189,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1026,14 +1224,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1077,6 +1290,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1121,18 +1339,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1160,6 +1398,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1250,6 +1493,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1329,10 +1575,16 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1377,18 +1629,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1419,14 +1691,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1472,18 +1759,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1513,18 +1820,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1554,18 +1881,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1596,18 +1943,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1638,18 +2005,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1680,18 +2067,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1721,18 +2128,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1762,18 +2189,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1820,18 +2267,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1861,18 +2328,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1903,18 +2390,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1945,18 +2452,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1987,18 +2514,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2028,18 +2575,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2070,18 +2637,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2127,18 +2714,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2168,18 +2775,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2210,18 +2837,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2251,18 +2898,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2294,18 +2961,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2351,18 +3038,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2408,18 +3115,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2450,18 +3177,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2491,18 +3238,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2532,18 +3299,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2573,18 +3360,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2616,18 +3423,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2659,18 +3486,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2701,18 +3548,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2744,18 +3611,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2787,18 +3674,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2828,18 +3735,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2869,18 +3796,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2910,18 +3857,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2951,18 +3918,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2993,18 +3980,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3035,18 +4042,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3076,18 +4103,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3117,18 +4164,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3159,18 +4226,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3201,18 +4288,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3242,18 +4349,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3299,18 +4426,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3356,18 +4503,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3413,18 +4580,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3454,18 +4641,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3495,18 +4702,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3536,18 +4763,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3578,18 +4825,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3620,18 +4887,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3661,18 +4948,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3703,18 +5010,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3745,18 +5072,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3786,18 +5133,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3827,18 +5194,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3868,18 +5255,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3910,18 +5317,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3951,18 +5378,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3993,18 +5440,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4034,18 +5501,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4075,18 +5562,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4117,14 +5624,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4187,6 +5709,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4217,6 +5744,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4261,14 +5791,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4313,14 +5858,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4365,14 +5925,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4448,18 +6023,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4506,6 +6100,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4550,6 +6149,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4595,6 +6199,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4665,10 +6272,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4714,6 +6331,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4744,6 +6366,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4772,14 +6399,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4821,6 +6463,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4890,6 +6537,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4935,6 +6587,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4964,10 +6621,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5027,6 +6694,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5069,10 +6741,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5103,10 +6785,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5162,6 +6854,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5246,6 +6943,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5292,14 +6994,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5343,10 +7060,19 @@
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5394,6 +7120,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5435,14 +7166,28 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5501,6 +7246,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5544,14 +7294,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5608,6 +7373,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5638,10 +7408,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5696,6 +7476,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5726,6 +7511,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5771,10 +7559,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5845,10 +7643,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5891,10 +7699,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6016,18 +7834,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6079,6 +7917,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6122,6 +7965,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6151,6 +7999,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6181,6 +8034,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6222,6 +8080,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6262,6 +8125,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6290,6 +8158,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6317,14 +8190,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6355,10 +8243,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6450,10 +8348,20 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6500,6 +8408,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6542,14 +8455,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6633,14 +8561,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6744,6 +8687,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6903,6 +8849,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7074,6 +9023,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7118,18 +9072,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7211,6 +9184,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7253,6 +9231,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7298,6 +9281,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7339,6 +9327,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7386,6 +9379,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7418,6 +9414,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7449,6 +9448,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7496,6 +9500,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7586,6 +9595,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7694,6 +9708,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7759,14 +9778,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7859,6 +9893,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7957,6 +9994,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8020,14 +10062,28 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8057,10 +10113,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8117,10 +10183,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inPeriods</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8182,6 +10258,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8223,6 +10304,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8268,6 +10354,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8310,6 +10399,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8352,10 +10446,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8383,18 +10487,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8439,6 +10562,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8481,10 +10609,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8527,6 +10665,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8568,6 +10711,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8611,6 +10759,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8659,6 +10812,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8710,14 +10868,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8762,10 +10935,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8809,6 +10992,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8853,10 +11041,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8888,14 +11086,23 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8941,10 +11148,17 @@
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8974,10 +11188,19 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9008,6 +11231,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9087,6 +11315,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9145,6 +11378,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9189,14 +11427,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9241,10 +11494,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9289,6 +11552,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9354,14 +11620,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9420,6 +11701,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9465,10 +11751,17 @@
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9497,6 +11790,10 @@
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9562,10 +11859,17 @@
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9595,10 +11899,20 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9646,6 +11960,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9688,6 +12007,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9733,6 +12055,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9778,6 +12103,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9802,7 +12130,6 @@
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9822,6 +12149,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9846,7 +12176,6 @@
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9867,18 +12196,30 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9938,6 +12279,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9982,6 +12328,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10038,10 +12389,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10099,6 +12460,10 @@
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10144,10 +12509,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10206,10 +12581,20 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10352,6 +12737,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10424,18 +12812,38 @@
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10482,6 +12890,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10513,6 +12926,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10542,6 +12960,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10588,6 +13011,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10630,14 +13058,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10733,6 +13176,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10807,6 +13253,10 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10835,14 +13285,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10967,6 +13432,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11010,6 +13480,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11079,6 +13554,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11138,14 +13618,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11239,14 +13734,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11320,6 +13830,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11405,10 +13920,20 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11438,6 +13963,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11484,14 +14014,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11559,6 +14104,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11605,6 +14155,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11666,6 +14221,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11710,6 +14270,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11753,6 +14318,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11800,6 +14370,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11856,6 +14431,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11886,6 +14466,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11917,6 +14502,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11958,14 +14548,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11996,6 +14601,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12038,6 +14648,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12083,6 +14696,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12124,6 +14742,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12182,14 +14805,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12217,6 +14855,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12259,6 +14900,9 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12301,14 +14945,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12378,6 +15037,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12435,6 +15099,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12481,6 +15150,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12535,14 +15209,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12597,18 +15286,37 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12638,10 +15346,19 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12684,14 +15401,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12722,14 +15454,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12811,14 +15558,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12846,14 +15608,29 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12899,6 +15676,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12943,10 +15725,16 @@
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -13024,6 +15812,11 @@
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>

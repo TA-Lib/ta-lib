@@ -260,17 +260,15 @@ green `main` nightly says anything about metadata parity.
 
 `meta_ride.c` holds each successful `TA_<N>`, `TA_S_<N>` and `TA_CallFunc` the
 binary makes, in every mode, to what the function's `ta_abstract` metadata
-declares. A mismatch is a bug in the metadata or in the code, never a waiver.
-The only function names in the file are declared classes the sweep cannot
-reach in-domain; a row fails once the sweep or the whole run reaches its class
-or the class is no longer declared, and none may be added.
+declares. A mismatch is a bug in the metadata or in the code, never a waiver,
+and the file names no function.
 
 | check | fails when |
 |---|---|
 | finite | a real output is NaN or ±Inf, the function lacks `TA_FUNC_FLG_NAN_INF_OUT`, and every input bar the call could read is finite and at most `1e75` in magnitude. A call computed in place is not judged: its inputs are gone |
 | display shift | an output's shift for the call's parameters is non-zero without `TA_OUT_DISPLAY_SHIFT` |
 | pattern values | a pattern output of rule rW7 writes a value its flags do not declare |
-| signs | any other output declaring a sign flag writes a value of an undeclared sign. A real output is judged only on calls inside the flags' domain (every bar well-formed, every non-volume input positive under `TA_FUNC_FLG_POSITIVE_INPUT`); a nonzero wrong sign within 64 units in the last place of that output's largest magnitude in the call is running-sum drift (test_adr.c holds one such call), an exact 0 never is. A call computed in place is not judged |
+| signs | any other output declaring a sign flag writes a value of an undeclared sign. A real output is judged only on calls inside the flags' domain: every bar well-formed, volume >= 0, and every other bar in a class its input's `signs` admit (a NaN is in none); a nonzero wrong sign within 64 units in the last place of that output's largest magnitude in the call is running-sum drift (test_adr.c holds one such call), an exact 0 never is. A call computed in place is not judged |
 | absent output | a successful call was given NULL for an output |
 | range | `outBegIdx` / `outNBElement` are not `max(startIdx, lookback)` to `endIdx`, or not `0, 0` when nothing fits |
 
@@ -292,22 +290,24 @@ new suite or a new function is covered by existing. A file that calls the
 library without that header is outside the ride.
 
 **The sign sweep** (`test_abstract.c`, every run, filtered or not) feeds each
-function fixed series chosen by its flags: positive ones under
-`TA_FUNC_FLG_POSITIVE_INPUT`, and wholly negative, zero-crossing and all-zero
-ones as well without it, at the defaults and over each parameter's suggested
-axis. Inside the flags' domain each function must take every kind of input its
-flags admit, a volume array with a positive bar included, and each non-pattern
-output must write both signs if it declares both, else every class it
-declares. A class out of reach is fixed with a series or an axis keyed on
-metadata, never a function name.
+input the fixed series whose bars its `signs` admit, at the defaults and over
+each parameter's suggested axis; an input that does not admit a series holds
+the first one it does while the others take it, so every sweep call must land
+inside the domain. Each input must take, inside the domain, every kind its
+signs admit: wholly positive, wholly negative, all zero, positive with zero bars
+where both are admitted, crossing zero where both signs are, and a volume array
+with a positive bar. Each non-pattern output must write both signs if it
+declares both, else every class it declares. A class out of reach is fixed with
+a series or an axis keyed on metadata, never a function name.
 
 Not checked, each for a reason: `TA_OUT_UPPER_LIMIT` >= `TA_OUT_LOWER_LIMIT`
 is not a contract (BBANDS inverts under a negative deviation, ACCBANDS by a
 rounding at 1e11); `period1_identity` needs to know which parameter is the
 period, which `test_period_boundary.c` does; an unflagged function has no
-unstable period to set, so no call can show that flag missing;
-`TA_FUNC_FLG_POSITIVE_INPUT` gained or lost, since the flag is a declaration
-no output class can refute when the outputs are two-sided.
+unstable period to set, so no call can show that flag missing; an input sign
+admitted that should not be, when the outputs are two-sided and a guard keeps
+them finite (ROC admitting every sign passes), or dropped, when the outputs
+declare no sign (SMA without negative passes).
 
 ## The VARIANT gate — `TA_`/`TA_S_` bitwise parity, no oracle
 

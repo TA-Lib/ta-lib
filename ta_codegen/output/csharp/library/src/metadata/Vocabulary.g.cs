@@ -137,7 +137,7 @@ public enum FuncFlags : uint
     /// <summary>The function calls a transcendental math function, so a value may differ slightly between languages, between a stream and a batch call, and between machines. Not set on a function that reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.</summary>
     UsesTranscendental = 0x00000004,
 
-    /// <summary>The function assumes its input is positive. A series that reaches or crosses zero, such as an oscillator or a spread, gets a successful call and an output that may have no meaning: the data is not checked.</summary>
+    /// <summary>Deprecated: read each input's <see cref="InputInfo.Signs"/> instead. Still set on every function with an input that does not admit negative values.</summary>
     PositiveInput = 0x00000008,
 }
 
@@ -165,6 +165,23 @@ public enum PriceComponents : uint
 
     /// <summary>The open interest. No shipped function sets this bit.</summary>
     OpenInterest = 0x00000020,
+}
+
+/// <summary>The signs an input's bars may hold for the result to mean something; an input that admits every sign sets all three. On a price input they speak for the open, high, low and close; volume is never negative. Declaration only: the data is not checked. Values match C's <c>TA_IN_POSITIVE</c>, <c>TA_IN_NEGATIVE</c> and <c>TA_IN_ZERO</c>.</summary>
+[Flags]
+public enum InputSigns : uint
+{
+    /// <summary>No flags.</summary>
+    None = 0,
+
+    /// <summary>A positive bar gives the formula's true value.</summary>
+    Positive = 0x00000100,
+
+    /// <summary>A negative bar gives the formula's true value.</summary>
+    Negative = 0x00000200,
+
+    /// <summary>A zero bar gives the formula's true value.</summary>
+    Zero = 0x00000400,
 }
 
 /// <summary>Presentation hints for an optional parameter. Values match C's <c>TA_OPTIN_*</c>.</summary>

@@ -552,6 +552,26 @@ public static class MetadataTest
         Check(sma.Inputs[0].SignatureOrder.IsEmpty, "a real input has an empty signature order");
     }
 
+    private static void InputSignsAreDeclaredPerInput()
+    {
+        const InputSigns all = InputSigns.Positive | InputSigns.Negative | InputSigns.Zero;
+        foreach (FuncInfo f in FunctionCatalog.Default)
+        {
+            foreach (InputInfo i in f.Inputs)
+            {
+                Check(i.Signs != InputSigns.None && (i.Signs & ~all) == 0,
+                    $"{f.Name}.{i.ParamName}: signs are a non-empty set of the three ({i.Signs})");
+            }
+        }
+
+        FunctionCatalog c = FunctionCatalog.Default;
+        Check(c["SMA"].Inputs[0].Signs == all, "SMA admits every sign");
+        Check(c["SQRT"].Inputs[0].Signs == (InputSigns.Positive | InputSigns.Zero), "SQRT admits positive and zero");
+        Check(c["ROC"].Inputs[0].Signs == InputSigns.Positive, "ROC admits positive only");
+        Check(c["NATR"].Inputs[0].Signs == InputSigns.Positive, "NATR's price bundle admits positive only");
+        Check(c["BETA"].Inputs.All(i => i.Signs == InputSigns.Positive), "both BETA inputs admit positive only");
+    }
+
     /* ------------------------------------------------------------ binder misuse */
 
     private static void BinderRejectsMisuse()
@@ -1572,6 +1592,7 @@ public static class MetadataTest
         FlagsAreExact();
         UnstableIdAgreesWithTheFlag();
         PriceBundlesAreOneInput();
+        InputSignsAreDeclaredPerInput();
         BinderRejectsMisuse();
         ARejectedSetterLeavesTheCallAsItFoundIt();
         CreateCallCarriesTheGivenCore();

@@ -84,6 +84,7 @@ verbatim (batch) or idiomatically recast (streaming, #278).
 | `price_components` | list | for `price` | OHLCV components for a `price`-type input (e.g., `[high, low, close]`) |
 | `series` | `price` \| `ramp` \| `sine` | no | `real` only, default `price`: what every example, doctest and reference-data run feeds the input. `price` is the reference price column for the reference data (the close; high and low for `inReal0`/`inReal1`) and the price-scale wave for the examples and doctests; `ramp` is a straight line from `lo` to `hi` over the bars; `sine` is that wave mapped strictly inside `[lo, hi]` for the examples, and a sine over it for the reference data. `ramp` and `sine` need `domain` |
 | `domain` | [lo, hi] | with `ramp`/`sine` | The range a `ramp` or `sine` series spans, on the scale the function is defined on (ACOS: `[-1, 1]`; the price-scale wave is `[90, 110]`) |
+| `flags` | list | no | The signs the input's bars may hold (see [Input Flags](#input-flags)) |
 
 ### Optional input parameters
 
@@ -161,7 +162,7 @@ Each backend renders enums appropriately:
 | `nan_inf_output` | Some inputs of ordinary magnitude have no finite result, so a successful call can write NaN or ±Inf | `TA_FUNC_FLG_NAN_INF_OUT` |
 | `period1_identity` | A period of 1 performs no smoothing: every output value is a bit-exact copy of its input value | `TA_FUNC_FLG_PERIOD1_IDENTITY` |
 | `uses_transcendental` | The function's source calls a transcendental math function (`exp`, `log`, `log10`, trigonometric, inverse trigonometric, hyperbolic). Not set on a function that reaches one only through `ma()` | `TA_FUNC_FLG_USES_TRANSCENDENTAL` |
-| `positive_input` | The function assumes a positive input: it divides by the input, takes its logarithm or root, or measures a percent of it. The page's Notes say what a zero or a negative value does | `TA_FUNC_FLG_POSITIVE_INPUT` |
+| `positive_input` | **Derived, never written.** Deprecated. Set when an input's [flags](#input-flags) leave out `negative` | `TA_FUNC_FLG_POSITIVE_INPUT` |
 | `display_shift` | **Derived, never written.** Set when an output carries the `display_shift` output flag | `TA_FUNC_FLG_DISPLAY_SHIFT` |
 
 ```yaml
@@ -228,6 +229,29 @@ starts above 1 is dead code: every tier rejects the period before the arm runs.
 The arm gate fails on one; delete the arm rather than flag the function, which
 would have the metadata promise a call that returns `TA_BAD_PARAM`.
 
+### Input Flags
+
+| Flag | Description | C equivalent |
+|------|-------------|--------------|
+| `positive` | A positive bar gives the formula's true value | `TA_IN_POSITIVE` |
+| `negative` | A negative bar gives the formula's true value | `TA_IN_NEGATIVE` |
+| `zero` | A bar of 0 gives the formula's true value | `TA_IN_ZERO` |
+
+Omitted, an input admits all three; listing all three fails `generate`. Admit a
+sign only where a bar of it gives the true value, not a guarded placeholder: an
+input divided by, or under a logarithm, is `[positive]`; under a square root,
+`[positive, zero]`. The page's Notes say what a value outside them does.
+
+```yaml
+inputs:
+  - name: inReal
+    type: real
+    flags: [positive]
+```
+
+On a `price` input they speak for the open, high, low and close; volume is never
+negative, whatever the list says.
+
 ### Optional Input Flags
 
 | Flag | Description | C equivalent |
@@ -237,7 +261,7 @@ would have the metadata promise a call that returns `TA_BAD_PARAM`.
 | `currency` | Value is a currency amount | `TA_OPTIN_IS_CURRENCY` |
 | `advanced` | Rarely-changed parameter (hide in simple UIs) | `TA_OPTIN_ADVANCED` |
 
-An unrecognised flag string in any of the three lists fails `generate`.
+An unrecognised flag string in any of these lists fails `generate`.
 
 ### Output Flags
 

@@ -56,10 +56,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -131,14 +141,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -196,6 +221,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -225,18 +255,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -266,10 +315,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -299,18 +358,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -368,10 +446,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -417,14 +505,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -469,14 +572,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -522,10 +640,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -652,6 +780,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -721,10 +854,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -782,6 +925,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -846,10 +994,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -902,10 +1060,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -951,18 +1119,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1010,6 +1198,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1040,6 +1233,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1070,14 +1268,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1121,6 +1334,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1165,18 +1383,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1204,6 +1442,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1294,6 +1537,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1373,10 +1619,16 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1421,18 +1673,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1463,14 +1735,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1516,18 +1803,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1557,18 +1864,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1598,18 +1925,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1640,18 +1987,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1682,18 +2049,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1724,18 +2111,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1765,18 +2172,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1806,18 +2233,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1864,18 +2311,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1905,18 +2372,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1947,18 +2434,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1989,18 +2496,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2031,18 +2558,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2072,18 +2619,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2114,18 +2681,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2171,18 +2758,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2212,18 +2819,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2254,18 +2881,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2295,18 +2942,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2338,18 +3005,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2395,18 +3082,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2452,18 +3159,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2494,18 +3221,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2535,18 +3282,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2576,18 +3343,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2617,18 +3404,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2660,18 +3467,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2703,18 +3530,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2745,18 +3592,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2788,18 +3655,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2831,18 +3718,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2872,18 +3779,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2913,18 +3840,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2954,18 +3901,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2995,18 +3962,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3037,18 +4024,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3079,18 +4086,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3120,18 +4147,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3161,18 +4208,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3203,18 +4270,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3245,18 +4332,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3286,18 +4393,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3343,18 +4470,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3400,18 +4547,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3457,18 +4624,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3498,18 +4685,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3539,18 +4746,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3580,18 +4807,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3622,18 +4869,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3664,18 +4931,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3705,18 +4992,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3747,18 +5054,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3789,18 +5116,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3830,18 +5177,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3871,18 +5238,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3912,18 +5299,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3954,18 +5361,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3995,18 +5422,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4037,18 +5484,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4078,18 +5545,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4119,18 +5606,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4161,14 +5668,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4231,6 +5753,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4261,6 +5788,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4305,14 +5835,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4357,14 +5902,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4409,14 +5969,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4492,18 +6067,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4550,6 +6144,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4594,6 +6193,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4639,6 +6243,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4709,10 +6316,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4758,6 +6375,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4788,6 +6410,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4816,14 +6443,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4865,6 +6507,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4934,6 +6581,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4979,6 +6631,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5008,10 +6665,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5071,6 +6738,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5113,10 +6785,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5147,10 +6829,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5206,6 +6898,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5290,6 +6987,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5336,14 +7038,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5387,10 +7104,19 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5438,6 +7164,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5479,14 +7210,28 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5545,6 +7290,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5588,14 +7338,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5652,6 +7417,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5682,10 +7452,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5740,6 +7520,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5770,6 +7555,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5815,10 +7603,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5889,10 +7687,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5935,10 +7743,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6060,18 +7878,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6123,6 +7961,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6166,6 +8009,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6195,6 +8043,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6225,6 +8078,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6266,6 +8124,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6306,6 +8169,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6334,6 +8202,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6361,14 +8234,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6399,10 +8287,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6494,10 +8392,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6544,6 +8452,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6586,14 +8499,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6677,14 +8605,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6788,6 +8731,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6947,6 +8893,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7118,6 +9067,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7162,18 +9116,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7255,6 +9228,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7297,6 +9275,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7342,6 +9325,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7383,6 +9371,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7430,6 +9423,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7462,6 +9458,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7493,6 +9492,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7540,6 +9544,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7630,6 +9639,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7738,6 +9752,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7803,14 +9822,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7903,6 +9937,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8001,6 +10038,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8064,14 +10106,28 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8101,10 +10157,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8161,10 +10227,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inPeriods</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8226,6 +10302,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8267,6 +10348,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8312,6 +10398,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8354,6 +10443,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8396,10 +10490,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8427,18 +10531,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8483,6 +10606,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8525,10 +10653,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8571,6 +10709,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8612,6 +10755,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8655,6 +10803,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8703,6 +10856,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8754,14 +10912,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8806,10 +10979,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8853,6 +11036,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8897,10 +11085,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8932,14 +11130,23 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8985,10 +11192,17 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9018,10 +11232,19 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9052,6 +11275,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9131,6 +11359,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9189,6 +11422,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9233,14 +11471,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9285,10 +11538,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9333,6 +11596,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9398,14 +11664,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9464,6 +11745,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9509,10 +11795,17 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9541,6 +11834,10 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9606,10 +11903,17 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9639,10 +11943,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9690,6 +12004,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9732,6 +12051,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9777,6 +12099,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9822,6 +12147,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9846,7 +12174,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9866,6 +12193,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9890,7 +12220,6 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9911,18 +12240,30 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9982,6 +12323,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10026,6 +12372,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10082,10 +12433,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10143,6 +12504,10 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10188,10 +12553,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10250,10 +12625,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10396,6 +12781,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10468,18 +12856,38 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10526,6 +12934,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10557,6 +12970,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10586,6 +13004,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10632,6 +13055,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10674,14 +13102,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10777,6 +13220,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10851,6 +13297,10 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10879,14 +13329,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11011,6 +13476,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11054,6 +13524,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11123,6 +13598,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11182,14 +13662,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11283,14 +13778,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11364,6 +13874,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11449,10 +13964,20 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11482,6 +14007,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11528,14 +14058,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11603,6 +14148,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11649,6 +14199,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11710,6 +14265,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11754,6 +14314,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11797,6 +14362,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11844,6 +14414,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11900,6 +14475,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11930,6 +14510,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11961,6 +14546,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12002,14 +14592,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12040,6 +14645,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12082,6 +14692,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12127,6 +14740,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12168,6 +14786,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12226,14 +14849,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12261,6 +14899,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12303,6 +14944,9 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12345,14 +14989,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12422,6 +15081,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12479,6 +15143,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12525,6 +15194,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12579,14 +15253,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12641,18 +15330,37 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12682,10 +15390,19 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12728,14 +15445,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12766,14 +15498,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12855,14 +15602,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12890,14 +15652,29 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12943,6 +15720,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12987,10 +15769,16 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -13068,6 +15856,11 @@ const functionDescriptionXML = `<?xml version="1.0" encoding="utf-8" ?>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>

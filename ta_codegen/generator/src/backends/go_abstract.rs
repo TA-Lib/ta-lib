@@ -12,7 +12,7 @@ use std::path::Path;
 use super::abstract_rows::{
     func_flag_bits, opt_flag_bits, output_flag_bits, rows, FuncRow, Group, InputKind, OptDomain, OutputKind,
 };
-use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent};
+use crate::ir::{EnumDef, FuncDef, ParamType, PriceComponent, Signs};
 
 /// The package's import path.
 pub const IMPORT_PATH: &str = "ta-lib.github.io/go/abstract";
@@ -180,13 +180,6 @@ const FUNC_FLAGS: &[(&str, &str, &str)] = &[
          languages, between a stream and a batch call, and between machines. Not set on a function that \
          reaches one only when an MA-type parameter selects MAMA, ALMA or SSF.",
     ),
-    (
-        "positive_input",
-        "FuncPositiveInput",
-        "the function assumes its input is positive. A series that reaches or crosses zero, such as an \
-         oscillator or a spread, gets a successful call and an output that may have no meaning: the data is \
-         not checked.",
-    ),
 ];
 
 const OPT_FLAGS: &[(&str, &str, &str)] = &[
@@ -351,6 +344,18 @@ fn vocabulary() -> String {
         "PriceComponents are the components a price input consumes. The values are C's TA_IN_PRICE_*.",
         &price,
     );
+    let sign = |positive, negative, zero| Signs { positive, negative, zero }.bits();
+    flag_block(
+        &mut s,
+        "InputSigns",
+        "InputSigns are the signs an input's bars may hold for the result to mean something; an input\n\
+         // admitting every sign sets all three. The values are C's TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO.",
+        &[
+            ("InputPositive", sign(true, false, false), "positive values are admitted."),
+            ("InputNegative", sign(false, true, false), "negative values are admitted."),
+            ("InputZero", sign(false, false, true), "zero is admitted."),
+        ],
+    );
     let opt: Vec<(&str, u32, &str)> = OPT_FLAGS.iter().map(|(t, n, d)| (*n, token(opt_flag_bits, t), *d)).collect();
     flag_block(
         &mut s,
@@ -493,6 +498,11 @@ type InputInfo struct {
 	// Components are, for a price input, the components it consumes, and 0
 	// otherwise.
 	Components PriceComponents
+	// Signs are the signs the input's bars may hold for the result to mean
+	// something; on a price input they speak for the open, high, low and close,
+	// as volume is never negative. The data is not checked: a bar outside them
+	// gets a successful call and a value that may have no meaning.
+	Signs InputSigns
 	// SignatureOrder lists, for a price input, its components in the order the
 	// [talib.Core] method takes them as separate slices, and is empty
 	// otherwise.
@@ -1053,7 +1063,7 @@ fn emit_row(s: &mut String, r: &FuncRow) {
                     .collect();
                 format!("[]PriceComponents{{{}}}", c.join(", "))
             };
-            format!("{{{kind}, {}, 0x{:08X}, {order}}}", lit(&i.param_name), i.flags)
+            format!("{{{kind}, {}, 0x{:08X}, 0x{:08X}, {order}}}", lit(&i.param_name), i.flags, i.signs)
         })
         .collect();
     let opts: Vec<String> = r

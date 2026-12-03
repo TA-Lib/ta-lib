@@ -8,3 +8,9 @@ TALib.CoreBuilder.EmaVariation(TALib.EMAVariation variation) -> TALib.CoreBuilde
 TALib.EMAVariation
 TALib.EMAVariation.FirstBarSeed = 1 -> TALib.EMAVariation
 TALib.EMAVariation.SmaSeed = 0 -> TALib.EMAVariation
+TALib.Metadata.InputInfo.Signs.get -> TALib.Metadata.InputSigns
+TALib.Metadata.InputSigns
+TALib.Metadata.InputSigns.Negative = 512 -> TALib.Metadata.InputSigns
+TALib.Metadata.InputSigns.None = 0 -> TALib.Metadata.InputSigns
+TALib.Metadata.InputSigns.Positive = 256 -> TALib.Metadata.InputSigns
+TALib.Metadata.InputSigns.Zero = 1024 -> TALib.Metadata.InputSigns

@@ -50,6 +50,11 @@ export interface InputInfo {
   readonly key: string;
   /** For a price input, the components it consumes (`InputFlags`); otherwise 0. */
   readonly flags: number;
+  /**
+   * The signs a bar may hold (`InputSigns`); all three when the input admits every sign. Not
+   * checked: a bar outside them gets a successful call and a value that may have no meaning.
+   */
+  readonly signs: number;
 }
 
 /** One output of a function. */

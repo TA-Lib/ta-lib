@@ -209,11 +209,6 @@ const (
 	// batch call, and between machines. Not set on a function that reaches one
 	// only when an MA-type parameter selects MAMA, ALMA or SSF.
 	FuncUsesTranscendental FuncFlags = 0x00000004
-	// FuncPositiveInput: the function assumes its input is positive. A series that
-	// reaches or crosses zero, such as an oscillator or a spread, gets a
-	// successful call and an output that may have no meaning: the data is not
-	// checked.
-	FuncPositiveInput FuncFlags = 0x00000008
 )
 
 // PriceComponents are the components a price input consumes. The values are C's TA_IN_PRICE_*.
@@ -233,6 +228,20 @@ const (
 	PriceVolume PriceComponents = 0x00000010
 	// PriceOpenInterest: the open interest.
 	PriceOpenInterest PriceComponents = 0x00000020
+)
+
+// InputSigns are the signs an input's bars may hold for the result to mean something; an input
+// admitting every sign sets all three. The values are C's TA_IN_POSITIVE, TA_IN_NEGATIVE and TA_IN_ZERO.
+type InputSigns uint32
+
+// The InputSigns bits.
+const (
+	// InputPositive: positive values are admitted.
+	InputPositive InputSigns = 0x00000100
+	// InputNegative: negative values are admitted.
+	InputNegative InputSigns = 0x00000200
+	// InputZero: zero is admitted.
+	InputZero InputSigns = 0x00000400
 )
 
 // OptInputFlags are the display hints of an optional parameter. The values are C's TA_OPTIN_*.

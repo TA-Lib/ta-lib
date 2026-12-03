@@ -77,7 +77,7 @@ func InGroup(g Group) []FuncInfo {
 var registry = [...]FuncInfo{
 	{"AC", GroupMomentumIndicators, "Accelerator/Decelerator Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 5.0, IntegerRange{2, 100000, 5, 4, 200, 1}},
@@ -90,7 +90,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAC, displayShiftAC, callAC},
 	{"ACCBANDS", GroupOverlapStudies, "Acceleration Bands", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -103,7 +103,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackACCBANDS, displayShiftACCBANDS, callACCBANDS},
 	{"ACOS", GroupMathTransform, "Vector Trigonometric ACos", 0x42000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -112,7 +112,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackACOS, displayShiftACOS, callACOS},
 	{"AD", GroupVolumeIndicators, "Chaikin A/D Line", 0x22000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -121,8 +121,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAD, displayShiftAD, callAD},
 	{"ADD", GroupMathOperators, "Vector Arithmetic Add", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000700, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -131,7 +131,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackADD, displayShiftADD, callADD},
 	{"ADOSC", GroupVolumeIndicators, "Chaikin A/D Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 3.0, IntegerRange{2, 100000, 3, 4, 200, 1}},
@@ -143,7 +143,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackADOSC, displayShiftADOSC, callADOSC},
 	{"ADR", GroupVolatilityIndicators, "Average Day Range", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -154,7 +154,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackADR, displayShiftADR, callADR},
 	{"ADX", GroupMomentumIndicators, "Average Directional Movement Index", 0x0A000000, talib.FuncUnstIdADX,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -165,7 +165,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", lookbackADX, displayShiftADX, callADX},
 	{"ADXR", GroupMomentumIndicators, "Average Directional Movement Index Rating", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -176,7 +176,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[25]}}}", lookbackADXR, displayShiftADXR, callADXR},
 	{"ALLIGATOR", GroupOverlapStudies, "Williams Alligator", 0x03000002, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInJawPeriod", "Jaw Period", "Time period for the jaw line", 0x00000000, 13.0, IntegerRange{1, 100000, 13, 1, 200, 1}},
@@ -194,7 +194,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackALLIGATOR, displayShiftALLIGATOR, callALLIGATOR},
 	{"ALMA", GroupOverlapStudies, "Arnaud Legoux Moving Average", 0x03000005, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
@@ -207,7 +207,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackALMA, displayShiftALMA, callALMA},
 	{"AO", GroupMomentumIndicators, "Awesome Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 5.0, IntegerRange{2, 100000, 5, 4, 200, 1}},
@@ -219,7 +219,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAO, displayShiftAO, callAO},
 	{"APO", GroupMomentumIndicators, "Absolute Price Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
@@ -232,7 +232,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAPO, displayShiftAPO, callAPO},
 	{"AROON", GroupMomentumIndicators, "Aroon", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -244,7 +244,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outAroonUp\":{\"levels\":[30,70]}}}", lookbackAROON, displayShiftAROON, callAROON},
 	{"AROONOSC", GroupMomentumIndicators, "Aroon Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -255,7 +255,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAROONOSC, displayShiftAROONOSC, callAROONOSC},
 	{"ASI", GroupMomentumIndicators, "Wilder Accumulative Swing Index", 0x22000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInLimitMove", "Limit Move", "Largest one-bar price move the index is scaled against, in price units", 0x00000000, 3.0, RealRange{1e-8, 3e37, 4, 3.0, 0.5, 30.0, 0.5}},
@@ -266,7 +266,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackASI, displayShiftASI, callASI},
 	{"ASIN", GroupMathTransform, "Vector Trigonometric ASin", 0x42000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -275,7 +275,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackASIN, displayShiftASIN, callASIN},
 	{"ATAN", GroupMathTransform, "Vector Trigonometric ATan", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -284,7 +284,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackATAN, displayShiftATAN, callATAN},
 	{"ATR", GroupVolatilityIndicators, "Average True Range", 0x0A000000, talib.FuncUnstIdATR,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -295,7 +295,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackATR, displayShiftATR, callATR},
 	{"AVGDEV", GroupPriceTransform, "Average Deviation", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -306,7 +306,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAVGDEV, displayShiftAVGDEV, callAVGDEV},
 	{"AVGPRICE", GroupPriceTransform, "Average Price", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -315,7 +315,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackAVGPRICE, displayShiftAVGPRICE, callAVGPRICE},
 	{"BBANDS", GroupOverlapStudies, "Bollinger Bands", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
@@ -331,7 +331,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackBBANDS, displayShiftBBANDS, callBBANDS},
 	{"BBW", GroupVolatilityIndicators, "Bollinger BandWidth", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
@@ -345,8 +345,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackBBW, displayShiftBBW, callBBW},
 	{"BETA", GroupStatisticFunctions, "Beta", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000100, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
@@ -357,7 +357,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackBETA, displayShiftBETA, callBETA},
 	{"BOP", GroupMomentumIndicators, "Balance Of Power", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -366,7 +366,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackBOP, displayShiftBOP, callBOP},
 	{"CCI", GroupMomentumIndicators, "Commodity Channel Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -377,7 +377,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[-100,100]}}}", lookbackCCI, displayShiftCCI, callCCI},
 	{"CDL2CROWS", GroupPatternRecognition, "Two Crows", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -386,7 +386,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL2CROWS, displayShiftCDL2CROWS, callCDL2CROWS},
 	{"CDL3BLACKCROWS", GroupPatternRecognition, "Three Black Crows", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -395,7 +395,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3BLACKCROWS, displayShiftCDL3BLACKCROWS, callCDL3BLACKCROWS},
 	{"CDL3INSIDE", GroupPatternRecognition, "Three Inside Up/Down", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -404,7 +404,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3INSIDE, displayShiftCDL3INSIDE, callCDL3INSIDE},
 	{"CDL3LINESTRIKE", GroupPatternRecognition, "Three-Line Strike", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -413,7 +413,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3LINESTRIKE, displayShiftCDL3LINESTRIKE, callCDL3LINESTRIKE},
 	{"CDL3OUTSIDE", GroupPatternRecognition, "Three Outside Up/Down", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -422,7 +422,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3OUTSIDE, displayShiftCDL3OUTSIDE, callCDL3OUTSIDE},
 	{"CDL3STARSINSOUTH", GroupPatternRecognition, "Three Stars In The South", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -431,7 +431,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3STARSINSOUTH, displayShiftCDL3STARSINSOUTH, callCDL3STARSINSOUTH},
 	{"CDL3WHITESOLDIERS", GroupPatternRecognition, "Three Advancing White Soldiers", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -440,7 +440,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDL3WHITESOLDIERS, displayShiftCDL3WHITESOLDIERS, callCDL3WHITESOLDIERS},
 	{"CDLABANDONEDBABY", GroupPatternRecognition, "Abandoned Baby", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.3, RealRange{0.0, 3e37, 0, 0.3, 0.0, 0.0, 0.0}},
@@ -451,7 +451,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLABANDONEDBABY, displayShiftCDLABANDONEDBABY, callCDLABANDONEDBABY},
 	{"CDLADVANCEBLOCK", GroupPatternRecognition, "Advance Block", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -460,7 +460,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLADVANCEBLOCK, displayShiftCDLADVANCEBLOCK, callCDLADVANCEBLOCK},
 	{"CDLBELTHOLD", GroupPatternRecognition, "Belt-hold", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -469,7 +469,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLBELTHOLD, displayShiftCDLBELTHOLD, callCDLBELTHOLD},
 	{"CDLBREAKAWAY", GroupPatternRecognition, "Breakaway", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -478,7 +478,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLBREAKAWAY, displayShiftCDLBREAKAWAY, callCDLBREAKAWAY},
 	{"CDLCLOSINGMARUBOZU", GroupPatternRecognition, "Closing Marubozu", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -487,7 +487,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLCLOSINGMARUBOZU, displayShiftCDLCLOSINGMARUBOZU, callCDLCLOSINGMARUBOZU},
 	{"CDLCONCEALBABYSWALL", GroupPatternRecognition, "Concealing Baby Swallow", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -496,7 +496,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLCONCEALBABYSWALL, displayShiftCDLCONCEALBABYSWALL, callCDLCONCEALBABYSWALL},
 	{"CDLCOUNTERATTACK", GroupPatternRecognition, "Counterattack", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -505,7 +505,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLCOUNTERATTACK, displayShiftCDLCOUNTERATTACK, callCDLCOUNTERATTACK},
 	{"CDLDARKCLOUDCOVER", GroupPatternRecognition, "Dark Cloud Cover", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.5, RealRange{0.0, 3e37, 0, 0.5, 0.0, 0.0, 0.0}},
@@ -516,7 +516,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLDARKCLOUDCOVER, displayShiftCDLDARKCLOUDCOVER, callCDLDARKCLOUDCOVER},
 	{"CDLDOJI", GroupPatternRecognition, "Doji", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -525,7 +525,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLDOJI, displayShiftCDLDOJI, callCDLDOJI},
 	{"CDLDOJISTAR", GroupPatternRecognition, "Doji Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -534,7 +534,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLDOJISTAR, displayShiftCDLDOJISTAR, callCDLDOJISTAR},
 	{"CDLDRAGONFLYDOJI", GroupPatternRecognition, "Dragonfly Doji", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -543,7 +543,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLDRAGONFLYDOJI, displayShiftCDLDRAGONFLYDOJI, callCDLDRAGONFLYDOJI},
 	{"CDLENGULFING", GroupPatternRecognition, "Engulfing Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -552,7 +552,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLENGULFING, displayShiftCDLENGULFING, callCDLENGULFING},
 	{"CDLEVENINGDOJISTAR", GroupPatternRecognition, "Evening Doji Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.3, RealRange{0.0, 3e37, 0, 0.3, 0.0, 0.0, 0.0}},
@@ -563,7 +563,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLEVENINGDOJISTAR, displayShiftCDLEVENINGDOJISTAR, callCDLEVENINGDOJISTAR},
 	{"CDLEVENINGSTAR", GroupPatternRecognition, "Evening Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.3, RealRange{0.0, 3e37, 0, 0.3, 0.0, 0.0, 0.0}},
@@ -574,7 +574,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLEVENINGSTAR, displayShiftCDLEVENINGSTAR, callCDLEVENINGSTAR},
 	{"CDLGAPSIDESIDEWHITE", GroupPatternRecognition, "Up/Down-gap side-by-side white lines", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -583,7 +583,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLGAPSIDESIDEWHITE, displayShiftCDLGAPSIDESIDEWHITE, callCDLGAPSIDESIDEWHITE},
 	{"CDLGRAVESTONEDOJI", GroupPatternRecognition, "Gravestone Doji", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -592,7 +592,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLGRAVESTONEDOJI, displayShiftCDLGRAVESTONEDOJI, callCDLGRAVESTONEDOJI},
 	{"CDLHAMMER", GroupPatternRecognition, "Hammer", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -601,7 +601,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHAMMER, displayShiftCDLHAMMER, callCDLHAMMER},
 	{"CDLHANGINGMAN", GroupPatternRecognition, "Hanging Man", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -610,7 +610,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHANGINGMAN, displayShiftCDLHANGINGMAN, callCDLHANGINGMAN},
 	{"CDLHARAMI", GroupPatternRecognition, "Harami Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -619,7 +619,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHARAMI, displayShiftCDLHARAMI, callCDLHARAMI},
 	{"CDLHARAMICROSS", GroupPatternRecognition, "Harami Cross Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -628,7 +628,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHARAMICROSS, displayShiftCDLHARAMICROSS, callCDLHARAMICROSS},
 	{"CDLHIGHWAVE", GroupPatternRecognition, "High-Wave Candle", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -637,7 +637,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHIGHWAVE, displayShiftCDLHIGHWAVE, callCDLHIGHWAVE},
 	{"CDLHIKKAKE", GroupPatternRecognition, "Hikkake Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -646,7 +646,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHIKKAKE, displayShiftCDLHIKKAKE, callCDLHIKKAKE},
 	{"CDLHIKKAKEMOD", GroupPatternRecognition, "Modified Hikkake Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -655,7 +655,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHIKKAKEMOD, displayShiftCDLHIKKAKEMOD, callCDLHIKKAKEMOD},
 	{"CDLHOMINGPIGEON", GroupPatternRecognition, "Homing Pigeon", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -664,7 +664,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLHOMINGPIGEON, displayShiftCDLHOMINGPIGEON, callCDLHOMINGPIGEON},
 	{"CDLIDENTICAL3CROWS", GroupPatternRecognition, "Identical Three Crows", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -673,7 +673,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLIDENTICAL3CROWS, displayShiftCDLIDENTICAL3CROWS, callCDLIDENTICAL3CROWS},
 	{"CDLINNECK", GroupPatternRecognition, "In-Neck Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -682,7 +682,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLINNECK, displayShiftCDLINNECK, callCDLINNECK},
 	{"CDLINVERTEDHAMMER", GroupPatternRecognition, "Inverted Hammer", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -691,7 +691,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLINVERTEDHAMMER, displayShiftCDLINVERTEDHAMMER, callCDLINVERTEDHAMMER},
 	{"CDLKICKING", GroupPatternRecognition, "Kicking", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -700,7 +700,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLKICKING, displayShiftCDLKICKING, callCDLKICKING},
 	{"CDLKICKINGBYLENGTH", GroupPatternRecognition, "Kicking - bull/bear determined by the longer marubozu", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -709,7 +709,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLKICKINGBYLENGTH, displayShiftCDLKICKINGBYLENGTH, callCDLKICKINGBYLENGTH},
 	{"CDLLADDERBOTTOM", GroupPatternRecognition, "Ladder Bottom", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -718,7 +718,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLLADDERBOTTOM, displayShiftCDLLADDERBOTTOM, callCDLLADDERBOTTOM},
 	{"CDLLONGLEGGEDDOJI", GroupPatternRecognition, "Long Legged Doji", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -727,7 +727,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLLONGLEGGEDDOJI, displayShiftCDLLONGLEGGEDDOJI, callCDLLONGLEGGEDDOJI},
 	{"CDLLONGLINE", GroupPatternRecognition, "Long Line Candle", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -736,7 +736,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLLONGLINE, displayShiftCDLLONGLINE, callCDLLONGLINE},
 	{"CDLMARUBOZU", GroupPatternRecognition, "Marubozu", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -745,7 +745,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLMARUBOZU, displayShiftCDLMARUBOZU, callCDLMARUBOZU},
 	{"CDLMATCHINGLOW", GroupPatternRecognition, "Matching Low", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -754,7 +754,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLMATCHINGLOW, displayShiftCDLMATCHINGLOW, callCDLMATCHINGLOW},
 	{"CDLMATHOLD", GroupPatternRecognition, "Mat Hold", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.5, RealRange{0.0, 3e37, 0, 0.5, 0.0, 0.0, 0.0}},
@@ -765,7 +765,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLMATHOLD, displayShiftCDLMATHOLD, callCDLMATHOLD},
 	{"CDLMORNINGDOJISTAR", GroupPatternRecognition, "Morning Doji Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.3, RealRange{0.0, 3e37, 0, 0.3, 0.0, 0.0, 0.0}},
@@ -776,7 +776,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLMORNINGDOJISTAR, displayShiftCDLMORNINGDOJISTAR, callCDLMORNINGDOJISTAR},
 	{"CDLMORNINGSTAR", GroupPatternRecognition, "Morning Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInPenetration", "Penetration", "Percentage of penetration of a candle within another candle", 0x00000000, 0.3, RealRange{0.0, 3e37, 0, 0.3, 0.0, 0.0, 0.0}},
@@ -787,7 +787,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLMORNINGSTAR, displayShiftCDLMORNINGSTAR, callCDLMORNINGSTAR},
 	{"CDLONNECK", GroupPatternRecognition, "On-Neck Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -796,7 +796,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLONNECK, displayShiftCDLONNECK, callCDLONNECK},
 	{"CDLPIERCING", GroupPatternRecognition, "Piercing Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -805,7 +805,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLPIERCING, displayShiftCDLPIERCING, callCDLPIERCING},
 	{"CDLRICKSHAWMAN", GroupPatternRecognition, "Rickshaw Man", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -814,7 +814,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLRICKSHAWMAN, displayShiftCDLRICKSHAWMAN, callCDLRICKSHAWMAN},
 	{"CDLRISEFALL3METHODS", GroupPatternRecognition, "Rising/Falling Three Methods", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -823,7 +823,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLRISEFALL3METHODS, displayShiftCDLRISEFALL3METHODS, callCDLRISEFALL3METHODS},
 	{"CDLSEPARATINGLINES", GroupPatternRecognition, "Separating Lines", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -832,7 +832,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSEPARATINGLINES, displayShiftCDLSEPARATINGLINES, callCDLSEPARATINGLINES},
 	{"CDLSHOOTINGSTAR", GroupPatternRecognition, "Shooting Star", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -841,7 +841,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSHOOTINGSTAR, displayShiftCDLSHOOTINGSTAR, callCDLSHOOTINGSTAR},
 	{"CDLSHORTLINE", GroupPatternRecognition, "Short Line Candle", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -850,7 +850,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSHORTLINE, displayShiftCDLSHORTLINE, callCDLSHORTLINE},
 	{"CDLSPINNINGTOP", GroupPatternRecognition, "Spinning Top", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -859,7 +859,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSPINNINGTOP, displayShiftCDLSPINNINGTOP, callCDLSPINNINGTOP},
 	{"CDLSTALLEDPATTERN", GroupPatternRecognition, "Stalled Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -868,7 +868,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSTALLEDPATTERN, displayShiftCDLSTALLEDPATTERN, callCDLSTALLEDPATTERN},
 	{"CDLSTICKSANDWICH", GroupPatternRecognition, "Stick Sandwich", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -877,7 +877,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLSTICKSANDWICH, displayShiftCDLSTICKSANDWICH, callCDLSTICKSANDWICH},
 	{"CDLTAKURI", GroupPatternRecognition, "Takuri (Dragonfly Doji with very long lower shadow)", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -886,7 +886,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLTAKURI, displayShiftCDLTAKURI, callCDLTAKURI},
 	{"CDLTASUKIGAP", GroupPatternRecognition, "Tasuki Gap", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -895,7 +895,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLTASUKIGAP, displayShiftCDLTASUKIGAP, callCDLTASUKIGAP},
 	{"CDLTHRUSTING", GroupPatternRecognition, "Thrusting Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -904,7 +904,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLTHRUSTING, displayShiftCDLTHRUSTING, callCDLTHRUSTING},
 	{"CDLTRISTAR", GroupPatternRecognition, "Tristar Pattern", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -913,7 +913,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLTRISTAR, displayShiftCDLTRISTAR, callCDLTRISTAR},
 	{"CDLUNIQUE3RIVER", GroupPatternRecognition, "Unique 3 River", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -922,7 +922,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLUNIQUE3RIVER, displayShiftCDLUNIQUE3RIVER, callCDLUNIQUE3RIVER},
 	{"CDLUPSIDEGAP2CROWS", GroupPatternRecognition, "Upside Gap Two Crows", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -931,7 +931,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLUPSIDEGAP2CROWS, displayShiftCDLUPSIDEGAP2CROWS, callCDLUPSIDEGAP2CROWS},
 	{"CDLXSIDEGAP3METHODS", GroupPatternRecognition, "Upside/Downside Gap Three Methods", 0x12000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -940,7 +940,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCDLXSIDEGAP3METHODS, displayShiftCDLXSIDEGAP3METHODS, callCDLXSIDEGAP3METHODS},
 	{"CE", GroupOverlapStudies, "Chandelier Exit", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "ATR and extreme window", 0x00000000, 22.0, IntegerRange{2, 100000, 22, 4, 200, 1}},
@@ -953,7 +953,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCE, displayShiftCE, callCE},
 	{"CEIL", GroupMathTransform, "Vector Ceil", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -962,7 +962,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCEIL, displayShiftCEIL, callCEIL},
 	{"CG", GroupMomentumIndicators, "Center of Gravity Oscillator", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the window", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 4, 200, 1}},
@@ -973,7 +973,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCG, displayShiftCG, callCG},
 	{"CHOP", GroupMomentumIndicators, "Choppiness Index", 0x02000004, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -984,7 +984,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[38.2,61.8]}}}", lookbackCHOP, displayShiftCHOP, callCHOP},
 	{"CHOPTR", GroupMomentumIndicators, "Choppiness Index (True Range Box)", 0x02000004, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -995,7 +995,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCHOPTR, displayShiftCHOPTR, callCHOPTR},
 	{"CKSP", GroupOverlapStudies, "Chande Kroll Stop", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "ATR and extreme window", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 4, 200, 1}},
@@ -1009,7 +1009,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCKSP, displayShiftCKSP, callCKSP},
 	{"CMF", GroupVolumeIndicators, "Chaikin Money Flow", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -1020,7 +1020,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCMF, displayShiftCMF, callCMF},
 	{"CMO", GroupMomentumIndicators, "Chande Momentum Oscillator", 0x0A000000, talib.FuncUnstIdCMO,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1031,7 +1031,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[-50,50]}}}", lookbackCMO, displayShiftCMO, callCMO},
 	{"CMOU", GroupMomentumIndicators, "Chande Momentum Oscillator (Unsmoothed)", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1042,7 +1042,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCMOU, displayShiftCMOU, callCMOU},
 	{"COPPOCK", GroupMomentumIndicators, "Coppock Curve", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInWMAPeriod", "WMA Period", "Smoothing period for the ROC sum", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -1055,8 +1055,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCOPPOCK, displayShiftCOPPOCK, callCOPPOCK},
 	{"CORREL", GroupStatisticFunctions, "Pearson's Correlation Coefficient (r)", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000700, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -1067,7 +1067,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCORREL, displayShiftCORREL, callCORREL},
 	{"COS", GroupMathTransform, "Vector Trigonometric Cos", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1076,7 +1076,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCOS, displayShiftCOS, callCOS},
 	{"COSH", GroupMathTransform, "Vector Trigonometric Cosh", 0x42000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1085,7 +1085,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCOSH, displayShiftCOSH, callCOSH},
 	{"CPR", GroupOverlapStudies, "Central Pivot Range", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1096,7 +1096,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCPR, displayShiftCPR, callCPR},
 	{"CRSI", GroupMomentumIndicators, "Connors Relative Strength Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 3.0, IntegerRange{2, 100000, 3, 2, 20, 1}},
@@ -1109,7 +1109,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[10,90]}}}", lookbackCRSI, displayShiftCRSI, callCRSI},
 	{"CTI", GroupMomentumIndicators, "Correlation Trend Indicator", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars correlated against the ramp", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 5, 50, 1}},
@@ -1120,7 +1120,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCTI, displayShiftCTI, callCTI},
 	{"CUMSUM", GroupMathOperators, "Cumulative Sum", 0x22000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1129,7 +1129,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCUMSUM, displayShiftCUMSUM, callCUMSUM},
 	{"CVI", GroupVolatilityIndicators, "Chaikin's Volatility", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Period of the EMA smoothing the high-low spread", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 4, 200, 1}},
@@ -1141,7 +1141,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackCVI, displayShiftCVI, callCVI},
 	{"DEMA", GroupOverlapStudies, "Double Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -1152,8 +1152,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDEMA, displayShiftDEMA, callDEMA},
 	{"DIV", GroupMathOperators, "Vector Arithmetic Div", 0x42000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000700, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1162,7 +1162,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDIV, displayShiftDIV, callDIV},
 	{"DONCHIAN", GroupOverlapStudies, "Donchian Channels", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -1175,7 +1175,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDONCHIAN, displayShiftDONCHIAN, callDONCHIAN},
 	{"DOSC", GroupMomentumIndicators, "Derivative Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Period of the RSI", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1189,7 +1189,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDOSC, displayShiftDOSC, callDOSC},
 	{"DPO", GroupMomentumIndicators, "Detrended Price Oscillator", 0x02000002, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 10, 60, 5}},
@@ -1200,7 +1200,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDPO, displayShiftDPO, callDPO},
 	{"DX", GroupMomentumIndicators, "Directional Movement Index", 0x0A000000, talib.FuncUnstIdDX,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1211,7 +1211,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackDX, displayShiftDX, callDX},
 	{"EFI", GroupVolumeIndicators, "Elder's Force Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceCV", 0x00000018, []PriceComponents{PriceClose, PriceVolume}},
+			{InputPrice, "inPriceCV", 0x00000018, 0x00000700, []PriceComponents{PriceClose, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 13.0, IntegerRange{1, 100000, 13, 1, 200, 1}},
@@ -1222,7 +1222,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackEFI, displayShiftEFI, callEFI},
 	{"EMA", GroupOverlapStudies, "Exponential Moving Average", 0x0B000001, talib.FuncUnstIdEMA,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -1233,7 +1233,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackEMA, displayShiftEMA, callEMA},
 	{"EMV", GroupVolumeIndicators, "Arms Ease of Movement", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLV", 0x00000016, []PriceComponents{PriceHigh, PriceLow, PriceVolume}},
+			{InputPrice, "inPriceHLV", 0x00000016, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Bars in the SMA of the one-bar values (1 = unsmoothed)", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -1245,7 +1245,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackEMV, displayShiftEMV, callEMV},
 	{"ER", GroupMomentumIndicators, "Kaufman Efficiency Ratio", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of one-bar changes in the path sum", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 2, 100, 1}},
@@ -1256,7 +1256,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackER, displayShiftER, callER},
 	{"ERI", GroupMomentumIndicators, "Elder Ray Index (Bull Power / Bear Power)", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the EMA of close", 0x00000000, 13.0, IntegerRange{1, 100000, 13, 1, 200, 1}},
@@ -1268,7 +1268,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackERI, displayShiftERI, callERI},
 	{"EXP", GroupMathTransform, "Vector Arithmetic Exp", 0x42000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1277,7 +1277,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackEXP, displayShiftEXP, callEXP},
 	{"FISHER", GroupMomentumIndicators, "Fisher Transform", 0x0A000004, talib.FuncUnstIdFISHER,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 5, 50, 1}},
@@ -1289,7 +1289,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackFISHER, displayShiftFISHER, callFISHER},
 	{"FLOOR", GroupMathTransform, "Vector Floor", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1298,7 +1298,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackFLOOR, displayShiftFLOOR, callFLOOR},
 	{"FOSC", GroupMomentumIndicators, "Forecast Oscillator", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 5.0, IntegerRange{2, 100000, 5, 2, 200, 1}},
@@ -1309,7 +1309,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackFOSC, displayShiftFOSC, callFOSC},
 	{"FRACTAL", GroupMomentumIndicators, "Williams Fractal", 0x02000002, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInLeftBars", "Left Bars", "Number of bars required to be lower/higher before the pivot", 0x00000000, 2.0, IntegerRange{1, 100000, 2, 1, 10, 1}},
@@ -1322,7 +1322,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackFRACTAL, displayShiftFRACTAL, callFRACTAL},
 	{"FRAMA", GroupOverlapStudies, "Fractal Adaptive Moving Average", 0x0B000004, talib.FuncUnstIdFRAMA,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars, even; the window is split into two halves of optInTimePeriod/2 bars", 0x00000000, 16.0, IntegerRange{2, 100000, 16, 4, 200, 2}},
@@ -1333,7 +1333,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackFRAMA, displayShiftFRAMA, callFRAMA},
 	{"GATOR", GroupMomentumIndicators, "Gator Oscillator", 0x02000002, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInJawPeriod", "Jaw Period", "Time period for the jaw line", 0x00000000, 13.0, IntegerRange{1, 100000, 13, 1, 200, 1}},
@@ -1350,7 +1350,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackGATOR, displayShiftGATOR, callGATOR},
 	{"HA", GroupPriceTransform, "Heikin-Ashi Candles", 0x0B000000, talib.FuncUnstIdHA,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1362,7 +1362,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHA, displayShiftHA, callHA},
 	{"HMA", GroupOverlapStudies, "Hull Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 100000, 20, 1, 200, 1}},
@@ -1373,7 +1373,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHMA, displayShiftHMA, callHMA},
 	{"HT_DCPERIOD", GroupCycleIndicators, "Hilbert Transform - Dominant Cycle Period", 0x0A000004, talib.FuncUnstIdHT_DCPERIOD,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1382,7 +1382,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_DCPERIOD, displayShiftHT_DCPERIOD, callHT_DCPERIOD},
 	{"HT_DCPHASE", GroupCycleIndicators, "Hilbert Transform - Dominant Cycle Phase", 0x0A000004, talib.FuncUnstIdHT_DCPHASE,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1391,7 +1391,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_DCPHASE, displayShiftHT_DCPHASE, callHT_DCPHASE},
 	{"HT_PHASOR", GroupCycleIndicators, "Hilbert Transform - Phasor Components", 0x0A000004, talib.FuncUnstIdHT_PHASOR,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1401,7 +1401,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_PHASOR, displayShiftHT_PHASOR, callHT_PHASOR},
 	{"HT_SINE", GroupCycleIndicators, "Hilbert Transform - SineWave", 0x0A000004, talib.FuncUnstIdHT_SINE,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1411,7 +1411,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_SINE, displayShiftHT_SINE, callHT_SINE},
 	{"HT_TRENDLINE", GroupOverlapStudies, "Hilbert Transform - Instantaneous Trendline", 0x0B000004, talib.FuncUnstIdHT_TRENDLINE,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1420,7 +1420,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_TRENDLINE, displayShiftHT_TRENDLINE, callHT_TRENDLINE},
 	{"HT_TRENDMODE", GroupCycleIndicators, "Hilbert Transform - Trend vs Cycle Mode", 0x0A000004, talib.FuncUnstIdHT_TRENDMODE,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1429,7 +1429,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackHT_TRENDMODE, displayShiftHT_TRENDMODE, callHT_TRENDMODE},
 	{"IBS", GroupMomentumIndicators, "Internal Bar Strength", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1438,7 +1438,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[0.2,0.8]}}}", lookbackIBS, displayShiftIBS, callIBS},
 	{"ICHIMOKU", GroupOverlapStudies, "Ichimoku Kinko Hyo", 0x03000002, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTenkanPeriod", "Tenkan Period", "Period of the conversion line", 0x00000000, 9.0, IntegerRange{2, 100000, 9, 4, 200, 1}},
@@ -1454,7 +1454,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackICHIMOKU, displayShiftICHIMOKU, callICHIMOKU},
 	{"IMI", GroupMomentumIndicators, "Intraday Momentum Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOC", 0x00000009, []PriceComponents{PriceOpen, PriceClose}},
+			{InputPrice, "inPriceOC", 0x00000009, 0x00000700, []PriceComponents{PriceOpen, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1465,7 +1465,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackIMI, displayShiftIMI, callIMI},
 	{"KAMA", GroupOverlapStudies, "Kaufman Adaptive Moving Average", 0x0B000001, talib.FuncUnstIdKAMA,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -1476,7 +1476,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKAMA, displayShiftKAMA, callKAMA},
 	{"KC", GroupOverlapStudies, "Keltner Channels", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period for the typical price moving average", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -1491,7 +1491,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKC, displayShiftKC, callKC},
 	{"KDJ", GroupMomentumIndicators, "KDJ Stochastic", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
@@ -1508,7 +1508,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outK\":{\"levels\":[20,80]}}}", lookbackKDJ, displayShiftKDJ, callKDJ},
 	{"KST", GroupMomentumIndicators, "Know Sure Thing (Pring)", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInROC1Period", "ROC-1 Period", "Rate-of-change period of leg 1", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -1528,7 +1528,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKST, displayShiftKST, callKST},
 	{"KSTEXT", GroupMomentumIndicators, "Know Sure Thing with controllable MA type", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInROC1Period", "ROC-1 Period", "Rate-of-change period of leg 1", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -1550,7 +1550,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKSTEXT, displayShiftKSTEXT, callKSTEXT},
 	{"KURTOSIS", GroupStatisticFunctions, "Rolling Excess Kurtosis", 0x42000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{4, 10000, 30, 10, 200, 5}},
@@ -1561,7 +1561,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKURTOSIS, displayShiftKURTOSIS, callKURTOSIS},
 	{"KVO", GroupVolumeIndicators, "Klinger Volume Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the faster smoothing of the volume force", 0x00000000, 34.0, IntegerRange{2, 100000, 34, 4, 200, 1}},
@@ -1575,7 +1575,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackKVO, displayShiftKVO, callKVO},
 	{"LINEARREG", GroupStatisticFunctions, "Linear Regression", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1586,7 +1586,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLINEARREG, displayShiftLINEARREG, callLINEARREG},
 	{"LINEARREG_ANGLE", GroupStatisticFunctions, "Linear Regression Angle", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1597,7 +1597,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLINEARREG_ANGLE, displayShiftLINEARREG_ANGLE, callLINEARREG_ANGLE},
 	{"LINEARREG_INTERCEPT", GroupStatisticFunctions, "Linear Regression Intercept", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1608,7 +1608,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLINEARREG_INTERCEPT, displayShiftLINEARREG_INTERCEPT, callLINEARREG_INTERCEPT},
 	{"LINEARREG_SLOPE", GroupStatisticFunctions, "Linear Regression Slope", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1619,7 +1619,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLINEARREG_SLOPE, displayShiftLINEARREG_SLOPE, callLINEARREG_SLOPE},
 	{"LN", GroupMathTransform, "Vector Log Natural", 0x4200000C, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1628,7 +1628,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLN, displayShiftLN, callLN},
 	{"LOG10", GroupMathTransform, "Vector Log10", 0x4200000C, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1637,7 +1637,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackLOG10, displayShiftLOG10, callLOG10},
 	{"MA", GroupOverlapStudies, "Moving average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 10000, 30, 1, 200, 1}},
@@ -1649,7 +1649,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMA, displayShiftMA, callMA},
 	{"MACD", GroupMomentumIndicators, "Moving Average Convergence/Divergence", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
@@ -1664,7 +1664,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMACD, displayShiftMACD, callMACD},
 	{"MACDEXT", GroupMomentumIndicators, "MACD with controllable MA type", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
@@ -1682,7 +1682,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMACDEXT, displayShiftMACDEXT, callMACDEXT},
 	{"MACDFIX", GroupMomentumIndicators, "Moving Average Convergence/Divergence Fix 12/26", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInSignalPeriod", "Signal Period", "Smoothing for the signal line (period length)", 0x00000000, 9.0, IntegerRange{1, 100000, 9, 1, 200, 1}},
@@ -1695,7 +1695,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMACDFIX, displayShiftMACDFIX, callMACDFIX},
 	{"MACDV", GroupMomentumIndicators, "MACD-V, Volatility Normalised Momentum", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 100000, 12, 4, 200, 1}},
@@ -1710,7 +1710,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outMACDV\":{\"levels\":[-150,-50,50,150]}}}", lookbackMACDV, displayShiftMACDV, callMACDV},
 	{"MAENV", GroupOverlapStudies, "Moving Average Envelope", 0x03000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 10000, 20, 1, 200, 1}},
@@ -1726,7 +1726,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMAENV, displayShiftMAENV, callMAENV},
 	{"MAMA", GroupOverlapStudies, "MESA Adaptive Moving Average", 0x0B000004, talib.FuncUnstIdMAMA,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInFastLimit", "Fast Limit", "Upper limit use in the adaptive algorithm", 0x00000000, 0.5, RealRange{0.01, 0.99, 2, 0.5, 0.21, 0.8, 0.01}},
@@ -1739,7 +1739,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMAMA, displayShiftMAMA, callMAMA},
 	{"MARKETFI", GroupVolumeIndicators, "Market Facilitation Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLV", 0x00000016, []PriceComponents{PriceHigh, PriceLow, PriceVolume}},
+			{InputPrice, "inPriceHLV", 0x00000016, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1748,7 +1748,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMARKETFI, displayShiftMARKETFI, callMARKETFI},
 	{"MASSI", GroupVolatilityIndicators, "Mass Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of both exponential averages of the high-low range", 0x00000000, 9.0, IntegerRange{2, 100000, 9, 2, 50, 1}},
@@ -1760,8 +1760,8 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[26.5,27]}}}", lookbackMASSI, displayShiftMASSI, callMASSI},
 	{"MAVP", GroupOverlapStudies, "Moving average with variable period", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
-			{InputReal, "inPeriods", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
+			{InputReal, "inPeriods", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInMinPeriod", "Minimum Period", "Value less than minimum will be changed to Minimum period", 0x00000000, 2.0, IntegerRange{1, 10000, 2, 1, 200, 1}},
@@ -1774,7 +1774,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMAVP, displayShiftMAVP, callMAVP},
 	{"MAX", GroupMathOperators, "Highest value over a specified period", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1785,7 +1785,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMAX, displayShiftMAX, callMAX},
 	{"MAXINDEX", GroupMathOperators, "Index of highest value over a specified period", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1796,7 +1796,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMAXINDEX, displayShiftMAXINDEX, callMAXINDEX},
 	{"MCGD", GroupOverlapStudies, "McGinley Dynamic", 0x0B000008, talib.FuncUnstIdMCGD,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 2, 200, 1}},
@@ -1807,7 +1807,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMCGD, displayShiftMCGD, callMCGD},
 	{"MEDIAN", GroupStatisticFunctions, "Rolling Median", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the window", 0x00000000, 30.0, IntegerRange{2, 10000, 30, 4, 200, 1}},
@@ -1818,7 +1818,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMEDIAN, displayShiftMEDIAN, callMEDIAN},
 	{"MEDPRICE", GroupPriceTransform, "Median Price", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1827,7 +1827,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMEDPRICE, displayShiftMEDPRICE, callMEDPRICE},
 	{"MFI", GroupMomentumIndicators, "Money Flow Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1838,7 +1838,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}", lookbackMFI, displayShiftMFI, callMFI},
 	{"MIDPOINT", GroupOverlapStudies, "MidPoint over period", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1849,7 +1849,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMIDPOINT, displayShiftMIDPOINT, callMIDPOINT},
 	{"MIDPRICE", GroupOverlapStudies, "Midpoint Price over period", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -1860,7 +1860,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMIDPRICE, displayShiftMIDPRICE, callMIDPRICE},
 	{"MIN", GroupMathOperators, "Lowest value over a specified period", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1871,7 +1871,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMIN, displayShiftMIN, callMIN},
 	{"MININDEX", GroupMathOperators, "Index of lowest value over a specified period", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1882,7 +1882,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMININDEX, displayShiftMININDEX, callMININDEX},
 	{"MINMAX", GroupMathOperators, "Lowest and highest values over a specified period", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1894,7 +1894,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMINMAX, displayShiftMINMAX, callMINMAX},
 	{"MINMAXINDEX", GroupMathOperators, "Indexes of lowest and highest values over a specified period", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -1906,7 +1906,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMINMAXINDEX, displayShiftMINMAXINDEX, callMINMAXINDEX},
 	{"MINUS_DI", GroupMomentumIndicators, "Minus Directional Indicator", 0x0A000000, talib.FuncUnstIdMINUS_DI,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -1917,7 +1917,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMINUS_DI, displayShiftMINUS_DI, callMINUS_DI},
 	{"MINUS_DM", GroupMomentumIndicators, "Minus Directional Movement", 0x0A000000, talib.FuncUnstIdMINUS_DM,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -1928,7 +1928,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMINUS_DM, displayShiftMINUS_DM, callMINUS_DM},
 	{"MOM", GroupMomentumIndicators, "Momentum", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -1939,8 +1939,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMOM, displayShiftMOM, callMOM},
 	{"MULT", GroupMathOperators, "Vector Arithmetic Mult", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000700, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -1949,7 +1949,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackMULT, displayShiftMULT, callMULT},
 	{"NATR", GroupVolatilityIndicators, "Normalized Average True Range", 0x0A000008, talib.FuncUnstIdNATR,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000100, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -1960,7 +1960,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackNATR, displayShiftNATR, callNATR},
 	{"NVI", GroupVolumeIndicators, "Negative Volume Index", 0x22000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceCV", 0x00000018, []PriceComponents{PriceClose, PriceVolume}},
+			{InputPrice, "inPriceCV", 0x00000018, 0x00000100, []PriceComponents{PriceClose, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1969,8 +1969,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackNVI, displayShiftNVI, callNVI},
 	{"OBV", GroupVolumeIndicators, "On Balance Volume", 0x22000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
-			{InputPrice, "inPriceV", 0x00000010, []PriceComponents{PriceVolume}},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
+			{InputPrice, "inPriceV", 0x00000010, 0x00000700, []PriceComponents{PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -1979,7 +1979,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackOBV, displayShiftOBV, callOBV},
 	{"PERCENTB", GroupVolatilityIndicators, "Bollinger Bands %B", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
@@ -1993,7 +1993,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}", lookbackPERCENTB, displayShiftPERCENTB, callPERCENTB},
 	{"PERCENTILE", GroupStatisticFunctions, "Percentile (nearest rank)", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the window", 0x00000000, 100.0, IntegerRange{2, 10000, 100, 4, 200, 1}},
@@ -2005,7 +2005,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPERCENTILE, displayShiftPERCENTILE, callPERCENTILE},
 	{"PERCENTRANK", GroupStatisticFunctions, "Percent Rank", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 100.0, IntegerRange{2, 10000, 100, 20, 200, 20}},
@@ -2016,7 +2016,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPERCENTRANK, displayShiftPERCENTRANK, callPERCENTRANK},
 	{"PLUS_DI", GroupMomentumIndicators, "Plus Directional Indicator", 0x0A000000, talib.FuncUnstIdPLUS_DI,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -2027,7 +2027,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPLUS_DI, displayShiftPLUS_DI, callPLUS_DI},
 	{"PLUS_DM", GroupMomentumIndicators, "Plus Directional Movement", 0x0A000000, talib.FuncUnstIdPLUS_DM,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -2038,7 +2038,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPLUS_DM, displayShiftPLUS_DM, callPLUS_DM},
 	{"PPO", GroupMomentumIndicators, "Percentage Price Oscillator", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
@@ -2051,7 +2051,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPPO, displayShiftPPO, callPPO},
 	{"PSO", GroupMomentumIndicators, "Premier Stochastic Oscillator", 0x02000004, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 8.0, IntegerRange{1, 100000, 8, 1, 200, 1}},
@@ -2063,7 +2063,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}", lookbackPSO, displayShiftPSO, callPSO},
 	{"PSY", GroupMomentumIndicators, "Psychological Line", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 12.0, IntegerRange{1, 100000, 12, 1, 200, 1}},
@@ -2074,7 +2074,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", lookbackPSY, displayShiftPSY, callPSY},
 	{"PVI", GroupVolumeIndicators, "Positive Volume Index", 0x22000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceCV", 0x00000018, []PriceComponents{PriceClose, PriceVolume}},
+			{InputPrice, "inPriceCV", 0x00000018, 0x00000100, []PriceComponents{PriceClose, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2083,7 +2083,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPVI, displayShiftPVI, callPVI},
 	{"PVO", GroupVolumeIndicators, "Percentage Volume Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceV", 0x00000010, []PriceComponents{PriceVolume}},
+			{InputPrice, "inPriceV", 0x00000010, 0x00000700, []PriceComponents{PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast MA", 0x00000000, 12.0, IntegerRange{2, 10000, 12, 4, 200, 1}},
@@ -2096,7 +2096,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPVO, displayShiftPVO, callPVO},
 	{"PVT", GroupVolumeIndicators, "Price Volume Trend", 0x22000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceCV", 0x00000018, []PriceComponents{PriceClose, PriceVolume}},
+			{InputPrice, "inPriceCV", 0x00000018, 0x00000100, []PriceComponents{PriceClose, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2105,7 +2105,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackPVT, displayShiftPVT, callPVT},
 	{"QSTICK", GroupMomentumIndicators, "Qstick", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOC", 0x00000009, []PriceComponents{PriceOpen, PriceClose}},
+			{InputPrice, "inPriceOC", 0x00000009, 0x00000700, []PriceComponents{PriceOpen, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 4, 200, 1}},
@@ -2116,7 +2116,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackQSTICK, displayShiftQSTICK, callQSTICK},
 	{"RMA", GroupOverlapStudies, "Wilder's Smoothed Moving Average", 0x0B000001, talib.FuncUnstIdRMA,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2127,7 +2127,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackRMA, displayShiftRMA, callRMA},
 	{"ROC", GroupMomentumIndicators, "Rate of change : ((price/prevPrice)-1)*100", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -2138,7 +2138,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackROC, displayShiftROC, callROC},
 	{"ROCP", GroupMomentumIndicators, "Rate of change Percentage: (price-prevPrice)/prevPrice", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
@@ -2149,29 +2149,29 @@ var registry = [...]FuncInfo{
 		"{}", lookbackROCP, displayShiftROCP, callROCP},
 	{"ROCR", GroupMomentumIndicators, "Rate of change ratio: (price/prevPrice)", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000501},
+			{OutputReal, "outReal", 0x00000101},
 		},
 		"{}", lookbackROCR, displayShiftROCR, callROCR},
 	{"ROCR100", GroupMomentumIndicators, "Rate of change ratio 100 scale: (price/prevPrice)*100", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 1, 200, 1}},
 		},
 		[]OutputInfo{
-			{OutputReal, "outReal", 0x00000501},
+			{OutputReal, "outReal", 0x00000101},
 		},
 		"{}", lookbackROCR100, displayShiftROCR100, callROCR100},
 	{"ROGERSSATCHELL", GroupVolatilityIndicators, "Rogers-Satchell Volatility", 0x0200000C, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000100, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the window", 0x00000000, 10.0, IntegerRange{1, 100000, 10, 2, 200, 1}},
@@ -2183,7 +2183,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackROGERSSATCHELL, displayShiftROGERSSATCHELL, callROGERSSATCHELL},
 	{"RSI", GroupMomentumIndicators, "Relative Strength Index", 0x0A000000, talib.FuncUnstIdRSI,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -2194,7 +2194,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackRSI, displayShiftRSI, callRSI},
 	{"RVI", GroupVolatilityIndicators, "Relative Volatility Index", 0x0A000000, talib.FuncUnstIdRVI,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period of the Wilder smoothing applied to both legs", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 4, 200, 1}},
@@ -2206,7 +2206,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackRVI, displayShiftRVI, callRVI},
 	{"RVIR", GroupVolatilityIndicators, "Relative Volatility Index, refined high/low form", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period of the Wilder smoothing applied to both indices", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 4, 200, 1}},
@@ -2218,7 +2218,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackRVIR, displayShiftRVIR, callRVIR},
 	{"RVOL", GroupVolumeIndicators, "Relative Volume", 0x42000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceV", 0x00000010, []PriceComponents{PriceVolume}},
+			{InputPrice, "inPriceV", 0x00000010, 0x00000700, []PriceComponents{PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{1, 100000, 20, 1, 200, 1}},
@@ -2229,7 +2229,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackRVOL, displayShiftRVOL, callRVOL},
 	{"SAR", GroupOverlapStudies, "Parabolic SAR", 0x23000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInAcceleration", "Acceleration Factor", "Acceleration Factor used up to the Maximum value", 0x00000000, 0.02, RealRange{0.0, 3e37, 4, 0.02, 0.01, 0.2, 0.01}},
@@ -2241,7 +2241,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSAR, displayShiftSAR, callSAR},
 	{"SAREXT", GroupOverlapStudies, "Parabolic SAR - Extended", 0x23000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000700, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInStartValue", "Start Value", "Start value and direction. 0 for Auto, >0 for Long, <0 for Short", 0x00000000, 0.0, RealRange{-3e37, 3e37, 4, 0.0, 0.0, 0.0, 0.0}},
@@ -2259,7 +2259,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSAREXT, displayShiftSAREXT, callSAREXT},
 	{"SHARPE", GroupStatisticFunctions, "Rolling Sharpe Ratio", 0x42000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of returns in the window", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -2272,7 +2272,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSHARPE, displayShiftSHARPE, callSHARPE},
 	{"SI", GroupMomentumIndicators, "Wilder Swing Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceOHLC", 0x0000000F, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceOHLC", 0x0000000F, 0x00000700, []PriceComponents{PriceOpen, PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInLimitMove", "Limit Move", "Largest one-bar price move the index is scaled against, in price units", 0x00000000, 3.0, RealRange{1e-8, 3e37, 4, 3.0, 0.5, 30.0, 0.5}},
@@ -2283,7 +2283,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSI, displayShiftSI, callSI},
 	{"SIN", GroupMathTransform, "Vector Trigonometric Sin", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2292,7 +2292,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSIN, displayShiftSIN, callSIN},
 	{"SINH", GroupMathTransform, "Vector Trigonometric Sinh", 0x42000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2301,7 +2301,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSINH, displayShiftSINH, callSINH},
 	{"SKEW", GroupStatisticFunctions, "Rolling Skewness", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{3, 100000, 30, 10, 200, 5}},
@@ -2312,7 +2312,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSKEW, displayShiftSKEW, callSKEW},
 	{"SMA", GroupOverlapStudies, "Simple Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2323,7 +2323,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSMA, displayShiftSMA, callSMA},
 	{"SMI", GroupMomentumIndicators, "Stochastic Momentum Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Period of the high/low range", 0x00000000, 13.0, IntegerRange{2, 100000, 13, 4, 200, 1}},
@@ -2338,7 +2338,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}", lookbackSMI, displayShiftSMI, callSMI},
 	{"SORTINO", GroupStatisticFunctions, "Rolling Sortino Ratio", 0x42000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of returns in the window", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -2351,7 +2351,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSORTINO, displayShiftSORTINO, callSORTINO},
 	{"SQRT", GroupMathTransform, "Vector Square Root", 0x42000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000500, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2360,7 +2360,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSQRT, displayShiftSQRT, callSQRT},
 	{"SQZMOM", GroupMomentumIndicators, "Squeeze Momentum and Level", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInBBPeriod", "BB Period", "Period of the Bollinger Bands", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
@@ -2377,7 +2377,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSQZMOM, displayShiftSQZMOM, callSQZMOM},
 	{"SSF", GroupOverlapStudies, "Ehlers SuperSmoother Filter", 0x0B000005, talib.FuncUnstIdSSF,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Critical period", 0x00000000, 10.0, IntegerRange{1, 10000, 10, 5, 200, 1}},
@@ -2388,7 +2388,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSSF, displayShiftSSF, callSSF},
 	{"STC", GroupMomentumIndicators, "Schaff Trend Cycle", 0x0A000000, talib.FuncUnstIdSTC,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastPeriod", "Fast Period", "Period of the fast EMA", 0x00000000, 23.0, IntegerRange{2, 100000, 23, 4, 200, 1}},
@@ -2401,7 +2401,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", lookbackSTC, displayShiftSTC, callSTC},
 	{"STDDEV", GroupStatisticFunctions, "Standard Deviation", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 5.0, IntegerRange{2, 100000, 5, 4, 200, 1}},
@@ -2413,7 +2413,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSTDDEV, displayShiftSTDDEV, callSTDDEV},
 	{"STOCH", GroupMomentumIndicators, "Stochastic", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
@@ -2429,7 +2429,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outSlowK\":{\"levels\":[20,80]}}}", lookbackSTOCH, displayShiftSTOCH, callSTOCH},
 	{"STOCHF", GroupMomentumIndicators, "Stochastic Fast", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFastK_Period", "Fast-K Period", "Time period for building the Fast-K line", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
@@ -2443,7 +2443,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", lookbackSTOCHF, displayShiftSTOCHF, callSTOCHF},
 	{"STOCHRSI", GroupMomentumIndicators, "Stochastic Relative Strength Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -2458,8 +2458,8 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}", lookbackSTOCHRSI, displayShiftSTOCHRSI, callSTOCHRSI},
 	{"SUB", GroupMathOperators, "Vector Arithmetic Subtraction", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal0", 0x00000000, nil},
-			{InputReal, "inReal1", 0x00000000, nil},
+			{InputReal, "inReal0", 0x00000000, 0x00000700, nil},
+			{InputReal, "inReal1", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2468,7 +2468,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSUB, displayShiftSUB, callSUB},
 	{"SUM", GroupMathOperators, "Summation", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{2, 100000, 30, 4, 200, 1}},
@@ -2479,7 +2479,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSUM, displayShiftSUM, callSUM},
 	{"SUPERTREND", GroupOverlapStudies, "SuperTrend", 0x23000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period for the Average True Range", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 4, 200, 1}},
@@ -2492,7 +2492,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSUPERTREND, displayShiftSUPERTREND, callSUPERTREND},
 	{"SWAK_2PHP", GroupCycleIndicators, "Swiss Army Knife - Two-Pole High-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_2PHP,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Cutoff period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 5, 200, 1}},
@@ -2503,7 +2503,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSWAK_2PHP, displayShiftSWAK_2PHP, callSWAK_2PHP},
 	{"SWAK_BP", GroupCycleIndicators, "Swiss Army Knife - Band-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_BP,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Center period", 0x00000000, 20.0, IntegerRange{5, 2000, 20, 5, 200, 1}},
@@ -2515,7 +2515,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSWAK_BP, displayShiftSWAK_BP, callSWAK_BP},
 	{"SWAK_BUTTER", GroupOverlapStudies, "Swiss Army Knife - Butterworth Filter", 0x0B000004, talib.FuncUnstIdSWAK_BUTTER,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Cutoff period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 5, 200, 1}},
@@ -2526,7 +2526,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSWAK_BUTTER, displayShiftSWAK_BUTTER, callSWAK_BUTTER},
 	{"SWAK_GAUSS", GroupOverlapStudies, "Swiss Army Knife - Gaussian Filter", 0x0B000004, talib.FuncUnstIdSWAK_GAUSS,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Cutoff period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 5, 200, 1}},
@@ -2537,7 +2537,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSWAK_GAUSS, displayShiftSWAK_GAUSS, callSWAK_GAUSS},
 	{"SWAK_HP", GroupCycleIndicators, "Swiss Army Knife - High-Pass Filter", 0x0A000004, talib.FuncUnstIdSWAK_HP,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Cutoff period", 0x00000000, 20.0, IntegerRange{5, 100000, 20, 5, 200, 1}},
@@ -2548,7 +2548,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackSWAK_HP, displayShiftSWAK_HP, callSWAK_HP},
 	{"T3", GroupOverlapStudies, "Triple Exponential Moving Average (T3)", 0x0B000001, talib.FuncUnstIdT3,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
@@ -2560,7 +2560,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackT3, displayShiftT3, callT3},
 	{"TAN", GroupMathTransform, "Vector Trigonometric Tan", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2569,7 +2569,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTAN, displayShiftTAN, callTAN},
 	{"TANH", GroupMathTransform, "Vector Trigonometric Tanh", 0x02000004, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		nil,
 		[]OutputInfo{
@@ -2578,7 +2578,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTANH, displayShiftTANH, callTANH},
 	{"TEMA", GroupOverlapStudies, "Triple Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2589,7 +2589,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTEMA, displayShiftTEMA, callTEMA},
 	{"TRANGE", GroupVolatilityIndicators, "True Range", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2598,7 +2598,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTRANGE, displayShiftTRANGE, callTRANGE},
 	{"TRIMA", GroupOverlapStudies, "Triangular Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2609,7 +2609,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTRIMA, displayShiftTRIMA, callTRIMA},
 	{"TRIX", GroupMomentumIndicators, "1-day Rate-Of-Change (ROC) of a Triple Smooth EMA", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2620,7 +2620,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTRIX, displayShiftTRIX, callTRIX},
 	{"TSF", GroupStatisticFunctions, "Time Series Forecast", 0x03000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -2631,7 +2631,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTSF, displayShiftTSF, callTSF},
 	{"TSI", GroupMomentumIndicators, "True Strength Index", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInFirstPeriod", "First Smoothing Period", "Period of the first smoothing, applied to the raw momentum", 0x00000000, 25.0, IntegerRange{2, 100000, 25, 2, 100, 1}},
@@ -2643,7 +2643,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTSI, displayShiftTSI, callTSI},
 	{"TYPPRICE", GroupPriceTransform, "Typical Price", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2652,7 +2652,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackTYPPRICE, displayShiftTYPPRICE, callTYPPRICE},
 	{"ULCER", GroupVolatilityIndicators, "Ulcer Index", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
@@ -2663,7 +2663,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackULCER, displayShiftULCER, callULCER},
 	{"ULCER_ROLL", GroupVolatilityIndicators, "Ulcer Index, rolling high", 0x02000008, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000100, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
@@ -2674,7 +2674,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackULCER_ROLL, displayShiftULCER_ROLL, callULCER_ROLL},
 	{"ULTOSC", GroupMomentumIndicators, "Ultimate Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod1", "First Period", "Number of bars for 1st period.", 0x00000000, 7.0, IntegerRange{1, 100000, 7, 1, 200, 1}},
@@ -2687,7 +2687,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}", lookbackULTOSC, displayShiftULTOSC, callULTOSC},
 	{"VAR", GroupStatisticFunctions, "Variance", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 5.0, IntegerRange{1, 100000, 5, 1, 200, 1}},
@@ -2699,7 +2699,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVAR, displayShiftVAR, callVAR},
 	{"VHF", GroupMomentumIndicators, "Vertical Horizontal Filter", 0x02000000, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 28.0, IntegerRange{2, 100000, 28, 14, 56, 7}},
@@ -2710,7 +2710,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVHF, displayShiftVHF, callVHF},
 	{"VIDYA", GroupOverlapStudies, "Variable Index Dynamic Average", 0x0B000001, talib.FuncUnstIdVIDYA,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "EMA-equivalent smoothing period, alpha = 2/(n+1)", 0x00000000, 12.0, IntegerRange{1, 100000, 12, 4, 200, 1}},
@@ -2722,7 +2722,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVIDYA, displayShiftVIDYA, callVIDYA},
 	{"VORTEX", GroupMomentumIndicators, "Vortex Indicator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of bars in the rolling sums", 0x00000000, 14.0, IntegerRange{1, 100000, 14, 1, 200, 1}},
@@ -2734,7 +2734,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVORTEX, displayShiftVORTEX, callVORTEX},
 	{"VWAP", GroupVolumeIndicators, "Volume Weighted Average Price", 0x23000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLCV", 0x0000001E, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
+			{InputPrice, "inPriceHLCV", 0x0000001E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose, PriceVolume}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2743,8 +2743,8 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVWAP, displayShiftVWAP, callVWAP},
 	{"VWMA", GroupOverlapStudies, "Volume Weighted Moving Average", 0x43000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
-			{InputPrice, "inPriceV", 0x00000010, []PriceComponents{PriceVolume}},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
+			{InputPrice, "inPriceV", 0x00000010, 0x00000700, []PriceComponents{PriceVolume}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2755,7 +2755,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackVWMA, displayShiftVWMA, callVWMA},
 	{"WAD", GroupMomentumIndicators, "Williams' Accumulation/Distribution", 0x22000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2764,7 +2764,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackWAD, displayShiftWAD, callWAD},
 	{"WAVETREND", GroupMomentumIndicators, "WaveTrend Oscillator", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInChannelPeriod", "Channel Period", "Period of the price channel, used by both the average and the deviation", 0x00000000, 10.0, IntegerRange{2, 100000, 10, 2, 200, 1}},
@@ -2778,7 +2778,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}", lookbackWAVETREND, displayShiftWAVETREND, callWAVETREND},
 	{"WCLPRICE", GroupPriceTransform, "Weighted Close Price", 0x03000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		nil,
 		[]OutputInfo{
@@ -2787,7 +2787,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackWCLPRICE, displayShiftWCLPRICE, callWCLPRICE},
 	{"WILLR", GroupMomentumIndicators, "Williams' %R", 0x02000000, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHLC", 0x0000000E, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
+			{InputPrice, "inPriceHLC", 0x0000000E, 0x00000700, []PriceComponents{PriceHigh, PriceLow, PriceClose}},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 100000, 14, 4, 200, 1}},
@@ -2798,7 +2798,7 @@ var registry = [...]FuncInfo{
 		"{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}", lookbackWILLR, displayShiftWILLR, callWILLR},
 	{"WMA", GroupOverlapStudies, "Weighted Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},
@@ -2809,7 +2809,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackWMA, displayShiftWMA, callWMA},
 	{"ZIGZAG", GroupOverlapStudies, "Zig Zag", 0x23000008, -1,
 		[]InputInfo{
-			{InputPrice, "inPriceHL", 0x00000006, []PriceComponents{PriceHigh, PriceLow}},
+			{InputPrice, "inPriceHL", 0x00000006, 0x00000100, []PriceComponents{PriceHigh, PriceLow}},
 		},
 		[]OptInputInfo{
 			{OptRealRange, "optInSensitivity", "Sensitivity", "Minimum move away from the current extreme that reverses the leg, in percent", 0x00100000, 5.0, RealRange{0.0, 100.0, 2, 5.0, 1.0, 20.0, 1.0}},
@@ -2823,7 +2823,7 @@ var registry = [...]FuncInfo{
 		"{}", lookbackZIGZAG, displayShiftZIGZAG, callZIGZAG},
 	{"ZLEMA", GroupOverlapStudies, "Zero-Lag Exponential Moving Average", 0x03000001, -1,
 		[]InputInfo{
-			{InputReal, "inReal", 0x00000000, nil},
+			{InputReal, "inReal", 0x00000000, 0x00000700, nil},
 		},
 		[]OptInputInfo{
 			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 30.0, IntegerRange{1, 100000, 30, 1, 200, 1}},

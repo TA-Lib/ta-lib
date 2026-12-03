@@ -324,11 +324,12 @@ public abstract record OptInputDomain
 public sealed record InputInfo
 {
     internal InputInfo(InputKind kind, string paramName, PriceComponents components,
-                       ImmutableArray<PriceComponents> signatureOrder)
+                       InputSigns signs, ImmutableArray<PriceComponents> signatureOrder)
     {
         Kind = kind;
         ParamName = paramName;
         Components = components;
+        Signs = signs;
         SignatureOrder = signatureOrder;
     }
 
@@ -341,6 +342,10 @@ public sealed record InputInfo
     /// <summary>For a <see cref="InputKind.Price"/> input, the components it
     /// consumes; otherwise <see cref="PriceComponents.None"/>.</summary>
     public PriceComponents Components { get; }
+
+    /// <summary>The signs the input's bars may hold for the result to mean
+    /// something; never <see cref="InputSigns.None"/>.</summary>
+    public InputSigns Signs { get; }
 
     /// <summary>The components in the order the typed method takes them as
     /// separate arrays. Empty for a non-price input.</summary>
@@ -362,6 +367,7 @@ public sealed record InputInfo
         builder.Append("Kind = ").Append(Kind)
                .Append(", ParamName = ").Append(ParamName)
                .Append(", Components = ").Append(Components)
+               .Append(", Signs = ").Append(Signs)
                .Append(", SignatureOrder = ").Append(MemberPrinter.List(SignatureOrder));
         return true;
     }

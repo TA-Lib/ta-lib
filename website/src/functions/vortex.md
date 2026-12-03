@@ -21,6 +21,12 @@ A +VI line crossing above −VI is the bullish signal the authors describe; the 
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+- `inHigh`: `positive` · `negative` · `zero`
+- `inLow`: `positive` · `negative` · `zero`
+- `inClose`: `positive` · `negative` · `zero`
+
 **Outputs**
 
 - `outPlusVI`: `line` · `zero` · `positive`
@@ -80,7 +86,6 @@ No smoothing, no recursion, no seeding — three rolling sums over per-bar terms
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

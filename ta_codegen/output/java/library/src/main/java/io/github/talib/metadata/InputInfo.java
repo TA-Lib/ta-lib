@@ -45,6 +45,8 @@ package io.github.talib.metadata;
  * @param paramName the parameter's name, e.g. {@code inReal} or {@code inPriceHLC}
  * @param flags     for {@link InputType#PRICE}, the OHLCV components consumed
  *                  (see {@link InputFlags}); otherwise 0
+ * @param signs     the signs the input's bars may hold (see {@link InputSigns});
+ *                  all three when unrestricted
  */
-public record InputInfo(InputType type, String paramName, int flags) {
+public record InputInfo(InputType type, String paramName, int flags, int signs) {
 }

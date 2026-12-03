@@ -109,6 +109,18 @@ fn as_price_component(input: &Input) -> Option<&'static str> {
     input.price.map(|p| p.component.display_name())
 }
 
+fn write_input_signs(out: &mut String, input: &Input) {
+    out.push_str("\t\t\t\t<Flags>\n");
+    for token in super::price_bundle::argument_signs(input).tokens() {
+        let (_, xml) = OUTPUT_FLAGS
+            .iter()
+            .find(|(key, _)| *key == token)
+            .unwrap_or_else(|| panic!("no XML label for the sign `{token}`"));
+        let _ = writeln!(out, "\t\t\t\t\t<Flag>{xml}</Flag>");
+    }
+    out.push_str("\t\t\t\t</Flags>\n");
+}
+
 fn write_inputs(out: &mut String, func: &FuncDef) {
     out.push_str("\t\t<RequiredInputArguments>\n");
     for input in &func.inputs {
@@ -132,6 +144,7 @@ fn write_inputs(out: &mut String, func: &FuncDef) {
                         input.name
                     );
                 }
+                write_input_signs(out, input);
                 out.push_str("\t\t\t</RequiredInputArgument>\n");
             }
             ParamType::Integer => {
@@ -139,6 +152,7 @@ fn write_inputs(out: &mut String, func: &FuncDef) {
                 out.push_str("\t\t\t\t<Type>Integer Array</Type>\n");
                 let _ =
                     writeln!(out, "\t\t\t\t<Name>{}</Name>", input.name);
+                write_input_signs(out, input);
                 out.push_str("\t\t\t</RequiredInputArgument>\n");
             }
         }

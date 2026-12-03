@@ -517,7 +517,7 @@ DEF_FUNCTION_ATTRIBUTES( PSY,
 
 /* PVI BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVI_Default =
-                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_POSITIVE };
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
 
 static const TA_InputParameterInfo TA_PVI_Input0 =
                                { TA_Input_Price, "inPriceCV", TA_IN_PRICE_CLOSE | TA_IN_PRICE_VOLUME, TA_IN_POSITIVE };

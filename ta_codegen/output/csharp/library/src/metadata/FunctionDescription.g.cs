@@ -67,10 +67,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -142,14 +152,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -207,6 +232,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -236,18 +266,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -277,10 +326,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -310,18 +369,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -379,10 +457,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -428,14 +516,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -480,14 +583,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -533,10 +651,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -663,6 +791,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -732,10 +865,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -793,6 +936,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -857,10 +1005,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -913,10 +1071,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -962,18 +1130,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1021,6 +1209,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1051,6 +1244,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1081,14 +1279,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1132,6 +1345,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1176,18 +1394,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1215,6 +1453,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1305,6 +1548,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1384,10 +1630,16 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1432,18 +1684,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1474,14 +1746,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1527,18 +1814,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1568,18 +1875,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1609,18 +1936,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1651,18 +1998,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1693,18 +2060,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1735,18 +2122,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1776,18 +2183,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1817,18 +2244,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -1875,18 +2322,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1916,18 +2383,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -1958,18 +2445,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2000,18 +2507,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2042,18 +2569,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2083,18 +2630,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2125,18 +2692,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2182,18 +2769,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2223,18 +2830,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2265,18 +2892,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2306,18 +2953,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2349,18 +3016,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2406,18 +3093,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -2463,18 +3170,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2505,18 +3232,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2546,18 +3293,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2587,18 +3354,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2628,18 +3415,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2671,18 +3478,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2714,18 +3541,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2756,18 +3603,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2799,18 +3666,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2842,18 +3729,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2883,18 +3790,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2924,18 +3851,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -2965,18 +3912,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3006,18 +3973,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3048,18 +4035,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3090,18 +4097,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3131,18 +4158,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3172,18 +4219,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3214,18 +4281,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3256,18 +4343,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3297,18 +4404,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3354,18 +4481,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3411,18 +4558,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -3468,18 +4635,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3509,18 +4696,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3550,18 +4757,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3591,18 +4818,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3633,18 +4880,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3675,18 +4942,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3716,18 +5003,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3758,18 +5065,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3800,18 +5127,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3841,18 +5188,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3882,18 +5249,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3923,18 +5310,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -3965,18 +5372,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4006,18 +5433,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4048,18 +5495,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4089,18 +5556,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4130,18 +5617,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4172,14 +5679,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4242,6 +5764,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4272,6 +5799,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4316,14 +5846,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4368,14 +5913,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4420,14 +5980,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4503,18 +6078,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4561,6 +6155,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4605,6 +6204,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4650,6 +6254,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4720,10 +6327,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4769,6 +6386,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4799,6 +6421,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4827,14 +6454,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -4876,6 +6518,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4945,6 +6592,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -4990,6 +6642,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5019,10 +6676,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5082,6 +6749,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5124,10 +6796,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5158,10 +6840,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5217,6 +6909,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5301,6 +6998,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5347,14 +7049,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5398,10 +7115,19 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5449,6 +7175,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5490,14 +7221,28 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5556,6 +7301,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5599,14 +7349,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5663,6 +7428,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5693,10 +7463,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5751,6 +7531,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -5781,6 +7566,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5826,10 +7614,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5900,10 +7698,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -5946,10 +7754,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6071,18 +7889,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6134,6 +7972,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6177,6 +8020,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6206,6 +8054,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6236,6 +8089,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6277,6 +8135,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6317,6 +8180,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6345,6 +8213,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6372,14 +8245,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -6410,10 +8298,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6505,10 +8403,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6555,6 +8463,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6597,14 +8510,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6688,14 +8616,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6799,6 +8742,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -6958,6 +8904,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7129,6 +9078,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7173,18 +9127,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7266,6 +9239,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7308,6 +9286,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7353,6 +9336,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7394,6 +9382,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7441,6 +9434,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7473,6 +9469,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -7504,6 +9503,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7551,6 +9555,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7641,6 +9650,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7749,6 +9763,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7814,14 +9833,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -7914,6 +9948,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8012,6 +10049,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8075,14 +10117,28 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8112,10 +10168,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8172,10 +10238,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inPeriods</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8237,6 +10313,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8278,6 +10359,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8323,6 +10409,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8365,6 +10454,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8407,10 +10501,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8438,18 +10542,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8494,6 +10617,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8536,10 +10664,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8582,6 +10720,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8623,6 +10766,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8666,6 +10814,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8714,6 +10867,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8765,14 +10923,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8817,10 +10990,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8864,6 +11047,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8908,10 +11096,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -8943,14 +11141,23 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -8996,10 +11203,17 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9029,10 +11243,19 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9063,6 +11286,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9142,6 +11370,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9200,6 +11433,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9244,14 +11482,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9296,10 +11549,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9344,6 +11607,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9409,14 +11675,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9475,6 +11756,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9520,10 +11806,17 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9552,6 +11845,10 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9617,10 +11914,17 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -9650,10 +11954,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9701,6 +12015,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9743,6 +12062,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9788,6 +12110,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9833,6 +12158,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9857,7 +12185,6 @@ public static class FunctionDescription
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9877,6 +12204,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9901,7 +12231,6 @@ public static class FunctionDescription
 				<Flags>
 					<Flag>Line</Flag>
 					<Flag>Positive</Flag>
-					<Flag>Zero</Flag>
 				</Flags>
 			</OutputArgument>
 		</OutputArguments>
@@ -9922,18 +12251,30 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -9993,6 +12334,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10037,6 +12383,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10093,10 +12444,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10154,6 +12515,10 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10199,10 +12564,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10261,10 +12636,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10407,6 +12792,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10479,18 +12867,38 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Open</Type>
 				<Name>Open</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10537,6 +12945,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10568,6 +12981,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10597,6 +13015,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10643,6 +13066,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10685,14 +13113,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10788,6 +13231,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -10862,6 +13308,10 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -10890,14 +13340,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11022,6 +13487,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11065,6 +13535,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11134,6 +13609,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11193,14 +13673,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11294,14 +13789,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11375,6 +13885,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11460,10 +13975,20 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal0</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal1</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11493,6 +14018,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11539,14 +14069,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11614,6 +14159,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11660,6 +14210,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11721,6 +14276,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11765,6 +14325,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11808,6 +14373,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11855,6 +14425,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -11911,6 +14486,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11941,6 +14521,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -11972,6 +14557,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12013,14 +14603,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12051,6 +14656,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12093,6 +14703,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12138,6 +14751,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12179,6 +14797,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12237,14 +14860,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12272,6 +14910,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12314,6 +14955,9 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12356,14 +15000,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12433,6 +15092,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12490,6 +15154,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12536,6 +15205,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12590,14 +15264,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12652,18 +15341,37 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12693,10 +15401,19 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Volume</Type>
 				<Name>Volume</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12739,14 +15456,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12777,14 +15509,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12866,14 +15613,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OutputArguments>
@@ -12901,14 +15663,29 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Close</Type>
 				<Name>Close</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12954,6 +15731,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -12998,10 +15780,16 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>High</Type>
 				<Name>High</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 			<RequiredInputArgument>
 				<Type>Low</Type>
 				<Name>Low</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>
@@ -13079,6 +15867,11 @@ public static class FunctionDescription
 			<RequiredInputArgument>
 				<Type>Double Array</Type>
 				<Name>inReal</Name>
+				<Flags>
+					<Flag>Positive</Flag>
+					<Flag>Negative</Flag>
+					<Flag>Zero</Flag>
+				</Flags>
 			</RequiredInputArgument>
 		</RequiredInputArguments>
 		<OptionalInputArguments>

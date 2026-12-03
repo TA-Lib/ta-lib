@@ -244,7 +244,10 @@ fn emit_handlers() -> String {
         int idx = jsonInt(json, "paramIndex");
         if (f == null || idx < 0 || idx >= f.inputs.length) return "{\"retCode\":2}";
         AbsIn ii = f.inputs[idx];
-        return "{\"type\":" + ii.type + ",\"paramName\":" + absStr(ii.paramName) + ",\"flags\":" + ii.flags + "}";
+        // From the shipped registry, so the comparison holds the shipped record.
+        int signs = io.github.talib.metadata.Functions.byName(f.name).inputs().get(idx).signs();
+        return "{\"type\":" + ii.type + ",\"paramName\":" + absStr(ii.paramName) + ",\"flags\":" + ii.flags
+             + ",\"signs\":" + signs + "}";
     }
 
     static String handleGetOptInputParameterInfo(String json) {

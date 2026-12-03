@@ -25,7 +25,7 @@
 //! changing the abstract API. [`group`] instead reads the declaration, and rejects a
 //! bundle whose components are not contiguous rather than inventing a grouping for it.
 
-use crate::ir::{Input, PriceComponent};
+use crate::ir::{Input, PriceComponent, Signs};
 
 /// Canonical component order for an `inPriceXXX` name, matching the historical
 /// `TA_DEF_UI_Input_Price_*` constants (`OHLCV`, never `VOHLC`).
@@ -37,6 +37,16 @@ const CANONICAL_ORDER: [PriceComponent; 6] = [
     PriceComponent::Volume,
     PriceComponent::OpenInterest,
 ];
+
+/// The signs one argument admits. A bundle's signs speak for its price components, not
+/// for the volume it expands into, which is never negative.
+#[must_use]
+pub fn argument_signs(input: &Input) -> Signs {
+    match input.price {
+        Some(p) if p.component == PriceComponent::Volume => Signs { negative: false, ..Signs::ALL },
+        _ => input.signs,
+    }
+}
 
 /// A function's inputs as `ta_abstract` sees them: price components folded back together,
 /// everything else one-to-one with the signature.
