@@ -452,6 +452,7 @@ set(LIB_SOURCES
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PLUS_DM.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PPO.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PSO.c"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PSY.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PVI.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PVO.c"
 	"${CMAKE_CURRENT_SOURCE_DIR}/src/ta_func/ta_PVT.c"
@@ -874,6 +875,7 @@ if(_TA_BUILD_TOOLS)
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_rvol.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_ulcer_roll.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_ulcer.c"
+		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_psy.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_func/test_variants.c"
 		"${CMAKE_CURRENT_SOURCE_DIR}/src/tools/ta_regtest/ta_test_legacy.c"
 

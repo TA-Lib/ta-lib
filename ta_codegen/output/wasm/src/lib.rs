@@ -3762,6 +3762,27 @@ pub unsafe extern "C" fn ppo_batch(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn psy_batch(
+    startIdx: usize,
+    endIdx: usize,
+    inReal: *const f64,
+    len: usize,
+    optInTimePeriod: i32,
+    outReal: *mut f64,
+    out_len: usize,
+) -> i32 {
+    entered();
+    let refused = refusal(&[span(outReal, out_len)], &[span(inReal, len)]);
+    if refused != 0 {
+        return refused;
+    }
+    let (Some(inReal), Some(outReal),) = (input(inReal, len), output(outReal, out_len),) else {
+        return DECLINED;
+    };
+    answer(CORE.psy(startIdx, endIdx, inReal, optInTimePeriod, outReal))
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn pvi_batch(
     startIdx: usize,
     endIdx: usize,

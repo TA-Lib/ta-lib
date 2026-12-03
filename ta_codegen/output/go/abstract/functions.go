@@ -2061,6 +2061,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000701},
 		},
 		"{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}", lookbackPSO, displayShiftPSO, callPSO},
+	{"PSY", GroupMomentumIndicators, "Psychological Line", 0x02000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000000, nil},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 12.0, IntegerRange{1, 100000, 12, 1, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000501},
+		},
+		"{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}", lookbackPSY, displayShiftPSY, callPSY},
 	{"PVI", GroupVolumeIndicators, "Positive Volume Index", 0x22000008, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceCV", 0x00000018, []PriceComponents{PriceClose, PriceVolume}},
@@ -5017,6 +5028,18 @@ func displayShiftPSO(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) 
 
 func callPSO(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.PSO(startIdx, endIdx, h.prices[0][1], h.prices[0][2], h.prices[0][3], h.intOpts[0], h.intOpts[1], h.realOuts[0])
+}
+
+func lookbackPSY(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.PSYLookback(h.intOpts[0])
+}
+
+func displayShiftPSY(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.PSYDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callPSY(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.PSY(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackPVI(c *talib.Core, h *ParamHolder) (int, error) {

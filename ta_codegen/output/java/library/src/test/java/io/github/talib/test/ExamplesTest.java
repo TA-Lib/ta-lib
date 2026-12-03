@@ -2903,6 +2903,18 @@ public class ExamplesTest {
         check("PSO", allFinite(out, r.count()));
     }
 
+    static void psy() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.psy(0, series.length - 1, series, 12, out);
+        if (!check("PSY", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("PSY", allFinite(out, r.count()));
+    }
+
     static void pvi() {
         double[] close = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) close[i] = 88.4 + ((i % 40 - 20) * (i % 40 - 20) + 4 * (i % 9 - 4) * (i % 9 - 4)) / 20.0;
@@ -3999,6 +4011,7 @@ public class ExamplesTest {
         plusDm();
         ppo();
         pso();
+        psy();
         pvi();
         pvo();
         pvt();

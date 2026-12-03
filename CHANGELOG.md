@@ -23,6 +23,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - GATOR: Gator Oscillator, the gaps between the Alligator's lines as two histograms (#583)
   - MACDV: MACD-V, Spiroglou's volatility-normalised MACD, the EMA spread over the ATR (#570)
   - MAENV: Moving Average Envelope, a moving average with one band a fixed percentage above and one below (#610)
+  - PSY: Psychological Line, the percentage of bars in a trailing window that closed higher than the previous bar (#625)
   - SHARPE: Rolling Sharpe Ratio, annualized mean excess return over its standard deviation (#571)
   - SKEW: Rolling Skewness, the adjusted Fisher-Pearson coefficient (#569)
   - SORTINO: Rolling Sortino Ratio, annualized mean excess return over its downside deviation (#572)

@@ -82,6 +82,7 @@ public final class Functions {
       Map.entry("MFI", "{\"outputs\":{\"outReal\":{\"levels\":[20,80]}}}"),
       Map.entry("PERCENTB", "{\"outputs\":{\"outReal\":{\"levels\":[0,1]}}}"),
       Map.entry("PSO", "{\"outputs\":{\"outReal\":{\"levels\":[-0.9,-0.2,0.2,0.9]}}}"),
+      Map.entry("PSY", "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"),
       Map.entry("RSI", "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}"),
       Map.entry("SMI", "{\"outputs\":{\"outSMI\":{\"levels\":[-40,40]}}}"),
       Map.entry("STC", "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"),
@@ -334,6 +335,7 @@ public final class Functions {
       put(m, f_PLUS_DM());
       put(m, f_PPO());
       put(m, f_PSO());
+      put(m, f_PSY());
       put(m, f_PVI());
       put(m, f_PVO());
       put(m, f_PVT());
@@ -3691,6 +3693,24 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
+         ));
+   }
+
+   private static FuncInfo f_PSY() {
+      return new FuncInfo(
+         "PSY", "Momentum Indicators", "Psychological Line", 0x02000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000000)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 12.0,
+               0.0, 0.0, 0, 0.0, 0.0, 0.0,
+               1, 100000, 1, 200, 1, null)
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 

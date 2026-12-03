@@ -181,6 +181,7 @@ PLUS_DI             Plus Directional Indicator
 PLUS_DM             Plus Directional Movement
 PPO                 Percentage Price Oscillator
 PSO                 Premier Stochastic Oscillator
+PSY                 Psychological Line
 PVI                 Positive Volume Index
 PVO                 Percentage Volume Oscillator
 PVT                 Price Volume Trend

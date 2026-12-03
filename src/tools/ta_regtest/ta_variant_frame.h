@@ -7923,6 +7923,45 @@ static const TA_VOptSpec TA_VOpt_PSO[] = {
    { "optInEMAPeriod", TA_VOPT_INT, 1.0, 100000.0, 5.0 },
 };
 
+static TA_RetCode TA_PSY_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PSY_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_PSY(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_PSY[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_PSY[] = { 0 };
+static const TA_VOptSpec TA_VOpt_PSY[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 12.0 },
+};
+
 static TA_RetCode TA_PVI_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11071,6 +11110,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_PPO, 3, TA_VOpt_PPO, 1, TA_VOutIsInt_PPO, 0 },
    { "PSO", TA_PSO_VFrameD, TA_PSO_VFrameS,
      3, TA_VIn_PSO, 2, TA_VOpt_PSO, 1, TA_VOutIsInt_PSO, 0 },
+   { "PSY", TA_PSY_VFrameD, TA_PSY_VFrameS,
+     1, TA_VIn_PSY, 1, TA_VOpt_PSY, 1, TA_VOutIsInt_PSY, 0 },
    { "PVI", TA_PVI_VFrameD, TA_PVI_VFrameS,
      2, TA_VIn_PVI, 0, NULL, 1, TA_VOutIsInt_PVI, 0 },
    { "PVO", TA_PVO_VFrameD, TA_PVO_VFrameS,
@@ -11205,6 +11246,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 249
+#define TA_VARIANT_TABLE_SIZE 250
 
 #endif /* TA_VARIANT_FRAME_H */

@@ -541,11 +541,13 @@ pub enum FuncId {
     ULCER_ROLL,
     /// Ulcer Index — [`Core::ulcer`](crate::Core::ulcer).
     ULCER,
+    /// Psychological Line — [`Core::psy`](crate::Core::psy).
+    PSY,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 249;
+    pub const COUNT: usize = 250;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -906,7 +908,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 249] = [
+static FUNC_TABLE: [FuncInfo; 250] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3646,10 +3648,21 @@ static FUNC_TABLE: [FuncInfo; 249] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::PSY,
+        name: "PSY",
+        group: Group::MomentumIndicators,
+        hint: "Psychological Line",
+        flags: FuncFlags(0x02000000),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000000) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Time period", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 1, max: 100000, default: 12, suggested: (1, 200, 1) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 249] = [
+static ATTRIBUTES: [&str; 250] = [
     "{}",
     "{}",
     "{}",
@@ -3899,6 +3912,7 @@ static ATTRIBUTES: [&str; 249] = [
     "{}",
     "{}",
     "{}",
+    "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
 ];
 
 /// All function metadata, indexed by [`FuncId`]. Link-time const, in `.rodata`.
@@ -4166,6 +4180,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "CPR" => FuncId::CPR,
         "ULCER_ROLL" => FuncId::ULCER_ROLL,
         "ULCER" => FuncId::ULCER,
+        "PSY" => FuncId::PSY,
         _ => return None,
     })
 }
@@ -4680,6 +4695,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::CPR => self.core.cpr_lookback(),
             FuncId::ULCER_ROLL => self.core.ulcer_roll_lookback(self.int_opt[0]),
             FuncId::ULCER => self.core.ulcer_lookback(self.int_opt[0]),
+            FuncId::PSY => self.core.psy_lookback(self.int_opt[0]),
         }
     }
 
@@ -4942,6 +4958,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::CPR => self.core.cpr_display_shift(output_idx),
             FuncId::ULCER_ROLL => self.core.ulcer_roll_display_shift(self.int_opt[0], output_idx),
             FuncId::ULCER => self.core.ulcer_display_shift(self.int_opt[0], output_idx),
+            FuncId::PSY => self.core.psy_display_shift(self.int_opt[0], output_idx),
         }
     }
 
@@ -8412,6 +8429,18 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.ulcer(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::PSY => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.psy(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

@@ -186,6 +186,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_PLUS_DM.c \
 	ta_PPO.c \
 	ta_PSO.c \
+	ta_PSY.c \
 	ta_PVI.c \
 	ta_PVO.c \
 	ta_PVT.c \

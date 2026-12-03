@@ -2122,6 +2122,17 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'PSY', fn: 'psy', pos: 'psyPositional', lookback: 'psyLookback', stem: 'psy', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 12.0, min: 1.0, max: 100000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 1],
+    ],
+  },
+  {
     name: 'PVI', fn: 'pvi', pos: 'pviPositional', lookback: 'pviLookback', stem: 'pvi', args: (d) => [{ close: d.close, volume: d.volume }], legs: (d) => [d.close, d.volume], outs: ['f'],
     bufs: ['outReal'], frame: [16, 8],
     params: [],

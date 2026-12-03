@@ -3951,6 +3951,24 @@ static int example_PSO( void )
    return 0;
 }
 
+static int example_PSY( void )
+{
+   int n = 252;
+   double series[252]; /* your data, oldest first */
+   double out[252];
+   int outBegIdx, outNBElement;
+   { int i; for( i = 0; i < n; i++ ) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0; }
+   outBegIdx = -1; outNBElement = 0;
+
+   TA_Initialize();
+   TA_PSY( 0, n - 1, series, 12, &outBegIdx, &outNBElement, out );
+   if( !check( "PSY", outNBElement > 2 ) ) { TA_Shutdown(); return 1; }
+   printf( "%d values from bar %d: [%.4f, ..., %.4f]\n", outNBElement, outBegIdx, out[0], out[outNBElement - 1] );
+   if( !check( "PSY", all_finite( out, outNBElement ) ) ) { TA_Shutdown(); return 1; }
+   TA_Shutdown();
+   return 0;
+}
+
 static int example_PVI( void )
 {
    int n = 252;
@@ -5438,6 +5456,7 @@ int main( void )
    example_PLUS_DM();
    example_PPO();
    example_PSO();
+   example_PSY();
    example_PVI();
    example_PVO();
    example_PVT();
@@ -5504,6 +5523,6 @@ int main( void )
    example_WMA();
    example_ZIGZAG();
    example_ZLEMA();
-   printf( "ta_examples: %d examples, %d failures\n", 249, failures );
+   printf( "ta_examples: %d examples, %d failures\n", 250, failures );
    return failures == 0 ? 0 : 1;
 }

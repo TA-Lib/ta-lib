@@ -16180,6 +16180,63 @@ fn legs_PSO(r: &mut Report) {
     r.legs_done("PSO", 3);
 }
 
+const V_PSY: &[(&str, i32)] = &[
+    ("defaults", i32::MIN),
+    ("minimums", 1i32),
+];
+
+fn sub_PSY(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod) in V_PSY {
+        let Ok(lb) = core.psy_lookback(optInTimePeriod) else { continue; };
+        r.control("PSY", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.psy_impl(0, lb, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("PSY", label); continue; }
+        r.quiet("PSY", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.psy_impl(0, lb - 1, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_PSY(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let Ok(lb) = core.psy_lookback(optInTimePeriod) else { r.no_legs("PSY"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("PSY", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.psy_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("PSY", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.psy_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("PSY", 1);
+}
+
 const V_PVI: &[&str] = &[
     "defaults",
 ];
@@ -21081,6 +21138,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("PLUS_DM", sub_PLUS_DM, legs_PLUS_DM),
     ("PPO", sub_PPO, legs_PPO),
     ("PSO", sub_PSO, legs_PSO),
+    ("PSY", sub_PSY, legs_PSY),
     ("PVI", sub_PVI, legs_PVI),
     ("PVO", sub_PVO, legs_PVO),
     ("PVT", sub_PVT, legs_PVT),
@@ -21185,7 +21243,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 249, "probe count");
+    assert_eq!(PROBES.len(), 250, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

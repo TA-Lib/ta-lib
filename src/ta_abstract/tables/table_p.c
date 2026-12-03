@@ -469,6 +469,49 @@ DEF_FUNCTION_ATTRIBUTES( PSO,
                        );
 /* PSO END */
 
+/* PSY BEGIN */
+static const TA_OptInputParameterInfo TA_DEF_UI_D_PSY_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_TimePeriod_Positive,
+   12,
+   "Time period",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PSY_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_PSY_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_PSY_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_PSY_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_PSY_OptInputs[] =
+{ &TA_DEF_UI_D_PSY_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION_ATTRIBUTES( PSY,
+                         TA_GroupId_MomentumIndicators,
+                         "Psychological Line",
+                         TA_FUNC_FLG_STREAM,
+                         "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}"
+                       );
+/* PSY END */
+
 /* PVI BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_PVI_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
@@ -624,6 +667,7 @@ const TA_FuncDef *TA_DEF_TableP[] =
    ADD_TO_TABLE(PLUS_DM),
    ADD_TO_TABLE(PPO),
    ADD_TO_TABLE(PSO),
+   ADD_TO_TABLE(PSY),
    ADD_TO_TABLE(PVI),
    ADD_TO_TABLE(PVO),
    ADD_TO_TABLE(PVT),

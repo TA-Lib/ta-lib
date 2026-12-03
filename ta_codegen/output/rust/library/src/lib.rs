@@ -181,7 +181,7 @@
 //! * [`TAN`](Core::tan) — Vector Trigonometric Tan
 //! * [`TANH`](Core::tanh) — Vector Trigonometric Tanh
 //!
-//! ## Momentum Indicators (65)
+//! ## Momentum Indicators (66)
 //!
 //! * [`AC`](Core::ac) — Accelerator/Decelerator Oscillator
 //! * [`ADX`](Core::adx) — Average Directional Movement Index
@@ -227,6 +227,7 @@
 //! * [`PLUS_DM`](Core::plus_dm) — Plus Directional Movement
 //! * [`PPO`](Core::ppo) — Percentage Price Oscillator
 //! * [`PSO`](Core::pso) — Premier Stochastic Oscillator
+//! * [`PSY`](Core::psy) — Psychological Line
 //! * [`QSTICK`](Core::qstick) — Qstick
 //! * [`ROC`](Core::roc) — Rate of change : ((price/prevPrice)-1)*100
 //! * [`ROCP`](Core::rocp) — Rate of change Percentage: (price-prevPrice)/prevPrice

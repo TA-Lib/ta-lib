@@ -7505,6 +7505,42 @@ static TA_RetCode TA_PSO_SFrameClose( void *stream )
    return TA_PSO_Close( (TA_PSO_Stream *)stream );
 }
 
+static TA_RetCode TA_PSY_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSY_Open(
+               (TA_PSY_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PSY_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_PSY_OpenAndFill(
+               (TA_PSY_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_PSY_SFrameClose( void *stream )
+{
+   return TA_PSY_Close( (TA_PSY_Stream *)stream );
+}
+
 static TA_RetCode TA_PVI_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10446,6 +10482,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_PPO, 3, TA_VOpt_PPO, 1, TA_VOutIsInt_PPO, 0, { -1, -1, -1 } },
    { "PSO", TA_PSO_SFrameOpen, TA_PSO_SFrameFill, TA_PSO_SFrameClose,
      3, TA_VIn_PSO, 2, TA_VOpt_PSO, 1, TA_VOutIsInt_PSO, 0, { -1, -1, -1 } },
+   { "PSY", TA_PSY_SFrameOpen, TA_PSY_SFrameFill, TA_PSY_SFrameClose,
+     1, TA_VIn_PSY, 1, TA_VOpt_PSY, 1, TA_VOutIsInt_PSY, 0, { -1, -1, -1 } },
    { "PVI", TA_PVI_SFrameOpen, TA_PVI_SFrameFill, TA_PVI_SFrameClose,
      2, TA_VIn_PVI, 0, NULL, 1, TA_VOutIsInt_PVI, 0, { -1, -1, -1 } },
    { "PVO", TA_PVO_SFrameOpen, TA_PVO_SFrameFill, TA_PVO_SFrameClose,
@@ -10580,6 +10618,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 249
+#define TA_STREAM_TABLE_SIZE 250
 
 #endif /* TA_STREAM_FRAME_H */

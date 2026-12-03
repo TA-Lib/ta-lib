@@ -2046,6 +2046,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
       ],
       '{"outputs":{"outReal":{"levels":[-0.9,-0.2,0.2,0.9]}}}', dispatch),
+    FuncInfo.of('PSY', 'Momentum Indicators', 'Psychological Line', 0x02000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000000 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 12.0, min: 1, max: 100000, suggestedStart: 1, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
+      ],
+      '{"outputs":{"outReal":{"levels":[25,75]}}}', dispatch),
     FuncInfo.of('PVI', 'Volume Indicators', 'Positive Volume Index', 0x22000008,
       [
         { type: InputType.PRICE, paramName: 'inPriceCV', key: 'prices', flags: 0x00000018 },

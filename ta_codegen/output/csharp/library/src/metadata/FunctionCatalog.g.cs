@@ -299,6 +299,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakePlusDm(),
             MakePpo(),
             MakePso(),
+            MakePsy(),
             MakePvi(),
             MakePvo(),
             MakePvt(),
@@ -4870,6 +4871,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Pso(
                 startIdx, endIdx, c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close), c.IntOpt(0), c.IntOpt(1), c.RealOut(0)));
+
+    private static FuncInfo MakePsy() => new(
+        name: "PSY",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Psychological Line",
+        flags: FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", PriceComponents.None, []),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(1, 100000, 12, 1, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+        ],
+        attributes: "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
+        lookback: static (core, c) => core.PsyLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.PsyDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Psy(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakePvi() => new(
         name: "PVI",
