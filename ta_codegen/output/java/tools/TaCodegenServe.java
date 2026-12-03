@@ -257904,27 +257904,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.acImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -257942,7 +257925,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258067,27 +258049,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.accbandsImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258105,7 +258070,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258221,27 +258185,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.acosImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258259,7 +258206,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258382,27 +258328,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.adImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258420,7 +258349,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258539,27 +258467,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.addImpl(startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258577,7 +258488,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258704,27 +258614,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.adoscImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258742,7 +258635,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -258862,27 +258754,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.adrImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -258900,7 +258775,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259022,27 +258896,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.adxImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259060,7 +258917,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259183,27 +259039,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.adxrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259221,7 +259060,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259348,27 +259186,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.alligatorImpl(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259386,7 +259207,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259503,27 +259323,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.almaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259541,7 +259344,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259656,27 +259458,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.aoImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259694,7 +259479,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259809,27 +259593,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.apoImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -259847,7 +259614,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -259963,27 +259729,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.aroonImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260001,7 +259750,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260119,27 +259867,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.aroonoscImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260157,7 +259888,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260283,27 +260013,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.asiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260321,7 +260034,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260435,27 +260147,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.asinImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260473,7 +260168,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260581,27 +260275,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.atanImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260619,7 +260296,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260739,27 +260415,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.atrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260777,7 +260436,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -260890,27 +260548,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.avgdevImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -260928,7 +260569,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261051,27 +260691,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.avgpriceImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261089,7 +260712,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261213,27 +260835,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.bbandsImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261251,7 +260856,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261369,27 +260973,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.bbwImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261407,7 +260994,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261521,27 +261107,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.betaImpl(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261559,7 +261128,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261684,27 +261252,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.bopImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261722,7 +261273,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -261847,27 +261397,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cciImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -261885,7 +261418,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262012,27 +261544,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl2crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262050,7 +261565,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262179,27 +261693,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3blackcrowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262217,7 +261714,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262346,27 +261842,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3insideImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262384,7 +261863,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262513,27 +261991,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3linestrikeImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262551,7 +262012,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262680,27 +262140,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3outsideImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262718,7 +262161,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -262847,27 +262289,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3starsinsouthImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -262885,7 +262310,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263014,27 +262438,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdl3whitesoldiersImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263052,7 +262459,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263182,27 +262588,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlabandonedbabyImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263220,7 +262609,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263349,27 +262737,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdladvanceblockImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263387,7 +262758,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263516,27 +262886,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlbeltholdImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263554,7 +262907,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263683,27 +263035,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlbreakawayImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263721,7 +263056,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -263850,27 +263184,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlclosingmarubozuImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -263888,7 +263205,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264017,27 +263333,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlconcealbabyswallImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264055,7 +263354,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264184,27 +263482,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlcounterattackImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264222,7 +263503,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264352,27 +263632,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdldarkcloudcoverImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264390,7 +263653,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264519,27 +263781,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdldojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264557,7 +263802,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264686,27 +263930,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdldojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264724,7 +263951,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -264853,27 +264079,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdldragonflydojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -264891,7 +264100,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265020,27 +264228,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlengulfingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265058,7 +264249,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265188,27 +264378,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdleveningdojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265226,7 +264399,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265356,27 +264528,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdleveningstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265394,7 +264549,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265523,27 +264677,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlgapsidesidewhiteImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265561,7 +264698,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265690,27 +264826,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlgravestonedojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265728,7 +264847,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -265857,27 +264975,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhammerImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -265895,7 +264996,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266024,27 +265124,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhangingmanImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266062,7 +265145,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266191,27 +265273,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlharamiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266229,7 +265294,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266358,27 +265422,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlharamicrossImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266396,7 +265443,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266525,27 +265571,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhighwaveImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266563,7 +265592,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266692,27 +265720,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhikkakeImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266730,7 +265741,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -266859,27 +265869,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhikkakemodImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -266897,7 +265890,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267026,27 +266018,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlhomingpigeonImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267064,7 +266039,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267193,27 +266167,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlidentical3crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267231,7 +266188,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267360,27 +266316,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlinneckImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267398,7 +266337,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267527,27 +266465,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlinvertedhammerImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267565,7 +266486,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267694,27 +266614,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlkickingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267732,7 +266635,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -267861,27 +266763,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlkickingbylengthImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -267899,7 +266784,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268028,27 +266912,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlladderbottomImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268066,7 +266933,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268195,27 +267061,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdllongleggeddojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268233,7 +267082,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268362,27 +267210,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdllonglineImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268400,7 +267231,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268529,27 +267359,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlmarubozuImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268567,7 +267380,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268696,27 +267508,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlmatchinglowImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268734,7 +267529,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -268864,27 +267658,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlmatholdImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -268902,7 +267679,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269032,27 +267808,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlmorningdojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269070,7 +267829,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269200,27 +267958,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlmorningstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269238,7 +267979,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269367,27 +268107,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlonneckImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269405,7 +268128,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269534,27 +268256,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlpiercingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269572,7 +268277,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269701,27 +268405,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlrickshawmanImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269739,7 +268426,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -269868,27 +268554,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlrisefall3methodsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -269906,7 +268575,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270035,27 +268703,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlseparatinglinesImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270073,7 +268724,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270202,27 +268852,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlshootingstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270240,7 +268873,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270369,27 +269001,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlshortlineImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270407,7 +269022,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270536,27 +269150,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlspinningtopImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270574,7 +269171,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270703,27 +269299,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlstalledpatternImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270741,7 +269320,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -270870,27 +269448,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlsticksandwichImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -270908,7 +269469,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271037,27 +269597,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdltakuriImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271075,7 +269618,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271204,27 +269746,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdltasukigapImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271242,7 +269767,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271371,27 +269895,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlthrustingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271409,7 +269916,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271538,27 +270044,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdltristarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271576,7 +270065,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271705,27 +270193,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlunique3riverImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271743,7 +270214,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -271872,27 +270342,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlupsidegap2crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -271910,7 +270363,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272039,27 +270491,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cdlxsidegap3methodsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272077,7 +270512,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272205,27 +270639,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ceImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272243,7 +270660,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272357,27 +270773,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ceilImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272395,7 +270794,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272504,27 +270902,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cgImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272542,7 +270923,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272661,27 +271041,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.chopImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272699,7 +271062,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272822,27 +271184,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.choptrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -272860,7 +271205,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -272987,27 +271331,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ckspImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273025,7 +271352,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273155,27 +271481,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cmfImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273193,7 +271502,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273309,27 +271617,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cmoImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273347,7 +271638,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273456,27 +271746,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cmouImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273494,7 +271767,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273605,27 +271877,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.coppockImpl(startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273643,7 +271898,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273757,27 +272011,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.correlImpl(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273795,7 +272032,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -273905,27 +272141,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cosImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -273943,7 +272162,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274051,27 +272269,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.coshImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274089,7 +272290,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274211,27 +272411,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cprImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274249,7 +272432,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274368,27 +272550,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.crsiImpl(startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274406,7 +272571,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274515,27 +272679,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ctiImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274553,7 +272700,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274661,27 +272807,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cumsumImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274699,7 +272828,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274814,27 +272942,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.cviImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -274852,7 +272963,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -274963,27 +273073,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.demaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275001,7 +273094,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275114,27 +273206,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.divImpl(startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275152,7 +273227,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275272,27 +273346,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.donchianImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275310,7 +273367,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275428,27 +273484,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.doscImpl(startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275466,7 +273505,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275575,27 +273613,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.dpoImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275613,7 +273634,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275733,27 +273753,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.dxImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275771,7 +273774,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -275889,27 +273891,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.efiImpl(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -275927,7 +273912,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276039,27 +274023,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.emaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276077,7 +274044,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276197,27 +274163,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.emvImpl(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276235,7 +274184,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276348,27 +274296,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.erImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276386,7 +274317,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276507,27 +274437,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.eriImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276545,7 +274458,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276659,27 +274571,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.expImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276697,7 +274592,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276814,27 +274708,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.fisherImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -276852,7 +274729,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -276964,27 +274840,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.floorImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277002,7 +274861,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277111,27 +274969,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.foscImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277149,7 +274990,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277266,27 +275106,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.fractalImpl(startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277304,7 +275127,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277423,27 +275245,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.framaImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277461,7 +275266,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277584,27 +275388,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.gatorImpl(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277622,7 +275409,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277756,27 +275542,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.haImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0, outArr1, outArr2, outArr3);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277794,7 +275563,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -277915,27 +275683,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.hmaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -277953,7 +275704,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278062,27 +275812,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htDcperiodImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278100,7 +275833,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278209,27 +275941,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htDcphaseImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278247,7 +275962,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278358,27 +276072,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htPhasorImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278396,7 +276093,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278509,27 +276205,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htSineImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278547,7 +276226,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278658,27 +276336,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htTrendlineImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278696,7 +276357,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278805,27 +276465,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.htTrendmodeImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278843,7 +276486,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -278961,27 +276603,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ibsImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -278999,7 +276624,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279125,27 +276749,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ichimokuImpl(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2, outArr3);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279163,7 +276770,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279285,27 +276891,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inOpen = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inOpen, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.imiImpl(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279323,7 +276912,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279435,27 +277023,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kamaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279473,7 +277044,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279598,27 +277168,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kcImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279636,7 +277189,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279775,27 +277327,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kdjImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279813,7 +277348,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -279940,27 +277474,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kstImpl(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -279978,7 +277495,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280105,27 +277621,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kstextImpl(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280143,7 +277642,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280254,27 +277752,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kurtosisImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280292,7 +277773,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280420,27 +277900,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.kvoImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280458,7 +277921,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280575,27 +278037,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.linearregImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280613,7 +278058,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280722,27 +278166,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.linearregAngleImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280760,7 +278187,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -280869,27 +278295,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.linearregInterceptImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -280907,7 +278316,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281016,27 +278424,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.linearregSlopeImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281054,7 +278445,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281162,27 +278552,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.lnImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281200,7 +278573,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281308,27 +278680,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.log10Impl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281346,7 +278701,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281458,27 +278812,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.maImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281496,7 +278833,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281611,27 +278947,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.macdImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281649,7 +278968,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281777,27 +279095,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.macdextImpl(startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281815,7 +279116,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -281932,27 +279232,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.macdfixImpl(startIdx, endIdx, inReal, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -281970,7 +279253,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282099,27 +279381,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.macdvImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282137,7 +279402,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282263,27 +279527,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.maenvImpl(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282301,7 +279548,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282418,27 +279664,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.mamaImpl(startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282456,7 +279685,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282576,27 +279804,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.marketfiImpl(startIdx, endIdx, inHigh, inLow, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282614,7 +279825,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282733,27 +279943,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.massiImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282771,7 +279964,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -282891,27 +280083,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.mavpImpl(startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -282929,7 +280104,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283040,27 +280214,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.maxImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283078,7 +280235,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283187,27 +280343,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.maxindexImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283225,7 +280364,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283335,27 +280473,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.mcgdImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283373,7 +280494,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283482,27 +280602,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.medianImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283520,7 +280623,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283633,27 +280735,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.medpriceImpl(startIdx, endIdx, inHigh, inLow, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283671,7 +280756,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283797,27 +280881,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.mfiImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283835,7 +280902,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -283950,27 +281016,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.midpointImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -283988,7 +281037,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284102,27 +281150,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.midpriceImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284140,7 +281171,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284251,27 +281281,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284289,7 +281302,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284398,27 +281410,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minindexImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284436,7 +281431,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284547,27 +281541,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minmaxImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284585,7 +281562,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284698,27 +281674,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minmaxindexImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284736,7 +281695,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -284858,27 +281816,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minusDiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -284896,7 +281837,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285015,27 +281955,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.minusDmImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285053,7 +281976,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285164,27 +282086,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.momImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285202,7 +282107,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285315,27 +282219,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.multImpl(startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285353,7 +282240,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285475,27 +282361,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.natrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285513,7 +282382,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285630,27 +282498,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.nviImpl(startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285668,7 +282519,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285783,27 +282633,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.obvImpl(startIdx, endIdx, inReal, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285821,7 +282654,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -285937,27 +282769,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.percentbImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -285975,7 +282790,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286085,27 +282899,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.percentileImpl(startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286123,7 +282920,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286232,27 +283028,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.percentrankImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286270,7 +283049,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286390,27 +283168,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.plusDiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286428,7 +283189,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286547,27 +283307,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.plusDmImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286585,7 +283328,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286700,27 +283442,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ppoImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286738,7 +283463,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -286858,27 +283582,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.psoImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -286896,7 +283603,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287009,27 +283715,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.psyImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287047,7 +283736,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287160,27 +283848,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.pviImpl(startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287198,7 +283869,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287313,27 +283983,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.pvoImpl(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287351,7 +284004,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287464,27 +284116,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.pvtImpl(startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287502,7 +284137,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287618,27 +284252,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inOpen = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inOpen, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.qstickImpl(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287656,7 +284273,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287768,27 +284384,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rmaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287806,7 +284405,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -287915,27 +284513,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rocImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -287953,7 +284534,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288062,27 +284642,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rocpImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288100,7 +284663,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288209,27 +284771,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rocrImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288247,7 +284792,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288356,27 +284900,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rocr100Impl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288394,7 +284921,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288519,27 +285045,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rogerssatchellImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288557,7 +285066,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288673,27 +285181,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rsiImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288711,7 +285202,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288822,27 +285312,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rviImpl(startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -288860,7 +285333,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -288975,27 +285447,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rvirImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289013,7 +285468,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289124,27 +285578,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.rvolImpl(startIdx, endIdx, inVolume, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289162,7 +285599,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289277,27 +285713,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sarImpl(startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289315,7 +285734,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289438,27 +285856,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sarextImpl(startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289476,7 +285877,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289589,27 +285989,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sharpeImpl(startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289627,7 +286010,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289751,27 +286133,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.siImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289789,7 +286154,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -289903,27 +286267,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sinImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -289941,7 +286288,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290049,27 +286395,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sinhImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290087,7 +286416,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290196,27 +286524,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.skewImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290234,7 +286545,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290343,27 +286653,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.smaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290381,7 +286674,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290505,27 +286797,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.smiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290543,7 +286818,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290660,27 +286934,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sortinoImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290698,7 +286955,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290806,27 +287062,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sqrtImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -290844,7 +287083,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -290970,27 +287208,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sqzmomImpl(startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291008,7 +287229,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291124,27 +287344,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ssfImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291162,7 +287365,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291274,27 +287476,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.stcImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291312,7 +287497,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291422,27 +287606,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.stddevImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291460,7 +287627,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291589,27 +287755,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.stochImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291627,7 +287776,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291758,27 +287906,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.stochfImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291796,7 +287927,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -291918,27 +288048,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.stochrsiImpl(startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -291956,7 +288069,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292071,27 +288183,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal0 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal0, 0, endIdx + 1);
         double[] _warm_inReal1 = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal1, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.subImpl(startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292109,7 +288204,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292220,27 +288314,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.sumImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292258,7 +288335,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292380,27 +288456,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.supertrendImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292418,7 +288477,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292534,27 +288592,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.swak2phpImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292572,7 +288613,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292683,27 +288723,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.swakBpImpl(startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292721,7 +288744,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292831,27 +288853,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.swakButterImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -292869,7 +288874,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -292979,27 +288983,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.swakGaussImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293017,7 +289004,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293127,27 +289113,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.swakHpImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293165,7 +289134,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293276,27 +289244,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.t3Impl(startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293314,7 +289265,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293422,27 +289372,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.tanImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293460,7 +289393,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293568,27 +289500,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.tanhImpl(startIdx, endIdx, inReal, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293606,7 +289521,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293715,27 +289629,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.temaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293753,7 +289650,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -293871,27 +289767,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.trangeImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -293909,7 +289788,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294022,27 +289900,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.trimaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294060,7 +289921,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294169,27 +290029,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.trixImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294207,7 +290050,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294316,27 +290158,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.tsfImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294354,7 +290179,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294464,27 +290288,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.tsiImpl(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294502,7 +290309,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294620,27 +290426,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.typpriceImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294658,7 +290447,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294771,27 +290559,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ulcerImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294809,7 +290580,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -294918,27 +290688,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ulcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -294956,7 +290709,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295077,27 +290829,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.ultoscImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295115,7 +290850,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295229,27 +290963,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.varImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295267,7 +290984,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295376,27 +291092,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.vhfImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295414,7 +291113,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295525,27 +291223,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.vidyaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295563,7 +291244,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295684,27 +291364,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.vortexImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295722,7 +291385,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -295851,27 +291513,10 @@ public class TaCodegenServe {
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.vwapImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -295889,7 +291534,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296009,27 +291653,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
         double[] _warm_inVolume = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inVolume, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.vwmaImpl(startIdx, endIdx, inReal, inVolume, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296047,7 +291674,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296167,27 +291793,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.wadImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296205,7 +291814,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296332,27 +291940,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.wavetrendImpl(startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outArr0, outArr1);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296370,7 +291961,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296494,27 +292084,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.wclpriceImpl(startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296532,7 +292105,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296655,27 +292227,10 @@ public class TaCodegenServe {
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
         double[] _warm_inClose = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inClose, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.willrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296693,7 +292248,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296806,27 +292360,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.wmaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -296844,7 +292381,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -296963,27 +292499,10 @@ public class TaCodegenServe {
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inHigh = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inHigh, 0, endIdx + 1);
         double[] _warm_inLow = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inLow, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.zigzagImpl(startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, outArr0, outArr1, outArr2);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -297001,7 +292520,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {
@@ -297116,27 +292634,10 @@ public class TaCodegenServe {
         RetCode rc = RetCode.SUCCESS;
         int bench_mode = jsonInt(json, "bench_mode");
         double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
-        boolean _timed = bench_mode == 0 && jsonInt(json, "timed") != 0;
         long startNs = 0;
         for (int _bi = 0; _bi <= bench_iters; _bi++) {
         if (_bi == 1) startNs = System.nanoTime();
         if (bench_mode == 0) {
-        if (_timed) {
-            if (_optRejected) {
-                rc = RetCode.BAD_PARAM;
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            } else {
-            try {
-                rc = core.zlemaImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outArr0);
-            } catch (RuntimeException _e) {
-                if (!(_e instanceof TALibFailure)) throw _e;
-                rc = ((TALibFailure) _e).retCode();
-                outBegIdx.value = 0;
-                outNBElement.value = 0;
-            }
-            }
-        } else {
             if (_optRejected) {
                 rc = RetCode.BAD_PARAM;
                 outBegIdx.value = 0;
@@ -297154,7 +292655,6 @@ public class TaCodegenServe {
                 outNBElement.value = 0;
             }
             }
-        }
         }
         else if (_optRejected) { rc = RetCode.BAD_PARAM; }
         else { try {

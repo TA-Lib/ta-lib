@@ -1019,8 +1019,7 @@ pub(crate) fn emit_opt_param_validation(func: &FuncDef, fail: &str, enums: &Hash
 /// `rest`. Retyping a passed real keeps a loop value derived from it unboxed in
 /// TurboFan; leave the default path alone so the default stays a compiled-in
 /// constant, and do not retype integers or unread reals: it shifts unrelated
-/// loops' layout. Keep the retype value-preserving for every number: the
-/// servers' timed path hands a body any JSON number unvalidated.
+/// loops' layout. Keep the retype value-preserving for every number.
 pub(crate) fn emit_impl_opt_param_validation(func: &FuncDef, enums: &HashMap<String, EnumDef>, rest: &str) -> String {
     let code = strip_ts_comments(rest);
     opt_param_validation(func, "RetCode.BAD_PARAM", enums, &|name| mentions(&code, name))

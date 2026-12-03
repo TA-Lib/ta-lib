@@ -29,12 +29,13 @@ public class TaCodegenServe {
         return (ts / freq) * 1000000000L + (ts % freq) * 1000000000L / freq;
     }
 
-    // Timed_<N> must call the body, not inline it: an inlined copy is compiled once,
-    // without the profile the body's own tiers get. AggressiveOptimization gives no
-    // inlining guarantee, and a body under the JIT's no-profile size limit can be
-    // inlined; when the runtime changes, check that the smallest bodies' Timed_<N>
-    // listings (DOTNET_JitDisasm) still call <N>Impl.
-    readonly record struct TimedResult(RetCode Rc, int BegIdx, int NbElement, long Ns, long Jit);
+    // Timed_<N> must not inline the body: an inlined copy is compiled once, without
+    // the profile the body's own tiers get. AggressiveOptimization gives no inlining
+    // guarantee, and a body under the JIT's no-profile size limit can be inlined,
+    // through the public overload too; when the runtime changes, check that the
+    // smallest functions' Timed_<N> listings (DOTNET_JitDisasm) still call <N>Impl,
+    // directly or through <N>.
+    readonly record struct TimedResult(int BegIdx, int NbElement, long Ns, long Jit);
 
     // The runtime counts the 30 calls that promote a method only once no method has
     // been called for the first time in 100 to 200 ms, and compiles the promotion on a
@@ -88220,15 +88221,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AcImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ac(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AcOpen(_warm_inHigh, _warm_inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
@@ -88240,7 +88243,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AC(JsonElement p, int startIdx, int endIdx) {
@@ -88296,7 +88299,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AC(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AC(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -88393,7 +88395,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ACCBANDS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -88401,8 +88402,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AccbandsImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Accbands(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AccbandsOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -88414,7 +88418,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ACCBANDS(JsonElement p, int startIdx, int endIdx) {
@@ -88476,7 +88480,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ACCBANDS(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_ACCBANDS(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -88579,14 +88582,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ACOS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AcosImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Acos(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AcosOpen(_warm_inReal);
@@ -88598,7 +88603,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ACOS(JsonElement p, int startIdx, int endIdx) {
@@ -88647,7 +88652,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ACOS(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ACOS(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -88742,7 +88746,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -88751,8 +88754,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AdImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ad(startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AdOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume);
@@ -88764,7 +88770,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AD(JsonElement p, int startIdx, int endIdx) {
@@ -88825,7 +88831,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AD(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AD(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -88926,15 +88931,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ADD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AddImpl(startIdx, endIdx, inReal0, inReal1, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Add(startIdx, endIdx, inReal0, inReal1, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AddOpen(_warm_inReal0, _warm_inReal1);
@@ -88946,7 +88953,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ADD(JsonElement p, int startIdx, int endIdx) {
@@ -88999,7 +89006,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ADD(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ADD(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89096,7 +89102,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ADOSC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -89105,8 +89110,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AdoscImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Adosc(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AdoscOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume, optInFastPeriod, optInSlowPeriod);
@@ -89118,7 +89126,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ADOSC(JsonElement p, int startIdx, int endIdx) {
@@ -89181,7 +89189,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ADOSC(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ADOSC(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89282,15 +89289,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ADR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AdrImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Adr(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AdrOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -89302,7 +89311,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ADR(JsonElement p, int startIdx, int endIdx) {
@@ -89356,7 +89365,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ADR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ADR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89453,7 +89461,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ADX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -89461,8 +89468,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AdxImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Adx(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AdxOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -89474,7 +89484,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ADX(JsonElement p, int startIdx, int endIdx) {
@@ -89533,7 +89543,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ADX(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ADX(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89632,7 +89641,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ADXR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -89640,8 +89648,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AdxrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Adxr(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AdxrOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -89653,7 +89664,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ADXR(JsonElement p, int startIdx, int endIdx) {
@@ -89711,7 +89722,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ADXR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ADXR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89810,15 +89820,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ALLIGATOR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AlligatorImpl(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Alligator(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AlligatorOpen(_warm_inHigh, _warm_inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
@@ -89830,7 +89842,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ALLIGATOR(JsonElement p, int startIdx, int endIdx) {
@@ -89893,7 +89905,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ALLIGATOR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_ALLIGATOR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -89994,14 +90005,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ALMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInSigma, double optInOffset, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AlmaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Alma(startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AlmaOpen(_warm_inReal, optInTimePeriod, optInSigma, optInOffset);
@@ -90013,7 +90026,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ALMA(JsonElement p, int startIdx, int endIdx) {
@@ -90065,7 +90078,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ALMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ALMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -90160,15 +90172,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AoImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ao(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AoOpen(_warm_inHigh, _warm_inLow, optInFastPeriod, optInSlowPeriod);
@@ -90180,7 +90194,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AO(JsonElement p, int startIdx, int endIdx) {
@@ -90235,7 +90249,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AO(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AO(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -90332,14 +90345,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_APO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ApoImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Apo(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ApoOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod, optInMAType);
@@ -90351,7 +90366,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_APO(JsonElement p, int startIdx, int endIdx) {
@@ -90403,7 +90418,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_APO(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_APO(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -90498,15 +90512,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AROON(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AroonImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Aroon(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AroonOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -90518,7 +90534,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AROON(JsonElement p, int startIdx, int endIdx) {
@@ -90574,7 +90590,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AROON(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_AROON(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -90673,15 +90688,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AROONOSC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AroonoscImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Aroonosc(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AroonoscOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -90693,7 +90710,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AROONOSC(JsonElement p, int startIdx, int endIdx) {
@@ -90747,7 +90764,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AROONOSC(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AROONOSC(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -90844,7 +90860,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ASI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInLimitMove, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -90853,8 +90868,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AsiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Asi(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AsiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInLimitMove);
@@ -90866,7 +90884,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ASI(JsonElement p, int startIdx, int endIdx) {
@@ -90928,7 +90946,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ASI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ASI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91029,14 +91046,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ASIN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AsinImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Asin(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AsinOpen(_warm_inReal);
@@ -91048,7 +91067,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ASIN(JsonElement p, int startIdx, int endIdx) {
@@ -91097,7 +91116,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ASIN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ASIN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91192,14 +91210,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ATAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AtanImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Atan(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AtanOpen(_warm_inReal);
@@ -91211,7 +91231,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ATAN(JsonElement p, int startIdx, int endIdx) {
@@ -91260,7 +91280,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ATAN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ATAN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91355,7 +91374,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ATR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -91363,8 +91381,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AtrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Atr(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AtrOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -91376,7 +91397,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ATR(JsonElement p, int startIdx, int endIdx) {
@@ -91435,7 +91456,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ATR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ATR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91534,14 +91554,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AVGDEV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AvgdevImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Avgdev(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AvgdevOpen(_warm_inReal, optInTimePeriod);
@@ -91553,7 +91575,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AVGDEV(JsonElement p, int startIdx, int endIdx) {
@@ -91603,7 +91625,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AVGDEV(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AVGDEV(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91698,7 +91719,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_AVGPRICE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -91707,8 +91727,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.AvgpriceImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Avgprice(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.AvgpriceOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -91720,7 +91743,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_AVGPRICE(JsonElement p, int startIdx, int endIdx) {
@@ -91781,7 +91804,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_AVGPRICE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_AVGPRICE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -91882,14 +91904,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_BBANDS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.BbandsImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Bbands(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.BbandsOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
@@ -91901,7 +91925,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_BBANDS(JsonElement p, int startIdx, int endIdx) {
@@ -91958,7 +91982,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_BBANDS(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_BBANDS(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92057,14 +92080,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_BBW(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.BbwImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Bbw(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.BbwOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
@@ -92076,7 +92101,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_BBW(JsonElement p, int startIdx, int endIdx) {
@@ -92129,7 +92154,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_BBW(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_BBW(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92224,15 +92248,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_BETA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.BetaImpl(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Beta(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.BetaOpen(_warm_inReal0, _warm_inReal1, optInTimePeriod);
@@ -92244,7 +92270,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_BETA(JsonElement p, int startIdx, int endIdx) {
@@ -92298,7 +92324,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_BETA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_BETA(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92395,7 +92420,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_BOP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -92404,8 +92428,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.BopImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Bop(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.BopOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -92417,7 +92444,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_BOP(JsonElement p, int startIdx, int endIdx) {
@@ -92478,7 +92505,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_BOP(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_BOP(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92579,7 +92605,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CCI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -92587,8 +92612,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CciImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cci(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CciOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -92600,7 +92628,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CCI(JsonElement p, int startIdx, int endIdx) {
@@ -92658,7 +92686,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CCI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CCI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92757,7 +92784,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL2CROWS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -92766,8 +92792,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl2crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl2crows(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl2crowsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -92779,7 +92808,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL2CROWS(JsonElement p, int startIdx, int endIdx) {
@@ -92840,7 +92869,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL2CROWS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL2CROWS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -92941,7 +92969,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3BLACKCROWS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -92950,8 +92977,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3blackcrowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3blackcrows(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3blackcrowsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -92963,7 +92993,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3BLACKCROWS(JsonElement p, int startIdx, int endIdx) {
@@ -93024,7 +93054,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3BLACKCROWS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3BLACKCROWS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -93125,7 +93154,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3INSIDE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -93134,8 +93162,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3insideImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3inside(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3insideOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -93147,7 +93178,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3INSIDE(JsonElement p, int startIdx, int endIdx) {
@@ -93208,7 +93239,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3INSIDE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3INSIDE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -93309,7 +93339,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3LINESTRIKE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -93318,8 +93347,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3linestrikeImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3linestrike(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3linestrikeOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -93331,7 +93363,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3LINESTRIKE(JsonElement p, int startIdx, int endIdx) {
@@ -93392,7 +93424,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3LINESTRIKE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3LINESTRIKE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -93493,7 +93524,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3OUTSIDE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -93502,8 +93532,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3outsideImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3outside(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3outsideOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -93515,7 +93548,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3OUTSIDE(JsonElement p, int startIdx, int endIdx) {
@@ -93576,7 +93609,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3OUTSIDE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3OUTSIDE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -93677,7 +93709,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3STARSINSOUTH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -93686,8 +93717,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3starsinsouthImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3starsinsouth(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3starsinsouthOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -93699,7 +93733,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3STARSINSOUTH(JsonElement p, int startIdx, int endIdx) {
@@ -93760,7 +93794,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3STARSINSOUTH(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3STARSINSOUTH(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -93861,7 +93894,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDL3WHITESOLDIERS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -93870,8 +93902,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdl3whitesoldiersImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdl3whitesoldiers(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdl3whitesoldiersOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -93883,7 +93918,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDL3WHITESOLDIERS(JsonElement p, int startIdx, int endIdx) {
@@ -93944,7 +93979,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDL3WHITESOLDIERS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDL3WHITESOLDIERS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94045,7 +94079,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLABANDONEDBABY(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94054,8 +94087,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlabandonedbabyImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlabandonedbaby(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlabandonedbabyOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -94067,7 +94103,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLABANDONEDBABY(JsonElement p, int startIdx, int endIdx) {
@@ -94129,7 +94165,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLABANDONEDBABY(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLABANDONEDBABY(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94230,7 +94265,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLADVANCEBLOCK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94239,8 +94273,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdladvanceblockImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdladvanceblock(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdladvanceblockOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -94252,7 +94289,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLADVANCEBLOCK(JsonElement p, int startIdx, int endIdx) {
@@ -94313,7 +94350,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLADVANCEBLOCK(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLADVANCEBLOCK(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94414,7 +94450,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLBELTHOLD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94423,8 +94458,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlbeltholdImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlbelthold(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlbeltholdOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -94436,7 +94474,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLBELTHOLD(JsonElement p, int startIdx, int endIdx) {
@@ -94497,7 +94535,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLBELTHOLD(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLBELTHOLD(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94598,7 +94635,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLBREAKAWAY(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94607,8 +94643,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlbreakawayImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlbreakaway(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlbreakawayOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -94620,7 +94659,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLBREAKAWAY(JsonElement p, int startIdx, int endIdx) {
@@ -94681,7 +94720,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLBREAKAWAY(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLBREAKAWAY(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94782,7 +94820,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLCLOSINGMARUBOZU(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94791,8 +94828,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlclosingmarubozuImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlclosingmarubozu(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlclosingmarubozuOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -94804,7 +94844,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLCLOSINGMARUBOZU(JsonElement p, int startIdx, int endIdx) {
@@ -94865,7 +94905,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLCLOSINGMARUBOZU(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLCLOSINGMARUBOZU(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -94966,7 +95005,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLCONCEALBABYSWALL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -94975,8 +95013,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlconcealbabyswallImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlconcealbabyswall(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlconcealbabyswallOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -94988,7 +95029,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLCONCEALBABYSWALL(JsonElement p, int startIdx, int endIdx) {
@@ -95049,7 +95090,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLCONCEALBABYSWALL(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLCONCEALBABYSWALL(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -95150,7 +95190,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLCOUNTERATTACK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -95159,8 +95198,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlcounterattackImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlcounterattack(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlcounterattackOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -95172,7 +95214,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLCOUNTERATTACK(JsonElement p, int startIdx, int endIdx) {
@@ -95233,7 +95275,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLCOUNTERATTACK(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLCOUNTERATTACK(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -95334,7 +95375,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLDARKCLOUDCOVER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -95343,8 +95383,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdldarkcloudcoverImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdldarkcloudcover(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdldarkcloudcoverOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -95356,7 +95399,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLDARKCLOUDCOVER(JsonElement p, int startIdx, int endIdx) {
@@ -95418,7 +95461,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLDARKCLOUDCOVER(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLDARKCLOUDCOVER(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -95519,7 +95561,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLDOJI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -95528,8 +95569,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdldojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdldoji(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdldojiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -95541,7 +95585,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLDOJI(JsonElement p, int startIdx, int endIdx) {
@@ -95602,7 +95646,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLDOJI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLDOJI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -95703,7 +95746,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLDOJISTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -95712,8 +95754,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdldojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdldojistar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdldojistarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -95725,7 +95770,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLDOJISTAR(JsonElement p, int startIdx, int endIdx) {
@@ -95786,7 +95831,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLDOJISTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLDOJISTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -95887,7 +95931,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLDRAGONFLYDOJI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -95896,8 +95939,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdldragonflydojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdldragonflydoji(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdldragonflydojiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -95909,7 +95955,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLDRAGONFLYDOJI(JsonElement p, int startIdx, int endIdx) {
@@ -95970,7 +96016,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLDRAGONFLYDOJI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLDRAGONFLYDOJI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96071,7 +96116,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLENGULFING(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -96080,8 +96124,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlengulfingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlengulfing(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlengulfingOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -96093,7 +96140,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLENGULFING(JsonElement p, int startIdx, int endIdx) {
@@ -96154,7 +96201,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLENGULFING(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLENGULFING(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96255,7 +96301,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLEVENINGDOJISTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -96264,8 +96309,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdleveningdojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdleveningdojistar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdleveningdojistarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -96277,7 +96325,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLEVENINGDOJISTAR(JsonElement p, int startIdx, int endIdx) {
@@ -96339,7 +96387,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLEVENINGDOJISTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLEVENINGDOJISTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96440,7 +96487,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLEVENINGSTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -96449,8 +96495,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdleveningstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdleveningstar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdleveningstarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -96462,7 +96511,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLEVENINGSTAR(JsonElement p, int startIdx, int endIdx) {
@@ -96524,7 +96573,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLEVENINGSTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLEVENINGSTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96625,7 +96673,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLGAPSIDESIDEWHITE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -96634,8 +96681,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlgapsidesidewhiteImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlgapsidesidewhite(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlgapsidesidewhiteOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -96647,7 +96697,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLGAPSIDESIDEWHITE(JsonElement p, int startIdx, int endIdx) {
@@ -96708,7 +96758,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLGAPSIDESIDEWHITE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLGAPSIDESIDEWHITE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96809,7 +96858,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLGRAVESTONEDOJI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -96818,8 +96866,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlgravestonedojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlgravestonedoji(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlgravestonedojiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -96831,7 +96882,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLGRAVESTONEDOJI(JsonElement p, int startIdx, int endIdx) {
@@ -96892,7 +96943,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLGRAVESTONEDOJI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLGRAVESTONEDOJI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -96993,7 +97043,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHAMMER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97002,8 +97051,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhammerImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhammer(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhammerOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97015,7 +97067,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHAMMER(JsonElement p, int startIdx, int endIdx) {
@@ -97076,7 +97128,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHAMMER(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHAMMER(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -97177,7 +97228,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHANGINGMAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97186,8 +97236,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhangingmanImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhangingman(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhangingmanOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97199,7 +97252,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHANGINGMAN(JsonElement p, int startIdx, int endIdx) {
@@ -97260,7 +97313,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHANGINGMAN(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHANGINGMAN(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -97361,7 +97413,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHARAMI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97370,8 +97421,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlharamiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlharami(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlharamiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97383,7 +97437,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHARAMI(JsonElement p, int startIdx, int endIdx) {
@@ -97444,7 +97498,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHARAMI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHARAMI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -97545,7 +97598,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHARAMICROSS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97554,8 +97606,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlharamicrossImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlharamicross(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlharamicrossOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97567,7 +97622,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHARAMICROSS(JsonElement p, int startIdx, int endIdx) {
@@ -97628,7 +97683,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHARAMICROSS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHARAMICROSS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -97729,7 +97783,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHIGHWAVE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97738,8 +97791,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhighwaveImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhighwave(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhighwaveOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97751,7 +97807,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHIGHWAVE(JsonElement p, int startIdx, int endIdx) {
@@ -97812,7 +97868,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHIGHWAVE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHIGHWAVE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -97913,7 +97968,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHIKKAKE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -97922,8 +97976,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhikkakeImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhikkake(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhikkakeOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -97935,7 +97992,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHIKKAKE(JsonElement p, int startIdx, int endIdx) {
@@ -97996,7 +98053,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHIKKAKE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHIKKAKE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -98097,7 +98153,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHIKKAKEMOD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -98106,8 +98161,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhikkakemodImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhikkakemod(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhikkakemodOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -98119,7 +98177,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHIKKAKEMOD(JsonElement p, int startIdx, int endIdx) {
@@ -98180,7 +98238,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHIKKAKEMOD(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHIKKAKEMOD(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -98281,7 +98338,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLHOMINGPIGEON(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -98290,8 +98346,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlhomingpigeonImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlhomingpigeon(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlhomingpigeonOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -98303,7 +98362,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLHOMINGPIGEON(JsonElement p, int startIdx, int endIdx) {
@@ -98364,7 +98423,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLHOMINGPIGEON(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLHOMINGPIGEON(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -98465,7 +98523,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLIDENTICAL3CROWS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -98474,8 +98531,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdlidentical3crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlidentical3crows(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdlidentical3crowsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -98487,7 +98547,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLIDENTICAL3CROWS(JsonElement p, int startIdx, int endIdx) {
@@ -98548,7 +98608,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLIDENTICAL3CROWS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLIDENTICAL3CROWS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -98649,7 +98708,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLINNECK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -98658,8 +98716,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlinneckImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlinneck(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlinneckOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -98671,7 +98732,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLINNECK(JsonElement p, int startIdx, int endIdx) {
@@ -98732,7 +98793,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLINNECK(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLINNECK(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -98833,7 +98893,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLINVERTEDHAMMER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -98842,8 +98901,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlinvertedhammerImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlinvertedhammer(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlinvertedhammerOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -98855,7 +98917,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLINVERTEDHAMMER(JsonElement p, int startIdx, int endIdx) {
@@ -98916,7 +98978,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLINVERTEDHAMMER(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLINVERTEDHAMMER(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99017,7 +99078,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLKICKING(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99026,8 +99086,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlkickingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlkicking(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlkickingOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99039,7 +99102,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLKICKING(JsonElement p, int startIdx, int endIdx) {
@@ -99100,7 +99163,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLKICKING(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLKICKING(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99201,7 +99263,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLKICKINGBYLENGTH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99210,8 +99271,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlkickingbylengthImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlkickingbylength(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlkickingbylengthOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99223,7 +99287,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLKICKINGBYLENGTH(JsonElement p, int startIdx, int endIdx) {
@@ -99284,7 +99348,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLKICKINGBYLENGTH(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLKICKINGBYLENGTH(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99385,7 +99448,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLLADDERBOTTOM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99394,8 +99456,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlladderbottomImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlladderbottom(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlladderbottomOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99407,7 +99472,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLLADDERBOTTOM(JsonElement p, int startIdx, int endIdx) {
@@ -99468,7 +99533,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLLADDERBOTTOM(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLLADDERBOTTOM(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99569,7 +99633,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLLONGLEGGEDDOJI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99578,8 +99641,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdllongleggeddojiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdllongleggeddoji(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdllongleggeddojiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99591,7 +99657,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLLONGLEGGEDDOJI(JsonElement p, int startIdx, int endIdx) {
@@ -99652,7 +99718,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLLONGLEGGEDDOJI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLLONGLEGGEDDOJI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99753,7 +99818,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLLONGLINE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99762,8 +99826,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdllonglineImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdllongline(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdllonglineOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99775,7 +99842,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLLONGLINE(JsonElement p, int startIdx, int endIdx) {
@@ -99836,7 +99903,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLLONGLINE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLLONGLINE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -99937,7 +100003,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLMARUBOZU(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -99946,8 +100011,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlmarubozuImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlmarubozu(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlmarubozuOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -99959,7 +100027,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLMARUBOZU(JsonElement p, int startIdx, int endIdx) {
@@ -100020,7 +100088,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLMARUBOZU(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLMARUBOZU(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -100121,7 +100188,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLMATCHINGLOW(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -100130,8 +100196,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlmatchinglowImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlmatchinglow(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlmatchinglowOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -100143,7 +100212,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLMATCHINGLOW(JsonElement p, int startIdx, int endIdx) {
@@ -100204,7 +100273,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLMATCHINGLOW(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLMATCHINGLOW(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -100305,7 +100373,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLMATHOLD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -100314,8 +100381,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlmatholdImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlmathold(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlmatholdOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -100327,7 +100397,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLMATHOLD(JsonElement p, int startIdx, int endIdx) {
@@ -100389,7 +100459,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLMATHOLD(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLMATHOLD(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -100490,7 +100559,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLMORNINGDOJISTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -100499,8 +100567,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlmorningdojistarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlmorningdojistar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlmorningdojistarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -100512,7 +100583,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLMORNINGDOJISTAR(JsonElement p, int startIdx, int endIdx) {
@@ -100574,7 +100645,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLMORNINGDOJISTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLMORNINGDOJISTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -100675,7 +100745,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLMORNINGSTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInPenetration, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -100684,8 +100753,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlmorningstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlmorningstar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlmorningstarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInPenetration);
@@ -100697,7 +100769,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLMORNINGSTAR(JsonElement p, int startIdx, int endIdx) {
@@ -100759,7 +100831,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLMORNINGSTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLMORNINGSTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -100860,7 +100931,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLONNECK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -100869,8 +100939,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlonneckImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlonneck(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlonneckOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -100882,7 +100955,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLONNECK(JsonElement p, int startIdx, int endIdx) {
@@ -100943,7 +101016,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLONNECK(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLONNECK(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101044,7 +101116,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLPIERCING(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101053,8 +101124,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlpiercingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlpiercing(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlpiercingOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101066,7 +101140,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLPIERCING(JsonElement p, int startIdx, int endIdx) {
@@ -101127,7 +101201,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLPIERCING(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLPIERCING(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101228,7 +101301,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLRICKSHAWMAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101237,8 +101309,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlrickshawmanImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlrickshawman(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlrickshawmanOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101250,7 +101325,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLRICKSHAWMAN(JsonElement p, int startIdx, int endIdx) {
@@ -101311,7 +101386,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLRICKSHAWMAN(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLRICKSHAWMAN(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101412,7 +101486,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLRISEFALL3METHODS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101421,8 +101494,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdlrisefall3methodsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlrisefall3methods(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdlrisefall3methodsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101434,7 +101510,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLRISEFALL3METHODS(JsonElement p, int startIdx, int endIdx) {
@@ -101495,7 +101571,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLRISEFALL3METHODS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLRISEFALL3METHODS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101596,7 +101671,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSEPARATINGLINES(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101605,8 +101679,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlseparatinglinesImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlseparatinglines(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlseparatinglinesOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101618,7 +101695,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSEPARATINGLINES(JsonElement p, int startIdx, int endIdx) {
@@ -101679,7 +101756,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSEPARATINGLINES(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSEPARATINGLINES(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101780,7 +101856,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSHOOTINGSTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101789,8 +101864,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlshootingstarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlshootingstar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlshootingstarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101802,7 +101880,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSHOOTINGSTAR(JsonElement p, int startIdx, int endIdx) {
@@ -101863,7 +101941,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSHOOTINGSTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSHOOTINGSTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -101964,7 +102041,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSHORTLINE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -101973,8 +102049,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlshortlineImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlshortline(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlshortlineOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -101986,7 +102065,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSHORTLINE(JsonElement p, int startIdx, int endIdx) {
@@ -102047,7 +102126,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSHORTLINE(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSHORTLINE(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -102148,7 +102226,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSPINNINGTOP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -102157,8 +102234,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlspinningtopImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlspinningtop(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlspinningtopOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -102170,7 +102250,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSPINNINGTOP(JsonElement p, int startIdx, int endIdx) {
@@ -102231,7 +102311,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSPINNINGTOP(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSPINNINGTOP(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -102332,7 +102411,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSTALLEDPATTERN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -102341,8 +102419,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlstalledpatternImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlstalledpattern(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlstalledpatternOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -102354,7 +102435,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSTALLEDPATTERN(JsonElement p, int startIdx, int endIdx) {
@@ -102415,7 +102496,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSTALLEDPATTERN(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSTALLEDPATTERN(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -102516,7 +102596,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLSTICKSANDWICH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -102525,8 +102604,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlsticksandwichImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlsticksandwich(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlsticksandwichOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -102538,7 +102620,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLSTICKSANDWICH(JsonElement p, int startIdx, int endIdx) {
@@ -102599,7 +102681,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLSTICKSANDWICH(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLSTICKSANDWICH(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -102700,7 +102781,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLTAKURI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -102709,8 +102789,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdltakuriImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdltakuri(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdltakuriOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -102722,7 +102805,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLTAKURI(JsonElement p, int startIdx, int endIdx) {
@@ -102783,7 +102866,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLTAKURI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLTAKURI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -102884,7 +102966,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLTASUKIGAP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -102893,8 +102974,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdltasukigapImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdltasukigap(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdltasukigapOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -102906,7 +102990,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLTASUKIGAP(JsonElement p, int startIdx, int endIdx) {
@@ -102967,7 +103051,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLTASUKIGAP(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLTASUKIGAP(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103068,7 +103151,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLTHRUSTING(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -103077,8 +103159,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdlthrustingImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlthrusting(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdlthrustingOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -103090,7 +103175,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLTHRUSTING(JsonElement p, int startIdx, int endIdx) {
@@ -103151,7 +103236,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLTHRUSTING(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLTHRUSTING(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103252,7 +103336,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLTRISTAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -103261,8 +103344,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CdltristarImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdltristar(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CdltristarOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -103274,7 +103360,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLTRISTAR(JsonElement p, int startIdx, int endIdx) {
@@ -103335,7 +103421,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLTRISTAR(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLTRISTAR(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103436,7 +103521,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLUNIQUE3RIVER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -103445,8 +103529,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdlunique3riverImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlunique3river(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdlunique3riverOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -103458,7 +103545,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLUNIQUE3RIVER(JsonElement p, int startIdx, int endIdx) {
@@ -103519,7 +103606,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLUNIQUE3RIVER(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLUNIQUE3RIVER(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103620,7 +103706,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLUPSIDEGAP2CROWS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -103629,8 +103714,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdlupsidegap2crowsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlupsidegap2crows(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdlupsidegap2crowsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -103642,7 +103730,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLUPSIDEGAP2CROWS(JsonElement p, int startIdx, int endIdx) {
@@ -103703,7 +103791,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLUPSIDEGAP2CROWS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLUPSIDEGAP2CROWS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103804,7 +103891,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CDLXSIDEGAP3METHODS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -103813,8 +103899,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Cdlxsidegap3methodsImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cdlxsidegap3methods(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Cdlxsidegap3methodsOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -103826,7 +103915,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CDLXSIDEGAP3METHODS(JsonElement p, int startIdx, int endIdx) {
@@ -103887,7 +103976,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CDLXSIDEGAP3METHODS(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CDLXSIDEGAP3METHODS(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -103988,7 +104076,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double optInMultiplier, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -103996,8 +104083,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CeImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ce(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CeOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInMultiplier);
@@ -104009,7 +104099,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CE(JsonElement p, int startIdx, int endIdx) {
@@ -104070,7 +104160,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_CE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -104171,14 +104260,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CEIL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CeilImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ceil(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CeilOpen(_warm_inReal);
@@ -104190,7 +104281,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CEIL(JsonElement p, int startIdx, int endIdx) {
@@ -104239,7 +104330,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CEIL(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CEIL(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -104334,14 +104424,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CG(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CgImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cg(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CgOpen(_warm_inReal, optInTimePeriod);
@@ -104353,7 +104445,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CG(JsonElement p, int startIdx, int endIdx) {
@@ -104403,7 +104495,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CG(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CG(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -104498,7 +104589,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CHOP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -104506,8 +104596,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ChopImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Chop(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ChopOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -104519,7 +104612,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CHOP(JsonElement p, int startIdx, int endIdx) {
@@ -104577,7 +104670,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CHOP(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CHOP(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -104676,7 +104768,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CHOPTR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -104684,8 +104775,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ChoptrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Choptr(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ChoptrOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -104697,7 +104791,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CHOPTR(JsonElement p, int startIdx, int endIdx) {
@@ -104755,7 +104849,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CHOPTR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CHOPTR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -104854,7 +104947,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CKSP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double optInMultiplier, int optInStopPeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -104862,8 +104954,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CkspImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cksp(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CkspOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInMultiplier, optInStopPeriod);
@@ -104875,7 +104970,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CKSP(JsonElement p, int startIdx, int endIdx) {
@@ -104937,7 +105032,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CKSP(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_CKSP(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105038,7 +105132,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CMF(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -105047,8 +105140,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CmfImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cmf(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CmfOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume, optInTimePeriod);
@@ -105060,7 +105156,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CMF(JsonElement p, int startIdx, int endIdx) {
@@ -105122,7 +105218,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CMF(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CMF(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105223,14 +105318,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CMO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CmoImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cmo(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CmoOpen(_warm_inReal, optInTimePeriod);
@@ -105242,7 +105339,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CMO(JsonElement p, int startIdx, int endIdx) {
@@ -105293,7 +105390,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CMO(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CMO(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105388,14 +105484,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CMOU(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CmouImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cmou(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CmouOpen(_warm_inReal, optInTimePeriod);
@@ -105407,7 +105505,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CMOU(JsonElement p, int startIdx, int endIdx) {
@@ -105457,7 +105555,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CMOU(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CMOU(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105552,14 +105649,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_COPPOCK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInWMAPeriod, int optInROC1Period, int optInROC2Period, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CoppockImpl(startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Coppock(startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CoppockOpen(_warm_inReal, optInWMAPeriod, optInROC1Period, optInROC2Period);
@@ -105571,7 +105670,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_COPPOCK(JsonElement p, int startIdx, int endIdx) {
@@ -105623,7 +105722,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_COPPOCK(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outArr0);
                 int _retimed = 0;
                 do _r = Timed_COPPOCK(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105718,15 +105816,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CORREL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CorrelImpl(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Correl(startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CorrelOpen(_warm_inReal0, _warm_inReal1, optInTimePeriod);
@@ -105738,7 +105838,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CORREL(JsonElement p, int startIdx, int endIdx) {
@@ -105792,7 +105892,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CORREL(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CORREL(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -105889,14 +105988,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_COS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CosImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cos(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CosOpen(_warm_inReal);
@@ -105908,7 +106009,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_COS(JsonElement p, int startIdx, int endIdx) {
@@ -105957,7 +106058,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_COS(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_COS(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106052,14 +106152,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_COSH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CoshImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cosh(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CoshOpen(_warm_inReal);
@@ -106071,7 +106173,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_COSH(JsonElement p, int startIdx, int endIdx) {
@@ -106120,7 +106222,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_COSH(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_COSH(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106215,7 +106316,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CPR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -106223,8 +106323,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CprImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cpr(startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CprOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -106236,7 +106339,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CPR(JsonElement p, int startIdx, int endIdx) {
@@ -106297,7 +106400,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CPR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_CPR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106400,14 +106502,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CRSI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CrsiImpl(startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Crsi(startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CrsiOpen(_warm_inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod);
@@ -106419,7 +106523,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CRSI(JsonElement p, int startIdx, int endIdx) {
@@ -106471,7 +106575,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CRSI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CRSI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106566,14 +106669,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CTI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CtiImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cti(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CtiOpen(_warm_inReal, optInTimePeriod);
@@ -106585,7 +106690,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CTI(JsonElement p, int startIdx, int endIdx) {
@@ -106635,7 +106740,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CTI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CTI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106730,14 +106834,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CUMSUM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CumsumImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cumsum(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CumsumOpen(_warm_inReal);
@@ -106749,7 +106855,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CUMSUM(JsonElement p, int startIdx, int endIdx) {
@@ -106798,7 +106904,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CUMSUM(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CUMSUM(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -106893,15 +106998,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_CVI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, int optInROCPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.CviImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Cvi(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.CviOpen(_warm_inHigh, _warm_inLow, optInTimePeriod, optInROCPeriod);
@@ -106913,7 +107020,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_CVI(JsonElement p, int startIdx, int endIdx) {
@@ -106968,7 +107075,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_CVI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_CVI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107065,14 +107171,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DEMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DemaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Dema(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DemaOpen(_warm_inReal, optInTimePeriod);
@@ -107084,7 +107192,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DEMA(JsonElement p, int startIdx, int endIdx) {
@@ -107134,7 +107242,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DEMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_DEMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107229,15 +107336,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DIV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DivImpl(startIdx, endIdx, inReal0, inReal1, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Div(startIdx, endIdx, inReal0, inReal1, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DivOpen(_warm_inReal0, _warm_inReal1);
@@ -107249,7 +107358,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DIV(JsonElement p, int startIdx, int endIdx) {
@@ -107302,7 +107411,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DIV(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0);
                 int _retimed = 0;
                 do _r = Timed_DIV(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107399,15 +107507,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DONCHIAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DonchianImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Donchian(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DonchianOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -107419,7 +107529,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DONCHIAN(JsonElement p, int startIdx, int endIdx) {
@@ -107477,7 +107587,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DONCHIAN(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_DONCHIAN(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107578,14 +107687,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DOSC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int optInFirstPeriod, int optInSecondPeriod, int optInSignalPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DoscImpl(startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Dosc(startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DoscOpen(_warm_inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod);
@@ -107597,7 +107708,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DOSC(JsonElement p, int startIdx, int endIdx) {
@@ -107650,7 +107761,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DOSC(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_DOSC(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107745,14 +107855,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DPO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DpoImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Dpo(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DpoOpen(_warm_inReal, optInTimePeriod);
@@ -107764,7 +107876,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DPO(JsonElement p, int startIdx, int endIdx) {
@@ -107814,7 +107926,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DPO(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_DPO(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -107909,7 +108020,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_DX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -107917,8 +108027,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.DxImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Dx(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.DxOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -107930,7 +108043,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_DX(JsonElement p, int startIdx, int endIdx) {
@@ -107989,7 +108102,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_DX(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_DX(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108088,15 +108200,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_EFI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inClose, double[] inVolume, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.EfiImpl(startIdx, endIdx, inClose, inVolume, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Efi(startIdx, endIdx, inClose, inVolume, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.EfiOpen(_warm_inClose, _warm_inVolume, optInTimePeriod);
@@ -108108,7 +108222,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_EFI(JsonElement p, int startIdx, int endIdx) {
@@ -108162,7 +108276,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_EFI(_w.Iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_EFI(bench_iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108259,14 +108372,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_EMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.EmaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ema(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.EmaOpen(_warm_inReal, optInTimePeriod);
@@ -108278,7 +108393,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_EMA(JsonElement p, int startIdx, int endIdx) {
@@ -108329,7 +108444,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_EMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_EMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108424,7 +108538,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_EMV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inVolume, int optInTimePeriod, double optInVolumeDivisor, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -108432,8 +108545,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.EmvImpl(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Emv(startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.EmvOpen(_warm_inHigh, _warm_inLow, _warm_inVolume, optInTimePeriod, optInVolumeDivisor);
@@ -108445,7 +108561,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_EMV(JsonElement p, int startIdx, int endIdx) {
@@ -108504,7 +108620,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_EMV(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outArr0);
                 int _retimed = 0;
                 do _r = Timed_EMV(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108603,14 +108718,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ErImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Er(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ErOpen(_warm_inReal, optInTimePeriod);
@@ -108622,7 +108739,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ER(JsonElement p, int startIdx, int endIdx) {
@@ -108672,7 +108789,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ER(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ER(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108767,7 +108883,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ERI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -108775,8 +108890,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.EriImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Eri(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.EriOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -108788,7 +108906,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ERI(JsonElement p, int startIdx, int endIdx) {
@@ -108848,7 +108966,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ERI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_ERI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -108949,14 +109066,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_EXP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ExpImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Exp(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ExpOpen(_warm_inReal);
@@ -108968,7 +109087,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_EXP(JsonElement p, int startIdx, int endIdx) {
@@ -109017,7 +109136,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_EXP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_EXP(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109112,15 +109230,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_FISHER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.FisherImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Fisher(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.FisherOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -109132,7 +109252,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_FISHER(JsonElement p, int startIdx, int endIdx) {
@@ -109189,7 +109309,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_FISHER(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_FISHER(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109288,14 +109407,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_FLOOR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.FloorImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Floor(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.FloorOpen(_warm_inReal);
@@ -109307,7 +109428,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_FLOOR(JsonElement p, int startIdx, int endIdx) {
@@ -109356,7 +109477,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_FLOOR(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_FLOOR(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109451,14 +109571,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_FOSC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.FoscImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Fosc(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.FoscOpen(_warm_inReal, optInTimePeriod);
@@ -109470,7 +109592,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_FOSC(JsonElement p, int startIdx, int endIdx) {
@@ -109520,7 +109642,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_FOSC(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_FOSC(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109615,15 +109736,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_FRACTAL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInLeftBars, int optInRightBars, int[] outArr0, int[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.FractalImpl(startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Fractal(startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.FractalOpen(_warm_inHigh, _warm_inLow, optInLeftBars, optInRightBars);
@@ -109635,7 +109758,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_FRACTAL(JsonElement p, int startIdx, int endIdx) {
@@ -109692,7 +109815,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_FRACTAL(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_FRACTAL(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109791,15 +109913,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_FRAMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.FramaImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Frama(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.FramaOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -109811,7 +109935,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_FRAMA(JsonElement p, int startIdx, int endIdx) {
@@ -109866,7 +109990,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_FRAMA(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_FRAMA(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -109963,15 +110086,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_GATOR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.GatorImpl(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Gator(startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.GatorOpen(_warm_inHigh, _warm_inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
@@ -109983,7 +110108,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_GATOR(JsonElement p, int startIdx, int endIdx) {
@@ -110044,7 +110169,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_GATOR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_GATOR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -110143,7 +110267,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0, double[] outArr1, double[] outArr2, double[] outArr3) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -110152,8 +110275,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HaImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2, outArr3);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ha(startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0, outArr1, outArr2, outArr3);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HaOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose);
@@ -110165,7 +110291,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HA(JsonElement p, int startIdx, int endIdx) {
@@ -110233,7 +110359,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HA(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0, outArr1, outArr2, outArr3);
                 int _retimed = 0;
                 do _r = Timed_HA(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outArr0, outArr1, outArr2, outArr3); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -110340,14 +110465,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HmaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Hma(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HmaOpen(_warm_inReal, optInTimePeriod);
@@ -110359,7 +110486,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HMA(JsonElement p, int startIdx, int endIdx) {
@@ -110409,7 +110536,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_HMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -110504,14 +110630,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_DCPERIOD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtDcperiodImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtDcperiod(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtDcperiodOpen(_warm_inReal);
@@ -110523,7 +110651,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_DCPERIOD(JsonElement p, int startIdx, int endIdx) {
@@ -110573,7 +110701,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_DCPERIOD(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_HT_DCPERIOD(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -110668,14 +110795,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_DCPHASE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtDcphaseImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtDcphase(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtDcphaseOpen(_warm_inReal);
@@ -110687,7 +110816,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_DCPHASE(JsonElement p, int startIdx, int endIdx) {
@@ -110737,7 +110866,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_DCPHASE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_HT_DCPHASE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -110832,14 +110960,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_PHASOR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtPhasorImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtPhasor(startIdx, endIdx, inReal, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtPhasorOpen(_warm_inReal);
@@ -110851,7 +110981,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_PHASOR(JsonElement p, int startIdx, int endIdx) {
@@ -110903,7 +111033,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_PHASOR(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_HT_PHASOR(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111000,14 +111129,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_SINE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtSineImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtSine(startIdx, endIdx, inReal, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtSineOpen(_warm_inReal);
@@ -111019,7 +111150,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_SINE(JsonElement p, int startIdx, int endIdx) {
@@ -111071,7 +111202,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_SINE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_HT_SINE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111168,14 +111298,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_TRENDLINE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtTrendlineImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtTrendline(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtTrendlineOpen(_warm_inReal);
@@ -111187,7 +111319,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_TRENDLINE(JsonElement p, int startIdx, int endIdx) {
@@ -111237,7 +111369,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_TRENDLINE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_HT_TRENDLINE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111332,14 +111463,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_HT_TRENDMODE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.HtTrendmodeImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.HtTrendmode(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.HtTrendmodeOpen(_warm_inReal);
@@ -111351,7 +111484,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_HT_TRENDMODE(JsonElement p, int startIdx, int endIdx) {
@@ -111401,7 +111534,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_HT_TRENDMODE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_HT_TRENDMODE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111496,7 +111628,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_IBS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -111504,8 +111635,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.IbsImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ibs(startIdx, endIdx, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.IbsOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -111517,7 +111651,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_IBS(JsonElement p, int startIdx, int endIdx) {
@@ -111574,7 +111708,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_IBS(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_IBS(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111673,15 +111806,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ICHIMOKU(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTenkanPeriod, int optInKijunPeriod, int optInSenkouBPeriod, double[] outArr0, double[] outArr1, double[] outArr2, double[] outArr3) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.IchimokuImpl(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2, outArr3);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ichimoku(startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outArr0, outArr1, outArr2, outArr3);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.IchimokuOpen(_warm_inHigh, _warm_inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod);
@@ -111693,7 +111828,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ICHIMOKU(JsonElement p, int startIdx, int endIdx) {
@@ -111755,7 +111890,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ICHIMOKU(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outArr0, outArr1, outArr2, outArr3);
                 int _retimed = 0;
                 do _r = Timed_ICHIMOKU(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outArr0, outArr1, outArr2, outArr3); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -111858,15 +111992,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_IMI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ImiImpl(startIdx, endIdx, inOpen, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Imi(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ImiOpen(_warm_inOpen, _warm_inClose, optInTimePeriod);
@@ -111878,7 +112014,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_IMI(JsonElement p, int startIdx, int endIdx) {
@@ -111932,7 +112068,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_IMI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_IMI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112029,14 +112164,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KAMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KamaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kama(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KamaOpen(_warm_inReal, optInTimePeriod);
@@ -112048,7 +112185,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KAMA(JsonElement p, int startIdx, int endIdx) {
@@ -112099,7 +112236,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KAMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_KAMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112194,7 +112330,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, int optInATRPeriod, double optInNbDev, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -112202,8 +112337,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KcImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kc(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KcOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInATRPeriod, optInNbDev);
@@ -112215,7 +112353,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KC(JsonElement p, int startIdx, int endIdx) {
@@ -112279,7 +112417,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KC(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_KC(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112382,7 +112519,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KDJ(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -112390,8 +112526,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KdjImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kdj(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KdjOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -112403,7 +112542,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KDJ(JsonElement p, int startIdx, int endIdx) {
@@ -112469,7 +112608,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KDJ(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_KDJ(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112572,14 +112710,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KST(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInSMA1Period, int optInSMA2Period, int optInSMA3Period, int optInSMA4Period, int optInSignalPeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KstImpl(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kst(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KstOpen(_warm_inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod);
@@ -112591,7 +112731,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KST(JsonElement p, int startIdx, int endIdx) {
@@ -112651,7 +112791,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KST(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_KST(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112748,14 +112887,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KSTEXT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInROC1Period, int optInROC2Period, int optInROC3Period, int optInROC4Period, int optInMA1Period, int optInMA2Period, int optInMA3Period, int optInMA4Period, int optInSignalPeriod, MAType optInROCMAType, MAType optInSignalMAType, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KstextImpl(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kstext(startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KstextOpen(_warm_inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
@@ -112767,7 +112908,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KSTEXT(JsonElement p, int startIdx, int endIdx) {
@@ -112829,7 +112970,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KSTEXT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_KSTEXT(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -112926,14 +113066,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KURTOSIS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KurtosisImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kurtosis(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KurtosisOpen(_warm_inReal, optInTimePeriod);
@@ -112945,7 +113087,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KURTOSIS(JsonElement p, int startIdx, int endIdx) {
@@ -112995,7 +113137,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KURTOSIS(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_KURTOSIS(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113090,7 +113231,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_KVO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -113099,8 +113239,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.KvoImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Kvo(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.KvoOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
@@ -113112,7 +113255,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_KVO(JsonElement p, int startIdx, int endIdx) {
@@ -113178,7 +113321,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_KVO(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_KVO(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113281,14 +113423,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LINEARREG(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.LinearregImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Linearreg(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.LinearregOpen(_warm_inReal, optInTimePeriod);
@@ -113300,7 +113444,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LINEARREG(JsonElement p, int startIdx, int endIdx) {
@@ -113350,7 +113494,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LINEARREG(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LINEARREG(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113445,14 +113588,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LINEARREG_ANGLE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.LinearregAngleImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.LinearregAngle(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.LinearregAngleOpen(_warm_inReal, optInTimePeriod);
@@ -113464,7 +113609,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LINEARREG_ANGLE(JsonElement p, int startIdx, int endIdx) {
@@ -113514,7 +113659,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LINEARREG_ANGLE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LINEARREG_ANGLE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113609,14 +113753,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LINEARREG_INTERCEPT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.LinearregInterceptImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.LinearregIntercept(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.LinearregInterceptOpen(_warm_inReal, optInTimePeriod);
@@ -113628,7 +113774,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LINEARREG_INTERCEPT(JsonElement p, int startIdx, int endIdx) {
@@ -113678,7 +113824,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LINEARREG_INTERCEPT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LINEARREG_INTERCEPT(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113773,14 +113918,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LINEARREG_SLOPE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.LinearregSlopeImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.LinearregSlope(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.LinearregSlopeOpen(_warm_inReal, optInTimePeriod);
@@ -113792,7 +113939,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LINEARREG_SLOPE(JsonElement p, int startIdx, int endIdx) {
@@ -113842,7 +113989,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LINEARREG_SLOPE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LINEARREG_SLOPE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -113937,14 +114083,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.LnImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ln(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.LnOpen(_warm_inReal);
@@ -113956,7 +114104,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LN(JsonElement p, int startIdx, int endIdx) {
@@ -114005,7 +114153,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114100,14 +114247,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_LOG10(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Log10Impl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Log10(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Log10Open(_warm_inReal);
@@ -114119,7 +114268,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_LOG10(JsonElement p, int startIdx, int endIdx) {
@@ -114168,7 +114317,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_LOG10(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_LOG10(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114263,14 +114411,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MaOpen(_warm_inReal, optInTimePeriod, optInMAType);
@@ -114282,7 +114432,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MA(JsonElement p, int startIdx, int endIdx) {
@@ -114333,7 +114483,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114428,14 +114577,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MACD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MacdImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Macd(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MacdOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
@@ -114447,7 +114598,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MACD(JsonElement p, int startIdx, int endIdx) {
@@ -114503,7 +114654,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MACD(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_MACD(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114602,14 +114752,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MACDEXT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, MAType optInFastMAType, int optInSlowPeriod, MAType optInSlowMAType, int optInSignalPeriod, MAType optInSignalMAType, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MacdextImpl(startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Macdext(startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MacdextOpen(_warm_inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType);
@@ -114621,7 +114773,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MACDEXT(JsonElement p, int startIdx, int endIdx) {
@@ -114680,7 +114832,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MACDEXT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_MACDEXT(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114779,14 +114930,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MACDFIX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInSignalPeriod, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MacdfixImpl(startIdx, endIdx, inReal, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Macdfix(startIdx, endIdx, inReal, optInSignalPeriod, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MacdfixOpen(_warm_inReal, optInSignalPeriod);
@@ -114798,7 +114951,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MACDFIX(JsonElement p, int startIdx, int endIdx) {
@@ -114852,7 +115005,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MACDFIX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInSignalPeriod, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_MACDFIX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInSignalPeriod, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -114951,7 +115103,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MACDV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -114959,8 +115110,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MacdvImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Macdv(startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MacdvOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
@@ -114972,7 +115126,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MACDV(JsonElement p, int startIdx, int endIdx) {
@@ -115036,7 +115190,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MACDV(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_MACDV(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -115139,14 +115292,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MAENV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, MAType optInMAType, double[] outArr0, double[] outArr1, double[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MaenvImpl(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Maenv(startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MaenvOpen(_warm_inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType);
@@ -115158,7 +115313,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MAENV(JsonElement p, int startIdx, int endIdx) {
@@ -115215,7 +115370,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MAENV(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_MAENV(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -115314,14 +115468,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MAMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double optInFastLimit, double optInSlowLimit, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MamaImpl(startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mama(startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MamaOpen(_warm_inReal, optInFastLimit, optInSlowLimit);
@@ -115333,7 +115489,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MAMA(JsonElement p, int startIdx, int endIdx) {
@@ -115387,7 +115543,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MAMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_MAMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -115484,7 +115639,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MARKETFI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -115492,8 +115646,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MarketfiImpl(startIdx, endIdx, inHigh, inLow, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Marketfi(startIdx, endIdx, inHigh, inLow, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MarketfiOpen(_warm_inHigh, _warm_inLow, _warm_inVolume);
@@ -115505,7 +115662,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MARKETFI(JsonElement p, int startIdx, int endIdx) {
@@ -115562,7 +115719,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MARKETFI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MARKETFI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -115661,15 +115817,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MASSI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInFastPeriod, int optInSlowPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MassiImpl(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Massi(startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MassiOpen(_warm_inHigh, _warm_inLow, optInFastPeriod, optInSlowPeriod);
@@ -115681,7 +115839,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MASSI(JsonElement p, int startIdx, int endIdx) {
@@ -115736,7 +115894,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MASSI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MASSI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -115833,15 +115990,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MAVP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, int optInMinPeriod, int optInMaxPeriod, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MavpImpl(startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mavp(startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MavpOpen(_warm_inReal0, _warm_inReal1, optInMinPeriod, optInMaxPeriod, optInMAType);
@@ -115853,7 +116012,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MAVP(JsonElement p, int startIdx, int endIdx) {
@@ -115909,7 +116068,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MAVP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MAVP(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116006,14 +116164,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MAX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MaxImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Max(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MaxOpen(_warm_inReal, optInTimePeriod);
@@ -116025,7 +116185,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MAX(JsonElement p, int startIdx, int endIdx) {
@@ -116075,7 +116235,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MAX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MAX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116170,14 +116329,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MAXINDEX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MaxindexImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Maxindex(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MaxindexOpen(_warm_inReal, optInTimePeriod);
@@ -116189,7 +116350,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MAXINDEX(JsonElement p, int startIdx, int endIdx) {
@@ -116239,7 +116400,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MAXINDEX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MAXINDEX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116334,14 +116494,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MCGD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.McgdImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mcgd(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.McgdOpen(_warm_inReal, optInTimePeriod);
@@ -116353,7 +116515,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MCGD(JsonElement p, int startIdx, int endIdx) {
@@ -116404,7 +116566,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MCGD(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MCGD(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116499,14 +116660,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MEDIAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MedianImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Median(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MedianOpen(_warm_inReal, optInTimePeriod);
@@ -116518,7 +116681,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MEDIAN(JsonElement p, int startIdx, int endIdx) {
@@ -116568,7 +116731,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MEDIAN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MEDIAN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116663,15 +116825,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MEDPRICE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MedpriceImpl(startIdx, endIdx, inHigh, inLow, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Medprice(startIdx, endIdx, inHigh, inLow, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MedpriceOpen(_warm_inHigh, _warm_inLow);
@@ -116683,7 +116847,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MEDPRICE(JsonElement p, int startIdx, int endIdx) {
@@ -116736,7 +116900,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MEDPRICE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MEDPRICE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -116833,7 +116996,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MFI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -116842,8 +117004,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MfiImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mfi(startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MfiOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume, optInTimePeriod);
@@ -116855,7 +117020,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MFI(JsonElement p, int startIdx, int endIdx) {
@@ -116917,7 +117082,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MFI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MFI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117018,14 +117182,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MIDPOINT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MidpointImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Midpoint(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MidpointOpen(_warm_inReal, optInTimePeriod);
@@ -117037,7 +117203,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MIDPOINT(JsonElement p, int startIdx, int endIdx) {
@@ -117087,7 +117253,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MIDPOINT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MIDPOINT(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117182,15 +117347,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MIDPRICE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MidpriceImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Midprice(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MidpriceOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -117202,7 +117369,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MIDPRICE(JsonElement p, int startIdx, int endIdx) {
@@ -117256,7 +117423,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MIDPRICE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MIDPRICE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117353,14 +117519,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MIN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Min(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinOpen(_warm_inReal, optInTimePeriod);
@@ -117372,7 +117540,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MIN(JsonElement p, int startIdx, int endIdx) {
@@ -117422,7 +117590,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MIN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MIN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117517,14 +117684,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MININDEX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinindexImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Minindex(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinindexOpen(_warm_inReal, optInTimePeriod);
@@ -117536,7 +117705,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MININDEX(JsonElement p, int startIdx, int endIdx) {
@@ -117586,7 +117755,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MININDEX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MININDEX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117681,14 +117849,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MINMAX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinmaxImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Minmax(startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinmaxOpen(_warm_inReal, optInTimePeriod);
@@ -117700,7 +117870,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MINMAX(JsonElement p, int startIdx, int endIdx) {
@@ -117752,7 +117922,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MINMAX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_MINMAX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -117849,14 +118018,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MINMAXINDEX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int[] outArr0, int[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinmaxindexImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Minmaxindex(startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinmaxindexOpen(_warm_inReal, optInTimePeriod);
@@ -117868,7 +118039,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MINMAXINDEX(JsonElement p, int startIdx, int endIdx) {
@@ -117920,7 +118091,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MINMAXINDEX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_MINMAXINDEX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118017,7 +118187,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MINUS_DI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -118025,8 +118194,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinusDiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.MinusDi(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinusDiOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -118038,7 +118210,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MINUS_DI(JsonElement p, int startIdx, int endIdx) {
@@ -118097,7 +118269,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MINUS_DI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MINUS_DI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118196,15 +118367,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MINUS_DM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MinusDmImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.MinusDm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MinusDmOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -118216,7 +118389,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MINUS_DM(JsonElement p, int startIdx, int endIdx) {
@@ -118271,7 +118444,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MINUS_DM(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MINUS_DM(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118368,14 +118540,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MOM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MomImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mom(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MomOpen(_warm_inReal, optInTimePeriod);
@@ -118387,7 +118561,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MOM(JsonElement p, int startIdx, int endIdx) {
@@ -118437,7 +118611,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MOM(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MOM(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118532,15 +118705,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_MULT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.MultImpl(startIdx, endIdx, inReal0, inReal1, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Mult(startIdx, endIdx, inReal0, inReal1, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.MultOpen(_warm_inReal0, _warm_inReal1);
@@ -118552,7 +118727,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_MULT(JsonElement p, int startIdx, int endIdx) {
@@ -118605,7 +118780,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_MULT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0);
                 int _retimed = 0;
                 do _r = Timed_MULT(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118702,7 +118876,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_NATR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -118710,8 +118883,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.NatrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Natr(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.NatrOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -118723,7 +118899,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_NATR(JsonElement p, int startIdx, int endIdx) {
@@ -118782,7 +118958,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_NATR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_NATR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -118881,15 +119056,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_NVI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inClose, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.NviImpl(startIdx, endIdx, inClose, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Nvi(startIdx, endIdx, inClose, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.NviOpen(_warm_inClose, _warm_inVolume);
@@ -118901,7 +119078,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_NVI(JsonElement p, int startIdx, int endIdx) {
@@ -118954,7 +119131,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_NVI(_w.Iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_NVI(bench_iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119051,15 +119227,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_OBV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ObvImpl(startIdx, endIdx, inReal, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Obv(startIdx, endIdx, inReal, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ObvOpen(_warm_inReal, _warm_inVolume);
@@ -119071,7 +119249,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_OBV(JsonElement p, int startIdx, int endIdx) {
@@ -119124,7 +119302,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_OBV(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_OBV(bench_iters, bench_mode, core, startIdx, endIdx, inReal, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119221,14 +119398,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PERCENTB(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PercentbImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Percentb(startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PercentbOpen(_warm_inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
@@ -119240,7 +119419,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PERCENTB(JsonElement p, int startIdx, int endIdx) {
@@ -119293,7 +119472,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PERCENTB(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PERCENTB(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119388,14 +119566,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PERCENTILE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInPercentile, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PercentileImpl(startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Percentile(startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PercentileOpen(_warm_inReal, optInTimePeriod, optInPercentile);
@@ -119407,7 +119587,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PERCENTILE(JsonElement p, int startIdx, int endIdx) {
@@ -119458,7 +119638,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PERCENTILE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PERCENTILE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119553,14 +119732,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PERCENTRANK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PercentrankImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Percentrank(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PercentrankOpen(_warm_inReal, optInTimePeriod);
@@ -119572,7 +119753,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PERCENTRANK(JsonElement p, int startIdx, int endIdx) {
@@ -119622,7 +119803,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PERCENTRANK(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PERCENTRANK(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119717,7 +119897,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PLUS_DI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -119725,8 +119904,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PlusDiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.PlusDi(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PlusDiOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -119738,7 +119920,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PLUS_DI(JsonElement p, int startIdx, int endIdx) {
@@ -119797,7 +119979,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PLUS_DI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PLUS_DI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -119896,15 +120077,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PLUS_DM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PlusDmImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.PlusDm(startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PlusDmOpen(_warm_inHigh, _warm_inLow, optInTimePeriod);
@@ -119916,7 +120099,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PLUS_DM(JsonElement p, int startIdx, int endIdx) {
@@ -119971,7 +120154,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PLUS_DM(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PLUS_DM(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120068,14 +120250,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PPO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PpoImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ppo(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PpoOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod, optInMAType);
@@ -120087,7 +120271,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PPO(JsonElement p, int startIdx, int endIdx) {
@@ -120139,7 +120323,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PPO(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PPO(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120234,7 +120417,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PSO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastK_Period, int optInEMAPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -120242,8 +120424,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PsoImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Pso(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PsoOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInFastK_Period, optInEMAPeriod);
@@ -120255,7 +120440,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PSO(JsonElement p, int startIdx, int endIdx) {
@@ -120314,7 +120499,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PSO(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PSO(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120413,14 +120597,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PSY(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PsyImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Psy(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PsyOpen(_warm_inReal, optInTimePeriod);
@@ -120432,7 +120618,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PSY(JsonElement p, int startIdx, int endIdx) {
@@ -120482,7 +120668,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PSY(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PSY(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120577,15 +120762,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PVI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inClose, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PviImpl(startIdx, endIdx, inClose, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Pvi(startIdx, endIdx, inClose, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PviOpen(_warm_inClose, _warm_inVolume);
@@ -120597,7 +120784,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PVI(JsonElement p, int startIdx, int endIdx) {
@@ -120650,7 +120837,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PVI(_w.Iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PVI(bench_iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120747,14 +120933,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PVO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inVolume, int optInFastPeriod, int optInSlowPeriod, MAType optInMAType, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PvoImpl(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Pvo(startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PvoOpen(_warm_inVolume, optInFastPeriod, optInSlowPeriod, optInMAType);
@@ -120766,7 +120954,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PVO(JsonElement p, int startIdx, int endIdx) {
@@ -120818,7 +121006,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PVO(_w.Iters, bench_mode, core, startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PVO(bench_iters, bench_mode, core, startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -120913,15 +121100,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_PVT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inClose, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.PvtImpl(startIdx, endIdx, inClose, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Pvt(startIdx, endIdx, inClose, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.PvtOpen(_warm_inClose, _warm_inVolume);
@@ -120933,7 +121122,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_PVT(JsonElement p, int startIdx, int endIdx) {
@@ -120986,7 +121175,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_PVT(_w.Iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_PVT(bench_iters, bench_mode, core, startIdx, endIdx, inClose, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121083,15 +121271,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_QSTICK(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inClose = mode == 0 ? default : inClose.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.QstickImpl(startIdx, endIdx, inOpen, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Qstick(startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.QstickOpen(_warm_inOpen, _warm_inClose, optInTimePeriod);
@@ -121103,7 +121293,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_QSTICK(JsonElement p, int startIdx, int endIdx) {
@@ -121157,7 +121347,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_QSTICK(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_QSTICK(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121254,14 +121443,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_RMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RmaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rma(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RmaOpen(_warm_inReal, optInTimePeriod);
@@ -121273,7 +121464,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_RMA(JsonElement p, int startIdx, int endIdx) {
@@ -121324,7 +121515,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_RMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_RMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121419,14 +121609,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ROC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RocImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Roc(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RocOpen(_warm_inReal, optInTimePeriod);
@@ -121438,7 +121630,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ROC(JsonElement p, int startIdx, int endIdx) {
@@ -121488,7 +121680,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ROC(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ROC(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121583,14 +121774,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ROCP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RocpImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rocp(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RocpOpen(_warm_inReal, optInTimePeriod);
@@ -121602,7 +121795,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ROCP(JsonElement p, int startIdx, int endIdx) {
@@ -121652,7 +121845,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ROCP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ROCP(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121747,14 +121939,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ROCR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RocrImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rocr(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RocrOpen(_warm_inReal, optInTimePeriod);
@@ -121766,7 +121960,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ROCR(JsonElement p, int startIdx, int endIdx) {
@@ -121816,7 +122010,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ROCR(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ROCR(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -121911,14 +122104,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ROCR100(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Rocr100Impl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rocr100(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Rocr100Open(_warm_inReal, optInTimePeriod);
@@ -121930,7 +122125,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ROCR100(JsonElement p, int startIdx, int endIdx) {
@@ -121980,7 +122175,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ROCR100(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ROCR100(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122075,7 +122269,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ROGERSSATCHELL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double optInAnnualization, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -122084,8 +122277,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RogerssatchellImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rogerssatchell(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RogerssatchellOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInAnnualization);
@@ -122097,7 +122293,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ROGERSSATCHELL(JsonElement p, int startIdx, int endIdx) {
@@ -122160,7 +122356,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ROGERSSATCHELL(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ROGERSSATCHELL(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122261,14 +122456,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_RSI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RsiImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rsi(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RsiOpen(_warm_inReal, optInTimePeriod);
@@ -122280,7 +122477,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_RSI(JsonElement p, int startIdx, int endIdx) {
@@ -122331,7 +122528,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_RSI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_RSI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122426,14 +122622,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_RVI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int optInStdDevPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RviImpl(startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rvi(startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RviOpen(_warm_inReal, optInTimePeriod, optInStdDevPeriod);
@@ -122445,7 +122643,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_RVI(JsonElement p, int startIdx, int endIdx) {
@@ -122497,7 +122695,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_RVI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_RVI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122592,15 +122789,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_RVIR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, int optInTimePeriod, int optInStdDevPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RvirImpl(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rvir(startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RvirOpen(_warm_inHigh, _warm_inLow, optInTimePeriod, optInStdDevPeriod);
@@ -122612,7 +122811,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_RVIR(JsonElement p, int startIdx, int endIdx) {
@@ -122667,7 +122866,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_RVIR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_RVIR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122764,14 +122962,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_RVOL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inVolume, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.RvolImpl(startIdx, endIdx, inVolume, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Rvol(startIdx, endIdx, inVolume, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.RvolOpen(_warm_inVolume, optInTimePeriod);
@@ -122783,7 +122983,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_RVOL(JsonElement p, int startIdx, int endIdx) {
@@ -122833,7 +123033,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_RVOL(_w.Iters, bench_mode, core, startIdx, endIdx, inVolume, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_RVOL(bench_iters, bench_mode, core, startIdx, endIdx, inVolume, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -122928,15 +123127,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double optInAcceleration, double optInMaximum, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SarImpl(startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sar(startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SarOpen(_warm_inHigh, _warm_inLow, optInAcceleration, optInMaximum);
@@ -122948,7 +123149,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SAR(JsonElement p, int startIdx, int endIdx) {
@@ -123003,7 +123204,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SAR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SAR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123100,15 +123300,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SAREXT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double optInStartValue, double optInOffsetOnReverse, double optInAccelerationInitLong, double optInAccelerationLong, double optInAccelerationMaxLong, double optInAccelerationInitShort, double optInAccelerationShort, double optInAccelerationMaxShort, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SarextImpl(startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sarext(startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SarextOpen(_warm_inHigh, _warm_inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
@@ -123120,7 +123322,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SAREXT(JsonElement p, int startIdx, int endIdx) {
@@ -123181,7 +123383,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SAREXT(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SAREXT(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123278,14 +123479,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SHARPE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SharpeImpl(startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sharpe(startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SharpeOpen(_warm_inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization);
@@ -123297,7 +123500,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SHARPE(JsonElement p, int startIdx, int endIdx) {
@@ -123349,7 +123552,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SHARPE(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SHARPE(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123444,7 +123646,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inOpen, double[] inHigh, double[] inLow, double[] inClose, double optInLimitMove, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inOpen = mode == 0 ? default : inOpen.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
@@ -123453,8 +123654,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SiImpl(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Si(startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SiOpen(_warm_inOpen, _warm_inHigh, _warm_inLow, _warm_inClose, optInLimitMove);
@@ -123466,7 +123670,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SI(JsonElement p, int startIdx, int endIdx) {
@@ -123528,7 +123732,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SI(_w.Iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SI(bench_iters, bench_mode, core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123629,14 +123832,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SIN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SinImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sin(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SinOpen(_warm_inReal);
@@ -123648,7 +123853,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SIN(JsonElement p, int startIdx, int endIdx) {
@@ -123697,7 +123902,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SIN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SIN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123792,14 +123996,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SINH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SinhImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sinh(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SinhOpen(_warm_inReal);
@@ -123811,7 +124017,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SINH(JsonElement p, int startIdx, int endIdx) {
@@ -123860,7 +124066,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SINH(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SINH(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -123955,14 +124160,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SKEW(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SkewImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Skew(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SkewOpen(_warm_inReal, optInTimePeriod);
@@ -123974,7 +124181,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SKEW(JsonElement p, int startIdx, int endIdx) {
@@ -124024,7 +124231,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SKEW(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SKEW(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124119,14 +124325,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SmaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sma(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SmaOpen(_warm_inReal, optInTimePeriod);
@@ -124138,7 +124346,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SMA(JsonElement p, int startIdx, int endIdx) {
@@ -124188,7 +124396,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124283,7 +124490,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SMI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -124291,8 +124497,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SmiImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Smi(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SmiOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
@@ -124304,7 +124513,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SMI(JsonElement p, int startIdx, int endIdx) {
@@ -124367,7 +124576,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SMI(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_SMI(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124468,14 +124676,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SORTINO(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInMAR, double optInAnnualization, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SortinoImpl(startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sortino(startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SortinoOpen(_warm_inReal, optInTimePeriod, optInMAR, optInAnnualization);
@@ -124487,7 +124697,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SORTINO(JsonElement p, int startIdx, int endIdx) {
@@ -124539,7 +124749,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SORTINO(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SORTINO(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124634,14 +124843,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SQRT(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SqrtImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sqrt(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SqrtOpen(_warm_inReal);
@@ -124653,7 +124864,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SQRT(JsonElement p, int startIdx, int endIdx) {
@@ -124702,7 +124913,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SQRT(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SQRT(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124797,7 +125007,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SQZMOM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInBBPeriod, double optInNbDev, int optInKCPeriod, double optInFactorWide, double optInFactorNormal, double optInFactorNarrow, double[] outArr0, int[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -124805,8 +125014,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SqzmomImpl(startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sqzmom(startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SqzmomOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow);
@@ -124818,7 +125030,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SQZMOM(JsonElement p, int startIdx, int endIdx) {
@@ -124883,7 +125095,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SQZMOM(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_SQZMOM(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -124984,14 +125195,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SSF(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SsfImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ssf(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SsfOpen(_warm_inReal, optInTimePeriod);
@@ -125003,7 +125216,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SSF(JsonElement p, int startIdx, int endIdx) {
@@ -125054,7 +125267,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SSF(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SSF(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -125149,14 +125361,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_STC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.StcImpl(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Stc(startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.StcOpen(_warm_inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod);
@@ -125168,7 +125382,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_STC(JsonElement p, int startIdx, int endIdx) {
@@ -125221,7 +125435,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_STC(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_STC(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -125316,14 +125529,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_STDDEV(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDev, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.StddevImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Stddev(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.StddevOpen(_warm_inReal, optInTimePeriod, optInNbDev);
@@ -125335,7 +125550,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_STDDEV(JsonElement p, int startIdx, int endIdx) {
@@ -125386,7 +125601,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_STDDEV(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0);
                 int _retimed = 0;
                 do _r = Timed_STDDEV(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -125481,7 +125695,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_STOCH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastK_Period, int optInSlowK_Period, MAType optInSlowK_MAType, int optInSlowD_Period, MAType optInSlowD_MAType, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -125489,8 +125702,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.StochImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Stoch(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.StochOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
@@ -125502,7 +125718,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_STOCH(JsonElement p, int startIdx, int endIdx) {
@@ -125566,7 +125782,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_STOCH(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_STOCH(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -125667,7 +125882,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_STOCHF(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -125675,8 +125889,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.StochfImpl(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Stochf(startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.StochfOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
@@ -125688,7 +125905,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_STOCHF(JsonElement p, int startIdx, int endIdx) {
@@ -125750,7 +125967,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_STOCHF(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_STOCHF(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -125851,14 +126067,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_STOCHRSI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int optInFastK_Period, int optInFastD_Period, MAType optInFastD_MAType, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.StochrsiImpl(startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Stochrsi(startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.StochrsiOpen(_warm_inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
@@ -125870,7 +126088,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_STOCHRSI(JsonElement p, int startIdx, int endIdx) {
@@ -125925,7 +126143,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_STOCHRSI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_STOCHRSI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126022,15 +126239,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SUB(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal0, double[] inReal1, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal0 = mode == 0 ? default : inReal0.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inReal1 = mode == 0 ? default : inReal1.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SubImpl(startIdx, endIdx, inReal0, inReal1, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sub(startIdx, endIdx, inReal0, inReal1, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SubOpen(_warm_inReal0, _warm_inReal1);
@@ -126042,7 +126261,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SUB(JsonElement p, int startIdx, int endIdx) {
@@ -126095,7 +126314,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SUB(_w.Iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SUB(bench_iters, bench_mode, core, startIdx, endIdx, inReal0, inReal1, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126192,14 +126410,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SUM(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SumImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Sum(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SumOpen(_warm_inReal, optInTimePeriod);
@@ -126211,7 +126431,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SUM(JsonElement p, int startIdx, int endIdx) {
@@ -126261,7 +126481,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SUM(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SUM(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126356,7 +126575,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SUPERTREND(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double optInMultiplier, double[] outArr0, int[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -126364,8 +126582,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SupertrendImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Supertrend(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SupertrendOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod, optInMultiplier);
@@ -126377,7 +126598,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SUPERTREND(JsonElement p, int startIdx, int endIdx) {
@@ -126438,7 +126659,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SUPERTREND(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_SUPERTREND(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126539,14 +126759,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SWAK_2PHP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.Swak2phpImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Swak2php(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.Swak2phpOpen(_warm_inReal, optInTimePeriod);
@@ -126558,7 +126780,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SWAK_2PHP(JsonElement p, int startIdx, int endIdx) {
@@ -126609,7 +126831,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SWAK_2PHP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SWAK_2PHP(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126704,14 +126925,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SWAK_BP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInDelta, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SwakBpImpl(startIdx, endIdx, inReal, optInTimePeriod, optInDelta, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.SwakBp(startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SwakBpOpen(_warm_inReal, optInTimePeriod, optInDelta);
@@ -126723,7 +126946,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SWAK_BP(JsonElement p, int startIdx, int endIdx) {
@@ -126775,7 +126998,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SWAK_BP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SWAK_BP(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -126870,14 +127092,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SWAK_BUTTER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SwakButterImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.SwakButter(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SwakButterOpen(_warm_inReal, optInTimePeriod);
@@ -126889,7 +127113,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SWAK_BUTTER(JsonElement p, int startIdx, int endIdx) {
@@ -126940,7 +127164,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SWAK_BUTTER(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SWAK_BUTTER(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127035,14 +127258,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SWAK_GAUSS(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SwakGaussImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.SwakGauss(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SwakGaussOpen(_warm_inReal, optInTimePeriod);
@@ -127054,7 +127279,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SWAK_GAUSS(JsonElement p, int startIdx, int endIdx) {
@@ -127105,7 +127330,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SWAK_GAUSS(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SWAK_GAUSS(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127200,14 +127424,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_SWAK_HP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.SwakHpImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.SwakHp(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.SwakHpOpen(_warm_inReal, optInTimePeriod);
@@ -127219,7 +127445,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_SWAK_HP(JsonElement p, int startIdx, int endIdx) {
@@ -127270,7 +127496,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_SWAK_HP(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_SWAK_HP(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127365,14 +127590,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_T3(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInVFactor, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.T3Impl(startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.T3(startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.T3Open(_warm_inReal, optInTimePeriod, optInVFactor);
@@ -127384,7 +127611,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_T3(JsonElement p, int startIdx, int endIdx) {
@@ -127436,7 +127663,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_T3(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outArr0);
                 int _retimed = 0;
                 do _r = Timed_T3(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127531,14 +127757,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TAN(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TanImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Tan(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TanOpen(_warm_inReal);
@@ -127550,7 +127778,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TAN(JsonElement p, int startIdx, int endIdx) {
@@ -127599,7 +127827,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TAN(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TAN(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127694,14 +127921,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TANH(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TanhImpl(startIdx, endIdx, inReal, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Tanh(startIdx, endIdx, inReal, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TanhOpen(_warm_inReal);
@@ -127713,7 +127942,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TANH(JsonElement p, int startIdx, int endIdx) {
@@ -127762,7 +127991,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TANH(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TANH(bench_iters, bench_mode, core, startIdx, endIdx, inReal, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -127857,14 +128085,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TEMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TemaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Tema(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TemaOpen(_warm_inReal, optInTimePeriod);
@@ -127876,7 +128106,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TEMA(JsonElement p, int startIdx, int endIdx) {
@@ -127926,7 +128156,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TEMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TEMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128021,7 +128250,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TRANGE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -128029,8 +128257,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TrangeImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Trange(startIdx, endIdx, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TrangeOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -128042,7 +128273,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TRANGE(JsonElement p, int startIdx, int endIdx) {
@@ -128099,7 +128330,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TRANGE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TRANGE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128198,14 +128428,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TRIMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TrimaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Trima(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TrimaOpen(_warm_inReal, optInTimePeriod);
@@ -128217,7 +128449,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TRIMA(JsonElement p, int startIdx, int endIdx) {
@@ -128267,7 +128499,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TRIMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TRIMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128362,14 +128593,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TRIX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TrixImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Trix(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TrixOpen(_warm_inReal, optInTimePeriod);
@@ -128381,7 +128614,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TRIX(JsonElement p, int startIdx, int endIdx) {
@@ -128431,7 +128664,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TRIX(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TRIX(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128526,14 +128758,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TSF(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TsfImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Tsf(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TsfOpen(_warm_inReal, optInTimePeriod);
@@ -128545,7 +128779,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TSF(JsonElement p, int startIdx, int endIdx) {
@@ -128595,7 +128829,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TSF(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TSF(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128690,14 +128923,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TSI(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInFirstPeriod, int optInSecondPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TsiImpl(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Tsi(startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TsiOpen(_warm_inReal, optInFirstPeriod, optInSecondPeriod);
@@ -128709,7 +128944,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TSI(JsonElement p, int startIdx, int endIdx) {
@@ -128760,7 +128995,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TSI(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TSI(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -128855,7 +129089,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_TYPPRICE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -128863,8 +129096,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.TyppriceImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Typprice(startIdx, endIdx, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.TyppriceOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -128876,7 +129112,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_TYPPRICE(JsonElement p, int startIdx, int endIdx) {
@@ -128933,7 +129169,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_TYPPRICE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_TYPPRICE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129032,14 +129267,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ULCER(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.UlcerImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ulcer(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.UlcerOpen(_warm_inReal, optInTimePeriod);
@@ -129051,7 +129288,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ULCER(JsonElement p, int startIdx, int endIdx) {
@@ -129101,7 +129338,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ULCER(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ULCER(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129196,14 +129432,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ULCER_ROLL(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.UlcerRollImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.UlcerRoll(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.UlcerRollOpen(_warm_inReal, optInTimePeriod);
@@ -129215,7 +129453,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ULCER_ROLL(JsonElement p, int startIdx, int endIdx) {
@@ -129265,7 +129503,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ULCER_ROLL(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ULCER_ROLL(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129360,7 +129597,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ULTOSC(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -129368,8 +129604,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.UltoscImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Ultosc(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.UltoscOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
@@ -129381,7 +129620,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ULTOSC(JsonElement p, int startIdx, int endIdx) {
@@ -129441,7 +129680,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ULTOSC(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ULTOSC(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129540,14 +129778,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VAR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double optInNbDev, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VarImpl(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Var(startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VarOpen(_warm_inReal, optInTimePeriod, optInNbDev);
@@ -129559,7 +129799,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VAR(JsonElement p, int startIdx, int endIdx) {
@@ -129610,7 +129850,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VAR(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0);
                 int _retimed = 0;
                 do _r = Timed_VAR(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129705,14 +129944,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VHF(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VhfImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Vhf(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VhfOpen(_warm_inReal, optInTimePeriod);
@@ -129724,7 +129965,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VHF(JsonElement p, int startIdx, int endIdx) {
@@ -129774,7 +130015,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VHF(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_VHF(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -129869,14 +130109,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VIDYA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, int optInCMOPeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VidyaImpl(startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Vidya(startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VidyaOpen(_warm_inReal, optInTimePeriod, optInCMOPeriod);
@@ -129888,7 +130130,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VIDYA(JsonElement p, int startIdx, int endIdx) {
@@ -129940,7 +130182,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VIDYA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_VIDYA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130035,7 +130276,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VORTEX(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -130043,8 +130283,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VortexImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Vortex(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VortexOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -130056,7 +130299,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VORTEX(JsonElement p, int startIdx, int endIdx) {
@@ -130116,7 +130359,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VORTEX(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_VORTEX(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130217,7 +130459,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VWAP(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] inVolume, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -130226,8 +130467,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VwapImpl(startIdx, endIdx, inHigh, inLow, inClose, inVolume, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Vwap(startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VwapOpen(_warm_inHigh, _warm_inLow, _warm_inClose, _warm_inVolume);
@@ -130239,7 +130483,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VWAP(JsonElement p, int startIdx, int endIdx) {
@@ -130300,7 +130544,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VWAP(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0);
                 int _retimed = 0;
                 do _r = Timed_VWAP(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130401,15 +130644,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_VWMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, double[] inVolume, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inVolume = mode == 0 ? default : inVolume.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.VwmaImpl(startIdx, endIdx, inReal, inVolume, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Vwma(startIdx, endIdx, inReal, inVolume, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.VwmaOpen(_warm_inReal, _warm_inVolume, optInTimePeriod);
@@ -130421,7 +130666,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_VWMA(JsonElement p, int startIdx, int endIdx) {
@@ -130475,7 +130720,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_VWMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, inVolume, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_VWMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, inVolume, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130572,7 +130816,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_WAD(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -130580,8 +130823,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.WadImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Wad(startIdx, endIdx, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.WadOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -130593,7 +130839,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_WAD(JsonElement p, int startIdx, int endIdx) {
@@ -130650,7 +130896,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_WAD(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_WAD(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130749,7 +130994,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_WAVETREND(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInChannelPeriod, int optInAveragePeriod, int optInSignalPeriod, double[] outArr0, double[] outArr1) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -130757,8 +131001,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.WavetrendImpl(startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, out outBegIdx, out outNBElement, outArr0, outArr1);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Wavetrend(startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outArr0, outArr1);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.WavetrendOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
@@ -130770,7 +131017,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_WAVETREND(JsonElement p, int startIdx, int endIdx) {
@@ -130832,7 +131079,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_WAVETREND(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outArr0, outArr1);
                 int _retimed = 0;
                 do _r = Timed_WAVETREND(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outArr0, outArr1); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -130933,7 +131179,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_WCLPRICE(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -130941,8 +131186,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.WclpriceImpl(startIdx, endIdx, inHigh, inLow, inClose, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Wclprice(startIdx, endIdx, inHigh, inLow, inClose, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.WclpriceOpen(_warm_inHigh, _warm_inLow, _warm_inClose);
@@ -130954,7 +131202,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_WCLPRICE(JsonElement p, int startIdx, int endIdx) {
@@ -131011,7 +131259,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_WCLPRICE(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0);
                 int _retimed = 0;
                 do _r = Timed_WCLPRICE(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -131110,7 +131357,6 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_WILLR(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double[] inClose, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
@@ -131118,8 +131364,11 @@ public class TaCodegenServe {
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.WillrImpl(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Willr(startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.WillrOpen(_warm_inHigh, _warm_inLow, _warm_inClose, optInTimePeriod);
@@ -131131,7 +131380,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_WILLR(JsonElement p, int startIdx, int endIdx) {
@@ -131189,7 +131438,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_WILLR(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_WILLR(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -131288,14 +131536,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_WMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.WmaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Wma(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.WmaOpen(_warm_inReal, optInTimePeriod);
@@ -131307,7 +131557,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_WMA(JsonElement p, int startIdx, int endIdx) {
@@ -131357,7 +131607,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_WMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_WMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -131452,15 +131701,17 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ZIGZAG(int iters, int mode, Core core, int startIdx, int endIdx, double[] inHigh, double[] inLow, double optInSensitivity, int optInMinTrendLength, double[] outArr0, int[] outArr1, int[] outArr2) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inHigh = mode == 0 ? default : inHigh.AsSpan(0, endIdx + 1);
         ReadOnlySpan<double> _warm_inLow = mode == 0 ? default : inLow.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ZigzagImpl(startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, out outBegIdx, out outNBElement, outArr0, outArr1, outArr2);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Zigzag(startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outArr0, outArr1, outArr2);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ZigzagOpen(_warm_inHigh, _warm_inLow, optInSensitivity, optInMinTrendLength);
@@ -131472,7 +131723,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ZIGZAG(JsonElement p, int startIdx, int endIdx) {
@@ -131531,7 +131782,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ZIGZAG(_w.Iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outArr0, outArr1, outArr2);
                 int _retimed = 0;
                 do _r = Timed_ZIGZAG(bench_iters, bench_mode, core, startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outArr0, outArr1, outArr2); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;
@@ -131632,14 +131882,16 @@ public class TaCodegenServe {
 
     [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]
     static TimedResult Timed_ZLEMA(int iters, int mode, Core core, int startIdx, int endIdx, double[] inReal, int optInTimePeriod, double[] outArr0) {
-        RetCode rc = RetCode.Success;
         int outBegIdx = 0, outNBElement = 0;
         ReadOnlySpan<double> _warm_inReal = mode == 0 ? default : inReal.AsSpan(0, endIdx + 1);
         long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);
         long _t0 = GetNanoTime();
         if (mode == 0) {
-            for (int _i = 0; _i < iters; _i++)
-                rc = core.ZlemaImpl(startIdx, endIdx, inReal, optInTimePeriod, out outBegIdx, out outNBElement, outArr0);
+            for (int _i = 0; _i < iters; _i++) {
+                OutRange _pr = core.Zlema(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx = _pr.BegIdx;
+                outNBElement = _pr.Count;
+            }
         } else if (mode == 1) {
             for (int _i = 0; _i < iters; _i++)
                 core.ZlemaOpen(_warm_inReal, optInTimePeriod);
@@ -131651,7 +131903,7 @@ public class TaCodegenServe {
             }
         }
         long _ns = GetNanoTime() - _t0;
-        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
+        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);
     }
 
     static string Handle_ZLEMA(JsonElement p, int startIdx, int endIdx) {
@@ -131701,7 +131953,6 @@ public class TaCodegenServe {
                 while (_w.Next(_r.Ns)) _r = Timed_ZLEMA(_w.Iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0);
                 int _retimed = 0;
                 do _r = Timed_ZLEMA(bench_iters, bench_mode, core, startIdx, endIdx, inReal, optInTimePeriod, outArr0); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);
-                rc = _r.Rc;
                 outBegIdx = _r.BegIdx;
                 outNBElement = _r.NbElement;
                 _ns = _r.Ns;

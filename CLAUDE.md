@@ -290,13 +290,11 @@ cargo test                                       # ta_codegen's own test suite
 compiled code, it drives one generated JSON-RPC server per language over pipes and
 compares every call against the C reference.
 
-A **correctness** request goes through each language's PUBLIC API, and the server
-normalises the exception back into the `retCode` / `outBegIdx` / `outNBElement`
-wire shape; that is the server's job, not the library's. In **Java, C# and
-TypeScript** a request declaring itself timed (`"timed":1`, sent only by
-`ta_bench`) calls the BODY instead: these servers double as the cross-language
-benchmark, and nothing measured may quietly acquire the public tier's argument
-checks. Rust and Go cannot split, their `tools` being a separate crate or module.
+Every request, correctness or timed (`"timed":1`, sent only by `ta_bench`), goes
+through each language's PUBLIC API, so a benchmark times what a user calls,
+argument checks included. The server normalises the exception back into the
+`retCode` / `outBegIdx` / `outNBElement` wire shape; that is the server's job, not
+the library's.
 
 A new ta_regtest source file must be registered in BOTH `CMakeLists.txt` and the
 autotools `Makefile.am` — the dist-verification CI path builds with autotools, so

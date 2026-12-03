@@ -43,7 +43,9 @@ spends ~97% of its wall clock formatting and parsing JSON nobody looks at.
 Anything that needs the values (`--codegen`, `--xlang-hash`, `server_verify`)
 simply omits the flag.
 
-A **C# row** is timed only after a warm-up has carried the body to its final
+Every language's row times its public entry point, argument checks included.
+
+A **C# row** is timed only after a warm-up has carried the call to its final
 tier: about half a second per function and parameter set per server process, at
 most 10 s per request, so `--iters` need not cover tiering. A timed call that saw a
 compile anywhere in the process is run again, up to twice, so a long `--iters` can cost

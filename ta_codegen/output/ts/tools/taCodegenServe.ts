@@ -1426,9 +1426,7 @@ function handle_AC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AC.acImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1526,9 +1524,7 @@ function handle_ACCBANDS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ACCBANDS.accbandsImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -1623,9 +1619,7 @@ function handle_ACOS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ACOS.acosImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1722,9 +1716,7 @@ function handle_AD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AD.adImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1817,9 +1809,7 @@ function handle_ADD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADD.addImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -1918,9 +1908,7 @@ function handle_ADOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADOSC.adoscImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2014,9 +2002,7 @@ function handle_ADR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADR.adrImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2113,9 +2099,7 @@ function handle_ADX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADX.adxImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2211,9 +2195,7 @@ function handle_ADXR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ADXR.adxrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2314,9 +2296,7 @@ function handle_ALLIGATOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ALLIGATOR.alligatorImpl(core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -2414,9 +2394,7 @@ function handle_ALMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ALMA.almaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2511,9 +2489,7 @@ function handle_AO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AO.aoImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2607,9 +2583,7 @@ function handle_APO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = APO.apoImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2704,9 +2678,7 @@ function handle_AROON(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AROON.aroonImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -2802,9 +2774,7 @@ function handle_AROONOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AROONOSC.aroonoscImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2902,9 +2872,7 @@ function handle_ASI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ASI.asiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -2995,9 +2963,7 @@ function handle_ASIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ASIN.asinImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3088,9 +3054,7 @@ function handle_ATAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ATAN.atanImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3187,9 +3151,7 @@ function handle_ATR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ATR.atrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3281,9 +3243,7 @@ function handle_AVGDEV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AVGDEV.avgdevImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3380,9 +3340,7 @@ function handle_AVGPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = AVGPRICE.avgpriceImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3479,9 +3437,7 @@ function handle_BBANDS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BBANDS.bbandsImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -3580,9 +3536,7 @@ function handle_BBW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BBW.bbwImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3676,9 +3630,7 @@ function handle_BETA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BETA.betaImpl(core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3775,9 +3727,7 @@ function handle_BOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = BOP.bopImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3873,9 +3823,7 @@ function handle_CCI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CCI.cciImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -3972,9 +3920,7 @@ function handle_CDL2CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL2CROWS.cdl2crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4071,9 +4017,7 @@ function handle_CDL3BLACKCROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3BLACKCROWS.cdl3blackcrowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4170,9 +4114,7 @@ function handle_CDL3INSIDE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3INSIDE.cdl3insideImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4269,9 +4211,7 @@ function handle_CDL3LINESTRIKE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3LINESTRIKE.cdl3linestrikeImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4368,9 +4308,7 @@ function handle_CDL3OUTSIDE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3OUTSIDE.cdl3outsideImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4467,9 +4405,7 @@ function handle_CDL3STARSINSOUTH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3STARSINSOUTH.cdl3starsinsouthImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4566,9 +4502,7 @@ function handle_CDL3WHITESOLDIERS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDL3WHITESOLDIERS.cdl3whitesoldiersImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4666,9 +4600,7 @@ function handle_CDLABANDONEDBABY(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLABANDONEDBABY.cdlabandonedbabyImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4765,9 +4697,7 @@ function handle_CDLADVANCEBLOCK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLADVANCEBLOCK.cdladvanceblockImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4864,9 +4794,7 @@ function handle_CDLBELTHOLD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLBELTHOLD.cdlbeltholdImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -4963,9 +4891,7 @@ function handle_CDLBREAKAWAY(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLBREAKAWAY.cdlbreakawayImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5062,9 +4988,7 @@ function handle_CDLCLOSINGMARUBOZU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCLOSINGMARUBOZU.cdlclosingmarubozuImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5161,9 +5085,7 @@ function handle_CDLCONCEALBABYSWALL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCONCEALBABYSWALL.cdlconcealbabyswallImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5260,9 +5182,7 @@ function handle_CDLCOUNTERATTACK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLCOUNTERATTACK.cdlcounterattackImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5360,9 +5280,7 @@ function handle_CDLDARKCLOUDCOVER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDARKCLOUDCOVER.cdldarkcloudcoverImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5459,9 +5377,7 @@ function handle_CDLDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDOJI.cdldojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5558,9 +5474,7 @@ function handle_CDLDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDOJISTAR.cdldojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5657,9 +5571,7 @@ function handle_CDLDRAGONFLYDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLDRAGONFLYDOJI.cdldragonflydojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5756,9 +5668,7 @@ function handle_CDLENGULFING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLENGULFING.cdlengulfingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5856,9 +5766,7 @@ function handle_CDLEVENINGDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLEVENINGDOJISTAR.cdleveningdojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -5956,9 +5864,7 @@ function handle_CDLEVENINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLEVENINGSTAR.cdleveningstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6055,9 +5961,7 @@ function handle_CDLGAPSIDESIDEWHITE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLGAPSIDESIDEWHITE.cdlgapsidesidewhiteImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6154,9 +6058,7 @@ function handle_CDLGRAVESTONEDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLGRAVESTONEDOJI.cdlgravestonedojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6253,9 +6155,7 @@ function handle_CDLHAMMER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHAMMER.cdlhammerImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6352,9 +6252,7 @@ function handle_CDLHANGINGMAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHANGINGMAN.cdlhangingmanImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6451,9 +6349,7 @@ function handle_CDLHARAMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHARAMI.cdlharamiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6550,9 +6446,7 @@ function handle_CDLHARAMICROSS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHARAMICROSS.cdlharamicrossImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6649,9 +6543,7 @@ function handle_CDLHIGHWAVE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIGHWAVE.cdlhighwaveImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6748,9 +6640,7 @@ function handle_CDLHIKKAKE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIKKAKE.cdlhikkakeImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6847,9 +6737,7 @@ function handle_CDLHIKKAKEMOD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHIKKAKEMOD.cdlhikkakemodImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -6946,9 +6834,7 @@ function handle_CDLHOMINGPIGEON(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLHOMINGPIGEON.cdlhomingpigeonImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7045,9 +6931,7 @@ function handle_CDLIDENTICAL3CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLIDENTICAL3CROWS.cdlidentical3crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7144,9 +7028,7 @@ function handle_CDLINNECK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLINNECK.cdlinneckImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7243,9 +7125,7 @@ function handle_CDLINVERTEDHAMMER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLINVERTEDHAMMER.cdlinvertedhammerImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7342,9 +7222,7 @@ function handle_CDLKICKING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLKICKING.cdlkickingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7441,9 +7319,7 @@ function handle_CDLKICKINGBYLENGTH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLKICKINGBYLENGTH.cdlkickingbylengthImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7540,9 +7416,7 @@ function handle_CDLLADDERBOTTOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLADDERBOTTOM.cdlladderbottomImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7639,9 +7513,7 @@ function handle_CDLLONGLEGGEDDOJI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLONGLEGGEDDOJI.cdllongleggeddojiImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7738,9 +7610,7 @@ function handle_CDLLONGLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLLONGLINE.cdllonglineImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7837,9 +7707,7 @@ function handle_CDLMARUBOZU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMARUBOZU.cdlmarubozuImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -7936,9 +7804,7 @@ function handle_CDLMATCHINGLOW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMATCHINGLOW.cdlmatchinglowImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8036,9 +7902,7 @@ function handle_CDLMATHOLD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMATHOLD.cdlmatholdImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8136,9 +8000,7 @@ function handle_CDLMORNINGDOJISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMORNINGDOJISTAR.cdlmorningdojistarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8236,9 +8098,7 @@ function handle_CDLMORNINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLMORNINGSTAR.cdlmorningstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInPenetration, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8335,9 +8195,7 @@ function handle_CDLONNECK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLONNECK.cdlonneckImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8434,9 +8292,7 @@ function handle_CDLPIERCING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLPIERCING.cdlpiercingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8533,9 +8389,7 @@ function handle_CDLRICKSHAWMAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLRICKSHAWMAN.cdlrickshawmanImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8632,9 +8486,7 @@ function handle_CDLRISEFALL3METHODS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLRISEFALL3METHODS.cdlrisefall3methodsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8731,9 +8583,7 @@ function handle_CDLSEPARATINGLINES(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSEPARATINGLINES.cdlseparatinglinesImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8830,9 +8680,7 @@ function handle_CDLSHOOTINGSTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSHOOTINGSTAR.cdlshootingstarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -8929,9 +8777,7 @@ function handle_CDLSHORTLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSHORTLINE.cdlshortlineImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9028,9 +8874,7 @@ function handle_CDLSPINNINGTOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSPINNINGTOP.cdlspinningtopImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9127,9 +8971,7 @@ function handle_CDLSTALLEDPATTERN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSTALLEDPATTERN.cdlstalledpatternImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9226,9 +9068,7 @@ function handle_CDLSTICKSANDWICH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLSTICKSANDWICH.cdlsticksandwichImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9325,9 +9165,7 @@ function handle_CDLTAKURI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTAKURI.cdltakuriImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9424,9 +9262,7 @@ function handle_CDLTASUKIGAP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTASUKIGAP.cdltasukigapImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9523,9 +9359,7 @@ function handle_CDLTHRUSTING(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTHRUSTING.cdlthrustingImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9622,9 +9456,7 @@ function handle_CDLTRISTAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLTRISTAR.cdltristarImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9721,9 +9553,7 @@ function handle_CDLUNIQUE3RIVER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLUNIQUE3RIVER.cdlunique3riverImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9820,9 +9650,7 @@ function handle_CDLUPSIDEGAP2CROWS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLUPSIDEGAP2CROWS.cdlupsidegap2crowsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -9919,9 +9747,7 @@ function handle_CDLXSIDEGAP3METHODS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CDLXSIDEGAP3METHODS.cdlxsidegap3methodsImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -10019,9 +9845,7 @@ function handle_CE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CE.ceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -10114,9 +9938,7 @@ function handle_CEIL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CEIL.ceilImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10208,9 +10030,7 @@ function handle_CG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CG.cgImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10306,9 +10126,7 @@ function handle_CHOP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CHOP.chopImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10404,9 +10222,7 @@ function handle_CHOPTR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CHOPTR.choptrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10505,9 +10321,7 @@ function handle_CKSP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CKSP.ckspImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -10607,9 +10421,7 @@ function handle_CMF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMF.cmfImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10702,9 +10514,7 @@ function handle_CMO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMO.cmoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10796,9 +10606,7 @@ function handle_CMOU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CMOU.cmouImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10892,9 +10700,7 @@ function handle_COPPOCK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COPPOCK.coppockImpl(core, startIdx, endIdx, inReal, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -10988,9 +10794,7 @@ function handle_CORREL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CORREL.correlImpl(core, startIdx, endIdx, inReal0, inReal1, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11081,9 +10885,7 @@ function handle_COS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COS.cosImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11174,9 +10976,7 @@ function handle_COSH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = COSH.coshImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11273,9 +11073,7 @@ function handle_CPR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CPR.cprImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -11373,9 +11171,7 @@ function handle_CRSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CRSI.crsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11467,9 +11263,7 @@ function handle_CTI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CTI.ctiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11560,9 +11354,7 @@ function handle_CUMSUM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CUMSUM.cumsumImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11657,9 +11449,7 @@ function handle_CVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = CVI.cviImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInROCPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11751,9 +11541,7 @@ function handle_DEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DEMA.demaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11846,9 +11634,7 @@ function handle_DIV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DIV.divImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -11944,9 +11730,7 @@ function handle_DONCHIAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DONCHIAN.donchianImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -12045,9 +11829,7 @@ function handle_DOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DOSC.doscImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInFirstPeriod, optInSecondPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12139,9 +11921,7 @@ function handle_DPO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DPO.dpoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12238,9 +12018,7 @@ function handle_DX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = DX.dxImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12334,9 +12112,7 @@ function handle_EFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EFI.efiImpl(core, startIdx, endIdx, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12429,9 +12205,7 @@ function handle_EMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EMA.emaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12528,9 +12302,7 @@ function handle_EMV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EMV.emvImpl(core, startIdx, endIdx, inHigh, inLow, inVolume, optInTimePeriod, optInVolumeDivisor, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12622,9 +12394,7 @@ function handle_ER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ER.erImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12721,9 +12491,7 @@ function handle_ERI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ERI.eriImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -12816,9 +12584,7 @@ function handle_EXP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = EXP.expImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -12914,9 +12680,7 @@ function handle_FISHER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FISHER.fisherImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13009,9 +12773,7 @@ function handle_FLOOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FLOOR.floorImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13103,9 +12865,7 @@ function handle_FOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FOSC.foscImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13201,9 +12961,7 @@ function handle_FRACTAL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FRACTAL.fractalImpl(core, startIdx, endIdx, inHigh, inLow, optInLeftBars, optInRightBars, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13300,9 +13058,7 @@ function handle_FRAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = FRAMA.framaImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13402,9 +13158,7 @@ function handle_GATOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = GATOR.gatorImpl(core, startIdx, endIdx, inHigh, inLow, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13507,9 +13261,7 @@ function handle_HA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HA.haImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, outBegIdx, outNBElement, out0, out1, out2, out3);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2, out3]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 32, buffered, unbound: false },
@@ -13607,9 +13359,7 @@ function handle_HMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HMA.hmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13701,9 +13451,7 @@ function handle_HT_DCPERIOD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_DCPERIOD.htDcperiodImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13795,9 +13543,7 @@ function handle_HT_DCPHASE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_DCPHASE.htDcphaseImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -13890,9 +13636,7 @@ function handle_HT_PHASOR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_PHASOR.htPhasorImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -13987,9 +13731,7 @@ function handle_HT_SINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_SINE.htSineImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -14083,9 +13825,7 @@ function handle_HT_TRENDLINE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_TRENDLINE.htTrendlineImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14177,9 +13917,7 @@ function handle_HT_TRENDMODE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = HT_TRENDMODE.htTrendmodeImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -14274,9 +14012,7 @@ function handle_IBS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = IBS.ibsImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14375,9 +14111,7 @@ function handle_ICHIMOKU(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ICHIMOKU.ichimokuImpl(core, startIdx, endIdx, inHigh, inLow, optInTenkanPeriod, optInKijunPeriod, optInSenkouBPeriod, outBegIdx, outNBElement, out0, out1, out2, out3);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2, out3]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 32, buffered, unbound: false },
@@ -14477,9 +14211,7 @@ function handle_IMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = IMI.imiImpl(core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inClose.length !== inOpen.length, bytes: inOpen.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14572,9 +14304,7 @@ function handle_KAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KAMA.kamaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -14674,9 +14404,7 @@ function handle_KC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KC.kcImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInATRPeriod, optInNbDev, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -14782,9 +14510,7 @@ function handle_KDJ(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KDJ.kdjImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInSlowK_MAType) || [7, 15, 16].includes(optInSlowD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -14889,9 +14615,7 @@ function handle_KST(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KST.kstImpl(core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInSMA1Period, optInSMA2Period, optInSMA3Period, optInSMA4Period, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -14996,9 +14720,7 @@ function handle_KSTEXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KSTEXT.kstextImpl(core, startIdx, endIdx, inReal, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInROCMAType) || [7, 15, 16].includes(optInSignalMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -15092,9 +14814,7 @@ function handle_KURTOSIS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KURTOSIS.kurtosisImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15195,9 +14915,7 @@ function handle_KVO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = KVO.kvoImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -15291,9 +15009,7 @@ function handle_LINEARREG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG.linearregImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15385,9 +15101,7 @@ function handle_LINEARREG_ANGLE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_ANGLE.linearregAngleImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15479,9 +15193,7 @@ function handle_LINEARREG_INTERCEPT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_INTERCEPT.linearregInterceptImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15573,9 +15285,7 @@ function handle_LINEARREG_SLOPE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LINEARREG_SLOPE.linearregSlopeImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15666,9 +15376,7 @@ function handle_LN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LN.lnImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15759,9 +15467,7 @@ function handle_LOG10(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = LOG10.log10Impl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15854,9 +15560,7 @@ function handle_MA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MA.maImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -15952,9 +15656,7 @@ function handle_MACD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACD.macdImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16057,9 +15759,7 @@ function handle_MACDEXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDEXT.macdextImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInFastMAType, optInSlowPeriod, optInSlowMAType, optInSignalPeriod, optInSignalMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastMAType) || [7, 15, 16].includes(optInSlowMAType) || [7, 15, 16].includes(optInSignalMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16157,9 +15857,7 @@ function handle_MACDFIX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDFIX.macdfixImpl(core, startIdx, endIdx, inReal, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16263,9 +15961,7 @@ function handle_MACDV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MACDV.macdvImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16366,9 +16062,7 @@ function handle_MAENV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAENV.maenvImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentUp, optInPercentDn, optInMAType, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 24, buffered, unbound: false },
@@ -16467,9 +16161,7 @@ function handle_MAMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAMA.mamaImpl(core, startIdx, endIdx, inReal, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -16566,9 +16258,7 @@ function handle_MARKETFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MARKETFI.marketfiImpl(core, startIdx, endIdx, inHigh, inLow, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16663,9 +16353,7 @@ function handle_MASSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MASSI.massiImpl(core, startIdx, endIdx, inHigh, inLow, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16761,9 +16449,7 @@ function handle_MAVP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAVP.mavpImpl(core, startIdx, endIdx, inReal0, inReal1, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16855,9 +16541,7 @@ function handle_MAX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAX.maxImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -16949,9 +16633,7 @@ function handle_MAXINDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MAXINDEX.maxindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -17044,9 +16726,7 @@ function handle_MCGD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MCGD.mcgdImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17138,9 +16818,7 @@ function handle_MEDIAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MEDIAN.medianImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17233,9 +16911,7 @@ function handle_MEDPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MEDPRICE.medpriceImpl(core, startIdx, endIdx, inHigh, inLow, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17333,9 +17009,7 @@ function handle_MFI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MFI.mfiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17427,9 +17101,7 @@ function handle_MIDPOINT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIDPOINT.midpointImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17523,9 +17195,7 @@ function handle_MIDPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIDPRICE.midpriceImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17617,9 +17287,7 @@ function handle_MIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MIN.minImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -17711,9 +17379,7 @@ function handle_MININDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MININDEX.minindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 4, buffered, unbound: false },
@@ -17806,9 +17472,7 @@ function handle_MINMAX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINMAX.minmaxImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -17903,9 +17567,7 @@ function handle_MINMAXINDEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINMAXINDEX.minmaxindexImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18004,9 +17666,7 @@ function handle_MINUS_DI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINUS_DI.minusDiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18101,9 +17761,7 @@ function handle_MINUS_DM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MINUS_DM.minusDmImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18195,9 +17853,7 @@ function handle_MOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MOM.momImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18290,9 +17946,7 @@ function handle_MULT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = MULT.multImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18389,9 +18043,7 @@ function handle_NATR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = NATR.natrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18484,9 +18136,7 @@ function handle_NVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = NVI.nviImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18579,9 +18229,7 @@ function handle_OBV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = OBV.obvImpl(core, startIdx, endIdx, inReal, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inReal.length, bytes: inReal.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18676,9 +18324,7 @@ function handle_PERCENTB(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTB.percentbImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18771,9 +18417,7 @@ function handle_PERCENTILE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTILE.percentileImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInPercentile, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18865,9 +18509,7 @@ function handle_PERCENTRANK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PERCENTRANK.percentrankImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -18964,9 +18606,7 @@ function handle_PLUS_DI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PLUS_DI.plusDiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19061,9 +18701,7 @@ function handle_PLUS_DM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PLUS_DM.plusDmImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19157,9 +18795,7 @@ function handle_PPO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PPO.ppoImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19256,9 +18892,7 @@ function handle_PSO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PSO.psoImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInEMAPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19350,9 +18984,7 @@ function handle_PSY(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PSY.psyImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19445,9 +19077,7 @@ function handle_PVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVI.pviImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19541,9 +19171,7 @@ function handle_PVO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVO.pvoImpl(core, startIdx, endIdx, inVolume, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInMAType), lengthsDiffer: false, bytes: inVolume.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19636,9 +19264,7 @@ function handle_PVT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = PVT.pvtImpl(core, startIdx, endIdx, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inClose.length, bytes: inClose.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19732,9 +19358,7 @@ function handle_QSTICK(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = QSTICK.qstickImpl(core, startIdx, endIdx, inOpen, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inClose.length !== inOpen.length, bytes: inOpen.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19827,9 +19451,7 @@ function handle_RMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RMA.rmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -19921,9 +19543,7 @@ function handle_ROC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROC.rocImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20015,9 +19635,7 @@ function handle_ROCP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCP.rocpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20109,9 +19727,7 @@ function handle_ROCR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCR.rocrImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20203,9 +19819,7 @@ function handle_ROCR100(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROCR100.rocr100Impl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20304,9 +19918,7 @@ function handle_ROGERSSATCHELL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ROGERSSATCHELL.rogerssatchellImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20399,9 +20011,7 @@ function handle_RSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RSI.rsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20495,9 +20105,7 @@ function handle_RVI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVI.rviImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20592,9 +20200,7 @@ function handle_RVIR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVIR.rvirImpl(core, startIdx, endIdx, inHigh, inLow, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20686,9 +20292,7 @@ function handle_RVOL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = RVOL.rvolImpl(core, startIdx, endIdx, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inVolume.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20783,9 +20387,7 @@ function handle_SAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SAR.sarImpl(core, startIdx, endIdx, inHigh, inLow, optInAcceleration, optInMaximum, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20886,9 +20488,7 @@ function handle_SAREXT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SAREXT.sarextImpl(core, startIdx, endIdx, inHigh, inLow, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -20982,9 +20582,7 @@ function handle_SHARPE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SHARPE.sharpeImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInRiskFreeRate, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21082,9 +20680,7 @@ function handle_SI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SI.siImpl(core, startIdx, endIdx, inOpen, inHigh, inLow, inClose, optInLimitMove, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inHigh.length !== inOpen.length || inLow.length !== inOpen.length || inClose.length !== inOpen.length, bytes: inOpen.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21175,9 +20771,7 @@ function handle_SIN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SIN.sinImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21268,9 +20862,7 @@ function handle_SINH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SINH.sinhImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21362,9 +20954,7 @@ function handle_SKEW(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SKEW.skewImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21456,9 +21046,7 @@ function handle_SMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SMA.smaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21558,9 +21146,7 @@ function handle_SMI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SMI.smiImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -21656,9 +21242,7 @@ function handle_SORTINO(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SORTINO.sortinoImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21749,9 +21333,7 @@ function handle_SQRT(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SQRT.sqrtImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -21853,9 +21435,7 @@ function handle_SQZMOM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SQZMOM.sqzmomImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInBBPeriod, optInNbDev, optInKCPeriod, optInFactorWide, optInFactorNormal, optInFactorNarrow, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 12, buffered, unbound: false },
@@ -21950,9 +21530,7 @@ function handle_SSF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SSF.ssfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22047,9 +21625,7 @@ function handle_STC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STC.stcImpl(core, startIdx, endIdx, inReal, optInFastPeriod, optInSlowPeriod, optInCyclePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22142,9 +21718,7 @@ function handle_STDDEV(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STDDEV.stddevImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22245,9 +21819,7 @@ function handle_STOCH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCH.stochImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInSlowK_MAType) || [7, 15, 16].includes(optInSlowD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22348,9 +21920,7 @@ function handle_STOCHF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCHF.stochfImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastD_MAType), lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22448,9 +22018,7 @@ function handle_STOCHRSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = STOCHRSI.stochrsiImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: [7, 15, 16].includes(optInFastD_MAType), lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -22545,9 +22113,7 @@ function handle_SUB(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUB.subImpl(core, startIdx, endIdx, inReal0, inReal1, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inReal1.length !== inReal0.length, bytes: inReal0.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22639,9 +22205,7 @@ function handle_SUM(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUM.sumImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22739,9 +22303,7 @@ function handle_SUPERTREND(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SUPERTREND.supertrendImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 12, buffered, unbound: false },
@@ -22836,9 +22398,7 @@ function handle_SWAK_2PHP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_2PHP.swak2phpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -22932,9 +22492,7 @@ function handle_SWAK_BP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_BP.swakBpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInDelta, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23027,9 +22585,7 @@ function handle_SWAK_BUTTER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_BUTTER.swakButterImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23122,9 +22678,7 @@ function handle_SWAK_GAUSS(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_GAUSS.swakGaussImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23217,9 +22771,7 @@ function handle_SWAK_HP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = SWAK_HP.swakHpImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23313,9 +22865,7 @@ function handle_T3(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = T3.t3Impl(core, startIdx, endIdx, inReal, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23406,9 +22956,7 @@ function handle_TAN(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TAN.tanImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23499,9 +23047,7 @@ function handle_TANH(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TANH.tanhImpl(core, startIdx, endIdx, inReal, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: false, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23593,9 +23139,7 @@ function handle_TEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TEMA.temaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23690,9 +23234,7 @@ function handle_TRANGE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRANGE.trangeImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23784,9 +23326,7 @@ function handle_TRIMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRIMA.trimaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23878,9 +23418,7 @@ function handle_TRIX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TRIX.trixImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -23972,9 +23510,7 @@ function handle_TSF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TSF.tsfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24067,9 +23603,7 @@ function handle_TSI(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TSI.tsiImpl(core, startIdx, endIdx, inReal, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24164,9 +23698,7 @@ function handle_TYPPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = TYPPRICE.typpriceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24258,9 +23790,7 @@ function handle_ULCER(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ULCER.ulcerImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24352,9 +23882,7 @@ function handle_ULCER_ROLL(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ULCER_ROLL.ulcerRollImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24452,9 +23980,7 @@ function handle_ULTOSC(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ULTOSC.ultoscImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24547,9 +24073,7 @@ function handle_VAR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VAR.varImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24641,9 +24165,7 @@ function handle_VHF(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VHF.vhfImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24737,9 +24259,7 @@ function handle_VIDYA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VIDYA.vidyaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, optInCMOPeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -24836,9 +24356,7 @@ function handle_VORTEX(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VORTEX.vortexImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -24937,9 +24455,7 @@ function handle_VWAP(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VWAP.vwapImpl(core, startIdx, endIdx, inHigh, inLow, inClose, inVolume, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length || inVolume.length !== inHigh.length, bytes: inHigh.length * 32 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25033,9 +24549,7 @@ function handle_VWMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = VWMA.vwmaImpl(core, startIdx, endIdx, inReal, inVolume, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inVolume.length !== inReal.length, bytes: inReal.length * 16 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25130,9 +24644,7 @@ function handle_WAD(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WAD.wadImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25231,9 +24743,7 @@ function handle_WAVETREND(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WAVETREND.wavetrendImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, out0, out1);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -25330,9 +24840,7 @@ function handle_WCLPRICE(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WCLPRICE.wclpriceImpl(core, startIdx, endIdx, inHigh, inLow, inClose, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25428,9 +24936,7 @@ function handle_WILLR(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WILLR.willrImpl(core, startIdx, endIdx, inHigh, inLow, inClose, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length || inClose.length !== inHigh.length, bytes: inHigh.length * 24 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25522,9 +25028,7 @@ function handle_WMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = WMA.wmaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },
@@ -25621,9 +25125,7 @@ function handle_ZIGZAG(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ZIGZAG.zigzagImpl(core, startIdx, endIdx, inHigh, inLow, optInSensitivity, optInMinTrendLength, outBegIdx, outNBElement, out0, out1, out2);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0, out1, out2]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: inLow.length !== inHigh.length, bytes: inHigh.length * 16 + (endIdx - startIdx + 1) * 16, buffered, unbound: false },
@@ -25719,9 +25221,7 @@ function handle_ZLEMA(p: Params): string {
       continue;
     }
     try {
-      if (timed) {
-        rc = ZLEMA.zlemaImpl(core, startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, out0);
-      } else if (wasmEngine) {
+      if (wasmEngine) {
         const buffered = ((ord + replyCall - bi) & 1) === 1;
         refill([out0]);
         const r = engineBatch({ exported: true, declined: false, lengthsDiffer: false, bytes: inReal.length * 8 + (endIdx - startIdx + 1) * 8, buffered, unbound: false },

@@ -50,7 +50,7 @@ mavp(closes, periods, { minPeriod: 2, maxPeriod: 30 })
 - **First fault.** What only TypeScript has comes first: that a price object exists and that `options` is a plain object holding only the function's option keys; then, for a batch call with `endIdx` omitted, each series present and non-empty, because the default reads their lengths; then `core`; then that each index and integer parameter is an int32 and each real parameter a number ([H17](typescript-backend.md)). Every backend's order follows: the range first, and in an opener the history's upper bound (rS2) ahead of an absent leg, and an empty history after every argument check. [rE1](../website/src/spec/errors/README.md#re1) leaves the order of several faults open.
 - **`core`** that is not a `Core` is `TA_BAD_PARAM` at every entry point; lookback and display shift throw for it and for options that are not a plain object or hold a key the function does not have, and answer a rejected parameter with their invalid constant.
 - **Function names** keep the rule every backend shares (`cdlengulfing`, `stochrsi`, `var_`).
-- **Speed.** The timed benchmark request calls the body, so the options object is on no measured path. A caller who passes every buffer allocates no output (A7).
+- **Speed.** The timed benchmark request calls the public function, options object included. A caller who passes every buffer allocates no output (A7).
 
 ## 3. Results
 

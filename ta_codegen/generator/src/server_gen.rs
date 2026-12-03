@@ -1585,10 +1585,9 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
     s.push_str("            default: return new TALibStateException(where + retCode, retCode);\n");
     s.push_str("        }\n");
     s.push_str("    }\n\n");
-    // Same for the wrapper's argument checks (#172 C2). The server never calls a
-    // public wrapper — it calls the cores — but the spliced text has to compile,
-    // and it has to compile against the SAME helpers the library ships, or the
-    // identity this splice exists to preserve would be an identity of text only.
+    // Same for the wrapper's argument checks (#172 C2): the spliced text has to
+    // compile against the SAME helpers the library ships, or the identity this
+    // splice exists to preserve would be an identity of text only.
     s.push_str("    static int clampedStart(String funcName, int startIdx, int lookback) {\n");
     s.push_str("        if (lookback < 0) {\n");
     s.push_str("            throw failure(funcName, RetCode.BAD_PARAM);\n");
@@ -2192,30 +2191,14 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
                 "        double[] _warm_{name} = bench_mode == 0 ? null : java.util.Arrays.copyOfRange({name}, 0, endIdx + 1);\n"
             ));
         }
-        s.push_str("        boolean _timed = bench_mode == 0 && jsonInt(json, \"timed\") != 0;\n");
         s.push_str("        long startNs = 0;\n");
         s.push_str("        for (int _bi = 0; _bi <= bench_iters; _bi++) {\n");
         s.push_str("        if (_bi == 1) startNs = System.nanoTime();\n");
 
         // Call
-        // ---- Correctness goes through the PUBLIC API; the benchmark does not.
-        //
-        // A correctness request calls the tier a user can actually reach, and
-        // the exception is normalised HERE, in the server, rather than by the
-        // library pre-flattening it: a thrown failure carries its code, the
-        // server reads it and reports the retCode / outBegIdx / outNBElement
-        // wire shape (#236 steps 1 and 4).
-        //
-        // A request that declares itself TIMED (`"timed":1`, which only ta_bench
-        // sends) calls the BODY -- the numerics and nothing else -- inside the
-        // timed loop. These servers ARE the cross-language benchmark, and
-        // nothing measured may quietly acquire the public tier's argument
-        // checks.
-        //
-        // Declared, not inferred from `iters > 1`: `ta_bench --iters=1` is a
-        // legitimate invocation, and inferring would have made it measure the
-        // public tier in Java and C# while C and Rust stayed on their single
-        // one -- a tier switch nothing in the output would mention.
+        // Correctness and timing both call the PUBLIC API, the tier a user
+        // reaches; the server, not the library, turns its throw back into the
+        // retCode / outBegIdx / outNBElement wire shape.
         //
         // Only the library's OWN failure is converted. An out-of-bounds access
         // or an allocation failure is not something C can produce, so it is not
@@ -2223,37 +2206,16 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
         // and the driver treats the error response as the divergence it is.
         {
             let mut pub_args = String::from("startIdx, endIdx");
-            let mut core_args = String::from("startIdx, endIdx");
             for name in &input_names {
                 pub_args.push_str(&format!(", {name}"));
-                core_args.push_str(&format!(", {name}"));
             }
             for opt in &func.optional_inputs {
                 pub_args.push_str(&format!(", {}", opt.name));
-                core_args.push_str(&format!(", {}", opt.name));
             }
-            core_args.push_str(", outBegIdx, outNBElement");
             for k in 0..outputs.len() {
                 pub_args.push_str(&format!(", outArr{k}"));
-                core_args.push_str(&format!(", outArr{k}"));
             }
             s.push_str("        if (bench_mode == 0) {\n");
-            s.push_str("        if (_timed) {\n");
-            s.push_str("            if (_optRejected) {\n");
-            s.push_str("                rc = RetCode.BAD_PARAM;\n");
-            s.push_str("                outBegIdx.value = 0;\n");
-            s.push_str("                outNBElement.value = 0;\n");
-            s.push_str("            } else {\n");
-            s.push_str("            try {\n");
-            s.push_str(&format!("                rc = core.{func_base}Impl({core_args});\n"));
-            s.push_str("            } catch (RuntimeException _e) {\n");
-            s.push_str("                if (!(_e instanceof TALibFailure)) throw _e;\n");
-            s.push_str("                rc = ((TALibFailure) _e).retCode();\n");
-            s.push_str("                outBegIdx.value = 0;\n");
-            s.push_str("                outNBElement.value = 0;\n");
-            s.push_str("            }\n");
-            s.push_str("            }\n");
-            s.push_str("        } else {\n");
             s.push_str("            if (_optRejected) {\n");
             s.push_str("                rc = RetCode.BAD_PARAM;\n");
             s.push_str("                outBegIdx.value = 0;\n");
@@ -2271,7 +2233,6 @@ pub fn generate_java_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>)
             s.push_str("                outNBElement.value = 0;\n");
             s.push_str("            }\n");
             s.push_str("            }\n");
-            s.push_str("        }\n");
             s.push_str("        }\n");
         }
         // --- warm-up arms (ta_bench --mode=open / openfill). Java handles are
@@ -3147,15 +3108,6 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
         let outputs = &func.outputs;
         let opt_names: Vec<&str> = func.optional_inputs.iter().map(|o| o.name.as_str()).collect();
         let out_arrs: Vec<String> = (0..outputs.len()).map(|k| format!("outArr{k}")).collect();
-        let call_args = ["startIdx", "endIdx"]
-            .into_iter()
-            .map(str::to_string)
-            .chain(input_names.iter().cloned())
-            .chain(opt_names.iter().map(|n| (*n).to_string()))
-            .chain(["out outBegIdx".to_string(), "out outNBElement".to_string()])
-            .chain(out_arrs.iter().cloned())
-            .collect::<Vec<_>>()
-            .join(", ");
         let pub_args = ["startIdx", "endIdx"]
             .into_iter()
             .map(str::to_string)
@@ -3200,7 +3152,6 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
             }
             s.push_str("    [MethodImpl(MethodImplOptions.NoInlining | MethodImplOptions.AggressiveOptimization)]\n");
             s.push_str(&format!("    static TimedResult Timed_{}({}) {{\n", func.name, params.join(", ")));
-            s.push_str("        RetCode rc = RetCode.Success;\n");
             s.push_str("        int outBegIdx = 0, outNBElement = 0;\n");
             for name in &input_names {
                 s.push_str(&format!(
@@ -3210,8 +3161,11 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
             s.push_str("        long _j0 = System.Runtime.JitInfo.GetCompiledMethodCount(false);\n");
             s.push_str("        long _t0 = GetNanoTime();\n");
             s.push_str("        if (mode == 0) {\n");
-            s.push_str("            for (int _i = 0; _i < iters; _i++)\n");
-            s.push_str(&format!("                rc = core.{base}Impl({call_args});\n"));
+            s.push_str("            for (int _i = 0; _i < iters; _i++) {\n");
+            s.push_str(&format!("                OutRange _pr = core.{base}({pub_args});\n"));
+            s.push_str("                outBegIdx = _pr.BegIdx;\n");
+            s.push_str("                outNBElement = _pr.Count;\n");
+            s.push_str("            }\n");
             s.push_str("        } else if (mode == 1) {\n");
             s.push_str("            for (int _i = 0; _i < iters; _i++)\n");
             s.push_str(&format!("                core.{base_pascal}Open({ins});\n"));
@@ -3226,7 +3180,7 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
             s.push_str("        }\n");
             s.push_str("        long _ns = GetNanoTime() - _t0;\n");
             s.push_str(
-                "        return new TimedResult(rc, outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);\n",
+                "        return new TimedResult(outBegIdx, outNBElement, _ns, System.Runtime.JitInfo.GetCompiledMethodCount(false) - _j0);\n",
             );
             s.push_str("    }\n\n");
         }
@@ -3362,7 +3316,6 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
             "                do _r = Timed_{}(bench_iters, bench_mode, {timed_args}); while (_r.Jit > 0 && _retimed++ < WarmUp.Retimes);\n",
             func.name
         ));
-        s.push_str("                rc = _r.Rc;\n");
         s.push_str("                outBegIdx = _r.BegIdx;\n");
         s.push_str("                outNBElement = _r.NbElement;\n");
         s.push_str("                _ns = _r.Ns;\n");
@@ -3378,9 +3331,8 @@ pub fn generate_csharp_server(funcs: &[FuncDef], enums: &HashMap<String, EnumDef
         s.push_str("            long _t0 = 0;\n");
         s.push_str("            for (int _bi = 0; _bi <= bench_iters; _bi++) {\n");
         s.push_str("                if (_bi == 1) _t0 = GetNanoTime();\n");
-        // Correctness through the PUBLIC overload, the benchmark (above) through
-        // the C-shaped one. See the Java emitter for why, and for why only the
-        // library's own failure is converted to a code here.
+        // See the Java emitter for why only the library's own failure is
+        // converted to a code here.
         s.push_str("                if (bench_mode == 0) {\n");
         s.push_str("                    try {\n");
         s.push_str(&format!("                        OutRange _pr = core.{base}({pub_args});\n"));
@@ -5032,14 +4984,15 @@ const JAVA_IHE: &str = include_str!("../templates/java/InsufficientHistoryExcept
 /// exception classes that carry a `RetCode` (#236 step 1). Same rule, same
 /// reason: the spliced wrappers throw these by name.
 const JAVA_FAILURES: &str = include_str!("../templates/java/Failures.java");
-/// What a timed C# request measures: the body at the tier a long-running
-/// process settles at, called from a frame that does not change it.
-const CSHARP_TIMED_SUPPORT: &str = r#"    // Timed_<N> must call the body, not inline it: an inlined copy is compiled once,
-    // without the profile the body's own tiers get. AggressiveOptimization gives no
-    // inlining guarantee, and a body under the JIT's no-profile size limit can be
-    // inlined; when the runtime changes, check that the smallest bodies' Timed_<N>
-    // listings (DOTNET_JitDisasm) still call <N>Impl.
-    readonly record struct TimedResult(RetCode Rc, int BegIdx, int NbElement, long Ns, long Jit);
+/// What a timed C# request measures: the public overload at the tier a
+/// long-running process settles at, called from a frame that does not change it.
+const CSHARP_TIMED_SUPPORT: &str = r#"    // Timed_<N> must not inline the body: an inlined copy is compiled once, without
+    // the profile the body's own tiers get. AggressiveOptimization gives no inlining
+    // guarantee, and a body under the JIT's no-profile size limit can be inlined,
+    // through the public overload too; when the runtime changes, check that the
+    // smallest functions' Timed_<N> listings (DOTNET_JitDisasm) still call <N>Impl,
+    // directly or through <N>.
+    readonly record struct TimedResult(int BegIdx, int NbElement, long Ns, long Jit);
 
     // The runtime counts the 30 calls that promote a method only once no method has
     // been called for the first time in 100 to 200 ms, and compiles the promotion on a
@@ -6291,12 +6244,9 @@ fn ts_engine_facts(funcs: &[FuncDef], enums: &HashMap<String, EnumDef>) -> Strin
     s
 }
 
-/// One `TA_<NAME>` handler. A correctness request calls the public function; a
-/// `"timed":1` request calls `<n>Impl`, so nothing measured acquires the public
-/// function's argument checks.
+/// One `TA_<NAME>` handler: correctness and timing both call the public function.
 #[allow(clippy::too_many_lines)]
 fn ts_batch_handler(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, EnumDef>, opt_reads: &str) -> String {
-    let n = crate::backends::ts::ts_names(&func.name);
     let m = &func.name;
     let input_names = expand_input_names(&func.inputs);
     let outputs = &func.outputs;
@@ -6347,12 +6297,6 @@ fn ts_batch_handler(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, E
 
     let first_result = api.result_keys().swap_remove(0);
     let public_call = |ins: &[String]| api.batch(ins, &opt_names, ("startIdx", "endIdx"), "core", &out_vars);
-    let mut impl_args: Vec<String> = vec!["core".into(), "startIdx".into(), "endIdx".into()];
-    impl_args.extend(input_names.iter().cloned());
-    impl_args.extend(opt_names.iter().map(|o| (*o).to_string()));
-    impl_args.push("outBegIdx".into());
-    impl_args.push("outNBElement".into());
-    impl_args.extend(out_vars.iter().cloned());
 
     let exported = crate::backends::wasm::exported(funcs).iter().any(|f| f.name == func.name);
     let declined: Vec<String> = func
@@ -6420,9 +6364,7 @@ fn ts_batch_handler(func: &FuncDef, funcs: &[FuncDef], enums: &HashMap<String, E
     s.push_str("      continue;\n");
     s.push_str("    }\n");
     s.push_str("    try {\n");
-    s.push_str("      if (timed) {\n");
-    let _ = writeln!(s, "        rc = {m}.{}({});", n.body, impl_args.join(", "));
-    s.push_str("      } else if (wasmEngine) {\n");
+    s.push_str("      if (wasmEngine) {\n");
     s.push_str(&engine_call(&input_names, "replyCall - bi", "        "));
     s.push_str("        rc = RetCode.SUCCESS;\n");
     s.push_str("      } else {\n");
