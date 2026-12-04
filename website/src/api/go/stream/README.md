@@ -4,10 +4,6 @@ description: "Go streaming API for live feeds: a stream carries indicator state 
 toc: false
 ---
 
-::: warning Not yet released
-The Go module is planned for official release in Q4 2026.
-:::
-
 The **streaming API** is built for live feeds: open a stream once, then feed it one bar at a time. The stream carries its state from bar to bar, so a new bar never costs a pass over the history.
 
 Every value is **bit-identical** to what the [batch method](/api/go/) would return by recomputing over the whole slice (see [detailed specs](/spec/streaming/#rh1) for a few exceptions).
