@@ -7,10 +7,6 @@ description: >-
 ---
 # Go Core API
 
-::: warning Not yet released
-The Go module is planned for official release in Q4 2026.
-:::
-
 <p><a href="#intro">1.0 Introduction</a></p>
 
 <p><a href="#build">2.0 Add it to your project</a></p>
@@ -54,6 +50,10 @@ To process a live feed one bar at a time instead, see the companion [Go Streamin
 There is no initialization step and nothing to shut down. Where C requires `TA_Initialize` before any call and `TA_Shutdown` at exit, Go has `talib.NewCore()`, and an unreferenced `Core` is garbage-collected.
 
 ## 2.0 Add it to your project {#build}
+
+```sh
+go get ta-lib.github.io/go
+```
 
 ```go
 import talib "ta-lib.github.io/go"
@@ -233,4 +233,4 @@ A `Core` is safe to share between goroutines once configured: call its setters o
 
 ## 5.0 Documentation {#docs}
 
-Every exported name carries a doc comment, and every function a runnable example. Read them with `go doc`.
+Every exported name carries a doc comment, and every function a runnable example. Read them with `go doc`, or on [pkg.go.dev](https://pkg.go.dev/ta-lib.github.io/go).
