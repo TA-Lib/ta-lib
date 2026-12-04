@@ -6,36 +6,33 @@ Just re-install to upgrade. Older versions are automatically removed.
 
 See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list of changes
 
-## [0.8.4] Not Released Yet
+## [0.8.4] 2026-12-04
 ### Added
-- TypeScript: the `ta-lib` package is on npm (`npm install ta-lib`). WebAssembly-accelerated,
-  with automatic TypeScript fallback. (#574)
-- EMA variant setting: `TA_SetEMAVariation(TA_EMAVariation_FIRST_BAR_SEED)` starts EMA, DEMA,
-  TEMA, TRIX, MACD and about 30 other functions from the first element of the input array
-  instead of an SMA. Lookbacks are unchanged, and the default (`TA_EMAVariation_SMA_SEED`)
-  changes no value. See https://ta-lib.org/api/ema-variant-settings/ (#622)
+- TypeScript: New `ta-lib` package on npm (`npm install ta-lib`). WebAssembly-accelerated, with automatic TypeScript fallback. (#574)
+
+- EMA variant setting: `TA_SetEMAVariation(TA_EMAVariation_FIRST_BAR_SEED)` starts EMA from the first element of the input array. The default behavior (using SMA as first value) is still the default TA-Lib behavior. See https://ta-lib.org/api/ema-variant-settings/ (#622)
+
 - Abstract API: `TA_GetFuncAttributes` and new output flags tell a charting app more about
   an output, e.g. an oscillator's reference levels. See https://ta-lib.org/api/abstract/ (#585)
-- Abstract API: each input says which signs it admits, with `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and
-  `TA_IN_ZERO` in `TA_InputParameterInfo.flags` (the bits of the output sign flags), e.g. SQRT's
-  input admits positive and zero. `TA_FUNC_FLG_POSITIVE_INPUT` is deprecated and stays set on the
-  same functions. See https://ta-lib.org/spec/abstract/#input-signs (#631)
-- Java and TypeScript: `FuncInfo.unstableId` names the id that sets a function's unstable period. (#660)
+
+- Abstract API: each input says which signs it admits, with `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` e.g. SQRT's supports positive and zero only. See https://ta-lib.org/spec/abstract/#input-signs (#631)
+
 - New TA Functions:
   - ALLIGATOR: Williams Alligator, three smoothed moving averages of the median price (#584)
   - CE: Chandelier Exit, the highest high and lowest low offset by a multiple of the ATR (#568)
   - CPR: Central Pivot Range, the previous bar's central pivot and the two lines straddling it (#626)
   - GATOR: Gator Oscillator, the gaps between the Alligator's lines as two histograms (#583)
   - MACDV: MACD-V, Spiroglou's volatility-normalised MACD, the EMA spread over the ATR (#570)
-  - MAENV: Moving Average Envelope, a moving average with one band a fixed percentage above and one below (#610)
-  - PSY: Psychological Line, the percentage of bars in a trailing window that closed higher than the previous bar (#625)
+  - MAENV: Moving Average Envelope, ma with fixed percentage bands (#610)
+  - PSY: Psychological Line, percentage of bars that closed higher than the previous bar (#625)
   - SHARPE: Rolling Sharpe Ratio, annualized mean excess return over its standard deviation (#571)
   - SKEW: Rolling Skewness, the adjusted Fisher-Pearson coefficient (#569)
   - SORTINO: Rolling Sortino Ratio, annualized mean excess return over its downside deviation (#572)
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
   - ULCER_ROLL: Ulcer Index, the root mean square of percent drawdowns from a rolling high (#628)
+
 - New MAType (for MA, BBANDS, STOCH etc...):
-  - TA_MAType_SSF (#609)
+  - TA_MAType_SSF SuperSmoother Filter (#609)
 
 ### Faster
 - ~2x to 5x, up to 7x in batch: most candlestick patterns, batch and streaming. Pre-check,
@@ -54,15 +51,9 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   10000, the limit of TA_MAType_SSF. A larger one returns `TA_BAD_PARAM`. (#632)
 - Abstract API: candlestick outputs no longer carry `TA_OUT_LINE`, AVGDEV is no longer
   flagged as an overlap, and BETA is flagged as needing positive input. (#585)
-- CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING`.
+- CMake: `BUILD_DEV_TOOLS` is deprecated, use `BUILD_TESTING` (best practice)
 - C#: `InputInfo.Components` is replaced by `InputInfo.Flags` (`InputFlags`), which carries an input's
   price components and its sign flags (`TA_IN_POSITIVE`, `TA_IN_NEGATIVE`, `TA_IN_ZERO`). (#631)
-- Java: an optional parameter's accepted values are a typed `OptInputInfo.domain()` (`OptInputDomain.RealRange`,
-  `IntegerRange`, `IntegerList`, `RealList`), replacing the record's range, precision, suggested-sweep and
-  `valueList` fields. `Functions.groups()` lists the groups alphabetically. `BuildStamp` is no longer public. (#660)
-- C#: `RealRange.Sweep()`, `IntegerRange.Sweep()`, `ToValueListString()` and `InputInfo.SignatureOrder` are removed,
-  and an integer list's values and default are `int`. (#660)
-- Rust: an `OptInputType::IntegerList`'s values and default are `i32`. (#660)
 
 ### Fixed
 - (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.
