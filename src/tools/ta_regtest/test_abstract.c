@@ -5745,8 +5745,9 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       otherUndeclared |= signProbeUndeclared( funcInfo, &signProbeB );
 
       /* A guard that ignores the other sign: two mirrored series alike where the two
-       * they mirror differ. Refused, every output must be alike; admitted, any one
-       * real output alike fails, since a pattern may find nothing in either mirror. */
+       * they mirror differ. Refused, every output must be alike; admitted, every real
+       * output that tells the two mirrored series apart, since one output may be a
+       * positive or negative part (a pattern, an upside deviation) and stay alike. */
       signProbeFeed( (int)k, s1, (slot + 1) % SIGN_SWEEP_SLOTS );
       signProbeCall( funcInfo, &signProbeA, otherIn );
       signProbeFeed( (int)k, s0, (slot + 1) % SIGN_SWEEP_SLOTS );
@@ -5757,14 +5758,19 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
          otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, ~0u ) &&
                         !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, ~0u );
       else
-         for( o = 0; o < funcInfo->nbOutput && !otherIgnored; o++ )
+      {
+         unsigned int judged = 0;
+         for( o = 0; o < funcInfo->nbOutput; o++ )
             if( (realOut & (1u << o)) &&
                 !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, 1u << o ) )
-            {
-               signProbeJudged[PROBE_MIRROR_ADMITTED]++;
-               otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, 1u << o );
-               ignoredOut = o;
-            }
+               judged |= 1u << o;
+         if( judged )
+         {
+            signProbeJudged[PROBE_MIRROR_ADMITTED]++;
+            otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, judged );
+            ignoredOut = signProbeFirst( judged );
+         }
+      }
 
       /* A bar whose high and low cancel: a real output jumping from the same bar
        * shifted 2^-30 either way. */
@@ -5810,8 +5816,8 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
             printf( "a %s bar or series writes an undeclared output sign\n",
                     signProbeName( s1 ) );
          else if( otherIgnored )
-            printf( "two different %s series write the same %s\n", signProbeName( s1 ),
-                    signProbeOutName( funcInfo, ignoredOut ) );
+            printf( "two different %s series write the same real outputs (first: %s)\n",
+                    signProbeName( s1 ), signProbeOutName( funcInfo, ignoredOut ) );
          else if( otherStraddle )
          {
             signProbeJudged[PROBE_STRADDLE]++;
