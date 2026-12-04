@@ -6,9 +6,11 @@ Just re-install to upgrade. Older versions are automatically removed.
 
 See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list of changes
 
-## [0.8.4] 2026-12-04
+## [0.8.4] 2026-12-05
 ### Added
 - TypeScript: New `ta-lib` package on npm (`npm install ta-lib`). WebAssembly-accelerated, with automatic TypeScript fallback. (#574)
+
+- Go: New native `ta-lib.github.io/go` module (`go get ta-lib.github.io/go`), batch and streaming. See https://ta-lib.org/api/go/ (#573)
 
 - EMA variant setting: `TA_SetEMAVariation(TA_EMAVariation_FIRST_BAR_SEED)` starts EMA from the first element of the input array. The default behavior (using SMA as first value) is still the default TA-Lib behavior. See https://ta-lib.org/api/ema-variant-settings/ (#622)
 
@@ -29,6 +31,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - SKEW: Rolling Skewness, the adjusted Fisher-Pearson coefficient (#569)
   - SORTINO: Rolling Sortino Ratio, annualized mean excess return over its downside deviation (#572)
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
+  - ULCER: Ulcer Index, Peter Martin's root mean square of percent drawdowns from each window's running peak (#627)
   - ULCER_ROLL: Ulcer Index, the root mean square of percent drawdowns from a rolling high (#628)
 
 - New MAType (for MA, BBANDS, STOCH etc...):

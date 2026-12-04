@@ -35,9 +35,10 @@ history. [Streaming API](https://ta-lib.org/api/stream/).
 <tr>
 <td width="50%" valign="top">
 
-**Native in four languages**<br>
+**Native in six languages**<br>
 [C/C++](https://ta-lib.org/api/), [Java](https://ta-lib.org/api/java/),
-[C#](https://ta-lib.org/api/csharp/) and [Rust](https://ta-lib.org/api/rust/).
+[C#](https://ta-lib.org/api/csharp/), [Rust](https://ta-lib.org/api/rust/),
+[TypeScript](https://ta-lib.org/api/typescript/) and [Go](https://ta-lib.org/api/go/).
 Wrappers for Python, R, and [more](https://ta-lib.org/install/#wrappers).
 
 </td>
@@ -160,8 +161,10 @@ double p = s.Peek(formingClose);     // bar still forming; state unchanged
 | Java | [Maven Central](https://central.sonatype.com/artifact/io.github.ta-lib/ta-lib) |
 | C# | [NuGet](https://www.nuget.org/packages/TA-Lib) |
 | Rust | [crates.io](https://crates.io/crates/ta-lib) |
+| TypeScript | `npm install ta-lib` ([npm](https://www.npmjs.com/package/ta-lib)) |
+| Go | `go get ta-lib.github.io/go` ([API](https://ta-lib.org/api/go/)) |
 | Python | `pip install TA-Lib` ([ta-lib-python](https://github.com/TA-Lib/ta-lib-python), a wrapper of this library) |
-| Others | [R, Go, Ruby, PHP and more](https://ta-lib.org/install/#wrappers) |
+| Others | [R, Ruby, PHP and more](https://ta-lib.org/install/#wrappers) |
 
 ## Links
 
