@@ -26,12 +26,12 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   - GATOR: Gator Oscillator, the gaps between the Alligator's lines as two histograms (#583)
   - MACDV: MACD-V, Spiroglou's volatility-normalised MACD, the EMA spread over the ATR (#570)
   - MAENV: Moving Average Envelope, ma with fixed percentage bands (#610)
-  - PSY: Psychological Line, percentage of bars that closed higher than the previous bar (#625)
+  - PSY: Psychological Line, percentage of bars that closed higher than the previous bar (#625) Thanks @Nimesh-0000 !
   - SHARPE: Rolling Sharpe Ratio, annualized mean excess return over its standard deviation (#571)
   - SKEW: Rolling Skewness, the adjusted Fisher-Pearson coefficient (#569)
   - SORTINO: Rolling Sortino Ratio, annualized mean excess return over its downside deviation (#572)
   - SSF: Ehlers SuperSmoother Filter, a two-pole low-pass smoother with a zero at Nyquist (#609)
-  - ULCER: Ulcer Index, Peter Martin's root mean square of percent drawdowns from each window's running peak (#627)
+  - ULCER: Ulcer Index, Peter Martin's root mean square of percent drawdowns from each window's running peak (#627) Thanks @Kartikmaheshwari080205 !
   - ULCER_ROLL: Ulcer Index, the root mean square of percent drawdowns from a rolling high (#628)
 
 - New MAType (for MA, BBANDS, STOCH etc...):
@@ -60,7 +60,9 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
   price components and its sign flags (`TA_IN_POSITIVE`, `TA_IN_NEGATIVE`, `TA_IN_ZERO`). (#631)
 
 ### Fixed
-- (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours.
+- (#588) VORTEX and ULTOSC no longer go negative after a bar far larger than its neighbours. Thanks @kevinlincg !
+
+Also thanks to: @jjohnnystwsss (#612), @AskXD (#659), @omarelshamy25x (#658) and @nagibatorz (#603).
 
 ## [0.8.3] 2026-10-25
 ### Added
