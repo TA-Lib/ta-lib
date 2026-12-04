@@ -5235,7 +5235,8 @@ typedef struct
 } SignProbeOut;
 
 enum { PROBE_ZERO_ADMITTED, PROBE_OTHER_ADMITTED, PROBE_ZERO_DROPPED, PROBE_OTHER_DROPPED,
-       PROBE_STRADDLE, PROBE_STRADDLE_ADMITTED, PROBE_MIRROR_ADMITTED, PROBE_AXES };
+       PROBE_STRADDLE, PROBE_STRADDLE_ADMITTED, PROBE_MIRROR_ADMITTED, PROBE_HOMOGENEOUS,
+       PROBE_AXES };
 
 static SignProbeBars signProbeHome[2][SIGN_SWEEP_SLOTS]; /* positive, and mirrored through zero */
 static SignProbeBars signProbeIn[SIGN_SWEEP_INPUTS];
@@ -5510,6 +5511,34 @@ static int signProbeUndeclared( const TA_FuncInfo *funcInfo, const SignProbeOut 
    return 0;
 }
 
+/* 1 when input k's home series doubled, volume aside, leaves each real output alike or
+ * doubled and each integer output alike. */
+static int signProbeHomogeneous( const TA_FuncInfo *funcInfo, int k, int home, int slot,
+                                 unsigned int realOut )
+{
+   SignProbeBars *b = &signProbeIn[k];
+   unsigned int o, apart;
+   int i, at[SIGN_PROBE_OUT];
+
+   for( i = 0; i < SIGN_PROBE_N; i++ )
+   {
+      b->c[i] *= 2.0; b->o[i] *= 2.0; b->h[i] *= 2.0; b->l[i] *= 2.0; b->oi[i] *= 2.0;
+   }
+   signProbeCall( funcInfo, &signProbeA, 1 );
+   signProbeFeed( k, home, slot );
+   if( !signProbeA.ok || signProbeA.nb != signProbeBase.nb )
+      return 0;
+   signProbeJudged[PROBE_HOMOGENEOUS]++;
+   if( !signProbeSame( funcInfo, &signProbeA, &signProbeBase, ~realOut ) )
+      return 0;
+   apart = signProbeApart( funcInfo, &signProbeBase, &signProbeA, at ) & realOut;
+   signProbeAlt = signProbeBase;
+   for( o = 0; o < funcInfo->nbOutput; o++ )
+      for( i = 0; i < signProbeAlt.nb; i++ )
+         signProbeAlt.out[o][i] *= 2.0;
+   return !(apart & signProbeApart( funcInfo, &signProbeAlt, &signProbeA, at ));
+}
+
 static const char *signProbeName( int sign )
 {
    return sign == TA_IN_POSITIVE ? "positive" : "negative";
@@ -5587,6 +5616,7 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       int at[SIGN_PROBE_OUT], atLevel[SIGN_PROBE_OUT], barIdx = 0;
       int zeroUndeclared = 0, zeroNonFinite = 0, barVariant = PROBE_FLAT;
       int otherBad, otherUndeclared, otherIgnored, straddle, straddleBar = i0, zeroAt;
+      unsigned int ignoredOut = 0;
       unsigned int otherStraddle = 0, straddleOut = 0;
       double straddleZero = 0.0, straddleSide = 0.0, straddleE = 0.0;
       unsigned int zeroBar = 0, zeroLevel, side, jump, barOut = 0, levelOut;
@@ -5715,17 +5745,26 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       otherUndeclared |= signProbeUndeclared( funcInfo, &signProbeB );
 
       /* A guard that ignores the other sign: two mirrored series alike where the two
-       * they mirror differ. Admitted, only real outputs are held to it, since a
-       * pattern may find nothing in either mirror. */
+       * they mirror differ. Refused, every output must be alike; admitted, any one
+       * real output alike fails, since a pattern may find nothing in either mirror. */
       signProbeFeed( (int)k, s1, (slot + 1) % SIGN_SWEEP_SLOTS );
       signProbeCall( funcInfo, &signProbeA, otherIn );
       signProbeFeed( (int)k, s0, (slot + 1) % SIGN_SWEEP_SLOTS );
       signProbeCall( funcInfo, &signProbeAlt, 1 );
-      o = otherIn ? realOut : ~0u;
-      otherIgnored = o && signProbeSame( funcInfo, &signProbeA, &signProbeB, o ) &&
-                     !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, o );
-      if( otherIn && o )
-         signProbeJudged[PROBE_MIRROR_ADMITTED]++;
+      otherIgnored = 0;
+      ignoredOut = 0;
+      if( !otherIn )
+         otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, ~0u ) &&
+                        !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, ~0u );
+      else
+         for( o = 0; o < funcInfo->nbOutput && !otherIgnored; o++ )
+            if( (realOut & (1u << o)) &&
+                !signProbeSame( funcInfo, &signProbeAlt, &signProbeBase, 1u << o ) )
+            {
+               signProbeJudged[PROBE_MIRROR_ADMITTED]++;
+               otherIgnored = signProbeSame( funcInfo, &signProbeA, &signProbeB, 1u << o );
+               ignoredOut = o;
+            }
 
       /* A bar whose high and low cancel: a real output jumping from the same bar
        * shifted 2^-30 either way. */
@@ -5771,8 +5810,8 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
             printf( "a %s bar or series writes an undeclared output sign\n",
                     signProbeName( s1 ) );
          else if( otherIgnored )
-            printf( "two different %s series write the same real outputs\n",
-                    signProbeName( s1 ) );
+            printf( "two different %s series write the same %s\n", signProbeName( s1 ),
+                    signProbeOutName( funcInfo, ignoredOut ) );
          else if( otherStraddle )
          {
             signProbeJudged[PROBE_STRADDLE]++;
@@ -5786,9 +5825,11 @@ static void testSignProbe( const TA_FuncInfo *funcInfo, void *opaqueData )
       {
          signProbeJudged[PROBE_OTHER_DROPPED]++;
          /* A series reaches the other sign only through zero, so a refused zero
-          * with a symptom refuses what lies past it. */
+          * with a symptom refuses what lies past it, when each output is a level or
+          * a ratio of the input: a reciprocal's far side is its own branch. */
          if( !otherBad && !otherUndeclared && !otherIgnored &&
-             !(!zeroIn && (zeroBar || zeroNonFinite || zeroLevel)) )
+             !(!zeroIn && (zeroBar || zeroNonFinite || zeroLevel) &&
+               signProbeHomogeneous( funcInfo, (int)k, s0, slot, realOut )) )
          {
             if( otherStraddle )
                signProbeJudged[PROBE_STRADDLE]++;
@@ -5811,7 +5852,8 @@ static ErrorNumber test_sign_probe( void )
                                        "an input refusing zero", "an input refusing a sign",
                                        "a bar straddling zero",
                                        "an admitted sign on a straddling bar",
-                                       "an admitted sign on two mirrored series" };
+                                       "an admitted sign on two mirrored series",
+                                       "a refused sign past a pole" };
    unsigned int a;
 
    signProbeInit();
