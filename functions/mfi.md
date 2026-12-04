@@ -22,6 +22,13 @@ Money Flow Index: a volume-weighted momentum oscillator (0-100) comparing positi
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inHigh`: `positive` · `zero`
+* `inLow`: `positive` · `zero`
+* `inClose`: `positive` · `zero`
+* `inVolume`: `positive` · `zero`
+
 **Outputs**
 
 * `outReal`: `line` · `zero` · `positive` · `levels: 20, 80`
@@ -34,6 +41,7 @@ TP = (High+Low+Close)/3; MF = TP\*Volume, classed positive if TP>prevTP, negativ
 
 ## Notes
 
+* **The prices are assumed positive or zero.** A negative typical price makes its bar's money flow negative, which can drive the window's total money flow to zero or below; the index is then written as 0, and no error is returned.
 * When the typical price is unchanged from the prior bar, that bar's money flow is counted as neither positive nor negative.
 * A window in which no bar contributed any money flow — every typical price unchanged, or no volume traded — leaves the index undefined (0/0); 0 is returned. The result does not otherwise depend on the size of the money flow: scaling every volume, or quoting the instrument in a different unit, leaves the index unchanged.
 
@@ -78,7 +86,6 @@ TP = (High+Low+Close)/3; MF = TP\*Volume, classed positive if TP>prevTP, negativ
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

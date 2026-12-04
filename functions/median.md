@@ -24,6 +24,10 @@ Not to be confused with [`MEDPRICE`](/functions/medprice.md), which is `(High + 
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inReal`: `positive` · `negative` · `zero`
+
 **Outputs**
 
 * `outReal`: `line`
@@ -84,7 +88,6 @@ n even:   MEDIAN = ( W[n/2] + W[n/2 + 1] ) / 2
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

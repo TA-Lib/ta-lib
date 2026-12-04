@@ -18,7 +18,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - **Lookback before any data.** `TA_<NAME>_Lookback(params)`, and its equivalent in each port, is the number of bars a function consumes before its first output. It depends only on the parameters and the settings in effect, never on the data, so it [validates parameters](https://ta-lib.org/spec/lookback/index.md#rl3) and [sizes outputs](https://ta-lib.org/spec/inputs-outputs/index.md#rw1) before any series exists. Ask it; never derive it from a formula ([lookback](https://ta-lib.org/spec/lookback/index.md)). No value is ever moved to another bar: where a chart draws an output elsewhere, as with ICHIMOKU's cloud, `TA_<NAME>_DisplayShift(params, outputIdx)` gives the offset.
 - **Every function streams.** Open on history, update once per closed bar without recomputing the history, and peek at the forming bar without changing state. A stream gives the batch call's values over the same bars, bit for bit outside [stated exceptions](https://ta-lib.org/spec/streaming/index.md), so a live feed reproduces a backtest. A rejected bar changes nothing, and a handle clones to fork. Each language's page: [C](https://ta-lib.org/api/stream/index.md), [Rust](https://ta-lib.org/api/rust/stream/index.md), [Java](https://ta-lib.org/api/java/stream/index.md), [C#](https://ta-lib.org/api/csharp/stream/index.md), [TypeScript](https://ta-lib.org/api/typescript/stream/index.md), [Go](https://ta-lib.org/api/go/stream/index.md).
 - **Warm-up, discarded on request.** A recursive function such as EMA, RSI or ADX seeds its state from its first bars, so its early values depend on where the series starts; that is inherent to the algorithm. By default every computable value is returned. One [Auto-Stabilization](https://ta-lib.org/api/unstable-period/index.md) setting makes each such function discard the leading bars needed to reach a target number of significant digits, sized from the call's parameters ([counts and known exceptions](https://ta-lib.org/spec/auto-stabilization/index.md)); the lookback includes them.
-- **Metadata and calls by name.** Every function [describes itself at run time](https://ta-lib.org/api/abstract/index.md) in C, Rust, Java, C#, TypeScript and Go and can be called by name, so a program can list the functions, build their parameter dialogs and call any of them with no code written per function; the catalog also comes as one XML document. [Flags](https://ta-lib.org/spec/abstract/index.md#flags) state what would otherwise be hard-coded per function: whether it can output NaN or ±Inf, whether its input must be positive, how a chart draws each output, which values a pattern output writes. A release may add functions and flags: [enumerate the functions, and ignore a flag you do not know](https://ta-lib.org/spec/versions/index.md#enumerate).
+- **Metadata and calls by name.** Every function [describes itself at run time](https://ta-lib.org/api/abstract/index.md) in C, Rust, Java, C#, TypeScript and Go and can be called by name, so a program can list the functions, build their parameter dialogs and call any of them with no code written per function; the catalog also comes as one XML document. [Flags](https://ta-lib.org/spec/abstract/index.md#flags) state what would otherwise be hard-coded per function: whether it can output NaN or ±Inf, which signs each input admits, how a chart draws each output, which values a pattern output writes. A release may add functions and flags: [enumerate the functions, and ignore a flag you do not know](https://ta-lib.org/spec/versions/index.md#enumerate).
 - **No global settings outside C.** Settings live in a `Core`, so differently configured cores coexist in one process. In Rust, Java, C# and TypeScript a `Core` is immutable and made by a builder, and in Rust, Java and C# one is shared by any number of threads with no synchronization; in Go, `NewCore` and its setters configure one, which any number of goroutines then share ([settings and threads](https://ta-lib.org/spec/settings-threads/index.md)).
 - **One code per fault.** A rejected batch or stream call reports one code and writes no output, the same code in every language that can detect the fault ([failures per language](https://ta-lib.org/spec/index.md#failures)).
 - **A tested contract.** The [specification](https://ta-lib.org/spec/index.md) states the calling contract rule by rule, and the test suite checks every rule.
@@ -2465,16 +2465,16 @@ for_each_func(|f| {
 import io.github.talib.metadata.FuncFlags;
 import io.github.talib.metadata.FuncInfo;
 import io.github.talib.metadata.Functions;
+import io.github.talib.metadata.OptInputDomain;
 import io.github.talib.metadata.OptInputInfo;
-import io.github.talib.metadata.OptInputType;
 
 FuncInfo f = Functions.byName("SMA");   // name(), group(), hint(), flags(), inputs(), optInputs(), outputs(), attributes()
 
 boolean overlay = f.hasFlags(FuncFlags.OVERLAP_STUDY);   // true: drawn over the price chart
 
 OptInputInfo opt = f.optInputs().get(0);   // paramName() "optInTimePeriod"
-if (opt.type() == OptInputType.INTEGER_RANGE) {
-    System.out.println(opt.intMin() + " " + opt.intMax() + " " + opt.defaultValue());   // 1 100000 30.0
+if (opt.domain() instanceof OptInputDomain.IntegerRange r) {
+    System.out.println(r.min() + " " + r.max() + " " + opt.defaultValue());   // 1 100000 30.0
 }
 
 // Every function that uses a transcendental math function.
@@ -3858,14 +3858,14 @@ Constants: C prefixes `TA_` (`TA_INDEX_MAX`); Rust, Java, C# and TypeScript hold
 
 What each flag means: [flags](/spec/abstract/#flags).
 
-| Flags of | C prefix | Rust, Java, TypeScript | C#, Go |
-|---|---|---|---|
-| a function | `TA_FUNC_FLG_` | `FuncFlags` | `FuncFlags` |
-| a price input | `TA_IN_PRICE_` | `InputFlags` | `PriceComponents` |
-| an optional parameter | `TA_OPTIN_` | `OptInputFlags` | `OptInputFlags` |
-| an output | `TA_OUT_` | `OutputFlags` | `OutputFlags` |
+| Flags of | C prefix | Rust, Java, C#, TypeScript, Go |
+|---|---|---|
+| a function | `TA_FUNC_FLG_` | `FuncFlags` |
+| an input | `TA_IN_` | `InputFlags` |
+| an optional parameter | `TA_OPTIN_` | `OptInputFlags` |
+| an output | `TA_OUT_` | `OutputFlags` |
 
-Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `Price`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set.
+Members are upper case in Rust, Java and TypeScript, UpperCamel in C#, and UpperCamel constants of package `abstract` in Go, prefixed `Func`, `In`, `Opt` and `Out` (`abstract.FuncStream`), and can use other words than C's (`FuncFlags.STREAMING` in Java and TypeScript is `TA_FUNC_FLG_STREAM`): match a member to its C name by its bit value ([rA7](/spec/abstract/#ra7)). Each C# flag enum also has `None`: no flag set. C# and Go name one price component, where a method takes or lists one, with `PriceComponents`, whose values are its `TA_IN_PRICE_` bits.
 
 ## How a failure reaches the caller {#failures}
 
@@ -3938,6 +3938,7 @@ A batch call runs tight loops over the series: on modern AMD, Intel and Apple pr
 * <a id="input-length"></a>**Pass full-length inputs.** Every input series a function declares holds at least `endIdx + 1` elements ([rB5](/spec/errors/#rb5)), even when the range produces no output ([rW2](/spec/inputs-outputs/#rw2)); a stream opener's inputs all have the history's length ([rS5](/spec/streaming/#rs5)).
 * <a id="output-size"></a>**Size every output.** Each output holds at least `max(1, count)` elements ([rB4](/spec/errors/#rb4), [rB5](/spec/errors/#rb5)), where `count` is the one the call produces ([rW1](/spec/inputs-outputs/#rw1)). `endIdx - startIdx + 1` always suffices. Sizing methods: [Output Size and Lookback](/api/#output_size). TypeScript Caveat: [rJ3](/spec/#rj3).
 * <a id="finite-inputs"></a>**Pass only finite values in a series.** A NaN or infinity in a bar a call reads ([rL1](/spec/lookback/#rl1)), or inside the history a stream opens on, is not detected, and nothing is promised about the output or about a handle opened from it. Clean or split the series first. A single bar passed to `Update` or `Peek` is checked ([rU3](/spec/streaming/#ru3)).
+* <a id="input-signs"></a>**Keep each input within its sign flags.** An input's [sign flags](/spec/abstract/#input-signs) say which signs its bars may hold. Nothing checks them: a series outside them, such as an oscillator or a spread passed to an input that admits only positive values, gets a successful call and an output that may have no meaning. The Notes on the function's page say what such a value does.
 * <a id="input-domain"></a>**Expect no promise beyond `TA_REAL_MIN` to `TA_REAL_MAX`** (±3e37). This is the tested domain, not a limit: nothing checks it.
 * <a id="overflow"></a>**Expect no overflow detection.** A running sum, a smoothed value or a ratio against a nearly flat window can leave the range of a double on bars that are each finite. Past that point nothing is defined: not the output, not the return code, not a stream handle's state. Open a new handle rather than keep one that went through it.
 * <a id="no-overlap"></a>**Do not overlap buffers**, except an output placed whole on an input ([rW6](/spec/inputs-outputs/#rw6)). C detects neither partial overlap, such as the same memory from a different start, nor an output over an input of another element type: the call can return `TA_SUCCESS` with wrong values.
@@ -4282,10 +4283,11 @@ Two more are on other pages: one thread per holder ([confine](/spec/settings-thr
 | function descriptor | `TA_GetFuncInfo` | `FuncId::info` | `FuncInfo` | `FuncInfo` | `FuncInfo` | `FuncInfo` |
 | a function's [flags](/spec/abstract/#flags) | `flags` of `TA_FuncInfo` | `flags` | `flags()`, `hasFlags` | `Flags` | `flags`, `hasFlags` | `Flags()`, `HasFlags` |
 | a function's [attributes](/spec/abstract/#attributes) | `TA_GetFuncAttributes` | `attributes` | `attributes()` | `Attributes` | `attributes` | `Attributes()` |
+| a function's unstable-period id | none: `TA_FUNC_UNST_<name>` | `unst_id` | `unstableId()` | `UnstableId` | `unstableId` | `UnstableID()` |
 | input, optional parameter, output descriptors | `TA_GetInputParameterInfo`, `TA_GetOptInputParameterInfo`, `TA_GetOutputParameterInfo` | `inputs`, `opt_inputs`, `outputs` | `inputs()`, `optInputs()`, `outputs()` | `Inputs`, `OptInputs`, `Outputs` | `inputs`, `optInputs`, `outputs` | `Inputs()`, `OptInputs()`, `Outputs()` |
 | make a parameter holder | `TA_ParamHolderAlloc` | `FuncId::new_call` | `FuncInfo.newCall` | `FuncInfo.CreateCall` | `FuncInfo.newCall` | `FuncInfo.NewCall` |
 | bind an input | `TA_SetInputParamRealPtr`, `TA_SetInputParamIntegerPtr`, `TA_SetInputParamPricePtr` | `set_input`, `set_int_input`, `set_price_input` | `setInput`, `setPriceInput` | `SetInput`, `SetPriceInput` | `setInput`, `setPriceInput` | `SetInput`, `SetIntInput`, `SetPriceInput`, `SetPriceInputComponent` |
-| bind an optional parameter | `TA_SetOptInputParamInteger`, `TA_SetOptInputParamReal` | `set_opt_input` | `setOptInput` | `SetOptInput` | `setOptInput` | `SetOptInputInteger`, `SetOptInputReal`, `SetOptInputMAType`, `SetOptInputByName` |
+| bind an optional parameter | `TA_SetOptInputParamInteger`, `TA_SetOptInputParamReal` | `set_opt_input` | `setOptInput` | `SetOptInput` | `setOptInput` | `SetOptInputInteger`, `SetOptInputReal`, `SetOptInputMAType` |
 | bind an output | `TA_SetOutputParamRealPtr`, `TA_SetOutputParamIntegerPtr` | `set_output`, `set_int_output` | `setOutput` | `SetOutput` | `setOutput` | `SetOutput`, `SetIntOutput` |
 | call | `TA_CallFunc` | `call` | `call` | `Call`, `TryCall` | `call` | `Call` |
 | lookback | `TA_GetLookback` | `lookback` | `lookback` | `Lookback` | `lookback` | `Lookback` |
@@ -4299,12 +4301,12 @@ What a descriptor holds:
 
 | Descriptor | Holds |
 |---|---|
-| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) (not in C's `TA_FuncInfo`) |
-| input | name, kind, and for a price input the [series it consumes](/spec/abstract/#flags-price) |
+| function | canonical name ([names](/spec/#names)), group, one-line hint, [flags](/spec/abstract/#flags), [attributes](/spec/abstract/#attributes) and the unstable-period id (neither in C's `TA_FuncInfo`) |
+| input | name, kind, the [signs it admits](/spec/abstract/#input-signs), and for a price input the [series it consumes](/spec/abstract/#flags-price) |
 | optional parameter | name, display name, hint, [flags](/spec/abstract/#flags-display), kind, default, and its accepted values ([rP2](/spec/inputs-outputs/#rp2)): for a range its bounds, a suggested sweep (start, end, increment) and, for a real range, a display precision; for a list its named values |
 | output | name, kind, [flags](/spec/abstract/#flags) |
 
-A slot is one input, one optional parameter or one output. A bind call names it by its position among the function's inputs, optional parameters or outputs, from 0 (TypeScript Caveat: [rJ6](/spec/#rj6)). A price input is one input, whatever number of series it consumes. An MA-type parameter is an integer list of the MA types. The kind types are `TA_InputParameterType`, `TA_OptInputParameterType` and `TA_OutputParameterType` in C; `InputType`, `OptInputType` and `OutputType` in Rust, Java and TypeScript; `InputKind`, `OptInputDomain` and `OutputKind` in C#; `InputKind`, `OptInputKind` and `OutputKind` in Go, where an optional parameter's accepted values are a `Domain`.
+A slot is one input, one optional parameter or one output. A bind call names it by its position among the function's inputs, optional parameters or outputs, from 0 (TypeScript Caveat: [rJ6](/spec/#rj6)). A price input is one input, whatever number of series it consumes. An MA-type parameter is an integer list of the MA types. The kind types are `TA_InputParameterType`, `TA_OptInputParameterType` and `TA_OutputParameterType` in C; `InputType`, `OptInputType` and `OutputType` in Rust, Java and TypeScript, where Java's accepted values are an `OptInputDomain`; `InputKind`, `OptInputDomain` and `OutputKind` in C#; `InputKind`, `OptInputKind` and `OutputKind` in Go, where an optional parameter's accepted values are a `Domain`.
 
 ## Rules {#rules}
 
@@ -4367,7 +4369,7 @@ RSI's: `{"outputs":{"outReal":{"levels":[30,70]}}}`.
 
 ## Flags {#flags}
 
-A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf or assumes positive input, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
+A function, an input, an optional parameter and an output each carry one word of flags, a bitmask. From these a program reads what it would otherwise hard-code per function: whether a function can write NaN or ±Inf, which signs an input admits, which series a price input consumes, how a chart draws an output, and which values a pattern output writes. The tables below list every flag under its C name; [Rust, Java, C#, TypeScript and Go spell them](/spec/#flag-names) in their own flag types. A flag's row links any rule that depends on it.
 
 ### Capability {#flags-capability}
 
@@ -4404,7 +4406,10 @@ What a function assumes of its input, and what can be said of the values it writ
 | `TA_FUNC_FLG_NAN_INF_OUT` | Can output NaN or ±Inf ([rW5](/spec/inputs-outputs/#rw5)). |
 | `TA_FUNC_FLG_PERIOD1_IDENTITY` | Identity at period 1 ([rL8](/spec/lookback/#rl8)). |
 | `TA_FUNC_FLG_USES_TRANSCENDENTAL` | The function calls a transcendental function ([rD1](/spec/versions/#rd1), [transcendental functions](/spec/versions/#transcendental)). Not set on a function that reaches one only through an MA-type parameter. |
-| `TA_FUNC_FLG_POSITIVE_INPUT` | The input must be positive, as a price is. The data is not checked: a series that reaches or crosses zero, such as an oscillator or a spread, gets a successful call and an output that may have no meaning. The function's page says what a zero or a negative value does. |
+| `TA_FUNC_FLG_POSITIVE_INPUT` | Deprecated: read each input's `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` instead. Set on a function with an input that does not admit negative values. TypeScript and Go have no member for it. |
+| `TA_IN_POSITIVE` | The input admits positive values ([input signs](/spec/abstract/#input-signs)). |
+| `TA_IN_NEGATIVE` | The input admits negative values ([input signs](/spec/abstract/#input-signs)). |
+| `TA_IN_ZERO` | The input admits 0 ([input signs](/spec/abstract/#input-signs)). |
 | `TA_OUT_POSITIVE` | Positive values occur ([rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_NEGATIVE` | Negative values occur ([rW7](/spec/inputs-outputs/#rw7)). |
 | `TA_OUT_ZERO` | 0 occurs ([rW7](/spec/inputs-outputs/#rw7)). |
@@ -4416,6 +4421,8 @@ What a function assumes of its input, and what can be said of the values it writ
 | `TA_OUT_BAR_INDEX` | The value is an absolute index into the input arrays. |
 
 On a real output, the sign flags say which signs can occur for some valid parameter values over well-formed bars (low <= open, close <= high, volume >= 0) and inputs the function documents as valid. Rounding in a running sum can leave a value a few units in the last place past zero, which the flags do not count.
+
+<a id="input-signs"></a>An input's sign flags share its flags word with a price input's series: every input carries at least one, so test single bits, and mask with the `TA_IN_PRICE_` bits before reading a price input's series as a set. Every port carries the whole word as the input's flags. An input admits a sign where a bar of that sign gives the formula's true value, not a guarded placeholder. An input that admits every sign carries all three. On a price input they speak for the open, high, low and close; volume is never negative. A bar outside them: [input signs](/spec/inputs-outputs/#input-signs). `TA_IN_POSITIVE`, `TA_IN_NEGATIVE` and `TA_IN_ZERO` have the bit values of `TA_OUT_POSITIVE`, `TA_OUT_NEGATIVE` and `TA_OUT_ZERO`.
 
 ### Display hint {#flags-display}
 
@@ -4760,6 +4767,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [PLUS_DM](/functions/plus_dm.md) — Plus Directional Movement
 * [PPO](/functions/ppo.md) — Percentage Price Oscillator
 * [PSO](/functions/pso.md) — Premier Stochastic Oscillator
+* [PSY](/functions/psy.md) — Psychological Line
 * [QSTICK](/functions/qstick.md) — Qstick
 * [ROC](/functions/roc.md) — Rate of change : ((price/prevPrice)-1)\*100
 * [ROCP](/functions/rocp.md) — Rate of change Percentage: (price-prevPrice)/prevPrice
@@ -4929,6 +4937,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [RVI](/functions/rvi.md) — Relative Volatility Index
 * [RVIR](/functions/rvir.md) — Relative Volatility Index, refined high/low form
 * [TRANGE](/functions/trange.md) — True Range
+* [ULCER](/functions/ulcer.md) — Ulcer Index
 * [ULCER_ROLL](/functions/ulcer_roll.md) — Ulcer Index, rolling high
 
 ## Volume Indicators

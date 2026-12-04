@@ -22,6 +22,12 @@ Commodity Channel Index: measures the current typical price relative to its simp
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inHigh`: `positive` · `negative` · `zero`
+* `inLow`: `positive` · `negative` · `zero`
+* `inClose`: `positive` · `negative` · `zero`
+
 **Outputs**
 
 * `outReal`: `line` · `zero` · `positive` · `negative` · `levels: -100, 100`
@@ -75,7 +81,6 @@ CCI = (TP_last - SMA) / (0.015 \* meanDev)
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

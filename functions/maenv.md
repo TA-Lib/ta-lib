@@ -22,6 +22,10 @@ Moving Average Envelope: a moving average with one band a fixed percentage above
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inReal`: `positive` · `negative` · `zero`
+
 **Outputs**
 
 * `outRealUpperBand`: `upper_limit`
@@ -47,7 +51,7 @@ and $p_{\text{up}}$, $p_{\text{dn}}$ the upper and lower percentages.
 
 * The percentages are in percent: 10, not 0.1, places a band 10% from the moving average.
 * Each band has its own percentage; the usual single-percentage envelope is the case where both are equal. A negative percentage puts its band on the other side of the average.
-* **The input is assumed positive.** Each band sits a percent of the moving average away from it. Where the average is 0 both bands equal it, and where it is negative the two bands trade places; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.
+* Each band sits a percent of the moving average's own value away from it: where the average is 0 both bands equal it, and where it is negative the two bands trade places.
 * A displaced envelope is a shift of the plot by a number of bars. The outputs are not displaced.
 
 ## Inputs
@@ -95,7 +99,6 @@ and $p_{\text{up}}$, $p_{\text{dn}}$ the upper and lower percentages.
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">✅</span> **Input Must Be Positive** <span class="flag-tip" tabindex="0" role="note" aria-label="Assumes the input is positive, as a price is. A series that reaches or crosses zero, such as an oscillator or a spread, returns success and an output that may have no meaning. See Notes for what a zero or a negative value does." data-tip="Assumes the input is positive, as a price is. A series that reaches or crosses zero, such as an oscillator or a spread, returns success and an output that may have no meaning. See Notes for what a zero or a negative value does.">i</span> |
 
 </div>
 

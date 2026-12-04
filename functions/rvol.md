@@ -24,6 +24,10 @@ Read it as a confirmation filter rather than a direction signal: it says how muc
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inVolume`: `positive` · `zero`
+
 **Outputs**
 
 * `outReal`: `line` · `zero` · `positive`
@@ -77,7 +81,6 @@ RVOL_t = Volume_t / ( (1/N) \* sum\_{i=t-N}^{t-1} Volume_i ), N = optInTimePerio
 | <span class="flag-box">✅</span> **Can Output NaN or ±Inf** <span class="flag-tip" tabindex="0" role="note" aria-label="Some inputs have no finite result, so a successful call can return NaN or ±Inf — a gap with nothing to plot. See Notes for when." data-tip="Some inputs have no finite result, so a successful call can return NaN or ±Inf — a gap with nothing to plot. See Notes for when.">i</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

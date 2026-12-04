@@ -98,6 +98,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [PLUS_DM](/functions/plus_dm.md) — Plus Directional Movement
 * [PPO](/functions/ppo.md) — Percentage Price Oscillator
 * [PSO](/functions/pso.md) — Premier Stochastic Oscillator
+* [PSY](/functions/psy.md) — Psychological Line
 * [QSTICK](/functions/qstick.md) — Qstick
 * [ROC](/functions/roc.md) — Rate of change : ((price/prevPrice)-1)\*100
 * [ROCP](/functions/rocp.md) — Rate of change Percentage: (price-prevPrice)/prevPrice
@@ -267,6 +268,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 * [RVI](/functions/rvi.md) — Relative Volatility Index
 * [RVIR](/functions/rvir.md) — Relative Volatility Index, refined high/low form
 * [TRANGE](/functions/trange.md) — True Range
+* [ULCER](/functions/ulcer.md) — Ulcer Index
 * [ULCER_ROLL](/functions/ulcer_roll.md) — Ulcer Index, rolling high
 
 ## Volume Indicators

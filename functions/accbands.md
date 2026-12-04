@@ -20,6 +20,12 @@ Acceleration Bands: three overlap lines around price. The middle band is an SMA 
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inHigh`: `positive` · `zero`
+* `inLow`: `positive` · `zero`
+* `inClose`: `positive` · `zero`
+
 **Outputs**
 
 * `outRealUpperBand`: `upper_limit`
@@ -33,6 +39,10 @@ Acceleration Bands: three overlap lines around price. The middle band is an SMA 
 factor = 4\*(H-L)/(H+L)
 upperRaw = H\*(1+factor), lowerRaw = L\*(1-factor)
 Upper = SMA(upperRaw, N), Middle = SMA(Close, N), Lower = SMA(lowerRaw, N)
+
+## Notes
+
+* **The input is assumed positive or zero.** A bar whose high and low cancel, with the low below zero and the high above, adds its raw high and low to the bands in place of the scaled terms, and one that nearly cancels sends the bands far out. No error is returned.
 
 ## Inputs
 
@@ -76,7 +86,6 @@ Upper = SMA(upperRaw, N), Middle = SMA(Close, N), Lower = SMA(lowerRaw, N)
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 

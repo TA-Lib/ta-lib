@@ -26,6 +26,10 @@ High readings mark a short-term overbought market and low readings an oversold o
 
 ::: details Chart metadata <span class="flag-tip" tabindex="0" role="note" aria-label="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API." data-tip="The chart is drawn automatically from metadata TA-Lib provides. Your app can get the same through the Abstract API.">i</span>
 
+**Inputs**
+
+* `inReal`: `positive`
+
 **Outputs**
 
 * `outReal`: `line` · `zero` · `positive` · `levels: 10, 90`
@@ -52,6 +56,7 @@ where $\mathrm{Close}$ is the input series, $m_1$ is `optInTimePeriod`, $m_2$ is
 ## Notes
 
 * CRSI has no unstable period of its own: both RSI legs take `TA_FUNC_UNST_RSI`. They start warming up on the first bar the call reads (the streak's RSI one bar later, the streak being a change), so a leg that needs fewer bars than the lookback warms up over the spare ones.
+* **The input is assumed positive.** A close of 0 makes the next bar's one-bar return, which the percent-rank leg ranks, 0 in place of a division by zero, and a negative close reverses the sign of that return; no error is returned.
 * Finite input is a precondition. A NaN close does not propagate: the output stays finite and no error is reported, but the values that follow it are wrong.
 
 ## Inputs
@@ -94,7 +99,6 @@ where $\mathrm{Close}$ is the input series, $m_1$ is `optInTimePeriod`, $m_2$ is
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Can Output NaN or ±Inf</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Identity at Period 1</span> |
 | <span class="flag-box">☐</span> <span style="opacity:0.5">Uses Transcendental</span> |
-| <span class="flag-box">☐</span> <span style="opacity:0.5">Input Must Be Positive</span> |
 
 </div>
 
