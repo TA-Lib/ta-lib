@@ -422,19 +422,61 @@ impl Core {
             *outNBElement = 0;
             return RetCode::Success;
         }
+        if inReal.as_ptr() != outReal.as_ptr() {
+            tempMA = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
+            let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempMA[..]) { Ok(_r) => _r, Err(_e) => return _e };
+            maBegIdx = _xr0.beg_idx;
+            maNbElement = _xr0.count;
+            let _xr1 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+            *outBegIdx = _xr1.beg_idx;
+            *outNBElement = _xr1.count;
+            offsetMA = maNbElement - *outNBElement;
+            if optInNbDevUp == optInNbDevDn {
+                // for( i = 0; i < (*outNBElement); i += 1 )
+                i = 0;
+                while i < *outNBElement {
+                    middle = tempMA[i + offsetMA];
+                    tempReal = outReal[i].sqrt() * optInNbDevUp;
+                    upper = middle + tempReal;
+                    lower = middle - tempReal;
+                    den = upper - lower;
+                    outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
+                    if den == 0.0 {
+                        outReal[i] = 0.5;
+                    }
+                    i += 1;
+                }
+            } else {
+                // for( i = 0; i < (*outNBElement); i += 1 )
+                i = 0;
+                while i < *outNBElement {
+                    middle = tempMA[i + offsetMA];
+                    deviation = outReal[i].sqrt();
+                    upper = fmadd!(deviation, optInNbDevUp, middle);
+                    lower = middle - deviation * optInNbDevDn;
+                    den = upper - lower;
+                    outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
+                    if den == 0.0 {
+                        outReal[i] = 0.5;
+                    }
+                    i += 1;
+                }
+            }
+            return RetCode::Success;
+        }
         tempMA = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         tempX = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Both before the variance: it may be written over inReal.
-        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempMA[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        maBegIdx = _xr0.beg_idx;
-        maNbElement = _xr0.count;
-        let _xr1 = match self.ma(maBegIdx, endIdx, inReal, 1, optInMAType, &mut tempX[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        xNbElement = _xr1.count;
+        let _xr2 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempMA[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        maBegIdx = _xr2.beg_idx;
+        maNbElement = _xr2.count;
+        let _xr3 = match self.ma(maBegIdx, endIdx, inReal, 1, optInMAType, &mut tempX[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        xNbElement = _xr3.count;
         // From the moving average's begIdx, as TA_BBANDS enters its deviation:
         // the variance's shift and reseed schedule are anchored on its start.
-        let _xr2 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr2.beg_idx;
-        *outNBElement = _xr2.count;
+        let _xr4 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr4.beg_idx;
+        *outNBElement = _xr4.count;
         offsetMA = maNbElement - *outNBElement;
         offsetX = xNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {

@@ -332,6 +332,66 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
+   if( inReal != outReal )
+   {
+      tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempMA )
+      {
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
+      retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      retCode = TA_VAR(maBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,outReal);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      offsetMA = maNbElement - *outNBElement;
+      if( optInNbDevUp == optInNbDevDn )
+      {
+         for( i = 0; i < *outNBElement; i += 1 )
+         {
+            middle = tempMA[i + offsetMA];
+            tempReal = sqrt(outReal[i]) * optInNbDevUp;
+            upper = middle + tempReal;
+            lower = middle - tempReal;
+            den = upper - lower;
+            outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+            if( den == 0.0 )
+            {
+               outReal[i] = 0.5;
+            }
+         }
+      } else 
+      {
+         for( i = 0; i < *outNBElement; i += 1 )
+         {
+            middle = tempMA[i + offsetMA];
+            deviation = sqrt(outReal[i]);
+            upper = fma(deviation, optInNbDevUp, middle);
+            lower = middle - deviation * optInNbDevDn;
+            den = upper - lower;
+            outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+            if( den == 0.0 )
+            {
+               outReal[i] = 0.5;
+            }
+         }
+      }
+      free(tempMA);
+      return TA_SUCCESS;
+   }
    tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
    if( !tempMA )
    {
@@ -644,6 +704,66 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
    {
       *outBegIdx= 0;
       *outNBElement= 0;
+      return TA_SUCCESS;
+   }
+   if( 1 )
+   {
+      tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempMA )
+      {
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
+      retCode = TA_S_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      retCode = TA_S_VAR(maBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,outReal);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      offsetMA = maNbElement - *outNBElement;
+      if( optInNbDevUp == optInNbDevDn )
+      {
+         for( i = 0; i < *outNBElement; i += 1 )
+         {
+            middle = tempMA[i + offsetMA];
+            tempReal = sqrt(outReal[i]) * optInNbDevUp;
+            upper = middle + tempReal;
+            lower = middle - tempReal;
+            den = upper - lower;
+            outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+            if( den == 0.0 )
+            {
+               outReal[i] = 0.5;
+            }
+         }
+      } else 
+      {
+         for( i = 0; i < *outNBElement; i += 1 )
+         {
+            middle = tempMA[i + offsetMA];
+            deviation = sqrt(outReal[i]);
+            upper = fma(deviation, optInNbDevUp, middle);
+            lower = middle - deviation * optInNbDevDn;
+            den = upper - lower;
+            outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+            if( den == 0.0 )
+            {
+               outReal[i] = 0.5;
+            }
+         }
+      }
+      free(tempMA);
       return TA_SUCCESS;
    }
    tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));

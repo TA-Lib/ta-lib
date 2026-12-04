@@ -205,6 +205,73 @@ TA_RetCode percentb(int startIdx, int endIdx,
       return TA_SUCCESS;
    }
 
+   if( inReal != outReal )
+   {
+      tempMA = malloc((endIdx-startIdx+1) * sizeof(double));
+      if( !tempMA )
+      {
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return TA_ALLOC_ERR;
+      }
+      retCode = ma( startIdx, endIdx, inReal,
+         optInTimePeriod, optInMAType,
+         &maBegIdx, &maNbElement, tempMA );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempMA );
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      retCode = var( maBegIdx, endIdx, inReal,
+         optInTimePeriod, 1.0,
+         outBegIdx, outNBElement, outReal );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempMA );
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      offsetMA = maNbElement - *outNBElement;
+
+      if( optInNbDevUp == optInNbDevDn )
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            middle   = tempMA[i+offsetMA];
+            tempReal = sqrt(outReal[i]) * optInNbDevUp;
+            upper    = middle + tempReal;
+            lower    = middle - tempReal;
+            den      = upper - lower;
+            outReal[i] = (inReal[*outBegIdx+i] - lower) / den;
+            if( den == 0.0 )
+               outReal[i] = 0.5;
+         }
+      }
+      else
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            middle    = tempMA[i+offsetMA];
+            deviation = sqrt(outReal[i]);
+            upper     = middle + (deviation * optInNbDevUp);
+            lower     = middle - (deviation * optInNbDevDn);
+            den       = upper - lower;
+            outReal[i] = (inReal[*outBegIdx+i] - lower) / den;
+            if( den == 0.0 )
+               outReal[i] = 0.5;
+         }
+      }
+
+      free( tempMA );
+
+      return TA_SUCCESS;
+   }
+
    tempMA = malloc((endIdx-startIdx+1) * sizeof(double));
    if( !tempMA )
    {
@@ -488,6 +555,79 @@ TA_RetCode percentb_ALT1(int startIdx, int endIdx,
    {
       *outBegIdx = 0;
       *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   if( inReal != outReal )
+   {
+      tempMA = malloc((endIdx-startIdx+1) * sizeof(double));
+      if( !tempMA )
+      {
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return TA_ALLOC_ERR;
+      }
+      retCode = ma( startIdx, endIdx, inReal,
+         optInTimePeriod, optInMAType,
+         &maBegIdx, &maNbElement, tempMA );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempMA );
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      retCode = var( maBegIdx, endIdx, inReal,
+         optInTimePeriod, 1.0,
+         outBegIdx, outNBElement, outReal );
+      if( retCode != TA_SUCCESS )
+      {
+         free( tempMA );
+         *outBegIdx = 0;
+         *outNBElement = 0;
+         return retCode;
+      }
+
+      offsetMA = maNbElement - *outNBElement;
+      if( offsetMA != 0 )
+         memmove( tempMA, &tempMA[offsetMA], *outNBElement * sizeof(double) );
+
+      if( optInNbDevUp == optInNbDevDn )
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            middle    = tempMA[i];
+            tempReal  = sqrt(outReal[i]) * optInNbDevUp;
+            upper     = tempReal + middle;
+            lower     = middle - tempReal;
+            den       = upper - lower;
+            outReal[i] = (inReal[*outBegIdx+i] - lower) / den;
+            tempMA[i] = den;
+         }
+      }
+      else
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            middle    = tempMA[i];
+            deviation = sqrt(outReal[i]);
+            upper     = middle + (deviation * optInNbDevUp);
+            lower     = middle - (deviation * optInNbDevDn);
+            den       = upper - lower;
+            outReal[i] = (inReal[*outBegIdx+i] - lower) / den;
+            tempMA[i] = den;
+         }
+      }
+
+      for( i=0; i < *outNBElement; i++ )
+      {
+         if( tempMA[i] == 0.0 )
+            outReal[i] = 0.5;
+      }
+
+      free( tempMA );
+
       return TA_SUCCESS;
    }
 
