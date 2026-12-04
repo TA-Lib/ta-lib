@@ -4,10 +4,6 @@ description: "ta-lib for TypeScript and JavaScript: a native port compiled to st
 toc: false
 ---
 
-::: warning Not yet released
-The TypeScript library is planned for official release in Q4 2026. Until then it is not on npm: [build it from source](#build).
-:::
-
 <p><a href="#intro">1.0 Introduction</a></p>
 
 <p><a href="#build">2.0 Add it to your project</a></p>
@@ -55,22 +51,8 @@ No call needs an initialization step, and there is nothing to shut down. Where C
 
 ## 2.0 Add it to your project {#build}
 
-Until the package is on npm, build it from a clone of the [repository](https://github.com/TA-Lib/ta-lib), with Rust installed for the WebAssembly engine:
-
 ```bash
-scripts/build.py wasm
-cd ta_codegen/output/ts
-npm ci
-node_modules/.bin/tsc -p library
-node ../../../scripts/ts_wasm_bytes.mjs library
-```
-
-Then depend on the built directory from your project's `package.json`:
-
-```json
-"dependencies": {
-  "ta-lib": "file:path/to/ta-lib/ta_codegen/output/ts/library"
-}
+npm install ta-lib@0.8.4
 ```
 
 The published package is emitted from the same sources twice: `--removeComments --declaration false` for the JavaScript, so its `.js` keep no comment but the licence block, and `--emitDeclarationOnly` for the declarations, which keep the documentation. The package is ESM only, with no top-level await, so `require('ta-lib')` works too, on every supported Node.js line. It needs Node.js 22.12 or later, and the library imports nothing specific to Node. A TypeScript consumer needs TypeScript 5.7 or later, since the declarations spell typed arrays with their buffer type, and a CommonJS TypeScript project 5.8 or later with `module: nodenext`. Jest needs its ESM mode. A library that depends on `ta-lib` should declare it a peer dependency, so that an application holds one copy: a call rejects a `Core` built by another copy.
