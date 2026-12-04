@@ -7,6 +7,33 @@ order.
 
 This is a **per-release** procedure. The package version is locked to the repo `VERSION`.
 
+## IMPORTANT: first release only
+
+After TP4 of the first publish, in this order:
+
+1. Deprecate the earlier package's three versions, each by exact version, never a bare
+   `ta-lib`. Each command asks for two-factor authentication:
+   ```bash
+   npm deprecate ta-lib@0.9.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
+   npm deprecate ta-lib@0.10.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
+   npm deprecate ta-lib@0.11.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
+   ```
+   Then `npm view ta-lib@<v> deprecated` must print the message for each of the three, and
+   nothing for the version just published.
+2. Refuse tokens: `npm access set mfa=publish ta-lib`. The package's Settings page on npmjs.com
+   must then show Publishing access as "Require two-factor authentication and disallow tokens";
+   until it does, a token can publish.
+3. On dev, remove the `::: warning Not yet released` block from
+   `website/src/api/typescript/README.md` and `website/src/api/typescript/stream/README.md`, and
+   replace section 2.0's build-from-source text in `website/src/api/typescript/README.md`, from
+   "Until the package is on npm" through the `file:` dependency, with
+   `npm install ta-lib@<version>`. Add TypeScript to the root `README.md` ("Native in ...
+   languages" and a row of the Install table) if not there yet. `scripts/sync.py` rewrites an
+   `npm install ta-lib@X.Y.Z` line that exists and adds none. The change reaches the site with
+   PP3's merge.
+4. Add a TypeScript section to the `v<version>` GitHub release notes, thanking the previous
+   holder of the npm name.
+
 ---
 
 ## What ships
@@ -21,8 +48,9 @@ beside it. `library/README.md` is hand-written and ships frozen inside each vers
 
 ## Version policy
 
-**One number, every backend.** C, the Rust crate, the Java artifact, the NuGet package and
-this one all carry the repo `VERSION`. Never edit the version in `library/package.json` by
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
+TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
+input. Never edit the version in `library/package.json` by
 hand.
 
 **Never above the Core.** No backend publishes a version the C library has not released.
@@ -64,8 +92,8 @@ both main nightlies are green on the commit being tagged
 From a clean worktree detached at the release tag `v<version>`:
 
 ```bash
-python3 scripts/build.py generate          # output/ts must be regenerated, not stale
-git status --porcelain                     # must be empty
+env -u TA_CODEGEN_ROOT python3 scripts/build.py generate   # output/ts must be regenerated, not stale
+git status --porcelain                                     # must be empty
 python3 scripts/build.py libraries --language=ts
 ```
 
@@ -142,7 +170,11 @@ release survives: in the worktree, `git add -N` the file and
 commit there. Run on dev instead, the script would also record declarations added since the
 release as shipped.
 
-(TP6) Tag the published commit `ts-v<version>` and push the tag.
+(TP6) Tag the published commit:
+
+```bash
+git tag ts-v<version> <sha> && git push origin ts-v<version>
+```
 
 ## Versions 0.9.0, 0.10.0 and 0.11.0
 

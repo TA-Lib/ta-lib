@@ -32,8 +32,9 @@ The `.snupkg` is the symbol package and is pushed separately, after the `.nupkg`
 
 ## Version policy
 
-**One number, every backend.** C, the Rust crate, the Java artifact and this package all carry
-the repo `VERSION`. `scripts/sync.py` owns the csproj
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
+TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
+input. `scripts/sync.py` owns the csproj
 `<Version>`; never edit it by hand.
 
 A rehearsal version is `-p:PackageVersion=...`. Not `VersionSuffix`, which is a silent no-op
@@ -66,10 +67,24 @@ then run these anyway.
 From a clean worktree detached at the release tag `v<version>`:
 
 ```bash
-python3 scripts/build.py generate          # output/csharp must be regenerated, not stale
-git status --porcelain                     # must be empty
+env -u TA_CODEGEN_ROOT python3 scripts/build.py generate   # output/csharp must be regenerated, not stale
+git status --porcelain                                     # must be empty
 python3 scripts/build.py libraries --language=csharp
 ```
+
+List the shipped members this publish removes or changes: every line deleted from
+`PublicAPI.Shipped.txt` since the previous publish and not listed any more, then every
+`*REMOVED*` entry.
+
+```bash
+F=ta_codegen/output/csharp/library/PublicAPI
+git log -p --format= csharp-v<previous>..HEAD -- $F.Shipped.txt | grep '^-[^-]' | cut -c2- | sort -u \
+  | comm -23 - <(cat $F.Shipped.txt $F.Unshipped.txt | grep -v '^\*REMOVED\*' | sort -u)
+grep '^\*REMOVED\*' $F.Unshipped.txt
+```
+
+Each line printed is a break this version ships. Below 1.0 a break belongs in a `MINOR` bump;
+shipping one in a patch is a maintainer's decision, and it gets a CHANGELOG line.
 
 Then the cross-language gates. Build the servers first: `bin/` holds whatever the last build
 left there, and the gates then compare some other commit's C# with this one's C.
@@ -133,11 +148,17 @@ the release survives: `git diff -- 'ta_codegen/output/csharp/library/PublicAPI.*
 worktree, then `git apply --3way` on dev, and commit there. Run on dev instead, the script
 would also mark members added since the release as shipped.
 
-(NP7) Tag the published commit `csharp-v<version>` and push the tag.
+(NP7) Tag the published commit:
+
+```bash
+git tag csharp-v<version> <sha> && git push origin csharp-v<version>
+```
 
 ## Known, not covered here
 
 - **Another package on nuget.org declares a type named `TALib.Core`.** A consumer referencing
   both gets CS0433 and needs an extern alias.
 - **What the recorded API surface cannot see** (#444 E13): a changed base type, interface list,
-  enum underlying type or sealedness. E13 detects removed or changed members only.
+  enum underlying type or sealedness. E13 fails the build on a removed or changed member listed
+  in `PublicAPI.Shipped.txt`, until its line is deleted or a `*REMOVED*` copy of it is added to
+  `PublicAPI.Unshipped.txt`. Either accepts the break, and NP1 lists both.

@@ -32,8 +32,17 @@ A plain `./mvnw package` needs neither.
 
 ## Publishing
 
-(JP1) Confirm both main nightlies were green on the commit being published
-(`scripts/nightly_status.py --branch main --sha <commit>`) with **no skipped job**. It is the only CI that builds these jars.
+(JP1) Work from a clean worktree detached at the release tag `v<version>`;
+`git status --porcelain` must print nothing. Built from anywhere else, the jars can
+carry another version, and Central keeps it.
+
+Confirm both main nightlies were green on that commit
+(`scripts/nightly_status.py --branch main --sha <commit>`), then run the shipped-jar
+gate anyway (needs a JDK, `unzip` and cargo):
+
+```bash
+python3 scripts/build.py libraries --language=java
+```
 
 (JP2) Build and sign, always through the committed wrapper rather than an
 installed `mvn`:
@@ -43,16 +52,21 @@ cd ta_codegen/output/java/library
 ./mvnw -Prelease verify        # four .asc files land in target/
 ```
 
-(JP3) Install, then run the consumer check against the exact artifacts that will
-be uploaded. It depends on the coordinate the way a user does, so it proves
-resolution rather than the presence of a jar on disk:
+(JP3) Install, then run the consumer check against the installed artifacts. It
+depends on the coordinate the way a user does, so it proves resolution rather than
+the presence of a jar on disk:
 
 ```bash
 ./mvnw -Prelease install
 ./mvnw -q -f ../../../../scripts/java_consumer_check/pom.xml \
        -Dtalib.version=$(cat ../../../../VERSION) \
        compile exec:java -Dexec.mainClass=Check    # expect: OK
+sha256sum target/*.jar
 ```
+
+Every `-Prelease` run starts from an empty `target/`, so JP5 builds the jars again.
+The build is reproducible: after JP5, `sha256sum target/*.jar` must print the same
+lines. If it does not, Drop the deployment (JP6).
 
 This is the last functional check before the upload. Central has no staging
 repository: a deployment that has validated can only be published or dropped,
@@ -76,6 +90,8 @@ copy (JP3) installed cannot satisfy it:
        -Dtalib.version=$(cat ../../../../VERSION) \
        compile exec:java -Dexec.mainClass=Check
 ```
+
+A failure to resolve right after the publish is Central's lag: retry in a few minutes.
 
 (JP8) Tag the commit from (JP4). After the publish, so an abandoned attempt leaves
 no tag behind:

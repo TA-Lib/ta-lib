@@ -25,7 +25,9 @@ Before the first Go tag of any kind, release candidates included:
 
 (GP1) Pick a commit main carries, with both main nightlies green on it
 (`scripts/nightly_status.py --branch main --sha <commit>`). Run "Release Go module" with
-version `vX.Y.Z-rc.N` and that commit. N starts at 1 for each X.Y.Z.
+version `vX.Y.Z-rc.N` and that commit. N starts at 1 for each X.Y.Z. The workflow tags a release
+candidate only on a commit whose `ta_codegen/output/go/README.md` still says "planned for official
+release": once GP4 reaches main, only main commits from before it qualify.
 
 (GP2) Fetch the version through the proxy, from an empty module outside the repository:
 
@@ -42,12 +44,13 @@ official release no public page tells how to install the module.
 
 ## Official release
 
-(GP4) On dev, before CP5 of `c-publish-runbook.md`, remove the "planned for official release"
+(GP4) On dev, before CP4 of `c-publish-runbook.md`, remove the "planned for official release"
 line from `ta_codegen/output/go/README.md` and the `::: warning Not yet released` block from
 `website/src/api/go/README.md` and `website/src/api/go/stream/README.md`, if still there. The
 workflow refuses a final version while any is. In the same change add the install line,
 `go get ta-lib.github.io/go`, to that README, to section 2.0 of `website/src/api/go/README.md`
-and as a Go section of `website/src/install/README.md`, and put the pkg.go.dev link
+and to the root `README.md` (Go in the "Native in ... languages" cell and a row of the Install
+table), if not there yet, and put the pkg.go.dev link
 (`https://pkg.go.dev/ta-lib.github.io/go`) back in section 5.0 of `website/src/api/go/README.md`.
 If the C release commit still carries the line or a banner, remove them on dev, bring that to
 main, and pass the main commit as `commit` in GP5.

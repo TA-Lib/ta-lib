@@ -33,8 +33,9 @@ them; the regen-check gate fails if you do.
 
 ## Version policy
 
-**One number, every backend.** C, the Rust crate and the Java artifact all carry the repo
-`VERSION` — they are one generated library, not four that ship together.
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
+TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
+input: they are one generated library, not several that ship together.
 
 **The obligation that buys: bump `MINOR` whenever any backend breaks its API**, even when
 the change that motivated the release was a C patch. Cargo treats the minor as the breaking
@@ -82,22 +83,23 @@ release possible when a maintainer is unavailable.
 
 `main nightly tests` and `main macOS nightly tests` run these gates against `main` every
 night, plus the ones a local machine cannot: the debug-profile overflow sweep, the MSRV floor,
-arm64, Windows and macOS. Confirm both are green on the commit being tagged
+the API check against the last published crate (`cargo semver-checks -p ta-lib`), arm64,
+Windows and macOS. Confirm both are green on the commit being tagged
 (`scripts/nightly_status.py --branch main --sha <commit>`). Run the gates below anyway: the
 release path itself compiles no Rust.
 
 From a clean worktree detached at the release tag `v<version>`:
 
 ```bash
-scripts/build.py generate        # output/rust must be regenerated, not stale
-git status --porcelain           # must be empty — publish from a clean, committed tree
+env -u TA_CODEGEN_ROOT python3 scripts/build.py generate   # output/rust must be regenerated, not stale
+git status --porcelain                                     # must be empty: publish from a clean, committed tree
 ```
 
 Then the crate's own gates, from `ta_codegen/output/rust/`:
 
 ```bash
 cargo clippy --all-targets -- -D warnings
-cargo test --lib -p ta-lib
+cargo test --tests -p ta-lib
 cargo test --doc -p ta-lib
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps -p ta-lib
 ```
@@ -111,11 +113,13 @@ that is the only case RP2 publishes it.
 python3 scripts/rust_package_check.py
 ```
 
-And the cross-language gate, from `bin/`:
+And the cross-language gates. Build the servers first: `bin/` holds whatever the last build
+left there, and the gates then compare some other commit's Rust with this one's C.
 
 ```bash
-./ta_regtest --codegen --language=c,rust
-./ta_regtest --xlang-hash --language=c,rust
+python3 scripts/build.py servers --language=c,rust
+(cd bin && ./ta_regtest --codegen    --language=c,rust)
+(cd bin && ./ta_regtest --xlang-hash --language=c,rust)
 ```
 
 (RP2) Publish `ta-lib-dispatch` only when the package gate said its version is not on
@@ -142,7 +146,11 @@ lag — retry in a minute. It is not a manifest problem.
   tree. Nothing to update.
 (RP5) **`cargo owner --list`** on both crates if the maintainer set changed.
 
-(RP6) Tag the published commit `rust-v<version>` and push the tag.
+(RP6) Tag the published commit:
+
+```bash
+git tag rust-v<version> <sha> && git push origin rust-v<version>
+```
 
 ## Versions 0.1.x
 

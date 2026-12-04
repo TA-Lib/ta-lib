@@ -15,21 +15,21 @@ Any dev with permission to merge to main branch can do a release.
 
 (CP2) Run "./scripts/sync.py". This ensures your dev branch is up-to-date (among other things).
 
-(CP3) Push to the dev branch.
+(CP3) Push to the dev branch. Everything meant for the release, Go's GP4 included, must be on dev before CP4: any later commit to dev, other than what the dev nightly commits back itself, needs both dev nightlies again.
 
 (CP4) Manually trig the "dev nightly tests" and "dev macOS nightly tests" Github actions. Together they regenerate and test for **all** platforms. If you do not trig them, they run anyway once per day.
 
-(CP5) Merge dev into main with "./scripts/merge.py", which refuses unless both dev nightlies passed on dev; a macOS nightly whose jobs got no runner passes on its last green run, at most 3 days old. At this point, the main branch is the release candidate with all the assets under "dist" folder.
+(CP5) Bring a clean tree to origin/dev (`git fetch`, then `git switch --detach origin/dev`, or `git pull` on dev): the dev nightly commits the new package digests back to dev. From that tree, merge dev into main with "./scripts/merge.py", which refuses unless both dev nightlies passed on dev; a macOS nightly whose jobs got no runner passes on its last green run, at most 3 days old. At this point, the main branch is the release candidate with all the assets under "dist" folder.
 
 (CP6) Manually trig the "main nightly tests" and "main macOS nightly tests" Github actions. They perform a last round of checks prior to allowing the release, and Release (step 1) refuses unless both passed on main's HEAD. If you do not trig them, they run anyway once per day.
 
-(CP7) Manually trig the "Release (step-1)" Github action on main branch. This will tag, generate a draft release and attach all assets from the dist/ directory, each package with the provenance the dev nightly made when it built it (`<package>.intoto.jsonl`). It refuses, before tagging, when a package has none or it does not verify.
+(CP7) Manually trig the "Release (step 1)" Github action on main branch. This will tag, generate a draft release and attach all assets from the dist/ directory, each package with the provenance the dev nightly made when it built it (`<package>.intoto.jsonl`). It refuses, before tagging, when a package has none or it does not verify.
 
 (CP8) Optionally edit the draft "Release notes" on the Github website. A good time to add thank you to contributors. You can still edit after the official release.
 
 (CP9) Manually trig "Release (step 2)" Github action. This will make the release official/public.
 
-(CP10) Verify the Github release page shows the new version with all assets attached and downloadable. The website (https://ta-lib.org/install) still shows the previous release until `post-publish-runbook.md` is done.
+(CP10) Run the "Sign a published release" Github action from main with `tag` set to `vX.Y.Z` and `dry_run` unchecked. Verify the Github release page shows the new version with all assets attached and downloadable, each package beside its `.sigstore.json`. The website (https://ta-lib.org/install) still shows the previous release until `post-publish-runbook.md` is done.
 
 (CP11) Update the vcpkg port with "./scripts/post-release-vcpkg.py" from Linux or WSL (needs `gh auth login`), one stage at a time:
 - `plan` (optional) prints the version, asset URL and SHA512. Read-only.
