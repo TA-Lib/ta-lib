@@ -16,13 +16,17 @@ override sealed TALib.Metadata.OptInputDomain.RealList.Equals(TALib.Metadata.Opt
 override sealed TALib.Metadata.OptInputDomain.RealRange.Equals(TALib.Metadata.OptInputDomain? other) -> bool
 override TALib.CandleSetting.ToString() -> string!
 override TALib.Core.AccbandsValue.GetHashCode() -> int
+override TALib.Core.AlligatorValue.GetHashCode() -> int
 override TALib.Core.AroonValue.GetHashCode() -> int
 override TALib.Core.BbandsValue.GetHashCode() -> int
+override TALib.Core.CeValue.GetHashCode() -> int
 override TALib.Core.CkspValue.GetHashCode() -> int
+override TALib.Core.CprValue.GetHashCode() -> int
 override TALib.Core.DonchianValue.GetHashCode() -> int
 override TALib.Core.EriValue.GetHashCode() -> int
 override TALib.Core.FisherValue.GetHashCode() -> int
 override TALib.Core.FractalValue.GetHashCode() -> int
+override TALib.Core.GatorValue.GetHashCode() -> int
 override TALib.Core.HaValue.GetHashCode() -> int
 override TALib.Core.HtPhasorValue.GetHashCode() -> int
 override TALib.Core.HtSineValue.GetHashCode() -> int
@@ -35,6 +39,8 @@ override TALib.Core.KvoValue.GetHashCode() -> int
 override TALib.Core.MacdextValue.GetHashCode() -> int
 override TALib.Core.MacdfixValue.GetHashCode() -> int
 override TALib.Core.MacdValue.GetHashCode() -> int
+override TALib.Core.MacdvValue.GetHashCode() -> int
+override TALib.Core.MaenvValue.GetHashCode() -> int
 override TALib.Core.MamaValue.GetHashCode() -> int
 override TALib.Core.MinmaxindexValue.GetHashCode() -> int
 override TALib.Core.MinmaxValue.GetHashCode() -> int
@@ -92,13 +98,19 @@ override TALib.OutRange.GetHashCode() -> int
 override TALib.OutRange.ToString() -> string!
 static TALib.Core.AccbandsValue.operator !=(TALib.Core.AccbandsValue left, TALib.Core.AccbandsValue right) -> bool
 static TALib.Core.AccbandsValue.operator ==(TALib.Core.AccbandsValue left, TALib.Core.AccbandsValue right) -> bool
+static TALib.Core.AlligatorValue.operator !=(TALib.Core.AlligatorValue left, TALib.Core.AlligatorValue right) -> bool
+static TALib.Core.AlligatorValue.operator ==(TALib.Core.AlligatorValue left, TALib.Core.AlligatorValue right) -> bool
 static TALib.Core.AroonValue.operator !=(TALib.Core.AroonValue left, TALib.Core.AroonValue right) -> bool
 static TALib.Core.AroonValue.operator ==(TALib.Core.AroonValue left, TALib.Core.AroonValue right) -> bool
 static TALib.Core.BbandsValue.operator !=(TALib.Core.BbandsValue left, TALib.Core.BbandsValue right) -> bool
 static TALib.Core.BbandsValue.operator ==(TALib.Core.BbandsValue left, TALib.Core.BbandsValue right) -> bool
 static TALib.Core.Builder() -> TALib.CoreBuilder!
+static TALib.Core.CeValue.operator !=(TALib.Core.CeValue left, TALib.Core.CeValue right) -> bool
+static TALib.Core.CeValue.operator ==(TALib.Core.CeValue left, TALib.Core.CeValue right) -> bool
 static TALib.Core.CkspValue.operator !=(TALib.Core.CkspValue left, TALib.Core.CkspValue right) -> bool
 static TALib.Core.CkspValue.operator ==(TALib.Core.CkspValue left, TALib.Core.CkspValue right) -> bool
+static TALib.Core.CprValue.operator !=(TALib.Core.CprValue left, TALib.Core.CprValue right) -> bool
+static TALib.Core.CprValue.operator ==(TALib.Core.CprValue left, TALib.Core.CprValue right) -> bool
 static TALib.Core.Default.get -> TALib.Core!
 static TALib.Core.DonchianValue.operator !=(TALib.Core.DonchianValue left, TALib.Core.DonchianValue right) -> bool
 static TALib.Core.DonchianValue.operator ==(TALib.Core.DonchianValue left, TALib.Core.DonchianValue right) -> bool
@@ -109,6 +121,8 @@ static TALib.Core.FisherValue.operator ==(TALib.Core.FisherValue left, TALib.Cor
 static TALib.Core.FractalValue.operator !=(TALib.Core.FractalValue left, TALib.Core.FractalValue right) -> bool
 static TALib.Core.FractalValue.operator ==(TALib.Core.FractalValue left, TALib.Core.FractalValue right) -> bool
 static TALib.Core.Functions.get -> TALib.Metadata.FunctionCatalog!
+static TALib.Core.GatorValue.operator !=(TALib.Core.GatorValue left, TALib.Core.GatorValue right) -> bool
+static TALib.Core.GatorValue.operator ==(TALib.Core.GatorValue left, TALib.Core.GatorValue right) -> bool
 static TALib.Core.HaValue.operator !=(TALib.Core.HaValue left, TALib.Core.HaValue right) -> bool
 static TALib.Core.HaValue.operator ==(TALib.Core.HaValue left, TALib.Core.HaValue right) -> bool
 static TALib.Core.HtPhasorValue.operator !=(TALib.Core.HtPhasorValue left, TALib.Core.HtPhasorValue right) -> bool
@@ -133,6 +147,10 @@ static TALib.Core.MacdfixValue.operator !=(TALib.Core.MacdfixValue left, TALib.C
 static TALib.Core.MacdfixValue.operator ==(TALib.Core.MacdfixValue left, TALib.Core.MacdfixValue right) -> bool
 static TALib.Core.MacdValue.operator !=(TALib.Core.MacdValue left, TALib.Core.MacdValue right) -> bool
 static TALib.Core.MacdValue.operator ==(TALib.Core.MacdValue left, TALib.Core.MacdValue right) -> bool
+static TALib.Core.MacdvValue.operator !=(TALib.Core.MacdvValue left, TALib.Core.MacdvValue right) -> bool
+static TALib.Core.MacdvValue.operator ==(TALib.Core.MacdvValue left, TALib.Core.MacdvValue right) -> bool
+static TALib.Core.MaenvValue.operator !=(TALib.Core.MaenvValue left, TALib.Core.MaenvValue right) -> bool
+static TALib.Core.MaenvValue.operator ==(TALib.Core.MaenvValue left, TALib.Core.MaenvValue right) -> bool
 static TALib.Core.MamaValue.operator !=(TALib.Core.MamaValue left, TALib.Core.MamaValue right) -> bool
 static TALib.Core.MamaValue.operator ==(TALib.Core.MamaValue left, TALib.Core.MamaValue right) -> bool
 static TALib.Core.MinmaxindexValue.operator !=(TALib.Core.MinmaxindexValue left, TALib.Core.MinmaxindexValue right) -> bool
@@ -334,6 +352,30 @@ TALib.Core.AdxStream.OutRange.get -> TALib.OutRange
 TALib.Core.AdxStream.Peek(double inHigh, double inLow, double inClose) -> double
 TALib.Core.AdxStream.Update(double inHigh, double inLow, double inClose) -> double
 TALib.Core.AdxStream.Value.get -> double
+TALib.Core.Alligator(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outJaw, System.Span<double> outTeeth, System.Span<double> outLips) -> TALib.OutRange
+TALib.Core.Alligator(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outJaw, System.Span<double> outTeeth, System.Span<double> outLips) -> TALib.OutRange
+TALib.Core.AlligatorDisplayShift(int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int outputIdx) -> int
+TALib.Core.AlligatorLookback(int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift) -> int
+TALib.Core.AlligatorOpen(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift) -> TALib.Core.AlligatorStream!
+TALib.Core.AlligatorOpenAndFill(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outJaw, System.Span<double> outTeeth, System.Span<double> outLips) -> TALib.Core.AlligatorStream!
+TALib.Core.AlligatorStream
+TALib.Core.AlligatorStream.Advance() -> void
+TALib.Core.AlligatorStream.Clone() -> TALib.Core.AlligatorStream!
+TALib.Core.AlligatorStream.OutRange.get -> TALib.OutRange
+TALib.Core.AlligatorStream.Peek(double inHigh, double inLow) -> TALib.Core.AlligatorValue
+TALib.Core.AlligatorStream.Update(double inHigh, double inLow) -> TALib.Core.AlligatorValue
+TALib.Core.AlligatorStream.Value.get -> TALib.Core.AlligatorValue
+TALib.Core.AlligatorValue
+TALib.Core.AlligatorValue.AlligatorValue() -> void
+TALib.Core.AlligatorValue.AlligatorValue(double Jaw, double Teeth, double Lips) -> void
+TALib.Core.AlligatorValue.Deconstruct(out double Jaw, out double Teeth, out double Lips) -> void
+TALib.Core.AlligatorValue.Equals(TALib.Core.AlligatorValue other) -> bool
+TALib.Core.AlligatorValue.Jaw.get -> double
+TALib.Core.AlligatorValue.Jaw.init -> void
+TALib.Core.AlligatorValue.Lips.get -> double
+TALib.Core.AlligatorValue.Lips.init -> void
+TALib.Core.AlligatorValue.Teeth.get -> double
+TALib.Core.AlligatorValue.Teeth.init -> void
 TALib.Core.Alma(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInSigma, double optInOffset, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Alma(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, double optInSigma, double optInOffset, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.AlmaDisplayShift(int optInTimePeriod, double optInSigma, double optInOffset, int outputIdx) -> int
@@ -1356,6 +1398,9 @@ TALib.Core.Cdlxsidegap3methodsStream.OutRange.get -> TALib.OutRange
 TALib.Core.Cdlxsidegap3methodsStream.Peek(double inOpen, double inHigh, double inLow, double inClose) -> int
 TALib.Core.Cdlxsidegap3methodsStream.Update(double inOpen, double inHigh, double inLow, double inClose) -> int
 TALib.Core.Cdlxsidegap3methodsStream.Value.get -> int
+TALib.Core.Ce(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInTimePeriod, double optInMultiplier, System.Span<double> outRealLong, System.Span<double> outRealShort) -> TALib.OutRange
+TALib.Core.Ce(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, int optInTimePeriod, double optInMultiplier, System.Span<double> outRealLong, System.Span<double> outRealShort) -> TALib.OutRange
+TALib.Core.CeDisplayShift(int optInTimePeriod, double optInMultiplier, int outputIdx) -> int
 TALib.Core.Ceil(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Ceil(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.CeilDisplayShift(int outputIdx) -> int
@@ -1369,6 +1414,25 @@ TALib.Core.CeilStream.OutRange.get -> TALib.OutRange
 TALib.Core.CeilStream.Peek(double inReal) -> double
 TALib.Core.CeilStream.Update(double inReal) -> double
 TALib.Core.CeilStream.Value.get -> double
+TALib.Core.CeLookback(int optInTimePeriod, double optInMultiplier) -> int
+TALib.Core.CeOpen(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInTimePeriod, double optInMultiplier) -> TALib.Core.CeStream!
+TALib.Core.CeOpenAndFill(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInTimePeriod, double optInMultiplier, System.Span<double> outRealLong, System.Span<double> outRealShort) -> TALib.Core.CeStream!
+TALib.Core.CeStream
+TALib.Core.CeStream.Advance() -> void
+TALib.Core.CeStream.Clone() -> TALib.Core.CeStream!
+TALib.Core.CeStream.OutRange.get -> TALib.OutRange
+TALib.Core.CeStream.Peek(double inHigh, double inLow, double inClose) -> TALib.Core.CeValue
+TALib.Core.CeStream.Update(double inHigh, double inLow, double inClose) -> TALib.Core.CeValue
+TALib.Core.CeStream.Value.get -> TALib.Core.CeValue
+TALib.Core.CeValue
+TALib.Core.CeValue.CeValue() -> void
+TALib.Core.CeValue.CeValue(double RealLong, double RealShort) -> void
+TALib.Core.CeValue.Deconstruct(out double RealLong, out double RealShort) -> void
+TALib.Core.CeValue.Equals(TALib.Core.CeValue other) -> bool
+TALib.Core.CeValue.RealLong.get -> double
+TALib.Core.CeValue.RealLong.init -> void
+TALib.Core.CeValue.RealShort.get -> double
+TALib.Core.CeValue.RealShort.init -> void
 TALib.Core.Cg(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Cg(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.CgDisplayShift(int optInTimePeriod, int outputIdx) -> int
@@ -1522,6 +1586,30 @@ TALib.Core.CosStream.OutRange.get -> TALib.OutRange
 TALib.Core.CosStream.Peek(double inReal) -> double
 TALib.Core.CosStream.Update(double inReal) -> double
 TALib.Core.CosStream.Value.get -> double
+TALib.Core.Cpr(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.OutRange
+TALib.Core.Cpr(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.OutRange
+TALib.Core.CprDisplayShift(int outputIdx) -> int
+TALib.Core.CprLookback() -> int
+TALib.Core.CprOpen(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose) -> TALib.Core.CprStream!
+TALib.Core.CprOpenAndFill(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.Core.CprStream!
+TALib.Core.CprStream
+TALib.Core.CprStream.Advance() -> void
+TALib.Core.CprStream.Clone() -> TALib.Core.CprStream!
+TALib.Core.CprStream.OutRange.get -> TALib.OutRange
+TALib.Core.CprStream.Peek(double inHigh, double inLow, double inClose) -> TALib.Core.CprValue
+TALib.Core.CprStream.Update(double inHigh, double inLow, double inClose) -> TALib.Core.CprValue
+TALib.Core.CprStream.Value.get -> TALib.Core.CprValue
+TALib.Core.CprValue
+TALib.Core.CprValue.CprValue() -> void
+TALib.Core.CprValue.CprValue(double RealUpperBand, double RealMiddleBand, double RealLowerBand) -> void
+TALib.Core.CprValue.Deconstruct(out double RealUpperBand, out double RealMiddleBand, out double RealLowerBand) -> void
+TALib.Core.CprValue.Equals(TALib.Core.CprValue other) -> bool
+TALib.Core.CprValue.RealLowerBand.get -> double
+TALib.Core.CprValue.RealLowerBand.init -> void
+TALib.Core.CprValue.RealMiddleBand.get -> double
+TALib.Core.CprValue.RealMiddleBand.init -> void
+TALib.Core.CprValue.RealUpperBand.get -> double
+TALib.Core.CprValue.RealUpperBand.init -> void
 TALib.Core.Crsi(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Crsi(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.CrsiDisplayShift(int optInTimePeriod, int optInStreakPeriod, int optInRankPeriod, int outputIdx) -> int
@@ -1689,6 +1777,7 @@ TALib.Core.EmaStream.OutRange.get -> TALib.OutRange
 TALib.Core.EmaStream.Peek(double inReal) -> double
 TALib.Core.EmaStream.Update(double inReal) -> double
 TALib.Core.EmaStream.Value.get -> double
+TALib.Core.EmaVariation() -> TALib.EMAVariation
 TALib.Core.Emv(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inVolume, int optInTimePeriod, double optInVolumeDivisor, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Emv(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inVolume, int optInTimePeriod, double optInVolumeDivisor, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.EmvDisplayShift(int optInTimePeriod, double optInVolumeDivisor, int outputIdx) -> int
@@ -1833,6 +1922,28 @@ TALib.Core.FramaStream.OutRange.get -> TALib.OutRange
 TALib.Core.FramaStream.Peek(double inHigh, double inLow) -> double
 TALib.Core.FramaStream.Update(double inHigh, double inLow) -> double
 TALib.Core.FramaStream.Value.get -> double
+TALib.Core.Gator(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outUpper, System.Span<double> outLower) -> TALib.OutRange
+TALib.Core.Gator(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outUpper, System.Span<double> outLower) -> TALib.OutRange
+TALib.Core.GatorDisplayShift(int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, int outputIdx) -> int
+TALib.Core.GatorLookback(int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift) -> int
+TALib.Core.GatorOpen(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift) -> TALib.Core.GatorStream!
+TALib.Core.GatorOpenAndFill(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, int optInJawPeriod, int optInJawShift, int optInTeethPeriod, int optInTeethShift, int optInLipsPeriod, int optInLipsShift, System.Span<double> outUpper, System.Span<double> outLower) -> TALib.Core.GatorStream!
+TALib.Core.GatorStream
+TALib.Core.GatorStream.Advance() -> void
+TALib.Core.GatorStream.Clone() -> TALib.Core.GatorStream!
+TALib.Core.GatorStream.OutRange.get -> TALib.OutRange
+TALib.Core.GatorStream.Peek(double inHigh, double inLow) -> TALib.Core.GatorValue
+TALib.Core.GatorStream.Update(double inHigh, double inLow) -> TALib.Core.GatorValue
+TALib.Core.GatorStream.Value.get -> TALib.Core.GatorValue
+TALib.Core.GatorValue
+TALib.Core.GatorValue.Deconstruct(out double Upper, out double Lower) -> void
+TALib.Core.GatorValue.Equals(TALib.Core.GatorValue other) -> bool
+TALib.Core.GatorValue.GatorValue() -> void
+TALib.Core.GatorValue.GatorValue(double Upper, double Lower) -> void
+TALib.Core.GatorValue.Lower.get -> double
+TALib.Core.GatorValue.Lower.init -> void
+TALib.Core.GatorValue.Upper.get -> double
+TALib.Core.GatorValue.Upper.init -> void
 TALib.Core.Ha(int startIdx, int endIdx, System.ReadOnlySpan<double> inOpen, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, System.Span<double> outHAOpen, System.Span<double> outHAHigh, System.Span<double> outHALow, System.Span<double> outHAClose) -> TALib.OutRange
 TALib.Core.Ha(int startIdx, int endIdx, System.ReadOnlySpan<float> inOpen, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, System.Span<double> outHAOpen, System.Span<double> outHAHigh, System.Span<double> outHALow, System.Span<double> outHAClose) -> TALib.OutRange
 TALib.Core.HaDisplayShift(int outputIdx) -> int
@@ -2301,6 +2412,8 @@ TALib.Core.MacdStream.OutRange.get -> TALib.OutRange
 TALib.Core.MacdStream.Peek(double inReal) -> TALib.Core.MacdValue
 TALib.Core.MacdStream.Update(double inReal) -> TALib.Core.MacdValue
 TALib.Core.MacdStream.Value.get -> TALib.Core.MacdValue
+TALib.Core.Macdv(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, System.Span<double> outMACDV, System.Span<double> outMACDVSignal, System.Span<double> outMACDVHist) -> TALib.OutRange
+TALib.Core.Macdv(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, System.Span<double> outMACDV, System.Span<double> outMACDVSignal, System.Span<double> outMACDVHist) -> TALib.OutRange
 TALib.Core.MacdValue
 TALib.Core.MacdValue.Deconstruct(out double MACD, out double MACDSignal, out double MACDHist) -> void
 TALib.Core.MacdValue.Equals(TALib.Core.MacdValue other) -> bool
@@ -2312,7 +2425,53 @@ TALib.Core.MacdValue.MACDSignal.get -> double
 TALib.Core.MacdValue.MACDSignal.init -> void
 TALib.Core.MacdValue.MacdValue() -> void
 TALib.Core.MacdValue.MacdValue(double MACD, double MACDSignal, double MACDHist) -> void
+TALib.Core.MacdvDisplayShift(int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int outputIdx) -> int
+TALib.Core.MacdvLookback(int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod) -> int
+TALib.Core.MacdvOpen(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod) -> TALib.Core.MacdvStream!
+TALib.Core.MacdvOpenAndFill(System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, System.Span<double> outMACDV, System.Span<double> outMACDVSignal, System.Span<double> outMACDVHist) -> TALib.Core.MacdvStream!
+TALib.Core.MacdvStream
+TALib.Core.MacdvStream.Advance() -> void
+TALib.Core.MacdvStream.Clone() -> TALib.Core.MacdvStream!
+TALib.Core.MacdvStream.OutRange.get -> TALib.OutRange
+TALib.Core.MacdvStream.Peek(double inHigh, double inLow, double inClose) -> TALib.Core.MacdvValue
+TALib.Core.MacdvStream.Update(double inHigh, double inLow, double inClose) -> TALib.Core.MacdvValue
+TALib.Core.MacdvStream.Value.get -> TALib.Core.MacdvValue
+TALib.Core.MacdvValue
+TALib.Core.MacdvValue.Deconstruct(out double MACDV, out double MACDVSignal, out double MACDVHist) -> void
+TALib.Core.MacdvValue.Equals(TALib.Core.MacdvValue other) -> bool
+TALib.Core.MacdvValue.MACDV.get -> double
+TALib.Core.MacdvValue.MACDV.init -> void
+TALib.Core.MacdvValue.MACDVHist.get -> double
+TALib.Core.MacdvValue.MACDVHist.init -> void
+TALib.Core.MacdvValue.MACDVSignal.get -> double
+TALib.Core.MacdvValue.MACDVSignal.init -> void
+TALib.Core.MacdvValue.MacdvValue() -> void
+TALib.Core.MacdvValue.MacdvValue(double MACDV, double MACDVSignal, double MACDVHist) -> void
 TALib.Core.MaDisplayShift(int optInTimePeriod, TALib.MAType optInMAType, int outputIdx) -> int
+TALib.Core.Maenv(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.OutRange
+TALib.Core.Maenv(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.OutRange
+TALib.Core.MaenvDisplayShift(int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType, int outputIdx) -> int
+TALib.Core.MaenvLookback(int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType) -> int
+TALib.Core.MaenvOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType) -> TALib.Core.MaenvStream!
+TALib.Core.MaenvOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInPercentUp, double optInPercentDn, TALib.MAType optInMAType, System.Span<double> outRealUpperBand, System.Span<double> outRealMiddleBand, System.Span<double> outRealLowerBand) -> TALib.Core.MaenvStream!
+TALib.Core.MaenvStream
+TALib.Core.MaenvStream.Advance() -> void
+TALib.Core.MaenvStream.Clone() -> TALib.Core.MaenvStream!
+TALib.Core.MaenvStream.OutRange.get -> TALib.OutRange
+TALib.Core.MaenvStream.Peek(double inReal) -> TALib.Core.MaenvValue
+TALib.Core.MaenvStream.Update(double inReal) -> TALib.Core.MaenvValue
+TALib.Core.MaenvStream.Value.get -> TALib.Core.MaenvValue
+TALib.Core.MaenvValue
+TALib.Core.MaenvValue.Deconstruct(out double RealUpperBand, out double RealMiddleBand, out double RealLowerBand) -> void
+TALib.Core.MaenvValue.Equals(TALib.Core.MaenvValue other) -> bool
+TALib.Core.MaenvValue.MaenvValue() -> void
+TALib.Core.MaenvValue.MaenvValue(double RealUpperBand, double RealMiddleBand, double RealLowerBand) -> void
+TALib.Core.MaenvValue.RealLowerBand.get -> double
+TALib.Core.MaenvValue.RealLowerBand.init -> void
+TALib.Core.MaenvValue.RealMiddleBand.get -> double
+TALib.Core.MaenvValue.RealMiddleBand.init -> void
+TALib.Core.MaenvValue.RealUpperBand.get -> double
+TALib.Core.MaenvValue.RealUpperBand.init -> void
 TALib.Core.MaLookback(int optInTimePeriod, TALib.MAType optInMAType) -> int
 TALib.Core.Mama(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, double optInFastLimit, double optInSlowLimit, System.Span<double> outMAMA, System.Span<double> outFAMA) -> TALib.OutRange
 TALib.Core.Mama(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, double optInFastLimit, double optInSlowLimit, System.Span<double> outMAMA, System.Span<double> outFAMA) -> TALib.OutRange
@@ -2740,6 +2899,19 @@ TALib.Core.PsoStream.OutRange.get -> TALib.OutRange
 TALib.Core.PsoStream.Peek(double inHigh, double inLow, double inClose) -> double
 TALib.Core.PsoStream.Update(double inHigh, double inLow, double inClose) -> double
 TALib.Core.PsoStream.Value.get -> double
+TALib.Core.Psy(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Psy(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.PsyDisplayShift(int optInTimePeriod, int outputIdx) -> int
+TALib.Core.PsyLookback(int optInTimePeriod) -> int
+TALib.Core.PsyOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod) -> TALib.Core.PsyStream!
+TALib.Core.PsyOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.Core.PsyStream!
+TALib.Core.PsyStream
+TALib.Core.PsyStream.Advance() -> void
+TALib.Core.PsyStream.Clone() -> TALib.Core.PsyStream!
+TALib.Core.PsyStream.OutRange.get -> TALib.OutRange
+TALib.Core.PsyStream.Peek(double inReal) -> double
+TALib.Core.PsyStream.Update(double inReal) -> double
+TALib.Core.PsyStream.Value.get -> double
 TALib.Core.Pvi(int startIdx, int endIdx, System.ReadOnlySpan<double> inClose, System.ReadOnlySpan<double> inVolume, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Pvi(int startIdx, int endIdx, System.ReadOnlySpan<float> inClose, System.ReadOnlySpan<float> inVolume, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.PviDisplayShift(int outputIdx) -> int
@@ -2948,6 +3120,19 @@ TALib.Core.SarStream.OutRange.get -> TALib.OutRange
 TALib.Core.SarStream.Peek(double inHigh, double inLow) -> double
 TALib.Core.SarStream.Update(double inHigh, double inLow) -> double
 TALib.Core.SarStream.Value.get -> double
+TALib.Core.Sharpe(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Sharpe(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.SharpeDisplayShift(int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, int outputIdx) -> int
+TALib.Core.SharpeLookback(int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization) -> int
+TALib.Core.SharpeOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization) -> TALib.Core.SharpeStream!
+TALib.Core.SharpeOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInRiskFreeRate, double optInAnnualization, System.Span<double> outReal) -> TALib.Core.SharpeStream!
+TALib.Core.SharpeStream
+TALib.Core.SharpeStream.Advance() -> void
+TALib.Core.SharpeStream.Clone() -> TALib.Core.SharpeStream!
+TALib.Core.SharpeStream.OutRange.get -> TALib.OutRange
+TALib.Core.SharpeStream.Peek(double inReal) -> double
+TALib.Core.SharpeStream.Update(double inReal) -> double
+TALib.Core.SharpeStream.Value.get -> double
 TALib.Core.Si(int startIdx, int endIdx, System.ReadOnlySpan<double> inOpen, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, double optInLimitMove, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Si(int startIdx, int endIdx, System.ReadOnlySpan<float> inOpen, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, double optInLimitMove, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.SiDisplayShift(double optInLimitMove, int outputIdx) -> int
@@ -2987,6 +3172,19 @@ TALib.Core.SiStream.OutRange.get -> TALib.OutRange
 TALib.Core.SiStream.Peek(double inOpen, double inHigh, double inLow, double inClose) -> double
 TALib.Core.SiStream.Update(double inOpen, double inHigh, double inLow, double inClose) -> double
 TALib.Core.SiStream.Value.get -> double
+TALib.Core.Skew(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Skew(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.SkewDisplayShift(int optInTimePeriod, int outputIdx) -> int
+TALib.Core.SkewLookback(int optInTimePeriod) -> int
+TALib.Core.SkewOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod) -> TALib.Core.SkewStream!
+TALib.Core.SkewOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.Core.SkewStream!
+TALib.Core.SkewStream
+TALib.Core.SkewStream.Advance() -> void
+TALib.Core.SkewStream.Clone() -> TALib.Core.SkewStream!
+TALib.Core.SkewStream.OutRange.get -> TALib.OutRange
+TALib.Core.SkewStream.Peek(double inReal) -> double
+TALib.Core.SkewStream.Update(double inReal) -> double
+TALib.Core.SkewStream.Value.get -> double
 TALib.Core.Sma(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Sma(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.SmaDisplayShift(int optInTimePeriod, int outputIdx) -> int
@@ -3022,6 +3220,19 @@ TALib.Core.SmiValue.SMISignal.get -> double
 TALib.Core.SmiValue.SMISignal.init -> void
 TALib.Core.SmiValue.SmiValue() -> void
 TALib.Core.SmiValue.SmiValue(double SMI, double SMISignal) -> void
+TALib.Core.Sortino(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInMAR, double optInAnnualization, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Sortino(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, double optInMAR, double optInAnnualization, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.SortinoDisplayShift(int optInTimePeriod, double optInMAR, double optInAnnualization, int outputIdx) -> int
+TALib.Core.SortinoLookback(int optInTimePeriod, double optInMAR, double optInAnnualization) -> int
+TALib.Core.SortinoOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInMAR, double optInAnnualization) -> TALib.Core.SortinoStream!
+TALib.Core.SortinoOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, double optInMAR, double optInAnnualization, System.Span<double> outReal) -> TALib.Core.SortinoStream!
+TALib.Core.SortinoStream
+TALib.Core.SortinoStream.Advance() -> void
+TALib.Core.SortinoStream.Clone() -> TALib.Core.SortinoStream!
+TALib.Core.SortinoStream.OutRange.get -> TALib.OutRange
+TALib.Core.SortinoStream.Peek(double inReal) -> double
+TALib.Core.SortinoStream.Update(double inReal) -> double
+TALib.Core.SortinoStream.Value.get -> double
 TALib.Core.Sqrt(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Sqrt(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.SqrtDisplayShift(int outputIdx) -> int
@@ -3057,6 +3268,19 @@ TALib.Core.SqzmomValue.Squeeze.get -> int
 TALib.Core.SqzmomValue.Squeeze.init -> void
 TALib.Core.SqzmomValue.SqzmomValue() -> void
 TALib.Core.SqzmomValue.SqzmomValue(double Momentum, int Squeeze) -> void
+TALib.Core.Ssf(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Ssf(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.SsfDisplayShift(int optInTimePeriod, int outputIdx) -> int
+TALib.Core.SsfLookback(int optInTimePeriod) -> int
+TALib.Core.SsfOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod) -> TALib.Core.SsfStream!
+TALib.Core.SsfOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.Core.SsfStream!
+TALib.Core.SsfStream
+TALib.Core.SsfStream.Advance() -> void
+TALib.Core.SsfStream.Clone() -> TALib.Core.SsfStream!
+TALib.Core.SsfStream.OutRange.get -> TALib.OutRange
+TALib.Core.SsfStream.Peek(double inReal) -> double
+TALib.Core.SsfStream.Update(double inReal) -> double
+TALib.Core.SsfStream.Value.get -> double
 TALib.Core.Stc(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Stc(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.StcDisplayShift(int optInFastPeriod, int optInSlowPeriod, int optInCyclePeriod, int outputIdx) -> int
@@ -3393,6 +3617,32 @@ TALib.Core.TyppriceStream.OutRange.get -> TALib.OutRange
 TALib.Core.TyppriceStream.Peek(double inHigh, double inLow, double inClose) -> double
 TALib.Core.TyppriceStream.Update(double inHigh, double inLow, double inClose) -> double
 TALib.Core.TyppriceStream.Value.get -> double
+TALib.Core.Ulcer(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.Ulcer(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.UlcerDisplayShift(int optInTimePeriod, int outputIdx) -> int
+TALib.Core.UlcerLookback(int optInTimePeriod) -> int
+TALib.Core.UlcerOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod) -> TALib.Core.UlcerStream!
+TALib.Core.UlcerOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.Core.UlcerStream!
+TALib.Core.UlcerRoll(int startIdx, int endIdx, System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.UlcerRoll(int startIdx, int endIdx, System.ReadOnlySpan<float> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.OutRange
+TALib.Core.UlcerRollDisplayShift(int optInTimePeriod, int outputIdx) -> int
+TALib.Core.UlcerRollLookback(int optInTimePeriod) -> int
+TALib.Core.UlcerRollOpen(System.ReadOnlySpan<double> inReal, int optInTimePeriod) -> TALib.Core.UlcerRollStream!
+TALib.Core.UlcerRollOpenAndFill(System.ReadOnlySpan<double> inReal, int optInTimePeriod, System.Span<double> outReal) -> TALib.Core.UlcerRollStream!
+TALib.Core.UlcerRollStream
+TALib.Core.UlcerRollStream.Advance() -> void
+TALib.Core.UlcerRollStream.Clone() -> TALib.Core.UlcerRollStream!
+TALib.Core.UlcerRollStream.OutRange.get -> TALib.OutRange
+TALib.Core.UlcerRollStream.Peek(double inReal) -> double
+TALib.Core.UlcerRollStream.Update(double inReal) -> double
+TALib.Core.UlcerRollStream.Value.get -> double
+TALib.Core.UlcerStream
+TALib.Core.UlcerStream.Advance() -> void
+TALib.Core.UlcerStream.Clone() -> TALib.Core.UlcerStream!
+TALib.Core.UlcerStream.OutRange.get -> TALib.OutRange
+TALib.Core.UlcerStream.Peek(double inReal) -> double
+TALib.Core.UlcerStream.Update(double inReal) -> double
+TALib.Core.UlcerStream.Value.get -> double
 TALib.Core.Ultosc(int startIdx, int endIdx, System.ReadOnlySpan<double> inHigh, System.ReadOnlySpan<double> inLow, System.ReadOnlySpan<double> inClose, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.Ultosc(int startIdx, int endIdx, System.ReadOnlySpan<float> inHigh, System.ReadOnlySpan<float> inLow, System.ReadOnlySpan<float> inClose, int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, System.Span<double> outReal) -> TALib.OutRange
 TALib.Core.UltoscDisplayShift(int optInTimePeriod1, int optInTimePeriod2, int optInTimePeriod3, int outputIdx) -> int
@@ -3609,8 +3859,12 @@ TALib.CoreBuilder
 TALib.CoreBuilder.Build() -> TALib.Core!
 TALib.CoreBuilder.CandleSetting(TALib.CandleSettingType settingType, TALib.RangeType rangeType, int avgPeriod, double factor) -> TALib.CoreBuilder!
 TALib.CoreBuilder.CoreBuilder() -> void
+TALib.CoreBuilder.EmaVariation(TALib.EMAVariation variation) -> TALib.CoreBuilder!
 TALib.CoreBuilder.RestoreCandleDefault(TALib.CandleSettingType settingType) -> TALib.CoreBuilder!
 TALib.CoreBuilder.UnstablePeriod(TALib.FuncUnstId id, int period) -> TALib.CoreBuilder!
+TALib.EMAVariation
+TALib.EMAVariation.FirstBarSeed = 1 -> TALib.EMAVariation
+TALib.EMAVariation.SmaSeed = 0 -> TALib.EMAVariation
 TALib.FuncUnstId
 TALib.FuncUnstId.ADX = 0 -> TALib.FuncUnstId
 TALib.FuncUnstId.ALL = 65535 -> TALib.FuncUnstId
@@ -3638,6 +3892,7 @@ TALib.FuncUnstId.PLUS_DM = 20 -> TALib.FuncUnstId
 TALib.FuncUnstId.RMA = 24 -> TALib.FuncUnstId
 TALib.FuncUnstId.RSI = 21 -> TALib.FuncUnstId
 TALib.FuncUnstId.RVI = 26 -> TALib.FuncUnstId
+TALib.FuncUnstId.SSF = 37 -> TALib.FuncUnstId
 TALib.FuncUnstId.STC = 30 -> TALib.FuncUnstId
 TALib.FuncUnstId.SWAK_2PHP = 34 -> TALib.FuncUnstId
 TALib.FuncUnstId.SWAK_BP = 35 -> TALib.FuncUnstId
@@ -3664,6 +3919,7 @@ TALib.MAType.KAMA = 6 -> TALib.MAType
 TALib.MAType.MAMA = 7 -> TALib.MAType
 TALib.MAType.RMA = 13 -> TALib.MAType
 TALib.MAType.SMA = 0 -> TALib.MAType
+TALib.MAType.SSF = 16 -> TALib.MAType
 TALib.MAType.T3 = 8 -> TALib.MAType
 TALib.MAType.TEMA = 4 -> TALib.MAType
 TALib.MAType.TRIMA = 5 -> TALib.MAType
@@ -3685,6 +3941,7 @@ TALib.Metadata.FuncFlags.UsesTranscendental = 4 -> TALib.Metadata.FuncFlags
 TALib.Metadata.FuncFlags.VolumeUsed = 67108864 -> TALib.Metadata.FuncFlags
 TALib.Metadata.FuncInfo
 TALib.Metadata.FuncInfo.<Clone>$() -> TALib.Metadata.FuncInfo!
+TALib.Metadata.FuncInfo.Attributes.get -> string!
 TALib.Metadata.FuncInfo.CreateCall() -> TALib.Metadata.ParamHolder!
 TALib.Metadata.FuncInfo.CreateCall(TALib.Core! core) -> TALib.Metadata.ParamHolder!
 TALib.Metadata.FuncInfo.Equals(TALib.Metadata.FuncInfo? other) -> bool
@@ -3716,9 +3973,21 @@ TALib.Metadata.FunctionGroup.StatisticFunctions = 7 -> TALib.Metadata.FunctionGr
 TALib.Metadata.FunctionGroup.VolatilityIndicators = 8 -> TALib.Metadata.FunctionGroup
 TALib.Metadata.FunctionGroup.VolumeIndicators = 9 -> TALib.Metadata.FunctionGroup
 TALib.Metadata.FunctionGroupExtensions
+TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.Negative = 512 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.None = 0 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.Positive = 256 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceClose = 8 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceHigh = 2 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceLow = 4 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceOpen = 1 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceOpenInterest = 32 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.PriceVolume = 16 -> TALib.Metadata.InputFlags
+TALib.Metadata.InputFlags.Zero = 1024 -> TALib.Metadata.InputFlags
 TALib.Metadata.InputInfo
 TALib.Metadata.InputInfo.<Clone>$() -> TALib.Metadata.InputInfo!
 TALib.Metadata.InputInfo.Equals(TALib.Metadata.InputInfo? other) -> bool
+TALib.Metadata.InputInfo.Flags.get -> TALib.Metadata.InputFlags
 TALib.Metadata.InputInfo.Kind.get -> TALib.Metadata.InputKind
 TALib.Metadata.InputInfo.ParamName.get -> string!
 TALib.Metadata.InputInfo.Requires(TALib.Metadata.PriceComponents component) -> bool
@@ -3735,8 +4004,10 @@ TALib.Metadata.NamedValue
 TALib.Metadata.NamedValue.<Clone>$() -> TALib.Metadata.NamedValue!
 TALib.Metadata.NamedValue.Equals(TALib.Metadata.NamedValue? other) -> bool
 TALib.Metadata.NamedValue.Name.get -> string!
+TALib.Metadata.NamedValue.Value.get -> int
 TALib.Metadata.OptInputDomain
 TALib.Metadata.OptInputDomain.IntegerList
+TALib.Metadata.OptInputDomain.IntegerList.Default.get -> int
 TALib.Metadata.OptInputDomain.IntegerList.Equals(TALib.Metadata.OptInputDomain.IntegerList? other) -> bool
 TALib.Metadata.OptInputDomain.IntegerList.Values.get -> System.Collections.Immutable.ImmutableArray<TALib.Metadata.NamedValue!>
 TALib.Metadata.OptInputDomain.IntegerRange
@@ -3777,6 +4048,7 @@ TALib.Metadata.OptInputInfo.Flags.get -> TALib.Metadata.OptInputFlags
 TALib.Metadata.OptInputInfo.Hint.get -> string!
 TALib.Metadata.OptInputInfo.ParamName.get -> string!
 TALib.Metadata.OutputFlags
+TALib.Metadata.OutputFlags.BarIndex = 65536 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.DashLine = 4 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.DisplayShift = 16384 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.Dot = 8 -> TALib.Metadata.OutputFlags
@@ -3789,9 +4061,11 @@ TALib.Metadata.OutputFlags.None = 0 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.Nullable = 8192 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.PatternBool = 32 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.PatternBullBear = 64 -> TALib.Metadata.OutputFlags
+TALib.Metadata.OutputFlags.PatternColor = 262144 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.PatternConfirm = 128 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.PatternWeak = 32768 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.Positive = 256 -> TALib.Metadata.OutputFlags
+TALib.Metadata.OutputFlags.Segmented = 131072 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.UpperLimit = 2048 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputFlags.Zero = 1024 -> TALib.Metadata.OutputFlags
 TALib.Metadata.OutputInfo
@@ -3864,12 +4138,18 @@ virtual TALib.Metadata.OptInputDomain.Equals(TALib.Metadata.OptInputDomain? othe
 virtual TALib.Metadata.OptInputDomain.PrintMembers(System.Text.StringBuilder! builder) -> bool
 ~override TALib.Core.AccbandsValue.Equals(object obj) -> bool
 ~override TALib.Core.AccbandsValue.ToString() -> string
+~override TALib.Core.AlligatorValue.Equals(object obj) -> bool
+~override TALib.Core.AlligatorValue.ToString() -> string
 ~override TALib.Core.AroonValue.Equals(object obj) -> bool
 ~override TALib.Core.AroonValue.ToString() -> string
 ~override TALib.Core.BbandsValue.Equals(object obj) -> bool
 ~override TALib.Core.BbandsValue.ToString() -> string
+~override TALib.Core.CeValue.Equals(object obj) -> bool
+~override TALib.Core.CeValue.ToString() -> string
 ~override TALib.Core.CkspValue.Equals(object obj) -> bool
 ~override TALib.Core.CkspValue.ToString() -> string
+~override TALib.Core.CprValue.Equals(object obj) -> bool
+~override TALib.Core.CprValue.ToString() -> string
 ~override TALib.Core.DonchianValue.Equals(object obj) -> bool
 ~override TALib.Core.DonchianValue.ToString() -> string
 ~override TALib.Core.EriValue.Equals(object obj) -> bool
@@ -3878,6 +4158,8 @@ virtual TALib.Metadata.OptInputDomain.PrintMembers(System.Text.StringBuilder! bu
 ~override TALib.Core.FisherValue.ToString() -> string
 ~override TALib.Core.FractalValue.Equals(object obj) -> bool
 ~override TALib.Core.FractalValue.ToString() -> string
+~override TALib.Core.GatorValue.Equals(object obj) -> bool
+~override TALib.Core.GatorValue.ToString() -> string
 ~override TALib.Core.HaValue.Equals(object obj) -> bool
 ~override TALib.Core.HaValue.ToString() -> string
 ~override TALib.Core.HtPhasorValue.Equals(object obj) -> bool
@@ -3902,6 +4184,10 @@ virtual TALib.Metadata.OptInputDomain.PrintMembers(System.Text.StringBuilder! bu
 ~override TALib.Core.MacdfixValue.ToString() -> string
 ~override TALib.Core.MacdValue.Equals(object obj) -> bool
 ~override TALib.Core.MacdValue.ToString() -> string
+~override TALib.Core.MacdvValue.Equals(object obj) -> bool
+~override TALib.Core.MacdvValue.ToString() -> string
+~override TALib.Core.MaenvValue.Equals(object obj) -> bool
+~override TALib.Core.MaenvValue.ToString() -> string
 ~override TALib.Core.MamaValue.Equals(object obj) -> bool
 ~override TALib.Core.MamaValue.ToString() -> string
 ~override TALib.Core.MinmaxindexValue.Equals(object obj) -> bool
