@@ -342,15 +342,24 @@ export function percentbImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  if (!(inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
     tempMA = new Float64Array(endIdx - startIdx + 1);
+    tempX = new Float64Array(endIdx - startIdx + 1);
+    /* Both before the variance: it may be written over inReal. */
     const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
     maBegIdx.value = _xr1.begIdx;
     maNbElement.value = _xr1.count;
-    const _xr2 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
-    outBegIdx.value = _xr2.begIdx;
-    outNBElement.value = _xr2.count;
+    const _xr2 = maPositional(maBegIdx.value, endIdx, inReal, 1, (optInMAType as MAType), tempX, core);
+    xBegIdx.value = _xr2.begIdx;
+    xNbElement.value = _xr2.count;
+    /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+     * the variance's shift and reseed schedule are anchored on its start.
+     */
+    const _xr3 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
+    outBegIdx.value = _xr3.begIdx;
+    outNBElement.value = _xr3.count;
     offsetMA = maNbElement.value - outNBElement.value;
+    offsetX = xNbElement.value - outNBElement.value;
     if (optInNbDevUp === optInNbDevDn) {
       for (i = 0; i < outNBElement.value; i += 1) {
         middle = tempMA[i + offsetMA];
@@ -358,7 +367,7 @@ export function percentbImpl(
         upper = middle + tempReal;
         lower = middle - tempReal;
         den = upper - lower;
-        outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+        outReal[i] = (tempX[i + offsetX] - lower) / den;
         if (den === 0.0) {
           outReal[i] = 0.5;
         }
@@ -384,7 +393,7 @@ export function percentbImpl(
         }
         lower = middle - deviation * optInNbDevDn;
         den = upper - lower;
-        outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+        outReal[i] = (tempX[i + offsetX] - lower) / den;
         if (den === 0.0) {
           outReal[i] = 0.5;
         }
@@ -393,22 +402,13 @@ export function percentbImpl(
     return RetCode.SUCCESS;
   }
   tempMA = new Float64Array(endIdx - startIdx + 1);
-  tempX = new Float64Array(endIdx - startIdx + 1);
-  /* Both before the variance: it may be written over inReal. */
-  const _xr4 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
-  maBegIdx.value = _xr4.begIdx;
-  maNbElement.value = _xr4.count;
-  const _xr5 = maPositional(maBegIdx.value, endIdx, inReal, 1, (optInMAType as MAType), tempX, core);
-  xBegIdx.value = _xr5.begIdx;
-  xNbElement.value = _xr5.count;
-  /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
-   * the variance's shift and reseed schedule are anchored on its start.
-   */
+  const _xr5 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
+  maBegIdx.value = _xr5.begIdx;
+  maNbElement.value = _xr5.count;
   const _xr6 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
   outBegIdx.value = _xr6.begIdx;
   outNBElement.value = _xr6.count;
   offsetMA = maNbElement.value - outNBElement.value;
-  offsetX = xNbElement.value - outNBElement.value;
   if (optInNbDevUp === optInNbDevDn) {
     for (i = 0; i < outNBElement.value; i += 1) {
       middle = tempMA[i + offsetMA];
@@ -416,7 +416,7 @@ export function percentbImpl(
       upper = middle + tempReal;
       lower = middle - tempReal;
       den = upper - lower;
-      outReal[i] = (tempX[i + offsetX] - lower) / den;
+      outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
       if (den === 0.0) {
         outReal[i] = 0.5;
       }
@@ -442,7 +442,7 @@ export function percentbImpl(
       }
       lower = middle - deviation * optInNbDevDn;
       den = upper - lower;
-      outReal[i] = (tempX[i + offsetX] - lower) / den;
+      outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
       if (den === 0.0) {
         outReal[i] = 0.5;
       }

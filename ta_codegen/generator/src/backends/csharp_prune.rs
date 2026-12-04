@@ -46,8 +46,10 @@ fn mentions(line: &str, name: &str) -> bool {
 fn declared(line: &str) -> Option<(&str, Option<&str>)> {
     let t = line.trim().strip_suffix(';')?;
     let (ty, rest) = t.split_once(' ')?;
-    let ty_name = ty.strip_suffix("[]").unwrap_or(ty);
-    if NOT_A_TYPE.contains(&ty) || !ty_name.split('.').all(is_ident) {
+    let non_nullable = ty.strip_suffix('?').unwrap_or(ty);
+    let ty_name = non_nullable.strip_suffix("[]").unwrap_or(non_nullable);
+    let is_span = matches!(ty_name, "Span<double>" | "Span<int>");
+    if NOT_A_TYPE.contains(&ty) || !(is_span || ty_name.split('.').all(is_ident)) {
         return None;
     }
     let (name, value) = match rest.split_once(" = ") {
@@ -147,6 +149,13 @@ pub fn prune(src: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::prune;
+
+    #[test]
+    fn scratch_locals_of_a_folded_away_arm_are_removed() {
+        let src = "      Span<double> tempX;\n      double[]? _rent_tempX = null;\n      Span<double> tempMA;\n      double[]? _rent_tempMA = null;\n      _rent_tempMA = Pool.Rent(n);\n      tempMA = _rent_tempMA.AsSpan();\n      Use(tempMA);\n      ReturnScratch(ref _rent_tempMA);\n";
+        let expected = "      Span<double> tempMA;\n      double[]? _rent_tempMA = null;\n      _rent_tempMA = Pool.Rent(n);\n      tempMA = _rent_tempMA.AsSpan();\n      Use(tempMA);\n      ReturnScratch(ref _rent_tempMA);\n";
+        assert_eq!(prune(src), expected);
+    }
 
     #[test]
     fn an_unread_local_goes_with_its_writes_and_a_read_one_stays() {

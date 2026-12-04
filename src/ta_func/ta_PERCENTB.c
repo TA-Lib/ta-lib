@@ -332,7 +332,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( inReal != outReal )
+   if( inReal == outReal )
    {
       tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
       if( !tempMA )
@@ -341,23 +341,47 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          *outNBElement= 0;
          return TA_ALLOC_ERR;
       }
-      retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
-      if( retCode != TA_SUCCESS )
+      tempX = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempX )
       {
          free(tempMA);
          *outBegIdx= 0;
          *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
+      /* Both before the variance: it may be written over inReal. */
+      retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         free(tempX);
+         *outBegIdx= 0;
+         *outNBElement= 0;
          return retCode;
       }
+      retCode = TA_MA(maBegIdx,endIdx,inReal,1,optInMAType,&xBegIdx,&xNbElement,tempX);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         free(tempX);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+       * the variance's shift and reseed schedule are anchored on its start.
+       */
       retCode = TA_VAR(maBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,outReal);
       if( retCode != TA_SUCCESS )
       {
          free(tempMA);
+         free(tempX);
          *outBegIdx= 0;
          *outNBElement= 0;
          return retCode;
       }
       offsetMA = maNbElement - *outNBElement;
+      offsetX = xNbElement - *outNBElement;
       if( optInNbDevUp == optInNbDevDn )
       {
          for( i = 0; i < *outNBElement; i += 1 )
@@ -367,7 +391,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+            outReal[i] = (tempX[i + offsetX] - lower) / den;
             if( den == 0.0 )
             {
                outReal[i] = 0.5;
@@ -382,7 +406,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
             upper = fma(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+            outReal[i] = (tempX[i + offsetX] - lower) / den;
             if( den == 0.0 )
             {
                outReal[i] = 0.5;
@@ -390,6 +414,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          }
       }
       free(tempMA);
+      free(tempX);
       return TA_SUCCESS;
    }
    tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
@@ -399,47 +424,23 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return TA_ALLOC_ERR;
    }
-   tempX = malloc((endIdx - startIdx + 1) * sizeof(double));
-   if( !tempX )
-   {
-      free(tempMA);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
-   }
-   /* Both before the variance: it may be written over inReal. */
    retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
    if( retCode != TA_SUCCESS )
    {
       free(tempMA);
-      free(tempX);
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
-   retCode = TA_MA(maBegIdx,endIdx,inReal,1,optInMAType,&xBegIdx,&xNbElement,tempX);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMA);
-      free(tempX);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
-    * the variance's shift and reseed schedule are anchored on its start.
-    */
    retCode = TA_VAR(maBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,outReal);
    if( retCode != TA_SUCCESS )
    {
       free(tempMA);
-      free(tempX);
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
    offsetMA = maNbElement - *outNBElement;
-   offsetX = xNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
       for( i = 0; i < *outNBElement; i += 1 )
@@ -449,7 +450,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          upper = middle + tempReal;
          lower = middle - tempReal;
          den = upper - lower;
-         outReal[i] = (tempX[i + offsetX] - lower) / den;
+         outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -464,7 +465,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          upper = fma(deviation, optInNbDevUp, middle);
          lower = middle - deviation * optInNbDevDn;
          den = upper - lower;
-         outReal[i] = (tempX[i + offsetX] - lower) / den;
+         outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -472,7 +473,6 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       }
    }
    free(tempMA);
-   free(tempX);
    return TA_SUCCESS;
 }
 
@@ -706,7 +706,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   if( 1 )
+   if( 0 )
    {
       tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
       if( !tempMA )
@@ -715,10 +715,28 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          *outNBElement= 0;
          return TA_ALLOC_ERR;
       }
+      tempX = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempX )
+      {
+         free(tempMA);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
       retCode = TA_S_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
       if( retCode != TA_SUCCESS )
       {
          free(tempMA);
+         free(tempX);
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return retCode;
+      }
+      retCode = TA_S_MA(maBegIdx,endIdx,inReal,1,optInMAType,&xBegIdx,&xNbElement,tempX);
+      if( retCode != TA_SUCCESS )
+      {
+         free(tempMA);
+         free(tempX);
          *outBegIdx= 0;
          *outNBElement= 0;
          return retCode;
@@ -727,11 +745,13 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       if( retCode != TA_SUCCESS )
       {
          free(tempMA);
+         free(tempX);
          *outBegIdx= 0;
          *outNBElement= 0;
          return retCode;
       }
       offsetMA = maNbElement - *outNBElement;
+      offsetX = xNbElement - *outNBElement;
       if( optInNbDevUp == optInNbDevDn )
       {
          for( i = 0; i < *outNBElement; i += 1 )
@@ -741,7 +761,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+            outReal[i] = (tempX[i + offsetX] - lower) / den;
             if( den == 0.0 )
             {
                outReal[i] = 0.5;
@@ -756,7 +776,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
             upper = fma(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+            outReal[i] = (tempX[i + offsetX] - lower) / den;
             if( den == 0.0 )
             {
                outReal[i] = 0.5;
@@ -764,6 +784,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          }
       }
       free(tempMA);
+      free(tempX);
       return TA_SUCCESS;
    }
    tempMA = malloc((endIdx - startIdx + 1) * sizeof(double));
@@ -773,28 +794,10 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return TA_ALLOC_ERR;
    }
-   tempX = malloc((endIdx - startIdx + 1) * sizeof(double));
-   if( !tempX )
-   {
-      free(tempMA);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
-   }
    retCode = TA_S_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,&maBegIdx,&maNbElement,tempMA);
    if( retCode != TA_SUCCESS )
    {
       free(tempMA);
-      free(tempX);
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return retCode;
-   }
-   retCode = TA_S_MA(maBegIdx,endIdx,inReal,1,optInMAType,&xBegIdx,&xNbElement,tempX);
-   if( retCode != TA_SUCCESS )
-   {
-      free(tempMA);
-      free(tempX);
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
@@ -803,13 +806,11 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
    if( retCode != TA_SUCCESS )
    {
       free(tempMA);
-      free(tempX);
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
    offsetMA = maNbElement - *outNBElement;
-   offsetX = xNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
       for( i = 0; i < *outNBElement; i += 1 )
@@ -819,7 +820,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          upper = middle + tempReal;
          lower = middle - tempReal;
          den = upper - lower;
-         outReal[i] = (tempX[i + offsetX] - lower) / den;
+         outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -834,7 +835,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          upper = fma(deviation, optInNbDevUp, middle);
          lower = middle - deviation * optInNbDevDn;
          den = upper - lower;
-         outReal[i] = (tempX[i + offsetX] - lower) / den;
+         outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -842,7 +843,6 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       }
    }
    free(tempMA);
-   free(tempX);
    return TA_SUCCESS;
 }
 
