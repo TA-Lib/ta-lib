@@ -36,7 +36,14 @@ Any dev with permission to merge to main branch can do a release.
 - `prepare` branches `ta-lib-<ver>` from microsoft/vcpkg master in a local checkout (`--vcpkg-root`, default `temp/post-release-vcpkg/vcpkg`) and bumps the version + SHA512. Nothing is pushed. Now review the port: delete any patch that no longer applies, and fix anything a version bump cannot.
 - Run the local gate `prepare` prints. Each run must print "Building talib:<triplet>@<ver>" and "All feature tests passed", and exit 0. `./vcpkg install talib` is not a gate: its post-build lint only warns.
 - `submit` runs x-add-version and commits. After a confirmation it syncs your fork's master (create the fork once with `gh repo fork microsoft/vcpkg --clone=false`), pushes to it, opens a draft microsoft/vcpkg PR, and opens a "[monitor] VCPkg release <ver>" issue here.
-- Mark the PR ready only once CI is green and the Azure "file lists for <triplet>" artifacts show talib was actually built. Review can still send it back, and each round costs days. Close the monitor issue once "vcpkg install talib" installs the new version.
+- Tick the checklist in the PR body, which `submit` leaves unticked, each box once checked against the pushed commit:
+  - maintainer guide: read the diff against it. Any port edit beyond the bump needs a line in the PR body saying why.
+  - SHA512: `plan` prints the release asset's.
+  - "supports" clause: changes only if this release gains or loses a platform.
+  - CI baselines: `grep talib scripts/ci.baseline.txt scripts/ci.feature.baseline.txt` in the vcpkg checkout prints nothing.
+  - patches: every patch left in `ports/talib` is named in the portfile, and the gate applied it.
+  - version database: `submit` stops unless the recorded tree and baseline match its commit. One version per file: `git diff HEAD^ -- versions/` shows the one entry added.
+- Mark the PR ready only once every box is ticked, CI is green and the Azure "file lists for <triplet>" artifacts show talib was actually built: a green run proves nothing for a triplet whose list is empty, which is expected only outside the port's "supports" clause. Review can still send it back, and each round costs days. Close the monitor issue once "vcpkg install talib" installs the new version.
 
 (CP12) Monitor homebrew-core. The formula is updated within about an hour:
 https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/t/ta-lib.rb

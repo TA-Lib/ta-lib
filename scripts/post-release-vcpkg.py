@@ -703,9 +703,9 @@ def cmd_submit(args) -> int:
     monitored = create_monitor_issue(version, pr_url)
     print(f"""
 Before 'gh pr ready {pr_url or '<pr>'}':
+  - every box of the PR body's checklist is checked and ticked (CP11 of c-publish-runbook.md),
   - vcpkg CI is green, and
-  - the Azure "file lists for <triplet>" artifacts show {VCPKG_PORT_NAME} was actually built.
-Then tick the checklist in the PR body.""")
+  - the Azure "file lists for <triplet>" artifacts show {VCPKG_PORT_NAME} was actually built.""")
     return 0 if monitored else 1
 
 
