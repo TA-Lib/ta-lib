@@ -12,6 +12,9 @@ run it.
    - `go-publish-runbook.md`
 3. `post-publish-runbook.md`
 
+`python-wrapper-runbook.md` runs beside the round: its pin step follows the C publish
+and waits for nothing else.
+
 About backends at rank 2: each waits for the C publish of the same version,
 none waits for another. A Go release candidate waits for nothing.
 
