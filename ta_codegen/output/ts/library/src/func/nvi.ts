@@ -314,6 +314,9 @@ export function nviDisplayShift(outputIdx: number, options?: NviOptions): number
  * const { begIdx, values } = nvi({ close, volume });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`pvi`](https://ta-lib.org/functions/pvi)
+ * @see [`obv`](https://ta-lib.org/functions/obv)
+ * @see [`ad`](https://ta-lib.org/functions/ad)
  */
 export function nvi(prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close: ArrayLike<number>; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: NviOptions): NviResult {
   requireArgument('NVI', 'prices', prices);
