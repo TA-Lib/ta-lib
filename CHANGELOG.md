@@ -6,6 +6,8 @@ Just re-install to upgrade. Older versions are automatically removed.
 
 See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list of changes
 
+## [0.8.5] Not Released Yet
+
 ## [0.8.4] 2026-12-04
 ### Added
 - TypeScript: New `ta-lib` package on npm (`npm install ta-lib`). WebAssembly-accelerated, with automatic TypeScript fallback. (#574)

@@ -21,7 +21,7 @@
 #  102726 MF,CC  Add a %%check section: `make check` runs ta_regtest.
 
 # Written by scripts/sync.py from VERSION; do not edit.
-%define ta_ver 0.8.4
+%define ta_ver 0.8.5
 
 Summary: Technical Analysis Library
 Name: ta-lib

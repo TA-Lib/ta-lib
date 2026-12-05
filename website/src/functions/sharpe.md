@@ -192,7 +192,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4.
+Added in 0.8.4 (ta-lib-python 0.8.4).
 
 TA-Lib Definition: [`sharpe.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sharpe/sharpe.c) · [`sharpe.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sharpe/sharpe.yaml)
 
@@ -205,7 +205,7 @@ TA-Lib Definition: [`sharpe.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`sharpe.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/sharpe.ts) |
 | Go | [`sharpe.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/sharpe.go) |
 
-Python: `talib.SHARPE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
+Python: `talib.SHARPE` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

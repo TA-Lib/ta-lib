@@ -192,7 +192,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4.
+Added in 0.8.4 (ta-lib-python 0.8.4).
 
 TA-Lib Definition: [`ssf.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ssf/ssf.c) · [`ssf.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ssf/ssf.yaml)
 
@@ -205,7 +205,7 @@ TA-Lib Definition: [`ssf.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`ssf.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ssf.ts) |
 | Go | [`ssf.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ssf.go) |
 
-Python: `talib.SSF`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.SSF` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

@@ -1,6 +1,6 @@
 {
   "name": "ta-lib",
-  "version": "0.8.4",
+  "version": "0.8.5",
   "description": "Technical analysis library: 200+ indicators (SMA, EMA, RSI, MACD, Bollinger Bands, ATR, Stochastic, candlestick patterns). The official TypeScript port of TA-Lib, verified against the C reference.",
   "keywords": [
     "ta-lib",
