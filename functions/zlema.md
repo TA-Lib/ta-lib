@@ -192,7 +192,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`zlema.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/zlema/zlema.c) · [`zlema.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/zlema/zlema.yaml)
 
@@ -205,7 +205,7 @@ TA-Lib Definition: [`zlema.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | TypeScript | [`zlema.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/zlema.ts) |
 | Go | [`zlema.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/zlema.go) |
 
-Python: `talib.ZLEMA` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.ZLEMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

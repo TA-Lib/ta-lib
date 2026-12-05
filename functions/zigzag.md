@@ -250,7 +250,7 @@ fmt.Printf("pivotIdx = [%d, ..., %d]\n", pivotIdx[0], pivotIdx[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`zigzag.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/zigzag/zigzag.c) · [`zigzag.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/zigzag/zigzag.yaml)
 
@@ -263,7 +263,7 @@ TA-Lib Definition: [`zigzag.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`zigzag.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/zigzag.ts) |
 | Go | [`zigzag.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/zigzag.go) |
 
-Python: `talib.ZIGZAG` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.ZIGZAG`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

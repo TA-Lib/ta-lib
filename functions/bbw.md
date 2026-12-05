@@ -201,7 +201,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`bbw.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/bbw/bbw.c) · [`bbw.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/bbw/bbw.yaml)
 
@@ -214,7 +214,7 @@ TA-Lib Definition: [`bbw.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`bbw.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/bbw.ts) |
 | Go | [`bbw.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/bbw.go) |
 
-Python: `talib.BBW` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
+Python: `talib.BBW`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

@@ -205,7 +205,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`cvi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/cvi/cvi.c) · [`cvi.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/cvi/cvi.yaml)
 
@@ -218,7 +218,7 @@ TA-Lib Definition: [`cvi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`cvi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cvi.ts) |
 | Go | [`cvi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cvi.go) |
 
-Python: `talib.CVI` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
+Python: `talib.CVI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

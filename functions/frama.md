@@ -194,7 +194,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`frama.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/frama/frama.c) · [`frama.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/frama/frama.yaml)
 
@@ -207,7 +207,7 @@ TA-Lib Definition: [`frama.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | TypeScript | [`frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/frama.ts) |
 | Go | [`frama.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/frama.go) |
 
-Python: `talib.FRAMA` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.FRAMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

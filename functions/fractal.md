@@ -237,7 +237,7 @@ fmt.Printf("swingLow = [%d, ..., %d]\n", swingLow[0], swingLow[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`fractal.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/fractal/fractal.c) · [`fractal.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/fractal/fractal.yaml)
 
@@ -250,7 +250,7 @@ TA-Lib Definition: [`fractal.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 | TypeScript | [`fractal.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/fractal.ts) |
 | Go | [`fractal.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/fractal.go) |
 
-Python: `talib.FRACTAL` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.FRACTAL`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

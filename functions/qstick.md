@@ -187,7 +187,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`qstick.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/qstick/qstick.c) · [`qstick.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/qstick/qstick.yaml)
 
@@ -200,7 +200,7 @@ TA-Lib Definition: [`qstick.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`qstick.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/qstick.ts) |
 | Go | [`qstick.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/qstick.go) |
 
-Python: `talib.QSTICK` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.QSTICK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

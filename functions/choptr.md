@@ -206,7 +206,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`choptr.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/choptr/choptr.c) · [`choptr.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/choptr/choptr.yaml)
 
@@ -219,7 +219,7 @@ TA-Lib Definition: [`choptr.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`choptr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/choptr.ts) |
 | Go | [`choptr.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/choptr.go) |
 
-Python: `talib.CHOPTR` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.CHOPTR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

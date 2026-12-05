@@ -244,7 +244,7 @@ fmt.Printf("kvoSignal = [%.4f, ..., %.4f]\n", kvoSignal[0], kvoSignal[r.NBElemen
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`kvo.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/kvo/kvo.c) · [`kvo.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/kvo/kvo.yaml)
 
@@ -257,7 +257,7 @@ TA-Lib Definition: [`kvo.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`kvo.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/kvo.ts) |
 | Go | [`kvo.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/kvo.go) |
 
-Python: `talib.KVO` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volume_indicators.html).
+Python: `talib.KVO`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volume_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

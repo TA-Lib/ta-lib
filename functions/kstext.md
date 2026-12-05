@@ -247,7 +247,7 @@ fmt.Printf("kstSignal = [%.4f, ..., %.4f]\n", kstSignal[0], kstSignal[r.NBElemen
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`kstext.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/kstext/kstext.c) · [`kstext.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/kstext/kstext.yaml)
 
@@ -260,7 +260,7 @@ TA-Lib Definition: [`kstext.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/kstext.ts) |
 | Go | [`kstext.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/kstext.go) |
 
-Python: `talib.KSTEXT` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.KSTEXT`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

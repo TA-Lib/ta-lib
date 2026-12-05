@@ -197,7 +197,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`alma.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/alma/alma.c) · [`alma.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/alma/alma.yaml)
 
@@ -210,7 +210,7 @@ TA-Lib Definition: [`alma.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | TypeScript | [`alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/alma.ts) |
 | Go | [`alma.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/alma.go) |
 
-Python: `talib.ALMA` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.ALMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

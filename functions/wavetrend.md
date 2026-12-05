@@ -236,7 +236,7 @@ fmt.Printf("wt2 = [%.4f, ..., %.4f]\n", wt2[0], wt2[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`wavetrend.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/wavetrend/wavetrend.c) · [`wavetrend.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/wavetrend/wavetrend.yaml)
 
@@ -249,7 +249,7 @@ TA-Lib Definition: [`wavetrend.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | TypeScript | [`wavetrend.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/wavetrend.ts) |
 | Go | [`wavetrend.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/wavetrend.go) |
 
-Python: `talib.WAVETREND` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.WAVETREND`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

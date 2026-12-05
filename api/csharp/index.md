@@ -53,13 +53,15 @@ There is no initialization step and nothing to shut down. Where C requires `TA_I
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="TA-Lib" Version="0.8.3" />
+  <PackageReference Include="TA-Lib" Version="0.8.4" />
 </ItemGroup>
 ```
 
 Or run `dotnet add package TA-Lib`. It targets `net10.0`, so it needs the .NET 10 SDK or later.
 
 Every released version is listed on [NuGet](https://www.nuget.org/packages/TA-Lib).
+
+Note: versions 0.5.0.x of this package (namespace `TicTacTec.TA.Library`) are legacy releases, with a different API. Use 0.8.3 or later (namespace `TALib`).
 
 ## 3.0 Calling into TA-Lib {#ta_func}
 

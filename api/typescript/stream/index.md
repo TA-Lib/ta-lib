@@ -7,10 +7,6 @@ description: >-
 ---
 # TypeScript Streaming API
 
-::: warning Not yet released
-The TypeScript library is planned for official release in Q4 2026. Until then it is not on npm: [build it from source](/api/typescript/#build).
-:::
-
 The **streaming API** is built for live feeds: open a stream once, then feed it one bar at a time. The stream carries its state from bar to bar, so a new bar never costs a pass over the history.
 
 Every value is **bit-identical** to what the [batch function](/api/typescript/) would return by recomputing over the whole array (see [detailed specs](/spec/streaming/#rh1) for a few exceptions).

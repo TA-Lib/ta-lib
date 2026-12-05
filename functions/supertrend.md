@@ -234,7 +234,7 @@ fmt.Printf("trend = [%d, ..., %d]\n", trend[0], trend[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`supertrend.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/supertrend/supertrend.c) · [`supertrend.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/supertrend/supertrend.yaml)
 
@@ -247,7 +247,7 @@ TA-Lib Definition: [`supertrend.c`](https://github.com/TA-Lib/ta-lib/blob/main/t
 | TypeScript | [`supertrend.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/supertrend.ts) |
 | Go | [`supertrend.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/supertrend.go) |
 
-Python: `talib.SUPERTREND` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.SUPERTREND`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
