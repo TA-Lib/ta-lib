@@ -224,7 +224,7 @@ fmt.Printf("lower = [%.4f, ..., %.4f]\n", lower[0], lower[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`gator.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/gator/gator.c) · [`gator.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/gator/gator.yaml)
 
@@ -237,7 +237,7 @@ TA-Lib Definition: [`gator.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | TypeScript | [`gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/gator.ts) |
 | Go | [`gator.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/gator.go) |
 
-Python: `talib.GATOR` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.GATOR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

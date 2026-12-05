@@ -229,7 +229,7 @@ fmt.Printf("smiSignal = [%.4f, ..., %.4f]\n", smiSignal[0], smiSignal[r.NBElemen
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`smi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/smi/smi.c) · [`smi.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/smi/smi.yaml)
 
@@ -242,7 +242,7 @@ TA-Lib Definition: [`smi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`smi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/smi.ts) |
 | Go | [`smi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/smi.go) |
 
-Python: `talib.SMI` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.SMI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

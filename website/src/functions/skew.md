@@ -187,7 +187,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`skew.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/skew/skew.c) · [`skew.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/skew/skew.yaml)
 
@@ -200,7 +200,7 @@ TA-Lib Definition: [`skew.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | TypeScript | [`skew.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/skew.ts) |
 | Go | [`skew.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/skew.go) |
 
-Python: `talib.SKEW` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
+Python: `talib.SKEW`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

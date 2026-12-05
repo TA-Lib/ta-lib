@@ -259,7 +259,7 @@ fmt.Printf("haClose = [%.4f, ..., %.4f]\n", haClose[0], haClose[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`ha.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ha/ha.c) · [`ha.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ha/ha.yaml)
 
@@ -272,7 +272,7 @@ TA-Lib Definition: [`ha.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codege
 | TypeScript | [`ha.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ha.ts) |
 | Go | [`ha.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ha.go) |
 
-Python: `talib.HA` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/price_transform.html).
+Python: `talib.HA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/price_transform.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

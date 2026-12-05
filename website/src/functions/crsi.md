@@ -203,7 +203,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`crsi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/crsi/crsi.c) · [`crsi.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/crsi/crsi.yaml)
 
@@ -216,7 +216,7 @@ TA-Lib Definition: [`crsi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | TypeScript | [`crsi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/crsi.ts) |
 | Go | [`crsi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/crsi.go) |
 
-Python: `talib.CRSI` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.CRSI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

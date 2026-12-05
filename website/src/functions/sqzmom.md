@@ -251,7 +251,7 @@ fmt.Printf("squeeze = [%d, ..., %d]\n", squeeze[0], squeeze[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`sqzmom.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sqzmom/sqzmom.c) · [`sqzmom.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sqzmom/sqzmom.yaml)
 
@@ -264,7 +264,7 @@ TA-Lib Definition: [`sqzmom.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`sqzmom.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/sqzmom.ts) |
 | Go | [`sqzmom.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/sqzmom.go) |
 
-Python: `talib.SQZMOM` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.SQZMOM`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

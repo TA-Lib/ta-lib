@@ -187,7 +187,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`ulcer.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ulcer/ulcer.c) · [`ulcer.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ulcer/ulcer.yaml)
 
@@ -200,7 +200,7 @@ TA-Lib Definition: [`ulcer.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | TypeScript | [`ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ulcer.ts) |
 | Go | [`ulcer.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ulcer.go) |
 
-Python: `talib.ULCER` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
+Python: `talib.ULCER`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

@@ -237,7 +237,7 @@ fmt.Printf("lips = [%.4f, ..., %.4f]\n", lips[0], lips[r.NBElement-1])
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`alligator.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/alligator/alligator.c) · [`alligator.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/alligator/alligator.yaml)
 
@@ -250,7 +250,7 @@ TA-Lib Definition: [`alligator.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta
 | TypeScript | [`alligator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/alligator.ts) |
 | Go | [`alligator.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/alligator.go) |
 
-Python: `talib.ALLIGATOR` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.ALLIGATOR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

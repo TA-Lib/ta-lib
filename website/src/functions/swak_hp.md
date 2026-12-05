@@ -196,7 +196,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`swak_hp.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/swak_hp/swak_hp.c) · [`swak_hp.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/swak_hp/swak_hp.yaml)
 
@@ -209,7 +209,7 @@ TA-Lib Definition: [`swak_hp.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 | TypeScript | [`swakHp.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakHp.ts) |
 | Go | [`swak_hp.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_hp.go) |
 
-Python: `talib.SWAK_HP` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).
+Python: `talib.SWAK_HP`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/cycle_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

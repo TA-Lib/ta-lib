@@ -223,7 +223,7 @@ fmt.Printf("outShort = [%.4f, ..., %.4f]\n", outShort[0], outShort[r.NBElement-1
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`ce.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ce/ce.c) · [`ce.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/ce/ce.yaml)
 
@@ -236,7 +236,7 @@ TA-Lib Definition: [`ce.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codege
 | TypeScript | [`ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ce.ts) |
 | Go | [`ce.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ce.go) |
 
-Python: `talib.CE` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.CE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

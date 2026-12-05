@@ -195,7 +195,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`dosc.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/dosc/dosc.c) · [`dosc.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/dosc/dosc.yaml)
 
@@ -208,7 +208,7 @@ TA-Lib Definition: [`dosc.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | TypeScript | [`dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/dosc.ts) |
 | Go | [`dosc.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/dosc.go) |
 
-Python: `talib.DOSC` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.DOSC`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

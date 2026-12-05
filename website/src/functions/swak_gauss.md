@@ -198,7 +198,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`swak_gauss.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/swak_gauss/swak_gauss.c) · [`swak_gauss.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/swak_gauss/swak_gauss.yaml)
 
@@ -211,7 +211,7 @@ TA-Lib Definition: [`swak_gauss.c`](https://github.com/TA-Lib/ta-lib/blob/main/t
 | TypeScript | [`swakGauss.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakGauss.ts) |
 | Go | [`swak_gauss.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_gauss.go) |
 
-Python: `talib.SWAK_GAUSS` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.SWAK_GAUSS`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

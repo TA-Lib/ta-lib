@@ -190,7 +190,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`mcgd.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/mcgd/mcgd.c) · [`mcgd.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/mcgd/mcgd.yaml)
 
@@ -203,7 +203,7 @@ TA-Lib Definition: [`mcgd.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | TypeScript | [`mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/mcgd.ts) |
 | Go | [`mcgd.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/mcgd.go) |
 
-Python: `talib.MCGD` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.MCGD`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

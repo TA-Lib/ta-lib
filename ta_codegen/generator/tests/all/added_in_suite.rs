@@ -1,8 +1,7 @@
 //! The release ledger `ta_codegen/input/releases.yaml` and the `Added in` line it
 //! puts on every function page (#585). The ledger is derived from the tags by
 //! `scripts/function_releases.py` and kept whole by `scripts/sync.py`; the page
-//! rule (wrapper version from 0.8.1 on, none for the untagged row at `VERSION`)
-//! lives in `docs_site`, so this is where both are pinned against the corpus.
+//! rule lives in `docs_site`, so this is where both are pinned against the corpus.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -19,10 +18,6 @@ fn ledger() -> BTreeMap<String, Vec<String>> {
     let path = repo_root().join("ta_codegen/input/releases.yaml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     serde_yaml::from_str(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-
-fn version() -> String {
-    std::fs::read_to_string(repo_root().join("VERSION")).unwrap().trim().to_string()
 }
 
 /// One row per function, no function in two rows.
@@ -77,14 +72,13 @@ fn every_corpus_function_passes_the_generate_gate() {
 }
 
 /// Render the website pages of `names` through `docs_site::generate` under a throwaway
-/// root holding only what the renderer reads: the ledger, `VERSION` and the pages'
-/// sources. Returns each page's text.
+/// root holding only what the renderer reads: the ledger and the pages' sources. Returns
+/// each page's text.
 pub(crate) fn render(names: &[&str]) -> HashMap<String, String> {
     let real = repo_root();
     let root = std::env::temp_dir().join(format!("ta_added_in_{}_{}", std::process::id(), names.join("_")));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("ta_codegen/input")).unwrap();
-    std::fs::copy(real.join("VERSION"), root.join("VERSION")).unwrap();
     std::fs::copy(real.join("ta_codegen/input/releases.yaml"), root.join("ta_codegen/input/releases.yaml")).unwrap();
     let mut funcs = Vec::new();
     let mut enums = HashMap::new();
@@ -121,59 +115,21 @@ fn implementation_section(page: &str) -> &str {
     &rest[..end]
 }
 
-/// Before 0.8.1 the wrapper's version says nothing about the function set, so those
-/// pages name the C release alone; the Python line still names the call and the group page.
+/// The page names the C release alone, and the Python line names the call and the group page.
 #[test]
-fn pages_from_the_first_releases_name_the_c_release_alone() {
-    let pages = render(&["SMA", "ACCBANDS"]);
+fn pages_name_the_c_release_and_the_python_call() {
+    let pages = render(&["SMA", "HMA"]);
     let sma = implementation_section(&pages["SMA"]);
     assert!(sma.contains("\nAdded in 0.4.0.\n"), "{sma}");
-    assert!(!sma.contains("(ta-lib-python"), "{sma}");
     assert!(sma.contains("Python: `talib.SMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html)."), "{sma}");
     assert!(sma.contains("available for R and more"), "{sma}");
-    let accbands = implementation_section(&pages["ACCBANDS"]);
-    assert!(accbands.contains("\nAdded in 0.5.0.\n"), "{accbands}");
-    assert!(!accbands.contains("(ta-lib-python"), "{accbands}");
-}
-
-/// From 0.8.1 on, the tagged release carries the wrapper version and the Python line.
-#[test]
-fn pages_from_a_tracked_release_carry_the_wrapper_version() {
-    let pages = render(&["HMA"]);
     let hma = implementation_section(&pages["HMA"]);
-    assert!(hma.contains("\nAdded in 0.8.1 (ta-lib-python 0.8.1).\n"), "{hma}");
-    assert!(
-        hma.contains(
-            "Python: `talib.HMA` (ta-lib-python 0.8.1 or later), see \
-             [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html)."
-        ),
-        "{hma}"
-    );
-    assert!(hma.contains("available for R and more"), "{hma}");
+    assert!(hma.contains("\nAdded in 0.8.1.\n"), "{hma}");
+    assert!(hma.contains("Python: `talib.HMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html)."), "{hma}");
     assert_eq!(hma.matches("Python").count(), 1, "the section names Python once:\n{hma}");
 }
 
-/// The row at `VERSION` is the one not tagged yet: the page names the release it will
-/// ship in and promises the wrapper from that version on, nothing about the wrapper's
-/// own release.
-#[test]
-fn the_pending_row_names_version_without_a_wrapper_release() {
-    let version = version();
-    let ledger = ledger();
-    let Some(pending) = ledger.get(&version) else {
-        eprintln!("no row at VERSION {version}: nothing pending, nothing to check");
-        return;
-    };
-    let name = pending.first().expect("the pending row is not empty");
-    let pages = render(&[name]);
-    let section = implementation_section(&pages[name.as_str()]);
-    assert!(section.contains(&format!("\nAdded in {version}.\n")), "{section}");
-    assert!(section.contains(&format!("Python: `talib.{name}`, see ")), "{section}");
-    assert!(!section.contains("ta-lib-python {version}"), "{section}");
-    assert!(!section.contains(&format!("(ta-lib-python {version}).")), "{section}");
-}
-
-/// The ledger's rows are `M.m.p` versions, and the rule's threshold is a real release.
+/// The ledger's rows are `M.m.p` versions, names sorted within a row.
 #[test]
 fn ledger_rows_are_releases_in_order() {
     let ledger = ledger();
@@ -185,7 +141,7 @@ fn ledger_rows_are_releases_in_order() {
             (p[0], p[1], p[2])
         })
         .collect();
-    assert!(keys.contains(&(0, 4, 0)) && keys.contains(&(0, 8, 1)), "{keys:?}");
+    assert!(keys.contains(&(0, 4, 0)), "{keys:?}");
     for row in ledger.values() {
         assert!(!row.is_empty());
         let mut sorted = row.clone();

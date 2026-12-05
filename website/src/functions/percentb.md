@@ -198,7 +198,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.3 (ta-lib-python 0.8.3).
+Added in 0.8.3.
 
 TA-Lib Definition: [`percentb.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/percentb/percentb.c) · [`percentb.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/percentb/percentb.yaml)
 
@@ -211,7 +211,7 @@ TA-Lib Definition: [`percentb.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_
 | TypeScript | [`percentb.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/percentb.ts) |
 | Go | [`percentb.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/percentb.go) |
 
-Python: `talib.PERCENTB` (ta-lib-python 0.8.3 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
+Python: `talib.PERCENTB`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

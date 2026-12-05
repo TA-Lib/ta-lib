@@ -183,7 +183,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`psy.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/psy/psy.c) · [`psy.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/psy/psy.yaml)
 
@@ -196,7 +196,7 @@ TA-Lib Definition: [`psy.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | TypeScript | [`psy.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/psy.ts) |
 | Go | [`psy.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/psy.go) |
 
-Python: `talib.PSY` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
+Python: `talib.PSY`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

@@ -193,7 +193,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`sortino.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sortino/sortino.c) · [`sortino.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/sortino/sortino.yaml)
 
@@ -206,7 +206,7 @@ TA-Lib Definition: [`sortino.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 | TypeScript | [`sortino.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/sortino.ts) |
 | Go | [`sortino.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/sortino.go) |
 
-Python: `talib.SORTINO` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
+Python: `talib.SORTINO`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

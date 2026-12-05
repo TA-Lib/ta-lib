@@ -295,9 +295,6 @@ fn inject_example(body: &str, func: &FuncDef, enums: &HashMap<String, EnumDef>) 
     format!("{}\n{block}\n{}\n", lines[..at].join("\n"), lines[at..].join("\n"))
 }
 
-/// From this release on, ta-lib-python ships each function under the C version that added it.
-const WRAPPER_FROM: (u32, u32, u32) = (0, 8, 1);
-
 fn version_key(version: &str) -> (u32, u32, u32) {
     let mut parts = version.split('.').map(str::parse::<u32>);
     match (parts.next(), parts.next(), parts.next(), parts.next()) {
@@ -323,12 +320,9 @@ fn python_group_slug(group: &str) -> Option<&'static str> {
     })
 }
 
-/// `ta_codegen/input/releases.yaml`, the release each function first shipped in. The row
-/// at `VERSION` is not tagged yet, so its page names no ta-lib-python release: the site
-/// deploys from main at a release, when the wrapper may not have followed.
+/// `ta_codegen/input/releases.yaml`, the release each function first shipped in.
 pub struct Releases {
     first: HashMap<String, String>,
-    pending: String,
 }
 
 /// What the ledger says about one function, as page text.
@@ -344,14 +338,10 @@ impl Releases {
             .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
         let rows: BTreeMap<String, Vec<String>> = serde_yaml::from_str(&text)
             .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-        let pending = std::fs::read_to_string(root.join("VERSION"))
-            .expect("cannot read VERSION")
-            .trim()
-            .to_string();
-        Self::new(rows, pending)
+        Self::new(rows)
     }
 
-    pub fn new(rows: BTreeMap<String, Vec<String>>, pending: String) -> Self {
+    pub fn new(rows: BTreeMap<String, Vec<String>>) -> Self {
         let mut first = HashMap::new();
         for (release, names) in rows {
             version_key(&release);
@@ -359,7 +349,7 @@ impl Releases {
                 first.insert(name, release.clone());
             }
         }
-        Self { first, pending }
+        Self { first }
     }
 
     /// Why `generate` must stop on `func`, if it must; the ledger is a generator input.
@@ -375,21 +365,11 @@ impl Releases {
         let slug = python_group_slug(&func.group).ok_or_else(|| {
             format!("{name}: group {:?} has no ta-lib-python group page", func.group)
         })?;
-        let pending = *release == self.pending;
-        let wrapped = !pending && version_key(release) >= WRAPPER_FROM;
-        let line = if wrapped {
-            format!("Added in {release} (ta-lib-python {release}).")
-        } else {
-            format!("Added in {release}.")
-        };
-        let docs = format!(
-            "see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/{slug}.html)."
+        let line = format!("Added in {release}.");
+        let python = format!(
+            "Python: `talib.{name}`, see \
+             [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/{slug}.html)."
         );
-        let python = if wrapped {
-            format!("Python: `talib.{name}` (ta-lib-python {release} or later), {docs}")
-        } else {
-            format!("Python: `talib.{name}`, {docs}")
-        };
         Ok(AddedIn { line, python })
     }
 }
@@ -1927,7 +1907,7 @@ mod tests {
     #[test]
     fn implementation_rows_come_from_the_backend_registry() {
         let root = Path::new("/r");
-        let releases = Releases::new(BTreeMap::from([("0.4.0".to_string(), vec!["SMA".to_string()])]), "0.8.4".into());
+        let releases = Releases::new(BTreeMap::from([("0.4.0".to_string(), vec!["SMA".to_string()])]));
         let section = implementation_section(&func("SMA", vec![]), root, &releases);
         for backend in super::super::all() {
             let row = format!("| {} | [`{}`]", backend.label(), backend.file_name(&func("SMA", vec![])));

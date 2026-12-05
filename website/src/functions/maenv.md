@@ -241,7 +241,7 @@ fmt.Printf("lowerBand = [%.4f, ..., %.4f]\n", lowerBand[0], lowerBand[r.NBElemen
 
 ## Implementation
 
-Added in 0.8.4 (ta-lib-python 0.8.4).
+Added in 0.8.4.
 
 TA-Lib Definition: [`maenv.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/maenv/maenv.c) · [`maenv.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/maenv/maenv.yaml)
 
@@ -254,7 +254,7 @@ TA-Lib Definition: [`maenv.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | TypeScript | [`maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/maenv.ts) |
 | Go | [`maenv.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/maenv.go) |
 
-Python: `talib.MAENV` (ta-lib-python 0.8.4 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
+Python: `talib.MAENV`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 

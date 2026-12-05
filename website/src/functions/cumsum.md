@@ -179,7 +179,7 @@ fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, 
 
 ## Implementation
 
-Added in 0.8.1 (ta-lib-python 0.8.1).
+Added in 0.8.1.
 
 TA-Lib Definition: [`cumsum.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/cumsum/cumsum.c) · [`cumsum.yaml`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/input/cumsum/cumsum.yaml)
 
@@ -192,6 +192,6 @@ TA-Lib Definition: [`cumsum.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | TypeScript | [`cumsum.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cumsum.ts) |
 | Go | [`cumsum.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cumsum.go) |
 
-Python: `talib.CUMSUM` (ta-lib-python 0.8.1 or later), see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/math_operators.html).
+Python: `talib.CUMSUM`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/math_operators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).

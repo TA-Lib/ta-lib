@@ -36,8 +36,7 @@ HEADER = (
     "# scripts/function_releases.py: a tag's ta_func_list.txt, else its uncommented\n"
     "# ADD_TO_TABLE lines; an rc counts for its final release. The row whose version\n"
     "# has no tag is pending: scripts/sync.py keeps it at VERSION and appends there\n"
-    "# every function of ta_codegen/input missing here. From 0.8.1 on, ta-lib-python\n"
-    "# ships each function under the same version; its earlier releases did not.\n"
+    "# every function of ta_codegen/input missing here.\n"
 )
 
 
