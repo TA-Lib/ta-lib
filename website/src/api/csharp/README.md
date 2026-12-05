@@ -50,7 +50,7 @@ There is no initialization step and nothing to shut down. Where C requires `TA_I
 
 ```xml
 <ItemGroup>
-  <PackageReference Include="TA-Lib" Version="0.8.3" />
+  <PackageReference Include="TA-Lib" Version="0.8.4" />
 </ItemGroup>
 ```
 
