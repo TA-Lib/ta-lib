@@ -5,6 +5,7 @@
  *  MF       Mario Fortier
  *  JV       Jesus Viver <324122@cienz.unizar.es>
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  *
  * Change history:
@@ -32,6 +33,7 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
+ *  120526 KM     Avoid scratch allocations when output buffers are separate.
  *
  */
 
@@ -308,6 +310,99 @@ TA_RetCode bbands(int startIdx, int endIdx,
       return TA_SUCCESS;
    }
 
+   if( inReal != outRealUpperBand && inReal != outRealMiddleBand && inReal != outRealLowerBand
+      && outRealUpperBand != outRealMiddleBand && outRealUpperBand != outRealLowerBand
+      && outRealMiddleBand != outRealLowerBand )
+   {
+      maBegIdx = ma_lookback( optInTimePeriod, optInMAType );
+      if( maBegIdx < startIdx )
+         maBegIdx = startIdx;
+
+      if( optInMAType == TA_MAType_DISABLED )
+      {
+         retCode = stddev( maBegIdx, endIdx, inReal,
+            optInTimePeriod, 1.0, outBegIdx, outNBElement, outRealUpperBand );
+         if( retCode != TA_SUCCESS )
+         {
+            *outNBElement = 0;
+            return retCode;
+         }
+         for( i=0; i < *outNBElement; i++ )
+            outRealMiddleBand[i] = inReal[*outBegIdx+i];
+      }
+      else if( maBegIdx < stddev_lookback( optInTimePeriod, 1.0 ) )
+      {
+         /* Keep the MA's original warm-up anchor and room for its leading
+          * values, which do not fit in a final-output-sized middle band. */
+         tempBuffer1 = malloc((endIdx-startIdx+1) * sizeof(double));
+         if( !tempBuffer1 )
+         {
+            *outBegIdx = 0;
+            *outNBElement = 0;
+            return TA_ALLOC_ERR;
+         }
+         retCode = ma( startIdx, endIdx, inReal,
+            optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer1 );
+         if( retCode != TA_SUCCESS || *outNBElement == 0 )
+         {
+            *outNBElement = 0;
+            free( tempBuffer1 );
+            return retCode;
+         }
+         maBegIdx = *outBegIdx;
+         retCode = stddev( maBegIdx, endIdx, inReal,
+            optInTimePeriod, 1.0, outBegIdx, outNBElement, outRealUpperBand );
+         if( retCode != TA_SUCCESS )
+         {
+            *outNBElement = 0;
+            free( tempBuffer1 );
+            return retCode;
+         }
+         shiftIdx = *outBegIdx > maBegIdx ? *outBegIdx - maBegIdx : 0;
+         memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
+         free( tempBuffer1 );
+      }
+      else
+      {
+         retCode = ma( startIdx, endIdx, inReal,
+            optInTimePeriod, optInMAType, outBegIdx, outNBElement, outRealMiddleBand );
+         if( retCode != TA_SUCCESS || *outNBElement == 0 )
+         {
+            *outNBElement = 0;
+            return retCode;
+         }
+         retCode = stddev( *outBegIdx, endIdx, inReal,
+            optInTimePeriod, 1.0, outBegIdx, outNBElement, outRealUpperBand );
+         if( retCode != TA_SUCCESS )
+         {
+            *outNBElement = 0;
+            return retCode;
+         }
+      }
+
+      if( optInNbDevUp == optInNbDevDn )
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            tempReal = outRealUpperBand[i] * optInNbDevUp;
+            tempReal2 = outRealMiddleBand[i];
+            outRealUpperBand[i] = tempReal2 + tempReal;
+            outRealLowerBand[i] = tempReal2 - tempReal;
+         }
+      }
+      else
+      {
+         for( i=0; i < *outNBElement; i++ )
+         {
+            tempReal = outRealUpperBand[i];
+            tempReal2 = outRealMiddleBand[i];
+            outRealUpperBand[i] = tempReal2 + (tempReal * optInNbDevUp);
+            outRealLowerBand[i] = tempReal2 - (tempReal * optInNbDevDn);
+         }
+      }
+      return TA_SUCCESS;
+   }
+
    tempBuffer1 = malloc((endIdx-startIdx+1) * sizeof(double));
    if( !tempBuffer1 )
    {
@@ -369,6 +464,107 @@ TA_RetCode bbands(int startIdx, int endIdx,
    memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
 
    /* Now do a tight loop to calculate the upper/lower band at the same time. */
+   if( optInNbDevUp == optInNbDevDn )
+   {
+      for( i=0; i < *outNBElement; i++ )
+      {
+         tempReal  = tempBuffer2[i] * optInNbDevUp;
+         tempReal2 = outRealMiddleBand[i];
+         outRealUpperBand[i] = tempReal2 + tempReal;
+         outRealLowerBand[i] = tempReal2 - tempReal;
+      }
+   }
+   else
+   {
+      for( i=0; i < *outNBElement; i++ )
+      {
+         tempReal2 = outRealMiddleBand[i];
+         outRealUpperBand[i] = tempReal2 + (tempBuffer2[i] * optInNbDevUp);
+         outRealLowerBand[i] = tempReal2 - (tempBuffer2[i] * optInNbDevDn);
+      }
+   }
+
+   free( tempBuffer1 );
+   free( tempBuffer2 );
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={STREAM,ALL_LANGUAGES} Preserve the MA/STDDEV stream composition. */
+TA_RetCode bbands_ALT1(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   double optInNbDevUp,
+   double optInNbDevDn,
+   TA_MAType optInMAType,
+   int *outBegIdx, int *outNBElement,
+   double outRealUpperBand[],
+   double outRealMiddleBand[],
+   double outRealLowerBand[])
+{
+   TA_RetCode retCode;
+   int i;
+   int maBegIdx;
+   int shiftIdx;
+   double tempReal, tempReal2;
+   double *tempBuffer1;
+   double *tempBuffer2;
+
+   if( bbands_lookback( optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType ) > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   tempBuffer1 = malloc((endIdx-startIdx+1) * sizeof(double));
+   if( !tempBuffer1 )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_ALLOC_ERR;
+   }
+   tempBuffer2 = malloc((endIdx-startIdx+1) * sizeof(double));
+   if( !tempBuffer2 )
+   {
+      free( tempBuffer1 );
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_ALLOC_ERR;
+   }
+
+   retCode = ma( startIdx, endIdx, inReal,
+      optInTimePeriod, optInMAType,
+      outBegIdx, outNBElement, tempBuffer1 );
+
+   if( (retCode != TA_SUCCESS ) || (*outNBElement == 0) )
+   {
+      *outNBElement = 0;
+      free( tempBuffer1 );
+      free( tempBuffer2 );
+      return retCode;
+   }
+
+   maBegIdx = *outBegIdx;
+
+   retCode = stddev( *outBegIdx, endIdx, inReal,
+      optInTimePeriod, 1.0,
+      outBegIdx, outNBElement, tempBuffer2 );
+
+   if( retCode != TA_SUCCESS )
+   {
+      *outNBElement = 0;
+      free( tempBuffer1 );
+      free( tempBuffer2 );
+      return retCode;
+   }
+
+   if( *outBegIdx > maBegIdx )
+      shiftIdx = *outBegIdx - maBegIdx;
+   else
+      shiftIdx = 0;
+   memmove( outRealMiddleBand, &tempBuffer1[shiftIdx], (*outNBElement) * sizeof(double) );
+
    if( optInNbDevUp == optInNbDevDn )
    {
       for( i=0; i < *outNBElement; i++ )

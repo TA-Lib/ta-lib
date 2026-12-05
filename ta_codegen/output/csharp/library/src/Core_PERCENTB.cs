@@ -46,12 +46,14 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  MF       Mario Fortier
     *  CC       Claude Code (AI assistant)
+    *  KM       Kartik Maheshwari
     *
     * Change history:
     *
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  092526 MF,CC  First version (issue #449).
+    *  120526 KM     Avoid input scratch copy when output is separate.
     */
    /// <summary>
    /// Number of leading input bars <c>Percentb</c> consumes before it can
@@ -356,33 +358,74 @@ public partial class Core
          outNBElement = 0;
          return RetCode.Success ;
       }
+      if( inReal == outReal ) {
+         _rent_tempMA = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
+         tempMA = _rent_tempMA.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
+         _rent_tempX = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
+         tempX = _rent_tempX.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
+         /* Both before the variance: it may be written over inReal. */
+         OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
+         maBegIdx = _xr2.BegIdx;
+         maNbElement = _xr2.Count;
+         OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
+         xNbElement = _xr3.Count;
+         /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+          * the variance's shift and reseed schedule are anchored on its start.
+          */
+         OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
+         outBegIdx = _xr4.BegIdx;
+         outNBElement = _xr4.Count;
+         offsetMA = maNbElement - outNBElement;
+         offsetX = xNbElement - outNBElement;
+         if( optInNbDevUp == optInNbDevDn ) {
+            for( i = 0; i < outNBElement; i += 1 ) {
+               middle = tempMA[i + offsetMA];
+               double _ld5 = outReal[i];
+               tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
+               upper = middle + tempReal;
+               lower = middle - tempReal;
+               den = upper - lower;
+               outReal[i] = (tempX[i + offsetX] - lower) / den;
+               if( den == 0.0 ) {
+                  outReal[i] = 0.5;
+               }
+            }
+         } else {
+            for( i = 0; i < outNBElement; i += 1 ) {
+               middle = tempMA[i + offsetMA];
+               double _ld6 = outReal[i];
+               deviation = Math.Sqrt(_ld6);
+               upper = Math.FusedMultiplyAdd(deviation, optInNbDevUp, middle);
+               lower = middle - deviation * optInNbDevDn;
+               den = upper - lower;
+               outReal[i] = (tempX[i + offsetX] - lower) / den;
+               if( den == 0.0 ) {
+                  outReal[i] = 0.5;
+               }
+            }
+         }
+         ReturnScratch(ref _rent_tempMA);
+         ReturnScratch(ref _rent_tempX);
+         return RetCode.Success ;
+      }
       _rent_tempMA = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
       tempMA = _rent_tempMA.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
-      _rent_tempX = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
-      tempX = _rent_tempX.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
-      /* Both before the variance: it may be written over inReal. */
-      OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
-      maBegIdx = _xr2.BegIdx;
-      maNbElement = _xr2.Count;
-      OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xNbElement = _xr3.Count;
-      /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
-       * the variance's shift and reseed schedule are anchored on its start.
-       */
-      OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-      outBegIdx = _xr4.BegIdx;
-      outNBElement = _xr4.Count;
+      OutRange _xr7 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
+      maBegIdx = _xr7.BegIdx;
+      maNbElement = _xr7.Count;
+      OutRange _xr8 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
+      outBegIdx = _xr8.BegIdx;
+      outNBElement = _xr8.Count;
       offsetMA = maNbElement - outNBElement;
-      offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
-            double _ld5 = outReal[i];
-            tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
+            double _ld9 = outReal[i];
+            tempReal = Math.Sqrt(_ld9) * optInNbDevUp;
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = (tempX[i + offsetX] - lower) / den;
+            outReal[i] = (inReal[outBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
@@ -390,19 +433,18 @@ public partial class Core
       } else {
          for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
-            double _ld6 = outReal[i];
-            deviation = Math.Sqrt(_ld6);
+            double _ld10 = outReal[i];
+            deviation = Math.Sqrt(_ld10);
             upper = Math.FusedMultiplyAdd(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = (tempX[i + offsetX] - lower) / den;
+            outReal[i] = (inReal[outBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
          }
       }
       ReturnScratch(ref _rent_tempMA);
-      ReturnScratch(ref _rent_tempX);
       return RetCode.Success ;
    }
    internal RetCode PercentbImpl( int startIdx,
@@ -421,9 +463,7 @@ public partial class Core
       int i;
       int maBegIdx = 0;
       int maNbElement = 0;
-      int xNbElement = 0;
       int offsetMA;
-      int offsetX;
       double middle;
       double deviation;
       double tempReal;
@@ -431,7 +471,6 @@ public partial class Core
       double lower;
       double den;
       Span<double> tempMA;
-      Span<double> tempX;
       if( (startIdx < 0) || (startIdx > IndexMax) ) {
          return RetCode.OutOfRangeStartIndex ;
       }
@@ -462,7 +501,6 @@ public partial class Core
          return RetCode.BadParam ;
       }
       double[]? _rent_tempMA = null;
-      double[]? _rent_tempX = null;
       if( optInMAType == MAType.SMA ) {
          double[] _mid = new double[256];
          double[] _x = new double[256];
@@ -617,27 +655,22 @@ public partial class Core
       }
       _rent_tempMA = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
       tempMA = _rent_tempMA.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
-      _rent_tempX = System.Buffers.ArrayPool<double>.Shared.Rent((int)((endIdx - startIdx + 1) * 1));
-      tempX = _rent_tempX.AsSpan(0, (int)((endIdx - startIdx + 1) * 1));
       OutRange _xr2 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr2.BegIdx;
       maNbElement = _xr2.Count;
-      OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
-      xNbElement = _xr3.Count;
-      OutRange _xr4 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-      outBegIdx = _xr4.BegIdx;
-      outNBElement = _xr4.Count;
+      OutRange _xr3 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
+      outBegIdx = _xr3.BegIdx;
+      outNBElement = _xr3.Count;
       offsetMA = maNbElement - outNBElement;
-      offsetX = xNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
-            double _ld5 = outReal[i];
-            tempReal = Math.Sqrt(_ld5) * optInNbDevUp;
+            double _ld4 = outReal[i];
+            tempReal = Math.Sqrt(_ld4) * optInNbDevUp;
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = (tempX[i + offsetX] - lower) / den;
+            outReal[i] = ((double)inReal[outBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
@@ -645,19 +678,18 @@ public partial class Core
       } else {
          for( i = 0; i < outNBElement; i += 1 ) {
             middle = tempMA[i + offsetMA];
-            double _ld6 = outReal[i];
-            deviation = Math.Sqrt(_ld6);
+            double _ld5 = outReal[i];
+            deviation = Math.Sqrt(_ld5);
             upper = Math.FusedMultiplyAdd(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = (tempX[i + offsetX] - lower) / den;
+            outReal[i] = ((double)inReal[outBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
          }
       }
       ReturnScratch(ref _rent_tempMA);
-      ReturnScratch(ref _rent_tempX);
       return RetCode.Success ;
    }
    /// <summary>
