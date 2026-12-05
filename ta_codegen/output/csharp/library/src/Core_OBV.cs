@@ -215,6 +215,10 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Ad(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
+   /// <seealso cref="Core.Adosc(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, int, int, Span{double})"/>
+   /// <seealso cref="Core.Nvi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
+   /// <seealso cref="Core.Pvi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
    public OutRange Obv( int startIdx,
                         int endIdx,
                         ReadOnlySpan<double> inReal,
@@ -294,6 +298,10 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Ad(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
+   /// <seealso cref="Core.Adosc(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, int, int, Span{double})"/>
+   /// <seealso cref="Core.Nvi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
+   /// <seealso cref="Core.Pvi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, Span{double})"/>
    public OutRange Obv( int startIdx,
                         int endIdx,
                         ReadOnlySpan<float> inReal,

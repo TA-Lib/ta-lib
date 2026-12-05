@@ -213,6 +213,10 @@ impl Core {
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
     ///
+    /// # See also
+    ///
+    /// [`PVI`](Core::pvi) · [`OBV`](Core::obv) · [`AD`](Core::ad)
+    ///
     /// # References
     ///
     /// * Norman G. Fosback, *Stock Market Logic*, The Institute for Econometric Research (ISBN

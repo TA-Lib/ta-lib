@@ -194,6 +194,10 @@ impl Core {
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
     ///
+    /// # See also
+    ///
+    /// [`AD`](Core::ad) · [`ADOSC`](Core::adosc) · [`NVI`](Core::nvi) · [`PVI`](Core::pvi)
+    ///
     /// # References
     ///
     /// * Joseph Ensign Granville, B. Granville, *Granville's New Strategy of Daily Stock Market

@@ -278,6 +278,10 @@ export function obvDisplayShift(outputIdx: number, options?: ObvOptions): number
  * const { begIdx, values } = obv(series, { volume });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`ad`](https://ta-lib.org/functions/ad)
+ * @see [`adosc`](https://ta-lib.org/functions/adosc)
+ * @see [`nvi`](https://ta-lib.org/functions/nvi)
+ * @see [`pvi`](https://ta-lib.org/functions/pvi)
  */
 export function obv(real: ArrayLike<number>, prices: { open?: ArrayLike<number> | undefined; high?: ArrayLike<number> | undefined; low?: ArrayLike<number> | undefined; close?: ArrayLike<number> | undefined; volume: ArrayLike<number>; openInterest?: ArrayLike<number> | undefined }, options?: ObvOptions): ObvResult {
   requireArgument('OBV', 'prices', prices);
