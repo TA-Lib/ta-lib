@@ -189,6 +189,10 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#pvi
+    * @see Core#obv
+    * @see Core#ad
     */
    public OutRange nvi( int startIdx,
                         int endIdx,
@@ -252,6 +256,10 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#pvi
+    * @see Core#obv
+    * @see Core#ad
     */
    public OutRange nvi( int startIdx,
                         int endIdx,
