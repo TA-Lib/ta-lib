@@ -116,15 +116,22 @@ warning. The pre-push steps above are the last point at which anything is revers
 (NP3) Publish the package, then the symbols.
 
 Upload the `.nupkg` at <https://www.nuget.org/packages/manage/upload>. Check the id, the
-version and the README preview on the Verify section, then Submit. Then the `.snupkg`: its
-documentation describes only a command-line push, so if the Upload page refuses it, create an
+version and the README preview on the Verify section, then Submit. Then the `.snupkg`, on the
+same page, with its own Submit: a file chosen and not submitted publishes nothing and reports
+nothing, and the page only offers to continue it on the next visit. The file picker shows
+`.snupkg` under "All files" only, and a browser on Windows does not read a `\\wsl.localhost`
+path: copy both files to a Windows folder first. If the page refuses the `.snupkg`, create an
 API key scoped to this id with the shortest expiry, run
 `dotnet nuget push <file>.snupkg --source https://api.nuget.org/v3/index.json --api-key <key>`,
 and delete the key.
 
 (NP4) **An accepted upload is not the end.** Validation and indexing are asynchronous
-and report by email. The step ends when the package reads **listed** on nuget.org, not when
-the upload is accepted.
+and report by email. The step ends when the package reads **listed** on nuget.org and its
+symbols are served, minutes after the upload, not when the upload is accepted:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://globalcdn.nuget.org/symbol-packages/ta-lib.<version>.snupkg   # 200
+```
 
 (NP5) Verify from a clean package cache, which is a different thing from verifying the file
 you pushed:
