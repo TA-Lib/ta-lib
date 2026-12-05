@@ -97,8 +97,8 @@ def test_cmake_src_linux(package_file_path: str, temp_dir: str, version: str):
     run_or_die(["cmake", "-S", source_dir, "-B", os.path.join(temp_dir, "cmake_defaults"),
                 "-DCMAKE_BUILD_TYPE=Release"], "cmake configure (default options)")
 
-    # -DBUILD_DEV_TOOLS=OFF is the port's own option. The dev tools are covered
-    # by the autotools leg, which builds and runs ta_regtest from this tarball.
+    # -DBUILD_TESTING=OFF is the port's own option. ta_regtest is covered by the
+    # autotools leg, which builds and runs it from this tarball.
     _configure_build_install(source_dir, build_dir, prefix_dir, [], "both")
 
     missing = [p for p in EXPECTED_INSTALLED
@@ -132,7 +132,7 @@ def _configure_build_install(source_dir: str, build_dir: str, prefix_dir: str,
                              extra: list, tag: str):
     run_or_die(["cmake", "-S", source_dir, "-B", build_dir,
                 "-DCMAKE_BUILD_TYPE=Release",
-                "-DBUILD_DEV_TOOLS=OFF",
+                "-DBUILD_TESTING=OFF",
                 f"-DCMAKE_INSTALL_PREFIX={prefix_dir}"] + extra,
                f"cmake configure ({tag})")
     run_or_die(["cmake", "--build", build_dir, "-j", str(os.cpu_count() or 2)],
