@@ -58,6 +58,8 @@ Or run `dotnet add package TA-Lib`. It targets `net10.0`, so it needs the .NET 1
 
 Every released version is listed on [NuGet](https://www.nuget.org/packages/TA-Lib).
 
+Note: versions 0.5.0.x of this package (namespace `TicTacTec.TA.Library`) are legacy releases, with a different API. Use 0.8.3 or later (namespace `TALib`).
+
 ## 3.0 Calling into TA-Lib {#ta_func}
 
 Every indicator is exposed as a method on `Core`, taking the same startIdx/endIdx/inputs/optional-parameters/outputs shape as the C function it mirrors.

@@ -59,6 +59,8 @@ There is no initialization step and nothing to shut down. Where C requires `TA_I
 
 Every released version is listed on [Maven Central](https://central.sonatype.com/artifact/io.github.ta-lib/ta-lib).
 
+Note: `com.tictactec:ta-lib` (package `com.tictactec.ta.lib`) is our legacy release, with a different API. Use the official `io.github.ta-lib:ta-lib` instead.
+
 ## 3.0 Calling into TA-Lib {#ta_func}
 
 Every indicator is exposed as a method on `Core`, taking the same startIdx/endIdx/inputs/optional-parameters/outputs shape as the C function it mirrors.
