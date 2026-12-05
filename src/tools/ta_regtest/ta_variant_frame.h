@@ -6899,6 +6899,45 @@ static const TA_VOptSpec TA_VOpt_MAX[] = {
    { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 30.0 },
 };
 
+static TA_RetCode TA_MAXDD_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAXDD(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MAXDD_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_MAXDD(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_MAXDD[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_MAXDD[] = { 0 };
+static const TA_VOptSpec TA_VOpt_MAXDD[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 10000.0, 14.0 },
+};
+
 static TA_RetCode TA_MAXINDEX_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11060,6 +11099,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      2, TA_VIn_MAVP, 3, TA_VOpt_MAVP, 1, TA_VOutIsInt_MAVP, 0 },
    { "MAX", TA_MAX_VFrameD, TA_MAX_VFrameS,
      1, TA_VIn_MAX, 1, TA_VOpt_MAX, 1, TA_VOutIsInt_MAX, 0 },
+   { "MAXDD", TA_MAXDD_VFrameD, TA_MAXDD_VFrameS,
+     1, TA_VIn_MAXDD, 1, TA_VOpt_MAXDD, 1, TA_VOutIsInt_MAXDD, 0 },
    { "MAXINDEX", TA_MAXINDEX_VFrameD, TA_MAXINDEX_VFrameS,
      1, TA_VIn_MAXINDEX, 1, TA_VOpt_MAXINDEX, 1, TA_VOutIsInt_MAXINDEX, 0 },
    { "MCGD", TA_MCGD_VFrameD, TA_MCGD_VFrameS,
@@ -11246,6 +11287,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 250
+#define TA_VARIANT_TABLE_SIZE 251
 
 #endif /* TA_VARIANT_FRAME_H */

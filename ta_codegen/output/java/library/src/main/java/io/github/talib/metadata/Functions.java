@@ -354,6 +354,7 @@ public final class Functions {
       put(m, f_MASSI());
       put(m, f_MAVP());
       put(m, f_MAX());
+      put(m, f_MAXDD());
       put(m, f_MAXINDEX());
       put(m, f_MCGD());
       put(m, f_MEDIAN());
@@ -3109,6 +3110,23 @@ public final class Functions {
                OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
                "Time Period", "Time period", 30.0,
                new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+         ));
+   }
+
+   private static FuncInfo f_MAXDD() {
+      return new FuncInfo(
+         "MAXDD", "Volatility Indicators", "Rolling Maximum Drawdown", 0x02000008,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 14.0,
+               new OptInputDomain.IntegerRange(2, 10000, 4, 200, 1))
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)

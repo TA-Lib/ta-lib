@@ -14284,6 +14284,93 @@ TA_LIB_API TA_RetCode TA_MAX_Advance( TA_MAX_Stream *stream );
 TA_LIB_API TA_RetCode TA_MAX_Clone( const TA_MAX_Stream *stream, TA_MAX_Stream **clone );
 
 /*
+ * TA_MAXDD - Rolling Maximum Drawdown
+ * 
+ * Input  = double
+ * Output = double
+ * 
+ * Optional Parameters
+ * -------------------
+ * optInTimePeriod:(From 2 to 10000)
+ *    Time period
+ * 
+ * 
+ */
+TA_LIB_API TA_RetCode TA_MAXDD( int    startIdx,
+                                int    endIdx,
+                                           const double inReal[],
+                                           int           optInTimePeriod, /* From 2 to 10000 */
+                                           int          *outBegIdx,
+                                           int          *outNBElement,
+                                           double        outReal[] );
+
+TA_LIB_API TA_RetCode TA_S_MAXDD( int    startIdx,
+                                  int    endIdx,
+                                             const float  inReal[],
+                                             int           optInTimePeriod, /* From 2 to 10000 */
+                                             int          *outBegIdx,
+                                             int          *outNBElement,
+                                             double        outReal[] );
+
+TA_LIB_API int TA_MAXDD_Lookback( int           optInTimePeriod );  /* From 2 to 10000 */
+TA_LIB_API int TA_MAXDD_DisplayShift( int optInTimePeriod, int outputIdx );
+
+
+
+/*
+ * Streaming API for TA_MAXDD: incremental per-bar evaluation.
+ */
+typedef struct TA_MAXDD_Stream TA_MAXDD_Stream;
+
+TA_LIB_API TA_RetCode TA_MAXDD_Open( TA_MAXDD_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, double *outReal );
+
+TA_LIB_API TA_RetCode TA_MAXDD_Update( TA_MAXDD_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_MAXDD_Peek( const TA_MAXDD_Stream *stream, double inReal, double *outReal );
+
+TA_LIB_API TA_RetCode TA_MAXDD_Close( TA_MAXDD_Stream *stream );
+
+/*
+ * OpenAndFill: like Open, but a single pass ALSO fills the caller's arrays
+ * with the whole warm-up history. The fill is bit-identical to
+ * TA_MAXDD( 0, historyLen-1, ... ).
+ */
+TA_LIB_API TA_RetCode TA_MAXDD_OpenAndFill( TA_MAXDD_Stream **stream, const double inReal[], int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+
+/*
+ * Value: the value(s) at the last bar the stream counted (the bar
+ * TA_MAXDD_OutRange ends on), without recomputing. Seeded by Open, refreshed by
+ * every accepted Update, left alone by Peek.
+ */
+TA_LIB_API TA_RetCode TA_MAXDD_Value( const TA_MAXDD_Stream *stream, double *outReal );
+
+/*
+ * OutRange: the bars this stream has an output for, in the input series'
+ * coordinates. That is [*outBegIdx, *outBegIdx + *outNBElement), the range
+ * TA_MAXDD reports over the same bars. Open seeds it; every accepted Update and every
+ * TA_MAXDD_Advance adds one; a rejected Update and a Peek change nothing. The
+ * last bar it can reach is TA_INDEX_MAX: past that Update and Advance answer
+ * TA_OUT_OF_RANGE_END_INDEX, and the handle is done.
+ */
+TA_LIB_API TA_RetCode TA_MAXDD_OutRange( const TA_MAXDD_Stream *stream, int *outBegIdx, int *outNBElement );
+
+/*
+ * Advance: count one bar this stream was not fed (one an Update rejected and
+ * that will not be re-fed, or a session with no print). The range moves by one
+ * and nothing else does, so TA_MAXDD_Value keeps answering the previous output,
+ * which is this bar's output too. TA_OUT_OF_RANGE_END_INDEX once the range has
+ * reached TA_INDEX_MAX.
+ */
+TA_LIB_API TA_RetCode TA_MAXDD_Advance( TA_MAXDD_Stream *stream );
+
+/*
+ * Clone: fork the stream. The fork is an independent stream at the same bar,
+ * owning its own copy of everything the original owns. Both must be closed.
+ * The fork carries the value and the range verbatim.
+ */
+TA_LIB_API TA_RetCode TA_MAXDD_Clone( const TA_MAXDD_Stream *stream, TA_MAXDD_Stream **clone );
+
+/*
  * TA_MAXINDEX - Index of highest value over a specified period
  * 
  * Input  = double

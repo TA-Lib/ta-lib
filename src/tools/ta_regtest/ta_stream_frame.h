@@ -6551,6 +6551,42 @@ static TA_RetCode TA_MAX_SFrameClose( void *stream )
    return TA_MAX_Close( (TA_MAX_Stream *)stream );
 }
 
+static TA_RetCode TA_MAXDD_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAXDD_Open(
+               (TA_MAXDD_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MAXDD_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_MAXDD_OpenAndFill(
+               (TA_MAXDD_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_MAXDD_SFrameClose( void *stream )
+{
+   return TA_MAXDD_Close( (TA_MAXDD_Stream *)stream );
+}
+
 static TA_RetCode TA_MAXINDEX_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10432,6 +10468,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      2, TA_VIn_MAVP, 3, TA_VOpt_MAVP, 1, TA_VOutIsInt_MAVP, 0, { 1, 0, 1 } },
    { "MAX", TA_MAX_SFrameOpen, TA_MAX_SFrameFill, TA_MAX_SFrameClose,
      1, TA_VIn_MAX, 1, TA_VOpt_MAX, 1, TA_VOutIsInt_MAX, 0, { -1, -1, -1 } },
+   { "MAXDD", TA_MAXDD_SFrameOpen, TA_MAXDD_SFrameFill, TA_MAXDD_SFrameClose,
+     1, TA_VIn_MAXDD, 1, TA_VOpt_MAXDD, 1, TA_VOutIsInt_MAXDD, 0, { -1, -1, -1 } },
    { "MAXINDEX", TA_MAXINDEX_SFrameOpen, TA_MAXINDEX_SFrameFill, TA_MAXINDEX_SFrameClose,
      1, TA_VIn_MAXINDEX, 1, TA_VOpt_MAXINDEX, 1, TA_VOutIsInt_MAXINDEX, 0, { -1, -1, -1 } },
    { "MCGD", TA_MCGD_SFrameOpen, TA_MCGD_SFrameFill, TA_MCGD_SFrameClose,
@@ -10618,6 +10656,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 250
+#define TA_STREAM_TABLE_SIZE 251
 
 #endif /* TA_STREAM_FRAME_H */

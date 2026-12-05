@@ -1785,6 +1785,17 @@ unsigned int TA_MAX_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_MAX_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_MAXDD_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_MAXDD_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_MAXDD_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 TA_RetCode TA_MAXINDEX_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

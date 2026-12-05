@@ -2564,6 +2564,18 @@ public class ExamplesTest {
         check("MAX", allFinite(out, r.count()));
     }
 
+    static void maxdd() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.maxdd(0, series.length - 1, series, 14, out);
+        if (!check("MAXDD", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("MAXDD", allFinite(out, r.count()));
+    }
+
     static void maxindex() {
         double[] series = new double[252]; // your data, oldest first
         for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
@@ -3986,6 +3998,7 @@ public class ExamplesTest {
         massi();
         mavp();
         max();
+        maxdd();
         maxindex();
         mcgd();
         median();

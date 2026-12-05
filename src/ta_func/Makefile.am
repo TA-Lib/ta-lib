@@ -161,6 +161,7 @@ libta_func_la_SOURCES = ta_utility.c \
 	ta_MASSI.c \
 	ta_MAVP.c \
 	ta_MAX.c \
+	ta_MAXDD.c \
 	ta_MAXINDEX.c \
 	ta_MCGD.c \
 	ta_MEDIAN.c \

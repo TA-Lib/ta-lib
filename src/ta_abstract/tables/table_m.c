@@ -800,6 +800,57 @@ DEF_FUNCTION( MAX,
              );
 /* MAX END */
 
+/* MAXDD BEGIN */
+static const TA_IntegerRange TA_DEF_MAXDD_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_MAXDD_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_MAXDD_TimePeriod,
+   14,
+   "Time period",
+
+   NULL
+};
+
+static const TA_InputParameterInfo TA_MAXDD_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_MAXDD_Inputs[]    =
+{
+  &TA_MAXDD_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_MAXDD_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_MAXDD_OptInputs[] =
+{ &TA_DEF_UI_D_MAXDD_TimePeriod,
+  NULL
+};
+
+DEF_FUNCTION( MAXDD,
+              TA_GroupId_VolatilityIndicators,
+              "Rolling Maximum Drawdown",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* MAXDD END */
+
 /* MAXINDEX BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Integer_MAXINDEX_Default =
                                { TA_Output_Integer, "outInteger", TA_OUT_LINE | TA_OUT_BAR_INDEX };
@@ -1277,6 +1328,7 @@ const TA_FuncDef *TA_DEF_TableM[] =
    ADD_TO_TABLE(MASSI),
    ADD_TO_TABLE(MAVP),
    ADD_TO_TABLE(MAX),
+   ADD_TO_TABLE(MAXDD),
    ADD_TO_TABLE(MAXINDEX),
    ADD_TO_TABLE(MCGD),
    ADD_TO_TABLE(MEDIAN),

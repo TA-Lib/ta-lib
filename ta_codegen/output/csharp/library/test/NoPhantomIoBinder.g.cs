@@ -1067,6 +1067,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["MAXDD"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.MaxddImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MAXINDEX"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaxindexImpl(
@@ -2572,6 +2578,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["MAXDD"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.MaxddImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["MAXINDEX"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.MaxindexImpl(
@@ -3287,6 +3299,7 @@ internal static class NoPhantomIoBinder
         ["MASSI"] = static (core, c) => core.MassiOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0), c.IntOpt(1)),
         ["MAVP"] = static (core, c) => core.MavpOpen(c.Series(0), c.Series(1), c.IntOpt(0), c.IntOpt(1), (MAType)c.IntOpt(2)),
         ["MAX"] = static (core, c) => core.MaxOpen(c.Series(0), c.IntOpt(0)),
+        ["MAXDD"] = static (core, c) => core.MaxddOpen(c.Series(0), c.IntOpt(0)),
         ["MAXINDEX"] = static (core, c) => core.MaxindexOpen(c.Series(0), c.IntOpt(0)),
         ["MCGD"] = static (core, c) => core.McgdOpen(c.Series(0), c.IntOpt(0)),
         ["MEDIAN"] = static (core, c) => core.MedianOpen(c.Series(0), c.IntOpt(0)),

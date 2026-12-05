@@ -1808,6 +1808,17 @@ const ROWS: Row[] = [
     ],
   },
   {
+    name: 'MAXDD', fn: 'maxdd', pos: 'maxddPositional', lookback: 'maxddLookback', stem: 'maxdd', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 14.0, min: 2.0, max: 10000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
     name: 'MAXINDEX', fn: 'maxindex', pos: 'maxindexPositional', lookback: 'maxindexLookback', stem: 'maxindex', args: (d) => [d.close], legs: (d) => [d.close], outs: ['i'],
     bufs: ['outInteger'], frame: [8, 4],
     params: [

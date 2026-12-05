@@ -198,6 +198,7 @@ import * as m_marketfi from '../src/func/marketfi.ts';
 import * as m_massi from '../src/func/massi.ts';
 import * as m_mavp from '../src/func/mavp.ts';
 import * as m_max from '../src/func/max.ts';
+import * as m_maxdd from '../src/func/maxdd.ts';
 import * as m_maxindex from '../src/func/maxindex.ts';
 import * as m_mcgd from '../src/func/mcgd.ts';
 import * as m_median from '../src/func/median.ts';
@@ -3066,6 +3067,20 @@ const PROBES: Probe[] = [
     ],
   },
   {
+    name: 'MAXDD',
+    batch: m_maxdd.maxddPositional,
+    body: m_maxdd.maxddImpl,
+    lookback: m_maxdd.maxddLookbackPositional,
+    open: m_maxdd.maxddOpenPositional,
+    fill: m_maxdd.maxddOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
+  {
     name: 'MAXINDEX',
     batch: m_maxindex.maxindexPositional,
     body: m_maxindex.maxindexImpl,
@@ -4576,7 +4591,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 250;
+const CORPUS = 251;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

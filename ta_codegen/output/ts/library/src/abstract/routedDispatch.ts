@@ -194,6 +194,7 @@ import * as MARKETFI from '../engine/func/marketfi.ts';
 import * as MASSI from '../engine/func/massi.ts';
 import * as MAVP from '../engine/func/mavp.ts';
 import * as MAX from '../engine/func/max.ts';
+import * as MAXDD from '../engine/func/maxdd.ts';
 import * as MAXINDEX from '../engine/func/maxindex.ts';
 import * as MCGD from '../engine/func/mcgd.ts';
 import * as MEDIAN from '../engine/func/median.ts';
@@ -1078,6 +1079,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => MAX.maxLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => MAX.maxDisplayShiftPositional(h.opts[0], o, h.core),
     call: (h, s, e) => MAX.maxPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['MAXDD', {
+    lookback: (h) => MAXDD.maxddLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => MAXDD.maxddDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => MAXDD.maxddPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
   ['MAXINDEX', {
     lookback: (h) => MAXINDEX.maxindexLookbackPositional(h.opts[0], h.core),

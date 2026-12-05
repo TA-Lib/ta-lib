@@ -274,6 +274,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeMassi(),
             MakeMavp(),
             MakeMax(),
+            MakeMaxdd(),
             MakeMaxindex(),
             MakeMcgd(),
             MakeMedian(),
@@ -4246,6 +4247,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         displayShift: static (core, c, outputIdx) => core.MaxDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
             core.Max(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeMaxdd() => new(
+        name: "MAXDD",
+        group: FunctionGroup.VolatilityIndicators,
+        hint: "Rolling Maximum Drawdown",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 14, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.MaxddLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.MaxddDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Maxdd(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
     private static FuncInfo MakeMaxindex() => new(
