@@ -4,12 +4,14 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
+ *  120526 KM     Avoid input scratch copy when output is separate.
  */
 
 /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */

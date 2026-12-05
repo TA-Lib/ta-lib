@@ -17104,6 +17104,7 @@ class Core {
      *  MF       Mario Fortier
      *  JV       Jesus Viver <324122@cienz.unizar.es>
      *  CC       Claude Code (AI assistant)
+     *  KM       Kartik Maheshwari
      *
      *
      * Change history:
@@ -17131,6 +17132,7 @@ class Core {
      *                by var.c's scale-relative reseed floor; the square root is
      *                unconditional. Bands no longer collapse on a fine tick.
      *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
+     *  120526 KM     Avoid scratch allocations when output buffers are separate.
      */
 
        /**
@@ -182972,12 +182974,14 @@ class Core {
      *  -------------------------------------------------------------------
      *  MF       Mario Fortier
      *  CC       Claude Code (AI assistant)
+     *  KM       Kartik Maheshwari
      *
      * Change history:
      *
      *  MMDDYY BY     Description
      *  -------------------------------------------------------------------
      *  092526 MF,CC  First version (issue #449).
+     *  120526 KM     Avoid input scratch copy when output is separate.
      */
 
     /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -256095,7 +256099,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "af3a9e0e4a1d93c2";
+    static final String SPLICED_GENCODE_DIGEST = "abec25af2b03ea4f";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

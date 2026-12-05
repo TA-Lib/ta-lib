@@ -5,6 +5,7 @@
  *  MF       Mario Fortier
  *  JV       Jesus Viver <324122@cienz.unizar.es>
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  *
  * Change history:
@@ -32,6 +33,7 @@
  *                by var.c's scale-relative reseed floor; the square root is
  *                unconditional. Bands no longer collapse on a fine tick.
  *  092226 MF,CC  #434 the SMA path's variance step follows var.c.
+ *  120526 KM     Avoid scratch allocations when output buffers are separate.
  */
 
    /**

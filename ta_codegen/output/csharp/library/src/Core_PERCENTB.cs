@@ -46,12 +46,14 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  MF       Mario Fortier
     *  CC       Claude Code (AI assistant)
+    *  KM       Kartik Maheshwari
     *
     * Change history:
     *
     *  MMDDYY BY     Description
     *  -------------------------------------------------------------------
     *  092526 MF,CC  First version (issue #449).
+    *  120526 KM     Avoid input scratch copy when output is separate.
     */
    /// <summary>
    /// Number of leading input bars <c>Percentb</c> consumes before it can
