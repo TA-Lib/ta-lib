@@ -182534,9 +182534,10 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#ad
+        * @see Core#adosc
         * @see Core#nvi
         * @see Core#pvi
-        * @see Core#ad
         */
        public OutRange obv( int startIdx,
                             int endIdx,
@@ -182594,9 +182595,10 @@ class Core {
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
         *
+        * @see Core#ad
+        * @see Core#adosc
         * @see Core#nvi
         * @see Core#pvi
-        * @see Core#ad
         */
        public OutRange obv( int startIdx,
                             int endIdx,
@@ -255941,7 +255943,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "62502c02251a63c9";
+    static final String SPLICED_GENCODE_DIGEST = "1a8e927e6cc958b1";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

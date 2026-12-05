@@ -182925,9 +182925,10 @@ public final class Core {
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ad
+    * @see Core#adosc
     * @see Core#nvi
     * @see Core#pvi
-    * @see Core#ad
     */
    public OutRange obv( int startIdx,
                         int endIdx,
@@ -182985,9 +182986,10 @@ public final class Core {
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
     *
+    * @see Core#ad
+    * @see Core#adosc
     * @see Core#nvi
     * @see Core#pvi
-    * @see Core#ad
     */
    public OutRange obv( int startIdx,
                         int endIdx,

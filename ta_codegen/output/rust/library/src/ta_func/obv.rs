@@ -196,7 +196,7 @@ impl Core {
     ///
     /// # See also
     ///
-    /// [`NVI`](Core::nvi) · [`PVI`](Core::pvi) · [`AD`](Core::ad)
+    /// [`AD`](Core::ad) · [`ADOSC`](Core::adosc) · [`NVI`](Core::nvi) · [`PVI`](Core::pvi)
     ///
     /// # References
     ///
