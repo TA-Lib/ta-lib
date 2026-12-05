@@ -163,7 +163,7 @@ function(set_fallback_source_date_epoch)
 	message(STATUS "SOURCE_DATE_EPOCH: $ENV{SOURCE_DATE_EPOCH} (${PROJECT_VERSION})")
 endfunction()
 
-if(NOT DEFINED ENV{SOURCE_DATE_EPOCH})
+if(_TA_TOP_LEVEL AND NOT DEFINED ENV{SOURCE_DATE_EPOCH})
     # Check if the current directory is a Git repository
     execute_process(
         COMMAND git rev-parse --is-inside-work-tree
