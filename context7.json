@@ -3,12 +3,13 @@
   "url": "https://context7.com/ta-lib/ta-lib",
   "public_key": "pk_iPYTHpNZDKyiyKGwssxVq",
   "projectTitle": "TA-Lib",
-  "description": "Technical analysis library with indicators and candlestick pattern recognition, implemented in C/C++, Rust, Java and C#, with batch and streaming APIs.",
+  "description": "Technical analysis library with indicators and candlestick pattern recognition, implemented in C/C++, Rust, Java, C#, TypeScript and Go, with batch and streaming APIs.",
   "folders": ["website/src"],
   "excludeFolders": ["website/src/contribute"],
   "excludeFiles": ["README-DEVS.md", "CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "SECURITY.md"],
   "rules": [
-    "For Rust, Java or C#, use the native package (crates.io ta-lib, Maven Central io.github.ta-lib:ta-lib, NuGet TA-Lib); it does not need the TA-Lib C library or a wrapper.",
+    "For Rust, Java, C#, TypeScript or Go, use the native package (crates.io ta-lib, Maven Central io.github.ta-lib:ta-lib, NuGet TA-Lib, npm ta-lib, Go module ta-lib.github.io/go); it does not need the TA-Lib C library or a wrapper.",
     "For bar-by-bar updates, use the streaming API (open on history, then update once per bar) instead of re-running a batch call over the whole history."
-  ]
+  ],
+  "previousVersions": [{"tag": "v0.8.4"}, {"tag": "v0.8.3"}]
 }
