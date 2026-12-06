@@ -229,6 +229,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Mass Index (MASSI)](https://ta-lib.org/functions/massi.md): Mass Index: Donald Dorsey's non-directional measure of how the trading range itself is expanding or contracting.
 - [Moving average with variable period (MAVP)](https://ta-lib.org/functions/mavp.md): Moving average whose period varies per bar, driven by a companion period series.
 - [Highest value over a specified period (MAX)](https://ta-lib.org/functions/max.md): Highest input value over a rolling window of the last optInTimePeriod bars. A moving-window maximum.
+- [Rolling Maximum Drawdown (MAXDD)](https://ta-lib.org/functions/maxdd.md): The largest percent decline from a running peak to a later value within each N-bar window.
 - [Index of highest value over a specified period (MAXINDEX)](https://ta-lib.org/functions/maxindex.md): Returns the index of the highest input value within a rolling window of optInTimePeriod bars. Same as MAX but outputs the location instead of the value.
 - [McGinley Dynamic (MCGD)](https://ta-lib.org/functions/mcgd.md): McGinley Dynamic (John R. McGinley, Jr.): a moving average whose speed adjusts to the market.
 - [Rolling Median (MEDIAN)](https://ta-lib.org/functions/median.md): The middle order statistic of the trailing window: the central value when optInTimePeriod is odd, the mean of the two central values when it is even.
