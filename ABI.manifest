@@ -2,9 +2,9 @@
 # TALIB_LIBRARY_VERSION is derived from this file and ABI.released.
 format 9
 soname libta-lib.so.1
-version-info 4:0:3
+version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3294
+function-count 3307
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -1783,6 +1783,16 @@ function TA_RetCode TA_MAVP_Peek(const TA_MAVP_Stream *, double, double, double 
 function TA_RetCode TA_MAVP_Update(TA_MAVP_Stream *, double, double, double *)
 function TA_RetCode TA_MAVP_Value(const TA_MAVP_Stream *, double *)
 function TA_RetCode TA_MAX(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_MAXDD(int, int, const double *, int, int *, int *, double *)
+function TA_RetCode TA_MAXDD_Advance(TA_MAXDD_Stream *)
+function TA_RetCode TA_MAXDD_Clone(const TA_MAXDD_Stream *, TA_MAXDD_Stream **)
+function TA_RetCode TA_MAXDD_Close(TA_MAXDD_Stream *)
+function TA_RetCode TA_MAXDD_Open(TA_MAXDD_Stream **, const double *, int, int, double *)
+function TA_RetCode TA_MAXDD_OpenAndFill(TA_MAXDD_Stream **, const double *, int, int, int *, int *, double *)
+function TA_RetCode TA_MAXDD_OutRange(const TA_MAXDD_Stream *, int *, int *)
+function TA_RetCode TA_MAXDD_Peek(const TA_MAXDD_Stream *, double, double *)
+function TA_RetCode TA_MAXDD_Update(TA_MAXDD_Stream *, double, double *)
+function TA_RetCode TA_MAXDD_Value(const TA_MAXDD_Stream *, double *)
 function TA_RetCode TA_MAXINDEX(int, int, const double *, int, int *, int *, int *)
 function TA_RetCode TA_MAXINDEX_Advance(TA_MAXINDEX_Stream *)
 function TA_RetCode TA_MAXINDEX_Clone(const TA_MAXINDEX_Stream *, TA_MAXINDEX_Stream **)
@@ -2622,6 +2632,7 @@ function TA_RetCode TA_S_MARKETFI(int, int, const float *, const float *, const 
 function TA_RetCode TA_S_MASSI(int, int, const float *, const float *, int, int, int *, int *, double *)
 function TA_RetCode TA_S_MAVP(int, int, const float *, const float *, int, int, TA_MAType, int *, int *, double *)
 function TA_RetCode TA_S_MAX(int, int, const float *, int, int *, int *, double *)
+function TA_RetCode TA_S_MAXDD(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_MAXINDEX(int, int, const float *, int, int *, int *, int *)
 function TA_RetCode TA_S_MCGD(int, int, const float *, int, int *, int *, double *)
 function TA_RetCode TA_S_MEDIAN(int, int, const float *, int, int *, int *, double *)
@@ -3307,6 +3318,8 @@ function int TA_MASSI_DisplayShift(int, int, int)
 function int TA_MASSI_Lookback(int, int)
 function int TA_MAVP_DisplayShift(int, int, TA_MAType, int)
 function int TA_MAVP_Lookback(int, int, TA_MAType)
+function int TA_MAXDD_DisplayShift(int, int)
+function int TA_MAXDD_Lookback(int)
 function int TA_MAXINDEX_DisplayShift(int, int)
 function int TA_MAXINDEX_Lookback(int)
 function int TA_MAX_DisplayShift(int, int)

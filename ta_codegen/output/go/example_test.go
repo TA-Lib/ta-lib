@@ -3842,6 +3842,22 @@ func ExampleCore_MAX() {
 	// Output: 223 values from bar 29: [110.0000, ..., 110.0000]
 }
 
+func ExampleCore_MAXDD() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.MAXDD(0, len(series)-1, series, 14, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 239 values from bar 13: [15.9545, ..., 14.5000]
+}
+
 func ExampleCore_MAXINDEX() {
 	series := make([]float64, 252) // your data, oldest first
 	for i := range series {

@@ -1783,6 +1783,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackMAX, displayShiftMAX, callMAX},
+	{"MAXDD", GroupVolatilityIndicators, "Rolling Maximum Drawdown", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 14.0, IntegerRange{2, 10000, 14, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000001},
+		},
+		"{}", lookbackMAXDD, displayShiftMAXDD, callMAXDD},
 	{"MAXINDEX", GroupMathOperators, "Index of highest value over a specified period", 0x02000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal", 0x00000700},
@@ -4728,6 +4739,18 @@ func displayShiftMAX(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) 
 
 func callMAX(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.MAX(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
+}
+
+func lookbackMAXDD(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.MAXDDLookback(h.intOpts[0])
+}
+
+func displayShiftMAXDD(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.MAXDDDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callMAXDD(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.MAXDD(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }
 
 func lookbackMAXINDEX(c *talib.Core, h *ParamHolder) (int, error) {

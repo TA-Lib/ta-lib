@@ -14396,6 +14396,63 @@ fn legs_MAX(r: &mut Report) {
     r.legs_done("MAX", 1);
 }
 
+const V_MAXDD: &[(&str, i32)] = &[
+    ("defaults", i32::MIN),
+    ("minimums", 2i32),
+];
+
+fn sub_MAXDD(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod) in V_MAXDD {
+        let Ok(lb) = core.maxdd_lookback(optInTimePeriod) else { continue; };
+        r.control("MAXDD", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.maxdd_impl(0, lb, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("MAXDD", label); continue; }
+        r.quiet("MAXDD", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.maxdd_impl(0, lb - 1, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_MAXDD(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let Ok(lb) = core.maxdd_lookback(optInTimePeriod) else { r.no_legs("MAXDD"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("MAXDD", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.maxdd_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("MAXDD", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.maxdd_impl(startIdx, endIdx, &inReal, optInTimePeriod, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("MAXDD", 1);
+}
+
 const V_MAXINDEX: &[(&str, i32)] = &[
     ("defaults", i32::MIN),
     ("minimums", 2i32),
@@ -21113,6 +21170,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("MASSI", sub_MASSI, legs_MASSI),
     ("MAVP", sub_MAVP, legs_MAVP),
     ("MAX", sub_MAX, legs_MAX),
+    ("MAXDD", sub_MAXDD, legs_MAXDD),
     ("MAXINDEX", sub_MAXINDEX, legs_MAXINDEX),
     ("MCGD", sub_MCGD, legs_MCGD),
     ("MEDIAN", sub_MEDIAN, legs_MEDIAN),
@@ -21243,7 +21301,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 250, "probe count");
+    assert_eq!(PROBES.len(), 251, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

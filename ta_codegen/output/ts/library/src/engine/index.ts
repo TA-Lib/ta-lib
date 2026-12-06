@@ -357,6 +357,8 @@ export { mavp, mavpLookback, mavpDisplayShift, mavpOpen, mavpOpenAndFill, MavpSt
 export type { MavpOptions, MavpResult } from './func/mavp.ts';
 export { max, maxLookback, maxDisplayShift, maxOpen, maxOpenAndFill, MaxStream } from './func/max.ts';
 export type { MaxOptions, MaxResult } from './func/max.ts';
+export { maxdd, maxddLookback, maxddDisplayShift, maxddOpen, maxddOpenAndFill, MaxddStream } from './func/maxdd.ts';
+export type { MaxddOptions, MaxddResult } from './func/maxdd.ts';
 export { maxindex, maxindexLookback, maxindexDisplayShift, maxindexOpen, maxindexOpenAndFill, MaxindexStream } from './func/maxindex.ts';
 export type { MaxindexOptions, MaxindexResult } from './func/maxindex.ts';
 export { mcgd, mcgdLookback, mcgdDisplayShift, mcgdOpen, mcgdOpenAndFill, McgdStream } from './func/mcgd.ts';

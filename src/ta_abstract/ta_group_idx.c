@@ -198,6 +198,7 @@ extern const TA_FuncDef TA_DEF_MARKETFI;
 extern const TA_FuncDef TA_DEF_MASSI;
 extern const TA_FuncDef TA_DEF_MAVP;
 extern const TA_FuncDef TA_DEF_MAX;
+extern const TA_FuncDef TA_DEF_MAXDD;
 extern const TA_FuncDef TA_DEF_MAXINDEX;
 extern const TA_FuncDef TA_DEF_MCGD;
 extern const TA_FuncDef TA_DEF_MEDIAN;
@@ -375,6 +376,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_BBW,
 &TA_DEF_CVI,
 &TA_DEF_MASSI,
+&TA_DEF_MAXDD,
 &TA_DEF_NATR,
 &TA_DEF_PERCENTB,
 &TA_DEF_ROGERSSATCHELL,

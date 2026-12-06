@@ -4392,6 +4392,30 @@ int TA_MAX_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_MAX_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_MAXDD_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_MAXDD(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_MAXDD_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_MAXDD_Lookback(params->optIn[0].data.optInInteger /* optInTimePeriod*/ );
+}
+int TA_MAXDD_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_MAXDD_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_MAXINDEX_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

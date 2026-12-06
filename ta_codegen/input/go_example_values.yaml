@@ -159,6 +159,7 @@ MARKETFI: {beg: 0, count: 252, first: ["0.0005846153846153842"], last: ["0.00012
 MASSI: {beg: 40, count: 212, first: ["24.94896080032551"], last: ["25.039671631638736"]}
 MAVP: {beg: 29, count: 223, first: ["91.125"], last: ["96.75833333333333"]}
 MAX: {beg: 29, count: 223, first: ["110"], last: ["110"]}
+MAXDD: {beg: 13, count: 239, first: ["15.954545454545451"], last: ["14.500000000000002"]}
 MAXINDEX: {beg: 29, count: 223, first: ["0"], last: ["240"]}
 MCGD: {beg: 13, count: 239, first: ["100.50758770158184"], last: ["97.78838137068591"]}
 MEDIAN: {beg: 29, count: 223, first: ["92.825"], last: ["97.825"]}

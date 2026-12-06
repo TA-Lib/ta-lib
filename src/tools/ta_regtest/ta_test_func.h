@@ -108,6 +108,7 @@ ErrorNumber test_func_adr     ( TA_History *history );
 ErrorNumber test_func_rvol    ( TA_History *history );
 ErrorNumber test_func_ulcer_roll( TA_History *history );
 ErrorNumber test_func_ulcer( TA_History *history );
+ErrorNumber test_func_maxdd( TA_History *history );
 ErrorNumber test_func_psy     ( TA_History *history );
 ErrorNumber test_func_variants( TA_History *history );
 ErrorNumber test_candle_precision( TA_History *history );

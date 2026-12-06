@@ -1769,6 +1769,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('MAXDD', 'Volatility Indicators', 'Rolling Maximum Drawdown', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 14.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('MAXINDEX', 'Math Operators', 'Index of highest value over a specified period', 0x02000000,
       [
         { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },

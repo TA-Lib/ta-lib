@@ -173,6 +173,7 @@ struct TA_MARKETFI_Stream;
 struct TA_MASSI_Stream;
 struct TA_MAVP_Stream;
 struct TA_MAX_Stream;
+struct TA_MAXDD_Stream;
 struct TA_MAXINDEX_Stream;
 struct TA_MCGD_Stream;
 struct TA_MEDIAN_Stream;
@@ -423,6 +424,7 @@ TA_RetCode TA_MARKETFI_OpenInternal( struct TA_MARKETFI_Stream **stream, const d
 TA_RetCode TA_MASSI_OpenInternal( struct TA_MASSI_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInFastPeriod, int optInSlowPeriod, double *outReal );
 TA_RetCode TA_MAVP_OpenInternal( struct TA_MAVP_Stream **stream, const double inReal[], const double inPeriods[], int startIdx, int historyLen, int optInMinPeriod, int optInMaxPeriod, TA_MAType optInMAType, double *outReal );
 TA_RetCode TA_MAX_OpenInternal( struct TA_MAX_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
+TA_RetCode TA_MAXDD_OpenInternal( struct TA_MAXDD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_MAXINDEX_OpenInternal( struct TA_MAXINDEX_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outInteger );
 TA_RetCode TA_MCGD_OpenInternal( struct TA_MCGD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
 TA_RetCode TA_MEDIAN_OpenInternal( struct TA_MEDIAN_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, double *outReal );
@@ -674,6 +676,7 @@ TA_RetCode TA_MAMA_OpenAndFillInternal( struct TA_MAMA_Stream **stream, const do
 TA_RetCode TA_MARKETFI_OpenAndFillInternal( struct TA_MARKETFI_Stream **stream, const double inHigh[], const double inLow[], const double inVolume[], int startIdx, int historyLen, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MASSI_OpenAndFillInternal( struct TA_MASSI_Stream **stream, const double inHigh[], const double inLow[], int startIdx, int historyLen, int optInFastPeriod, int optInSlowPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MAX_OpenAndFillInternal( struct TA_MAX_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_MAXDD_OpenAndFillInternal( struct TA_MAXDD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MAXINDEX_OpenAndFillInternal( struct TA_MAXINDEX_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, int outInteger[] );
 TA_RetCode TA_MCGD_OpenAndFillInternal( struct TA_MCGD_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_MEDIAN_OpenAndFillInternal( struct TA_MEDIAN_Stream **stream, const double inReal[], int startIdx, int historyLen, int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );

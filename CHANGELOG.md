@@ -7,6 +7,9 @@ Just re-install to upgrade. Older versions are automatically removed.
 See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list of changes
 
 ## [0.8.5] Not Released Yet
+### Added
+- New TA Functions:
+  - MAXDD: Rolling Maximum Drawdown, the largest percent fall from each window's running peak (#666)
 
 ## [0.8.4] 2026-12-04
 ### Added
