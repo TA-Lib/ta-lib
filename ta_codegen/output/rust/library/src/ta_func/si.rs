@@ -285,6 +285,7 @@ impl Core {
     /// * J. Welles Wilder Jr., *New Concepts in Technical Trading Systems*, Trend Research, 1978,
     ///   section VIII "The Swing Index", pp.87-106
     #[doc(alias = "TA_SI")]
+    #[doc(alias = "SwingIndex")]
     pub fn si(
         &self,
         startIdx: usize,

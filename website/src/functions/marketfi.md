@@ -207,6 +207,10 @@ Python: `talib.MARKETFI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-py
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Market Facilitation Index, BW MFI
+
 ## See Also
 
 [AD](/functions/ad.md) · [ADOSC](/functions/adosc.md) · [NVI](/functions/nvi.md) · [OBV](/functions/obv.md) · [PVI](/functions/pvi.md)

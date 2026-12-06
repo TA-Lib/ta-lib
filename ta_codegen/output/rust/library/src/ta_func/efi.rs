@@ -386,6 +386,8 @@ impl Core {
     /// * MotiveWave, *Elder's Force Index*: `rawForce = vol * (price - prevP)`, smoothed by a
     ///   moving average whose default method is EMA, at 2 and 13. No competing formula was found.
     #[doc(alias = "TA_EFI")]
+    #[doc(alias = "ElderForceIndex")]
+    #[doc(alias = "ForceIndex")]
     pub fn efi(
         &self,
         startIdx: usize,

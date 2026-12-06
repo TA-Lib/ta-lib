@@ -268,6 +268,8 @@ impl Core {
     ///   — the Achelis form under its disambiguating name, "not a volume indicator despite the
     ///   name".
     #[doc(alias = "TA_WAD")]
+    #[doc(alias = "WilliamsAccumulationDistribution")]
+    #[doc(alias = "WilliamsAD")]
     pub fn wad(
         &self,
         startIdx: usize,

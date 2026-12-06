@@ -24,6 +24,10 @@ A bar with zero volume reports 0 rather than dividing: it facilitated no movemen
 
 - `outReal` — Range travelled per unit of volume, per bar
 
+## Aliases
+
+Market Facilitation Index, BW MFI
+
 ## See Also
 
 AD · ADOSC · NVI · OBV · PVI
