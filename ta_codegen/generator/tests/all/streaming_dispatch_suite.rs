@@ -2119,9 +2119,8 @@ fn test_period_scaled_arithmetic_is_double_not_int32() {
 // Scratch-buffer election (issue #146)
 // ---------------------------------------------------------------------------
 
-/// The scratch election must reach the SMA fast path and *only* the SMA fast path:
-/// the calculation writes straight into the caller's slices, while the general MA
-/// path below it keeps its two genuine allocations.
+/// SMA elects output scratch; separate-buffer MA calls write directly to the
+/// outputs except where alignment requires preserving leading MA values.
 #[test]
 fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
     let (func, enums) = load_indicator("bbands");
@@ -2185,19 +2184,34 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
         !rust_out.contains("tempBuffer1.as_ptr()"),
         "BBANDS Rust should have no pointer tests left on tempBuffer1: {rust_out}"
     );
-    // The general MA path's allocations are real and must survive — one pair in
-    // the batch variant, plus the stream tier's.
+    // The in-place fallback and stream keep paired scratch allocations. The
+    // separate-buffer alignment arm needs only the MA scratch.
     let allocs = rust_out.matches("tempBuffer1 = vec![0.0_f64;").count();
     assert!(
         allocs >= 2,
         "the general MA path must keep its tempBuffer1 allocation in every variant \
          (found {allocs}): {rust_out}"
     );
+    let alignment_guard = "else if maBegIdx < self.stddev_lookback(";
+    let aligned_arms = rust_out.matches(alignment_guard).count();
+    assert!(aligned_arms > 0, "missing MA alignment fallback");
     assert_eq!(
         allocs,
-        rust_out.matches("tempBuffer2 = vec![0.0_f64;").count(),
-        "tempBuffer1 and tempBuffer2 must be allocated in the same places: {rust_out}"
+        rust_out.matches("tempBuffer2 = vec![0.0_f64;").count() + aligned_arms,
+        "only the alignment arm may allocate unpaired MA scratch: {rust_out}"
     );
+    for arm in rust_out.split(alignment_guard).skip(1) {
+        let direct_ma = "self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand)";
+        let (alignment, direct) = arm.split_once(direct_ma).expect("missing direct-output MA path");
+        assert_eq!(alignment.matches("tempBuffer1 = vec![0.0_f64;").count(), 1);
+        assert!(!alignment.contains("tempBuffer2 = vec!"));
+        assert!(alignment.contains("self.stddev(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand)"));
+        assert!(alignment.contains("copy_from_slice(&tempBuffer1["));
+        let (direct, _) = direct.split_once("tempBuffer1 = vec![0.0_f64;").expect("missing in-place fallback");
+        assert!(!direct.contains("tempBuffer2 = vec!"));
+        assert!(direct.contains("self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand)"));
+        assert!(direct.contains("return RetCode::Success;"));
+    }
     // Rust-only: the other backends assign the pointer/reference and keep C's
     // election chain verbatim.
     assert!(

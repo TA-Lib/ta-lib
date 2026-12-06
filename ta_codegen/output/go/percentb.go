@@ -282,56 +282,108 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 		*outNBElement = 0
 		return Success
 	}
+	if sameStart(inReal, outReal) {
+		tempMA = make([]float64, endIdx-startIdx+1)
+		tempX = make([]float64, endIdx-startIdx+1)
+		_X10, _E10 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempMA)
+		if _E10 != nil {
+			return _E10.(RetCode)
+		}
+		maBegIdx = int32(_X10.BegIdx)
+		maNbElement = int32(_X10.NBElement)
+		_X11, _E11 := c.MA(int(maBegIdx), int(endIdx), inReal, 1, MAType(optInMAType), tempX)
+		if _E11 != nil {
+			return _E11.(RetCode)
+		}
+		xNbElement = int32(_X11.NBElement)
+		_X12, _E12 := c.VAR(int(maBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outReal)
+		if _E12 != nil {
+			return _E12.(RetCode)
+		}
+		*outBegIdx = int32(_X12.BegIdx)
+		*outNBElement = int32(_X12.NBElement)
+		offsetMA = maNbElement - *outNBElement
+		offsetX = xNbElement - *outNBElement
+		if optInNbDevUp == optInNbDevDn {
+			i = 0
+			if _n13 := int(*outNBElement) - int(i); _n13 > 0 {
+				_r15 := outReal[i:][:_n13]
+				for _k14 := range _r15 {
+					middle = tempMA[i+int32(_k14)+offsetMA]
+					tempReal = float64(math.Sqrt(_r15[_k14]) * optInNbDevUp)
+					upper = middle + tempReal
+					lower = middle - tempReal
+					den = upper - lower
+					_r15[_k14] = (tempX[i+int32(_k14)+offsetX] - lower) / den
+					if den == 0.0 {
+						_r15[_k14] = 0.5
+					}
+				}
+			}
+		} else {
+			i = 0
+			if _n16 := int(*outNBElement) - int(i); _n16 > 0 {
+				_r18 := outReal[i:][:_n16]
+				for _k17 := range _r18 {
+					middle = tempMA[i+int32(_k17)+offsetMA]
+					deviation = math.Sqrt(_r18[_k17])
+					upper = math.FMA(deviation, optInNbDevUp, middle)
+					lower = middle - float64(deviation*optInNbDevDn)
+					den = upper - lower
+					_r18[_k17] = (tempX[i+int32(_k17)+offsetX] - lower) / den
+					if den == 0.0 {
+						_r18[_k17] = 0.5
+					}
+				}
+			}
+		}
+		return Success
+	}
 	tempMA = make([]float64, endIdx-startIdx+1)
-	tempX = make([]float64, endIdx-startIdx+1)
-	_X10, _E10 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempMA)
-	if _E10 != nil {
-		return _E10.(RetCode)
+	_X19, _E19 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempMA)
+	if _E19 != nil {
+		return _E19.(RetCode)
 	}
-	maBegIdx = int32(_X10.BegIdx)
-	maNbElement = int32(_X10.NBElement)
-	_X11, _E11 := c.MA(int(maBegIdx), int(endIdx), inReal, 1, MAType(optInMAType), tempX)
-	if _E11 != nil {
-		return _E11.(RetCode)
+	maBegIdx = int32(_X19.BegIdx)
+	maNbElement = int32(_X19.NBElement)
+	_X20, _E20 := c.VAR(int(maBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outReal)
+	if _E20 != nil {
+		return _E20.(RetCode)
 	}
-	xNbElement = int32(_X11.NBElement)
-	_X12, _E12 := c.VAR(int(maBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outReal)
-	if _E12 != nil {
-		return _E12.(RetCode)
-	}
-	*outBegIdx = int32(_X12.BegIdx)
-	*outNBElement = int32(_X12.NBElement)
+	*outBegIdx = int32(_X20.BegIdx)
+	*outNBElement = int32(_X20.NBElement)
 	offsetMA = maNbElement - *outNBElement
-	offsetX = xNbElement - *outNBElement
 	if optInNbDevUp == optInNbDevDn {
 		i = 0
-		if _n13 := int(*outNBElement) - int(i); _n13 > 0 {
-			_r15 := outReal[i:][:_n13]
-			for _k14 := range _r15 {
-				middle = tempMA[i+int32(_k14)+offsetMA]
-				tempReal = float64(math.Sqrt(_r15[_k14]) * optInNbDevUp)
+		if _n21 := int(*outNBElement) - int(i); _n21 > 0 {
+			_r23 := outReal[i:][:_n21]
+			_r24 := inReal[*outBegIdx+i:][:_n21]
+			for _k22 := range _r23 {
+				middle = tempMA[i+int32(_k22)+offsetMA]
+				tempReal = float64(math.Sqrt(_r23[_k22]) * optInNbDevUp)
 				upper = middle + tempReal
 				lower = middle - tempReal
 				den = upper - lower
-				_r15[_k14] = (tempX[i+int32(_k14)+offsetX] - lower) / den
+				_r23[_k22] = (_r24[_k22] - lower) / den
 				if den == 0.0 {
-					_r15[_k14] = 0.5
+					_r23[_k22] = 0.5
 				}
 			}
 		}
 	} else {
 		i = 0
-		if _n16 := int(*outNBElement) - int(i); _n16 > 0 {
-			_r18 := outReal[i:][:_n16]
-			for _k17 := range _r18 {
-				middle = tempMA[i+int32(_k17)+offsetMA]
-				deviation = math.Sqrt(_r18[_k17])
+		if _n25 := int(*outNBElement) - int(i); _n25 > 0 {
+			_r27 := outReal[i:][:_n25]
+			_r28 := inReal[*outBegIdx+i:][:_n25]
+			for _k26 := range _r27 {
+				middle = tempMA[i+int32(_k26)+offsetMA]
+				deviation = math.Sqrt(_r27[_k26])
 				upper = math.FMA(deviation, optInNbDevUp, middle)
 				lower = middle - float64(deviation*optInNbDevDn)
 				den = upper - lower
-				_r18[_k17] = (tempX[i+int32(_k17)+offsetX] - lower) / den
+				_r27[_k26] = (_r28[_k26] - lower) / den
 				if den == 0.0 {
-					_r18[_k17] = 0.5
+					_r27[_k26] = 0.5
 				}
 			}
 		}

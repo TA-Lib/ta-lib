@@ -46,12 +46,14 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  CC       Claude Code (AI assistant)
+ *  KM       Kartik Maheshwari
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
+ *  120526 KM     Avoid input scratch copy when output is separate.
  */
 
 // Import types from parent module
@@ -215,9 +217,7 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
         let mut maNbElement: usize = 0_usize;
-        let mut xNbElement: usize = 0_usize;
         let mut offsetMA: usize = 0_usize;
-        let mut offsetX: usize = 0_usize;
         let mut middle: f64 = 0.0_f64;
         let mut deviation: f64 = 0.0_f64;
         let mut tempReal: f64 = 0.0_f64;
@@ -225,7 +225,6 @@ impl Core {
         let mut lower: f64 = 0.0_f64;
         let mut den: f64 = 0.0_f64;
         let mut tempMA: Vec<f64> = Vec::new();
-        let mut tempX: Vec<f64> = Vec::new();
         if optInMAType == MAType::SMA {
             // Keep the middle band's divide in the recurrence, where the running
             // sums' dependency chain hides it; the square root, the bands and the
@@ -423,20 +422,13 @@ impl Core {
             return RetCode::Success;
         }
         tempMA = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
-        tempX = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
-        // Both before the variance: it may be written over inReal.
         let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempMA[..]) { Ok(_r) => _r, Err(_e) => return _e };
         maBegIdx = _xr0.beg_idx;
         maNbElement = _xr0.count;
-        let _xr1 = match self.ma(maBegIdx, endIdx, inReal, 1, optInMAType, &mut tempX[..]) { Ok(_r) => _r, Err(_e) => return _e };
-        xNbElement = _xr1.count;
-        // From the moving average's begIdx, as TA_BBANDS enters its deviation:
-        // the variance's shift and reseed schedule are anchored on its start.
-        let _xr2 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
-        *outBegIdx = _xr2.beg_idx;
-        *outNBElement = _xr2.count;
+        let _xr1 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
+        *outBegIdx = _xr1.beg_idx;
+        *outNBElement = _xr1.count;
         offsetMA = maNbElement - *outNBElement;
-        offsetX = xNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
             // for( i = 0; i < (*outNBElement); i += 1 )
             i = 0;
@@ -446,7 +438,7 @@ impl Core {
                 upper = middle + tempReal;
                 lower = middle - tempReal;
                 den = upper - lower;
-                outReal[i] = ((tempX[i + offsetX] - lower) / den) as f64;
+                outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
                 if den == 0.0 {
                     outReal[i] = 0.5;
                 }
@@ -461,7 +453,7 @@ impl Core {
                 upper = fmadd!(deviation, optInNbDevUp, middle);
                 lower = middle - deviation * optInNbDevDn;
                 den = upper - lower;
-                outReal[i] = ((tempX[i + offsetX] - lower) / den) as f64;
+                outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
                 if den == 0.0 {
                     outReal[i] = 0.5;
                 }

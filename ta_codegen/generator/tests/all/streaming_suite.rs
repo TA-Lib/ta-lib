@@ -1187,23 +1187,23 @@ fn stochf_derives_composed_plan() {
 }
 
 #[test]
-fn bbands_derives_composed_plan_after_sma_fusion() {
-    // Regression for #117: the fused SMA fast path no longer calls TA_MA, so
-    // `is_fastpath_block` must recognize it by its MA-type (enum) guard and keep
-    // excluding it, so BBANDS still streams as the general TA_MA + TA_STDDEV
-    // composition.
+fn bbands_derives_composed_plan_from_stream_alternate() {
     let f = load("bbands");
     assert!(f.streaming, "bbands.yaml must carry the stream flag");
-    let plan = streaming::validate_streamable(&f, lookup()).expect("BBANDS derives a plan");
-    let streaming::StreamPlan::Composed(cp) = plan else {
-        panic!("BBANDS must derive a composed plan");
-    };
-    let callees: Vec<&str> = cp.subs.iter().map(|s| s.callee.as_str()).collect();
-    assert_eq!(
-        callees,
-        ["ma", "stddev"],
-        "BBANDS composes TA_MA (middle band) + TA_STDDEV (deviation)"
-    );
+    for lang in ir::ALL_LANGS {
+        let resolved = f.resolved_for(lang);
+        let plan = streaming::validate_streamable(&resolved, lookup())
+            .unwrap_or_else(|e| panic!("BBANDS [{}]: {e}", lang.as_str()));
+        let streaming::StreamPlan::Composed(cp) = plan else {
+            panic!("BBANDS must derive a composed plan");
+        };
+        let callees: Vec<&str> = cp.subs.iter().map(|s| s.callee.as_str()).collect();
+        assert_eq!(
+            callees,
+            ["ma", "stddev"],
+            "BBANDS composes TA_MA (middle band) + TA_STDDEV (deviation)"
+        );
+    }
 }
 
 #[test]
@@ -2842,7 +2842,8 @@ impl streaming::CalleeLookup for FlagOneCallee<'_> {
 #[test]
 fn nan_inf_callee_is_refused() {
     let reg = lookup();
-    let bbands = load("bbands"); // composes MA (sub0) and STDDEV (sub1)
+    let bbands_source = load("bbands");
+    let bbands = bbands_source.resolved_for(ir::Lang::C); // composes MA (sub0) and STDDEV (sub1)
     let sma = load("sma"); // loop tier: composes nothing
 
     // Control: as shipped, MA is finite-output and BBANDS composes it happily.
