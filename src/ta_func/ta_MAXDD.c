@@ -47,13 +47,19 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  JK       John Kingola
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120526 JK     Initial Version (#666).
+ *  120626 MF,CC  Speed optimization: batch in amortized constant time
+ *                per bar, one division per peak run (#666).
  */
+
+/* Using maxdd_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES} */
 
 TA_LIB_API int TA_MAXDD_Lookback( int optInTimePeriod )
 {
@@ -81,9 +87,29 @@ TA_LIB_API TA_RetCode TA_MAXDD( int    startIdx,
                                 int          *outNBElement,
                                 double        outReal[] )
 {
+   double local_win[30];
+   double *win = &local_win[0];
+   double local_sufDrawdown[30];
+   double *sufDrawdown = &local_sufDrawdown[0];
+   double local_sufPeak[30];
+   double *sufPeak = &local_sufPeak[0];
+   double local_recPeak[30];
+   double *recPeak = &local_recPeak[0];
+   double local_recLow[30];
+   double *recLow = &local_recLow[0];
+   double local_recDrawdown[30];
+   double *recDrawdown = &local_recDrawdown[0];
    int lookback;
    int today;
    int outIdx;
+   int i;
+   int k;
+   int blockStart;
+   int haveFront;
+   int frontLeft;
+   int nRec;
+   int nLow;
+   int sp;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -115,36 +141,309 @@ TA_LIB_API TA_RetCode TA_MAXDD( int    startIdx,
    *outBegIdx= startIdx;
    outIdx = 0;
    today = startIdx;
-   /* Each window is scanned afresh, oldest bar first, so a value does not
-    * depend on startIdx.
+   /* Below this period the rescan of the base is faster. */
+   if( optInTimePeriod < 10 )
+   {
+      while( today <= endIdx )
+      {
+         double peak;
+         double value;
+         double drawdown;
+         double maxDrawdown;
+         peak = 0.0;
+         maxDrawdown = 0.0;
+         for( i = optInTimePeriod; i-- != 0;  )
+         {
+            value = inReal[today - i];
+            if( i == optInTimePeriod - 1 || value > peak )
+            {
+               peak = value;
+            } else if( peak != 0.0 )
+            {
+               drawdown = (peak - value) / peak;
+               if( drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            }
+         }
+         outReal[outIdx++] = 100.0 * maxDrawdown;
+         today += 1;
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   /* A window is a suffix of the previous block of optInTimePeriod bars and
+    * a prefix of the current one. Every term combined below is a drawdown
+    * the rescan computes from the same two doubles, so the bits match. Every
+    * input read precedes the writes that could reach it and the previous
+    * block is read from a copy, so outReal may alias inReal.
     */
-   while( today <= endIdx )
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(559);
+   if( (int)optInTimePeriod > (int)(sizeof(local_win)/sizeof(double)) )
+   {
+      win = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !win )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      win = &local_win[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(560);
+   if( (int)optInTimePeriod > (int)(sizeof(local_sufDrawdown)/sizeof(double)) )
+   {
+      sufDrawdown = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !sufDrawdown )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufDrawdown = &local_sufDrawdown[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(561);
+   if( (int)optInTimePeriod > (int)(sizeof(local_sufPeak)/sizeof(double)) )
+   {
+      sufPeak = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !sufPeak )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufPeak = &local_sufPeak[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(562);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recPeak)/sizeof(double)) )
+   {
+      recPeak = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recPeak )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recPeak = &local_recPeak[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(563);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recLow)/sizeof(double)) )
+   {
+      recLow = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recLow )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         if( recPeak != &local_recPeak[0] ) TA_Free( recPeak );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recLow = &local_recLow[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(564);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recDrawdown)/sizeof(double)) )
+   {
+      recDrawdown = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recDrawdown )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         if( recPeak != &local_recPeak[0] ) TA_Free( recPeak );
+         if( recLow != &local_recLow[0] ) TA_Free( recLow );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recDrawdown = &local_recDrawdown[0];
+   }
+   blockStart = startIdx - lookback;
+   haveFront = 0;
+   while( blockStart <= endIdx )
    {
       double peak;
+      double trough;
       double value;
       double drawdown;
       double maxDrawdown;
-      int i;
-      peak = 0.0;
-      maxDrawdown = 0.0;
-      for( i = optInTimePeriod; i-- != 0;  )
+      double frontPeak;
+      double lowBefore;
+      double backLow;
+      double allDrawdown;
+      double newDrawdown;
+      frontPeak = 0.0;
+      if( haveFront != 0 )
       {
-         value = inReal[today - i];
-         if( i == optInTimePeriod - 1 || value > peak )
+         /* The peaks seen from bar i on, each with its run's lowest value
+          * and the largest drawdown of it and every later peak.
+          */
+         sp = 0;
+         peak = win[lookback];
+         for( i = lookback; i >= 0; i -= 1 )
          {
-            peak = value;
-         } else if( peak != 0.0 )
-         {
-            drawdown = (peak - value) / peak;
-            if( drawdown > maxDrawdown )
+            value = win[i];
+            trough = value;
+            while( sp > 0 && recPeak[sp - 1] <= value )
             {
-               maxDrawdown = drawdown;
+               if( recLow[sp - 1] < trough )
+               {
+                  trough = recLow[sp - 1];
+               }
+               sp -= 1;
             }
+            drawdown = 0.0;
+            if( value > 0.0 )
+            {
+               drawdown = (value - trough) / value;
+            }
+            if( sp > 0 && recDrawdown[sp - 1] > drawdown )
+            {
+               drawdown = recDrawdown[sp - 1];
+            }
+            recPeak[sp] = value;
+            recLow[sp] = trough;
+            recDrawdown[sp] = drawdown;
+            sp += 1;
+            sufDrawdown[i] = drawdown;
+            if( value > peak )
+            {
+               peak = value;
+            }
+            sufPeak[i] = peak;
          }
       }
-      outReal[outIdx++] = 100.0 * maxDrawdown;
-      today += 1;
+      /* frontPeak only falls as the window moves and the back's peaks only
+       * rise, so nLow, the count of back peaks <= frontPeak, moves one way.
+       */
+      nRec = 0;
+      nLow = 0;
+      trough = 0.0;
+      backLow = 0.0;
+      allDrawdown = 0.0;
+      newDrawdown = 0.0;
+      k = 0;
+      while( k < optInTimePeriod && blockStart + k <= endIdx )
+      {
+         value = inReal[blockStart + k];
+         win[k] = value;
+         frontLeft = 0;
+         if( haveFront != 0 && k != lookback )
+         {
+            frontLeft = 1;
+            frontPeak = sufPeak[k + 1];
+            while( nLow > 0 && recPeak[nLow - 1] > frontPeak )
+            {
+               nLow -= 1;
+               if( nLow < nRec - 1 && recDrawdown[nLow] > newDrawdown )
+               {
+                  newDrawdown = recDrawdown[nLow];
+               }
+            }
+         }
+         if( nRec == 0 || value > recPeak[nRec - 1] )
+         {
+            if( nRec > 0 )
+            {
+               peak = recPeak[nRec - 1];
+               drawdown = 0.0;
+               if( peak > 0.0 )
+               {
+                  drawdown = (peak - trough) / peak;
+               }
+               recDrawdown[nRec - 1] = drawdown;
+               if( drawdown > allDrawdown )
+               {
+                  allDrawdown = drawdown;
+               }
+               if( nRec - 1 >= nLow && drawdown > newDrawdown )
+               {
+                  newDrawdown = drawdown;
+               }
+            }
+            recPeak[nRec] = value;
+            recLow[nRec] = backLow;
+            nRec += 1;
+            trough = value;
+            if( frontLeft != 0 && value <= frontPeak )
+            {
+               nLow += 1;
+            }
+         } else if( value < trough )
+         {
+            trough = value;
+         }
+         if( k == 0 || value < backLow )
+         {
+            backLow = value;
+         }
+         if( blockStart + k >= startIdx )
+         {
+            peak = recPeak[nRec - 1];
+            drawdown = 0.0;
+            if( peak > 0.0 )
+            {
+               drawdown = (peak - trough) / peak;
+            }
+            if( frontLeft == 0 )
+            {
+               maxDrawdown = allDrawdown;
+               if( drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            } else 
+            {
+               maxDrawdown = sufDrawdown[k + 1];
+               if( nLow > 0 && frontPeak > 0.0 )
+               {
+                  lowBefore = backLow;
+                  if( nLow < nRec )
+                  {
+                     lowBefore = recLow[nLow];
+                  }
+                  value = (frontPeak - lowBefore) / frontPeak;
+                  if( value > maxDrawdown )
+                  {
+                     maxDrawdown = value;
+                  }
+               }
+               if( newDrawdown > maxDrawdown )
+               {
+                  maxDrawdown = newDrawdown;
+               }
+               if( nLow < nRec && drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            }
+            outReal[outIdx++] = 100.0 * maxDrawdown;
+         }
+         k += 1;
+      }
+      haveFront = 1;
+      blockStart = blockStart + optInTimePeriod;
    }
+   if( win != &local_win[0] ) { TA_Free( win ); win = &local_win[0]; }
+   if( sufDrawdown != &local_sufDrawdown[0] ) { TA_Free( sufDrawdown ); sufDrawdown = &local_sufDrawdown[0]; }
+   if( sufPeak != &local_sufPeak[0] ) { TA_Free( sufPeak ); sufPeak = &local_sufPeak[0]; }
+   if( recPeak != &local_recPeak[0] ) { TA_Free( recPeak ); recPeak = &local_recPeak[0]; }
+   if( recLow != &local_recLow[0] ) { TA_Free( recLow ); recLow = &local_recLow[0]; }
+   if( recDrawdown != &local_recDrawdown[0] ) { TA_Free( recDrawdown ); recDrawdown = &local_recDrawdown[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -157,9 +456,29 @@ TA_RetCode TA_S_MAXDD( int    startIdx,
                        int          *outNBElement,
                        double        outReal[] )
 {
+   double local_win[30];
+   double *win = &local_win[0];
+   double local_sufDrawdown[30];
+   double *sufDrawdown = &local_sufDrawdown[0];
+   double local_sufPeak[30];
+   double *sufPeak = &local_sufPeak[0];
+   double local_recPeak[30];
+   double *recPeak = &local_recPeak[0];
+   double local_recLow[30];
+   double *recLow = &local_recLow[0];
+   double local_recDrawdown[30];
+   double *recDrawdown = &local_recDrawdown[0];
    int lookback;
    int today;
    int outIdx;
+   int i;
+   int k;
+   int blockStart;
+   int haveFront;
+   int frontLeft;
+   int nRec;
+   int nLow;
+   int sp;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -191,33 +510,296 @@ TA_RetCode TA_S_MAXDD( int    startIdx,
    *outBegIdx= startIdx;
    outIdx = 0;
    today = startIdx;
-   while( today <= endIdx )
+   if( optInTimePeriod < 10 )
+   {
+      while( today <= endIdx )
+      {
+         double peak;
+         double value;
+         double drawdown;
+         double maxDrawdown;
+         peak = 0.0;
+         maxDrawdown = 0.0;
+         for( i = optInTimePeriod; i-- != 0;  )
+         {
+            value = (double)inReal[today - i];
+            if( i == optInTimePeriod - 1 || value > peak )
+            {
+               peak = value;
+            } else if( peak != 0.0 )
+            {
+               drawdown = (peak - value) / peak;
+               if( drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            }
+         }
+         outReal[outIdx++] = 100.0 * maxDrawdown;
+         today += 1;
+      }
+      *outNBElement= outIdx;
+      return TA_SUCCESS;
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(559);
+   if( (int)optInTimePeriod > (int)(sizeof(local_win)/sizeof(double)) )
+   {
+      win = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !win )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      win = &local_win[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(560);
+   if( (int)optInTimePeriod > (int)(sizeof(local_sufDrawdown)/sizeof(double)) )
+   {
+      sufDrawdown = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !sufDrawdown )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufDrawdown = &local_sufDrawdown[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(561);
+   if( (int)optInTimePeriod > (int)(sizeof(local_sufPeak)/sizeof(double)) )
+   {
+      sufPeak = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !sufPeak )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufPeak = &local_sufPeak[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(562);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recPeak)/sizeof(double)) )
+   {
+      recPeak = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recPeak )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recPeak = &local_recPeak[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(563);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recLow)/sizeof(double)) )
+   {
+      recLow = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recLow )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         if( recPeak != &local_recPeak[0] ) TA_Free( recPeak );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recLow = &local_recLow[0];
+   }
+   if( optInTimePeriod < 1 ) return TA_INTERNAL_ERROR(564);
+   if( (int)optInTimePeriod > (int)(sizeof(local_recDrawdown)/sizeof(double)) )
+   {
+      recDrawdown = TA_Malloc( sizeof(double)*optInTimePeriod );
+      if( !recDrawdown )
+      {
+         if( win != &local_win[0] ) TA_Free( win );
+         if( sufDrawdown != &local_sufDrawdown[0] ) TA_Free( sufDrawdown );
+         if( sufPeak != &local_sufPeak[0] ) TA_Free( sufPeak );
+         if( recPeak != &local_recPeak[0] ) TA_Free( recPeak );
+         if( recLow != &local_recLow[0] ) TA_Free( recLow );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      recDrawdown = &local_recDrawdown[0];
+   }
+   blockStart = startIdx - lookback;
+   haveFront = 0;
+   while( blockStart <= endIdx )
    {
       double peak;
+      double trough;
       double value;
       double drawdown;
       double maxDrawdown;
-      int i;
-      peak = 0.0;
-      maxDrawdown = 0.0;
-      for( i = optInTimePeriod; i-- != 0;  )
+      double frontPeak;
+      double lowBefore;
+      double backLow;
+      double allDrawdown;
+      double newDrawdown;
+      frontPeak = 0.0;
+      if( haveFront != 0 )
       {
-         value = (double)inReal[today - i];
-         if( i == optInTimePeriod - 1 || value > peak )
+         sp = 0;
+         peak = win[lookback];
+         for( i = lookback; i >= 0; i -= 1 )
          {
-            peak = value;
-         } else if( peak != 0.0 )
-         {
-            drawdown = (peak - value) / peak;
-            if( drawdown > maxDrawdown )
+            value = win[i];
+            trough = value;
+            while( sp > 0 && recPeak[sp - 1] <= value )
             {
-               maxDrawdown = drawdown;
+               if( recLow[sp - 1] < trough )
+               {
+                  trough = recLow[sp - 1];
+               }
+               sp -= 1;
             }
+            drawdown = 0.0;
+            if( value > 0.0 )
+            {
+               drawdown = (value - trough) / value;
+            }
+            if( sp > 0 && recDrawdown[sp - 1] > drawdown )
+            {
+               drawdown = recDrawdown[sp - 1];
+            }
+            recPeak[sp] = value;
+            recLow[sp] = trough;
+            recDrawdown[sp] = drawdown;
+            sp += 1;
+            sufDrawdown[i] = drawdown;
+            if( value > peak )
+            {
+               peak = value;
+            }
+            sufPeak[i] = peak;
          }
       }
-      outReal[outIdx++] = 100.0 * maxDrawdown;
-      today += 1;
+      nRec = 0;
+      nLow = 0;
+      trough = 0.0;
+      backLow = 0.0;
+      allDrawdown = 0.0;
+      newDrawdown = 0.0;
+      k = 0;
+      while( k < optInTimePeriod && blockStart + k <= endIdx )
+      {
+         value = (double)inReal[blockStart + k];
+         win[k] = value;
+         frontLeft = 0;
+         if( haveFront != 0 && k != lookback )
+         {
+            frontLeft = 1;
+            frontPeak = sufPeak[k + 1];
+            while( nLow > 0 && recPeak[nLow - 1] > frontPeak )
+            {
+               nLow -= 1;
+               if( nLow < nRec - 1 && recDrawdown[nLow] > newDrawdown )
+               {
+                  newDrawdown = recDrawdown[nLow];
+               }
+            }
+         }
+         if( nRec == 0 || value > recPeak[nRec - 1] )
+         {
+            if( nRec > 0 )
+            {
+               peak = recPeak[nRec - 1];
+               drawdown = 0.0;
+               if( peak > 0.0 )
+               {
+                  drawdown = (peak - trough) / peak;
+               }
+               recDrawdown[nRec - 1] = drawdown;
+               if( drawdown > allDrawdown )
+               {
+                  allDrawdown = drawdown;
+               }
+               if( nRec - 1 >= nLow && drawdown > newDrawdown )
+               {
+                  newDrawdown = drawdown;
+               }
+            }
+            recPeak[nRec] = value;
+            recLow[nRec] = backLow;
+            nRec += 1;
+            trough = value;
+            if( frontLeft != 0 && value <= frontPeak )
+            {
+               nLow += 1;
+            }
+         } else if( value < trough )
+         {
+            trough = value;
+         }
+         if( k == 0 || value < backLow )
+         {
+            backLow = value;
+         }
+         if( blockStart + k >= startIdx )
+         {
+            peak = recPeak[nRec - 1];
+            drawdown = 0.0;
+            if( peak > 0.0 )
+            {
+               drawdown = (peak - trough) / peak;
+            }
+            if( frontLeft == 0 )
+            {
+               maxDrawdown = allDrawdown;
+               if( drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            } else 
+            {
+               maxDrawdown = sufDrawdown[k + 1];
+               if( nLow > 0 && frontPeak > 0.0 )
+               {
+                  lowBefore = backLow;
+                  if( nLow < nRec )
+                  {
+                     lowBefore = recLow[nLow];
+                  }
+                  value = (frontPeak - lowBefore) / frontPeak;
+                  if( value > maxDrawdown )
+                  {
+                     maxDrawdown = value;
+                  }
+               }
+               if( newDrawdown > maxDrawdown )
+               {
+                  maxDrawdown = newDrawdown;
+               }
+               if( nLow < nRec && drawdown > maxDrawdown )
+               {
+                  maxDrawdown = drawdown;
+               }
+            }
+            outReal[outIdx++] = 100.0 * maxDrawdown;
+         }
+         k += 1;
+      }
+      haveFront = 1;
+      blockStart = blockStart + optInTimePeriod;
    }
+   if( win != &local_win[0] ) { TA_Free( win ); win = &local_win[0]; }
+   if( sufDrawdown != &local_sufDrawdown[0] ) { TA_Free( sufDrawdown ); sufDrawdown = &local_sufDrawdown[0]; }
+   if( sufPeak != &local_sufPeak[0] ) { TA_Free( sufPeak ); sufPeak = &local_sufPeak[0]; }
+   if( recPeak != &local_recPeak[0] ) { TA_Free( recPeak ); recPeak = &local_recPeak[0]; }
+   if( recLow != &local_recLow[0] ) { TA_Free( recLow ); recLow = &local_recLow[0]; }
+   if( recDrawdown != &local_recDrawdown[0] ) { TA_Free( recDrawdown ); recDrawdown = &local_recDrawdown[0]; }
    *outNBElement= outIdx;
    return TA_SUCCESS;
 }
@@ -248,6 +830,7 @@ static void TA_MAXDD_ReleaseImpl( struct TA_MAXDD_Stream *sp )
 static void TA_MAXDD_StepImpl( struct TA_MAXDD_Stream *sp, double inReal, double *outReal )
 {
    double peak;
+   double trough;
    double value;
    double drawdown;
    double maxDrawdown;
@@ -255,20 +838,34 @@ static void TA_MAXDD_StepImpl( struct TA_MAXDD_Stream *sp, double inReal, double
 
    sp->win_i_inReal[sp->winPos_i] = inReal;
    peak = 0.0;
+   trough = 0.0;
    maxDrawdown = 0.0;
    for( i = sp->optInTimePeriod; i-- != 0;  )
    {
       value = sp->win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i];
       if( i == sp->optInTimePeriod - 1 || value > peak )
       {
-         peak = value;
-      } else if( peak != 0.0 )
-      {
-         drawdown = (peak - value) / peak;
-         if( drawdown > maxDrawdown )
+         if( peak > 0.0 )
          {
-            maxDrawdown = drawdown;
+            drawdown = (peak - trough) / peak;
+            if( drawdown > maxDrawdown )
+            {
+               maxDrawdown = drawdown;
+            }
          }
+         peak = value;
+         trough = value;
+      } else if( value < trough )
+      {
+         trough = value;
+      }
+   }
+   if( peak > 0.0 )
+   {
+      drawdown = (peak - trough) / peak;
+      if( drawdown > maxDrawdown )
+      {
+         maxDrawdown = drawdown;
       }
    }
    *outReal= 100.0 * maxDrawdown;
@@ -306,30 +903,48 @@ static TA_OPEN_INLINE TA_RetCode TA_MAXDD_OpenBody( struct TA_MAXDD_Stream **str
       outIdx = 0;
       today = startIdx;
       /* Each window is scanned afresh, oldest bar first, so a value does not
-       * depend on startIdx.
+       * depend on startIdx. For a fixed positive peak the rounded drawdown
+       * only grows as the value falls, so the lowest value of each peak's run
+       * gives the run's largest drawdown, bit for bit. A peak <= 0 gives no
+       * drawdown above the 0 every window starts from.
        */
       while( today <= endIdx )
       {
          double peak;
+         double trough;
          double value;
          double drawdown;
          double maxDrawdown;
          int i;
          peak = 0.0;
+         trough = 0.0;
          maxDrawdown = 0.0;
          for( i = optInTimePeriod; i-- != 0;  )
          {
             value = inReal[today - i];
             if( i == optInTimePeriod - 1 || value > peak )
             {
-               peak = value;
-            } else if( peak != 0.0 )
-            {
-               drawdown = (peak - value) / peak;
-               if( drawdown > maxDrawdown )
+               if( peak > 0.0 )
                {
-                  maxDrawdown = drawdown;
+                  drawdown = (peak - trough) / peak;
+                  if( drawdown > maxDrawdown )
+                  {
+                     maxDrawdown = drawdown;
+                  }
                }
+               peak = value;
+               trough = value;
+            } else if( value < trough )
+            {
+               trough = value;
+            }
+         }
+         if( peak > 0.0 )
+         {
+            drawdown = (peak - trough) / peak;
+            if( drawdown > maxDrawdown )
+            {
+               maxDrawdown = drawdown;
             }
          }
          outReal[outIdx++ * outStride] = 100.0 * maxDrawdown;
@@ -448,6 +1063,7 @@ TA_LIB_API TA_RetCode TA_MAXDD_Peek( const TA_MAXDD_Stream *stream, double inRea
 {
    const struct TA_MAXDD_Stream *sp = stream;
    double peak;
+   double trough;
    double value;
    double drawdown;
    double maxDrawdown;
@@ -462,20 +1078,34 @@ TA_LIB_API TA_RetCode TA_MAXDD_Peek( const TA_MAXDD_Stream *stream, double inRea
    pkSlot0 = sp->winPos_i;
    pkVal0 = inReal;
    peak = 0.0;
+   trough = 0.0;
    maxDrawdown = 0.0;
    for( i = sp->optInTimePeriod; i-- != 0;  )
    {
       value = (((sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i) != pkSlot0) ? win_i_inReal[(sp->winPos_i + sp->winCap_i - i >= sp->winCap_i) ? sp->winPos_i + sp->winCap_i - i - sp->winCap_i : sp->winPos_i + sp->winCap_i - i] : pkVal0;
       if( i == sp->optInTimePeriod - 1 || value > peak )
       {
-         peak = value;
-      } else if( peak != 0.0 )
-      {
-         drawdown = (peak - value) / peak;
-         if( drawdown > maxDrawdown )
+         if( peak > 0.0 )
          {
-            maxDrawdown = drawdown;
+            drawdown = (peak - trough) / peak;
+            if( drawdown > maxDrawdown )
+            {
+               maxDrawdown = drawdown;
+            }
          }
+         peak = value;
+         trough = value;
+      } else if( value < trough )
+      {
+         trough = value;
+      }
+   }
+   if( peak > 0.0 )
+   {
+      drawdown = (peak - trough) / peak;
+      if( drawdown > maxDrawdown )
+      {
+         maxDrawdown = drawdown;
       }
    }
    *outReal= 100.0 * maxDrawdown;

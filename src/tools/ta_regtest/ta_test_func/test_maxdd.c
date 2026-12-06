@@ -36,12 +36,15 @@
  *  Initial  Name/description
  *  -------------------------------------------------------------------
  *  JK       John Kingola
+ *  MF       Mario Fortier
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120526 JK     Initial Version (#666).
+ *  120626 MF,CC  Leg I: bitwise against a per-bar rescan on long series.
  */
 
 /* Description:
@@ -59,6 +62,9 @@
  *        where no peak of the window is positive; at most 100 on positive input.
  *     G. Scale invariance by powers of two, bitwise, with a control.
  *     H. Cross-language: hand, zero-peak and negative series.
+ *     I. Bitwise against a per-bar rescan, the definition's own spelling, on
+ *        long series with falls past 50%, zeros, negatives and plateaus, at
+ *        periods 9 to 3000 and shifted startIdx, in place too.
  */
 
 /**** Headers ****/
@@ -118,9 +124,9 @@ typedef struct { const char *tag; const double *in; int nb; } MdSeries;
 typedef struct { int period; int bar; double want; } MdGolden;
 
 /* trading-signals 8.3.0, `getMaxDrawdown(slice)` on each N-bar slice of the
- * 252 reference closes. Tolerance zero: per bar both evaluate (peak-value)/peak
- * and a multiply by 100, each correctly rounded, with no summation and nothing
- * to fuse, and x -> 100x is monotone under rounding, so taking the max before
+ * 252 reference closes. Tolerance zero: both reach the same correctly rounded
+ * (peak-low)/peak, the drawdown never shrinking as the value falls for a fixed
+ * positive peak, then a multiply by 100, with no summation and nothing to fuse, and x -> 100x is monotone under rounding, so taking the max before
  * or after the multiply gives the same double. N = 252 at bar 251 is the
  * whole-sample maximum drawdown. A want of 0 must be exactly +0.0. */
 static const MdGolden mdOracle[] =
@@ -162,6 +168,7 @@ static ErrorNumber test_md_finite( const MdSeries *s, int period, int *nbCompare
 static ErrorNumber test_md_scale( const MdSeries *s, int period, int *nbCompared,
                                   int *nbControlMoved );
 static ErrorNumber test_md_route( const MdSeries *s, int period, int *nbRouted );
+static ErrorNumber test_md_rescan( int *nbShort, int *nbLong, int *nbInPlace );
 
 /**** Global functions definitions. ****/
 ErrorNumber test_func_maxdd( TA_History *history )
@@ -173,6 +180,7 @@ ErrorNumber test_func_maxdd( TA_History *history )
    int nbOracle = 0, nbSmall = 0, nbRangeCalls = 0, nbRise = 0, nbFlat = 0;
    int nbInv = 0, nbInPlace = 0, nbDef = 0, nbFinite = 0, nbNonPos = 0;
    int nbScale = 0, nbScaleMoved = 0, nbRouted = 0;
+   int nbRescanShort = 0, nbRescan = 0, nbRescanInPlace = 0;
    int s, p, period;
 
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
@@ -254,6 +262,16 @@ ErrorNumber test_func_maxdd( TA_History *history )
    {
       printf( "MAXDD scale Fail: the x3 control left every series bit-identical, so "
               "the leg cannot fail\n" );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   e = test_md_rescan( &nbRescanShort, &nbRescan, &nbRescanInPlace );
+   if( e != TA_TEST_PASS ) return e;
+
+   if( nbRescanShort == 0 || nbRescan == 0 || nbRescanInPlace == 0 )
+   {
+      printf( "MAXDD rescan Fail: compared %d values below period 10, %d from 10 and %d "
+              "in place\n", nbRescanShort, nbRescan, nbRescanInPlace );
       return TA_TESTUTIL_TFRR_BAD_CALCULATION;
    }
 
@@ -798,5 +816,124 @@ static ErrorNumber test_md_route( const MdSeries *s, int period, int *nbRouted )
       return TA_SV_ROUTED_VACUOUS;
    }
    ( *nbRouted )++;
+   return TA_TEST_PASS;
+}
+
+#define MD_LONG_NB 3000
+
+static double md_lcg( unsigned int *state )
+{
+   *state = *state * 1664525u + 1013904223u;
+   return (double)( *state >> 8 ) / 16777216.0;
+}
+
+static void md_long_series( int shape, double *x )
+{
+   unsigned int state = 2026u + (unsigned int)shape;
+   double p = 100.0, u;
+   int i;
+
+   for( i = 0; i < MD_LONG_NB; i++ )
+   {
+      u = md_lcg( &state );
+      switch( shape )
+      {
+      case 0:   /* 2-decimal walk */
+         p = p * ( 0.97 + 0.06 * u );
+         x[i] = (double)(long)( p * 100.0 + 0.5 ) / 100.0;
+         break;
+      case 1:   /* falls past 50%, where peak - value is inexact */
+         p = p * ( 0.05 + 1.9 * u );
+         if( p < 1e-3 ) p = 1e3 * u + 1.0;
+         x[i] = p;
+         break;
+      case 2:   /* small integers: zeros, negatives, ties */
+         x[i] = (double)(int)( u * 7.0 ) - 2.0;
+         break;
+      default:  /* plateaus */
+         if( u > 0.4 )
+            p = p * ( 0.98 + 0.04 * md_lcg( &state ) );
+         x[i] = p;
+         break;
+      }
+   }
+}
+
+/* The per-bar division of the definition, oldest bar first: a different
+ * spelling from the library's, which must still give the same double. */
+static double md_rescan( const double *in, int t, int period )
+{
+   double peak = in[t - period + 1], d, best = 0.0;
+   int k;
+
+   for( k = t - period + 2; k <= t; k++ )
+   {
+      if( in[k] > peak )
+         peak = in[k];
+      else if( peak != 0.0 )
+      {
+         d = ( peak - in[k] ) / peak;
+         if( d > best )
+            best = d;
+      }
+   }
+   return 100.0 * best;
+}
+
+static ErrorNumber test_md_rescan( int *nbShort, int *nbLong, int *nbInPlace )
+{
+   static const int period[] = { 9, 10, 11, 17, 31, 64, 100, 252, 1000, MD_LONG_NB };
+   static const int shift[] = { 0, 1, 7, 333 };
+   static double x[MD_LONG_NB], out[MD_LONG_NB], buf[MD_LONG_NB];
+   char tag[32];
+   int shape, p, h, t, n, startIdx, beg, lookback;
+   ErrorNumber e;
+
+   for( shape = 0; shape < 4; shape++ )
+   {
+      md_long_series( shape, x );
+      sprintf( tag, "long shape %d", shape );
+      for( p = 0; p < (int)(sizeof(period)/sizeof(period[0])); p++ )
+      {
+         lookback = period[p] - 1;
+         for( h = 0; h < (int)(sizeof(shift)/sizeof(shift[0])); h++ )
+         {
+            startIdx = lookback + shift[h];
+            if( startIdx >= MD_LONG_NB )
+               continue;
+            n = MD_LONG_NB - startIdx;
+            e = md_call( tag, x, startIdx, MD_LONG_NB - 1, period[p], startIdx, n, out );
+            if( e != TA_TEST_PASS ) return e;
+            for( t = startIdx; t < MD_LONG_NB; t++ )
+            {
+               double want = md_rescan( x, t, period[p] );
+               if( !md_same_bits( out[t - startIdx], want ) )
+               {
+                  printf( "MAXDD rescan Fail [%s N=%d startIdx %d] at bar %d: got %.17g "
+                          "rescan %.17g\n", tag, period[p], startIdx, t, out[t - startIdx], want );
+                  return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+               }
+               if( period[p] < 10 )
+                  ( *nbShort )++;
+               else
+                  ( *nbLong )++;
+            }
+         }
+
+         beg = lookback;
+         memcpy( buf, x, sizeof(x) );
+         e = md_call( "in-place", buf, 0, MD_LONG_NB - 1, period[p], beg, MD_LONG_NB - beg, buf );
+         if( e != TA_TEST_PASS ) return e;
+         for( t = beg; t < MD_LONG_NB; t++ )
+         {
+            if( !md_same_bits( buf[t - beg], md_rescan( x, t, period[p] ) ) )
+            {
+               printf( "MAXDD rescan in-place Fail [%s N=%d] at bar %d\n", tag, period[p], t );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+            ( *nbInPlace )++;
+         }
+      }
+   }
    return TA_TEST_PASS;
 }

@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 559
+next: 565
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -274,6 +274,12 @@ sites:
   MAX.circbuf.preHighest: 348
   MAX.circbuf.sufHighest: 347
   MAX.extrema: 349
+  MAXDD.circbuf.recDrawdown: 564
+  MAXDD.circbuf.recLow: 563
+  MAXDD.circbuf.recPeak: 562
+  MAXDD.circbuf.sufDrawdown: 560
+  MAXDD.circbuf.sufPeak: 561
+  MAXDD.circbuf.win: 559
   MAXDD.wincap.i: 558
   MAXINDEX.extrema: 350
   MEDIAN.cbsize.ring: 433

@@ -35,6 +35,8 @@
 
 package talib
 
+// Using maxdd_ALT1 for TA_ALT={BATCH,ALL_LANGUAGES}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -49,9 +51,29 @@ func (c *Core) maxddLookback(optInTimePeriod int32) int32 {
 }
 
 func (c *Core) maxddImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
+	var win []float64
+	var local_win [30]float64
+	var sufDrawdown []float64
+	var local_sufDrawdown [30]float64
+	var sufPeak []float64
+	var local_sufPeak [30]float64
+	var recPeak []float64
+	var local_recPeak [30]float64
+	var recLow []float64
+	var local_recLow [30]float64
+	var recDrawdown []float64
+	var local_recDrawdown [30]float64
 	var lookback int32
 	var today int32
 	var outIdx int32
+	var i int32
+	var k int32
+	var blockStart int32
+	var haveFront int32
+	var frontLeft int32
+	var nRec int32
+	var nLow int32
+	var sp int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
 	}
@@ -75,33 +97,215 @@ func (c *Core) maxddImpl(startIdx, endIdx int32, inReal []float64, optInTimePeri
 	*outBegIdx = startIdx
 	outIdx = 0
 	today = startIdx
-	for today <= endIdx {
+	if optInTimePeriod < 10 {
+		for today <= endIdx {
+			var peak float64
+			var value float64
+			var drawdown float64
+			var maxDrawdown float64
+			peak = 0.0
+			maxDrawdown = 0.0
+			for i = optInTimePeriod; ; {
+				_C0 := i != 0
+				i--
+				if !_C0 {
+					break
+				}
+				value = inReal[today-i]
+				if i == optInTimePeriod-1 || value > peak {
+					peak = value
+				} else if peak != 0.0 {
+					drawdown = (peak - value) / peak
+					if drawdown > maxDrawdown {
+						maxDrawdown = drawdown
+					}
+				}
+			}
+			outReal[outIdx] = float64(100.0 * maxDrawdown)
+			outIdx++
+			today += 1
+		}
+		*outNBElement = outIdx
+		return Success
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		win = local_win[:optInTimePeriod]
+	} else {
+		win = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		sufDrawdown = local_sufDrawdown[:optInTimePeriod]
+	} else {
+		sufDrawdown = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		sufPeak = local_sufPeak[:optInTimePeriod]
+	} else {
+		sufPeak = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		recPeak = local_recPeak[:optInTimePeriod]
+	} else {
+		recPeak = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		recLow = local_recLow[:optInTimePeriod]
+	} else {
+		recLow = make([]float64, optInTimePeriod)
+	}
+	if optInTimePeriod < 1 {
+		return InternalError
+	}
+	if optInTimePeriod <= 30 {
+		recDrawdown = local_recDrawdown[:optInTimePeriod]
+	} else {
+		recDrawdown = make([]float64, optInTimePeriod)
+	}
+	blockStart = startIdx - lookback
+	haveFront = 0
+	for blockStart <= endIdx {
 		var peak float64
+		var trough float64
 		var value float64
 		var drawdown float64
 		var maxDrawdown float64
-		var i int32
-		peak = 0.0
-		maxDrawdown = 0.0
-		for i = optInTimePeriod; ; {
-			_C0 := i != 0
-			i--
-			if !_C0 {
-				break
-			}
-			value = inReal[today-i]
-			if i == optInTimePeriod-1 || value > peak {
-				peak = value
-			} else if peak != 0.0 {
-				drawdown = (peak - value) / peak
-				if drawdown > maxDrawdown {
-					maxDrawdown = drawdown
+		var frontPeak float64
+		var lowBefore float64
+		var backLow float64
+		var allDrawdown float64
+		var newDrawdown float64
+		frontPeak = 0.0
+		if haveFront != 0 {
+			sp = 0
+			peak = win[lookback]
+			for i = lookback; i >= 0; i -= 1 {
+				value = win[i]
+				trough = value
+				for sp > 0 && recPeak[sp-1] <= value {
+					if recLow[sp-1] < trough {
+						trough = recLow[sp-1]
+					}
+					sp -= 1
 				}
+				drawdown = 0.0
+				if value > 0.0 {
+					drawdown = (value - trough) / value
+				}
+				if sp > 0 && recDrawdown[sp-1] > drawdown {
+					drawdown = recDrawdown[sp-1]
+				}
+				recPeak[sp] = value
+				recLow[sp] = trough
+				recDrawdown[sp] = drawdown
+				sp += 1
+				sufDrawdown[i] = drawdown
+				if value > peak {
+					peak = value
+				}
+				sufPeak[i] = peak
 			}
 		}
-		outReal[outIdx] = float64(100.0 * maxDrawdown)
-		outIdx++
-		today += 1
+		nRec = 0
+		nLow = 0
+		trough = 0.0
+		backLow = 0.0
+		allDrawdown = 0.0
+		newDrawdown = 0.0
+		k = 0
+		for k < optInTimePeriod && blockStart+k <= endIdx {
+			value = inReal[blockStart+k]
+			win[k] = value
+			frontLeft = 0
+			if haveFront != 0 && k != lookback {
+				frontLeft = 1
+				frontPeak = sufPeak[k+1]
+				for nLow > 0 && recPeak[nLow-1] > frontPeak {
+					nLow -= 1
+					if nLow < nRec-1 && recDrawdown[nLow] > newDrawdown {
+						newDrawdown = recDrawdown[nLow]
+					}
+				}
+			}
+			if nRec == 0 || value > recPeak[nRec-1] {
+				if nRec > 0 {
+					peak = recPeak[nRec-1]
+					drawdown = 0.0
+					if peak > 0.0 {
+						drawdown = (peak - trough) / peak
+					}
+					recDrawdown[nRec-1] = drawdown
+					if drawdown > allDrawdown {
+						allDrawdown = drawdown
+					}
+					if nRec-1 >= nLow && drawdown > newDrawdown {
+						newDrawdown = drawdown
+					}
+				}
+				recPeak[nRec] = value
+				recLow[nRec] = backLow
+				nRec += 1
+				trough = value
+				if frontLeft != 0 && value <= frontPeak {
+					nLow += 1
+				}
+			} else if value < trough {
+				trough = value
+			}
+			if k == 0 || value < backLow {
+				backLow = value
+			}
+			if blockStart+k >= startIdx {
+				peak = recPeak[nRec-1]
+				drawdown = 0.0
+				if peak > 0.0 {
+					drawdown = (peak - trough) / peak
+				}
+				if frontLeft == 0 {
+					maxDrawdown = allDrawdown
+					if drawdown > maxDrawdown {
+						maxDrawdown = drawdown
+					}
+				} else {
+					maxDrawdown = sufDrawdown[k+1]
+					if nLow > 0 && frontPeak > 0.0 {
+						lowBefore = backLow
+						if nLow < nRec {
+							lowBefore = recLow[nLow]
+						}
+						value = (frontPeak - lowBefore) / frontPeak
+						if value > maxDrawdown {
+							maxDrawdown = value
+						}
+					}
+					if newDrawdown > maxDrawdown {
+						maxDrawdown = newDrawdown
+					}
+					if nLow < nRec && drawdown > maxDrawdown {
+						maxDrawdown = drawdown
+					}
+				}
+				outReal[outIdx] = float64(100.0 * maxDrawdown)
+				outIdx++
+			}
+			k += 1
+		}
+		haveFront = 1
+		blockStart = blockStart + optInTimePeriod
 	}
 	*outNBElement = outIdx
 	return Success
@@ -254,6 +458,7 @@ func (sp *MAXDDStream) Update(inReal float64) (float64, error) {
 	}
 	sp.outRangeCount++
 	var peak float64
+	var trough float64
 	var value float64
 	var drawdown float64
 	var maxDrawdown float64
@@ -264,6 +469,7 @@ func (sp *MAXDDStream) Update(inReal float64) (float64, error) {
 	var win_i_inReal []float64
 	sp.win_i_inReal[sp.winPos_i] = inReal
 	peak = 0.0
+	trough = 0.0
 	maxDrawdown = 0.0
 	optInTimePeriod = sp.optInTimePeriod
 	winCap_i = sp.winCap_i
@@ -283,13 +489,21 @@ func (sp *MAXDDStream) Update(inReal float64) (float64, error) {
 		}
 		value = win_i_inReal[_T4]
 		if i == optInTimePeriod-1 || value > peak {
-			peak = value
-		} else if peak != 0.0 {
-			drawdown = (peak - value) / peak
-			if drawdown > maxDrawdown {
-				maxDrawdown = drawdown
+			if peak > 0.0 {
+				drawdown = (peak - trough) / peak
+				if drawdown > maxDrawdown {
+					maxDrawdown = drawdown
+				}
 			}
+			peak = value
+			trough = value
+		} else if value < trough {
+			trough = value
 		}
+	}
+	if peak > 0.0 {
+		drawdown = (peak - trough) / peak
+		maxDrawdown = selF(drawdown > maxDrawdown, drawdown, maxDrawdown)
 	}
 	sp.cur_outReal = float64(100.0 * maxDrawdown)
 	sp.winPos_i = sp.winPos_i + 1
@@ -306,6 +520,7 @@ func (sp *MAXDDStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var peak float64
+	var trough float64
 	var value float64
 	var drawdown float64
 	var maxDrawdown float64
@@ -320,6 +535,7 @@ func (sp *MAXDDStream) Peek(inReal float64) (float64, error) {
 	pkSlot0 = sp.winPos_i
 	pkVal0 = inReal
 	peak = 0.0
+	trough = 0.0
 	maxDrawdown = 0.0
 	optInTimePeriod = sp.optInTimePeriod
 	winCap_i = sp.winCap_i
@@ -351,13 +567,21 @@ func (sp *MAXDDStream) Peek(inReal float64) (float64, error) {
 		}
 		value = _T2
 		if i == optInTimePeriod-1 || value > peak {
-			peak = value
-		} else if peak != 0.0 {
-			drawdown = (peak - value) / peak
-			if drawdown > maxDrawdown {
-				maxDrawdown = drawdown
+			if peak > 0.0 {
+				drawdown = (peak - trough) / peak
+				if drawdown > maxDrawdown {
+					maxDrawdown = drawdown
+				}
 			}
+			peak = value
+			trough = value
+		} else if value < trough {
+			trough = value
 		}
+	}
+	if peak > 0.0 {
+		drawdown = (peak - trough) / peak
+		maxDrawdown = selF(drawdown > maxDrawdown, drawdown, maxDrawdown)
 	}
 	cur_outReal = float64(100.0 * maxDrawdown)
 	return cur_outReal, nil
@@ -409,11 +633,13 @@ func (c *Core) maxddOpenImpl(sp *MAXDDStream, inReal []float64, startIdx, optInT
 	today = startIdx
 	for today <= endIdx {
 		var peak float64
+		var trough float64
 		var value float64
 		var drawdown float64
 		var maxDrawdown float64
 		var i int32
 		peak = 0.0
+		trough = 0.0
 		maxDrawdown = 0.0
 		for i = optInTimePeriod; ; {
 			_C6 := i != 0
@@ -423,13 +649,21 @@ func (c *Core) maxddOpenImpl(sp *MAXDDStream, inReal []float64, startIdx, optInT
 			}
 			value = inReal[today-i]
 			if i == optInTimePeriod-1 || value > peak {
-				peak = value
-			} else if peak != 0.0 {
-				drawdown = (peak - value) / peak
-				if drawdown > maxDrawdown {
-					maxDrawdown = drawdown
+				if peak > 0.0 {
+					drawdown = (peak - trough) / peak
+					if drawdown > maxDrawdown {
+						maxDrawdown = drawdown
+					}
 				}
+				peak = value
+				trough = value
+			} else if value < trough {
+				trough = value
 			}
+		}
+		if peak > 0.0 {
+			drawdown = (peak - trough) / peak
+			maxDrawdown = selF(drawdown > maxDrawdown, drawdown, maxDrawdown)
 		}
 		outReal[outIdx*outStride] = float64(100.0 * maxDrawdown)
 		outIdx++
