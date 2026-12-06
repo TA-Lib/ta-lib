@@ -232,6 +232,10 @@ Python: `talib.SI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/f
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Swing Index
+
 ## See Also
 
 [ASI](/functions/asi.md) · [WAD](/functions/wad.md) · [TRANGE](/functions/trange.md) · [BOP](/functions/bop.md)

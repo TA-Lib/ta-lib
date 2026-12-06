@@ -36,6 +36,10 @@ The first output is at bar N-1.
 - `optInSigma` — Divides the period to give the Gaussian's width in bars
 - `optInOffset` — Position of the peak weight, 0 at the oldest bar and 1 at the newest
 
+## Aliases
+
+Arnaud Legoux Moving Average
+
 ## See Also
 
 WMA · SMA · TRIMA · HMA

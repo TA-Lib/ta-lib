@@ -201,6 +201,10 @@ Python: `talib.QSTICK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-pyth
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Q-Stick
+
 ## See Also
 
 [CMO](/functions/cmo.md) · [IMI](/functions/imi.md) · [MOM](/functions/mom.md) · [SMA](/functions/sma.md)

@@ -31,6 +31,10 @@ The first bar of the requested range has no previous close, so the first output 
 
 - `outReal` — Cumulative accumulation/distribution
 
+## Aliases
+
+Williams Accumulation/Distribution, Williams A/D
+
 ## See Also
 
 AD · ADOSC · NVI · OBV · PVI

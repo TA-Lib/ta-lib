@@ -289,6 +289,7 @@ impl Core {
     ///   AmiBroker community code commonly cites 8. Neither is verifiable against the book, and
     ///   this ships the SMA-only form the authors define.
     #[doc(alias = "TA_QSTICK")]
+    #[doc(alias = "Q-Stick")]
     pub fn qstick(
         &self,
         startIdx: usize,

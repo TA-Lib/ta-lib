@@ -23,6 +23,10 @@ The moving average is a plain SMA, so there is no seeding convention and none of
 
 - `optInTimePeriod` — Number of bars averaged. Default 10, matching Tulip Indicators and pandas-ta-classic. Other packages differ: TraderEvolution documents 1, and AmiBroker community code commonly uses 8.
 
+## Aliases
+
+Q-Stick
+
 ## See Also
 
 CMO · IMI · MOM · SMA
