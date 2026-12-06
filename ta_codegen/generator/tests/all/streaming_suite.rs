@@ -1187,23 +1187,23 @@ fn stochf_derives_composed_plan() {
 }
 
 #[test]
-fn bbands_derives_composed_plan_from_stream_alternate() {
+fn bbands_derives_composed_plan_after_sma_fusion() {
+    // Regression for #117: the fused SMA fast path no longer calls TA_MA, so
+    // `is_fastpath_block` must recognize it by its MA-type (enum) guard and keep
+    // excluding it, so BBANDS still streams as the general TA_MA + TA_STDDEV
+    // composition.
     let f = load("bbands");
     assert!(f.streaming, "bbands.yaml must carry the stream flag");
-    for lang in ir::ALL_LANGS {
-        let resolved = f.resolved_for(lang);
-        let plan = streaming::validate_streamable(&resolved, lookup())
-            .unwrap_or_else(|e| panic!("BBANDS [{}]: {e}", lang.as_str()));
-        let streaming::StreamPlan::Composed(cp) = plan else {
-            panic!("BBANDS must derive a composed plan");
-        };
-        let callees: Vec<&str> = cp.subs.iter().map(|s| s.callee.as_str()).collect();
-        assert_eq!(
-            callees,
-            ["ma", "stddev"],
-            "BBANDS composes TA_MA (middle band) + TA_STDDEV (deviation)"
-        );
-    }
+    let plan = streaming::validate_streamable(&f, lookup()).expect("BBANDS derives a plan");
+    let streaming::StreamPlan::Composed(cp) = plan else {
+        panic!("BBANDS must derive a composed plan");
+    };
+    let callees: Vec<&str> = cp.subs.iter().map(|s| s.callee.as_str()).collect();
+    assert_eq!(
+        callees,
+        ["ma", "stddev"],
+        "BBANDS composes TA_MA (middle band) + TA_STDDEV (deviation)"
+    );
 }
 
 #[test]
@@ -2731,12 +2731,17 @@ fn composed_sub_call_destination_funcs() {
     // Membership alone would not tell the next author WHICH invariant to keep:
     // no two of these are safe for the same reason. The reason is recorded with
     // each entry and printed on failure. (Reasons proved by kevinlincg, #205.)
-    let expected: [(&str, &str); 19] = [
+    let expected: [(&str, &str); 20] = [
         ("ALLIGATOR", "each rma writes one of the three lines and is entered at lookbackTotal \
                  over a median buffer that begins lookbackTotal bars before startIdx, so it \
                  clamps nothing: its count is endIdx-startIdx+1, the count ALLIGATOR returns"),
         ("APO", "sub-call uses optInSlowPeriod and the body swaps so slow == max(slow,fast); \
                  the swap is load-bearing -- see apo_family_period_swap_is_a_write_bound_precondition"),
+        ("BBANDS", "stddev is entered at the MA's begIdx and the bands are combined over the \
+                 count it sets, so its count is endIdx - max(startIdx, ma_lookback, \
+                 stddev_lookback) + 1, BBANDS' final count because bbands_lookback = \
+                 max(ma_lookback, stddev_lookback). The MA, whose count is larger when it \
+                 begins first, writes a buffer of its own, never an output"),
         ("BBW", "as KDJ -- var is handed outBegIdx/outNBElement themselves and BBW returns them \
                  unmodified. Entered at the MA's begIdx its count is endIdx - max(startIdx, \
                  ma_lookback, var_lookback) + 1, which is BBW's final count because bbw_lookback \
@@ -2842,8 +2847,7 @@ impl streaming::CalleeLookup for FlagOneCallee<'_> {
 #[test]
 fn nan_inf_callee_is_refused() {
     let reg = lookup();
-    let bbands_source = load("bbands");
-    let bbands = bbands_source.resolved_for(ir::Lang::C); // composes MA (sub0) and STDDEV (sub1)
+    let bbands = load("bbands"); // composes MA (sub0) and STDDEV (sub1)
     let sma = load("sma"); // loop tier: composes nothing
 
     // Control: as shipped, MA is finite-output and BBANDS composes it happily.

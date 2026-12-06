@@ -46,6 +46,8 @@
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
  *  120526 KM     Avoid input scratch copy when output is separate.
+ *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+ *                vectorizes. Bit-identical.
  */
 
 import { MAType, MATypes } from '../enums.ts';
@@ -407,9 +409,13 @@ export function percentbImpl(
   const _xr5 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
   maBegIdx.value = _xr5.begIdx;
   maNbElement.value = _xr5.count;
+  /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+   * the variance's shift and reseed schedule are anchored on its start.
+   */
   const _xr6 = varPositional(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal, core);
   outBegIdx.value = _xr6.begIdx;
   outNBElement.value = _xr6.count;
+  xBegIdx.value = outBegIdx.value;
   offsetMA = maNbElement.value - outNBElement.value;
   if (optInNbDevUp === optInNbDevDn) {
     for (i = 0; i < outNBElement.value; i += 1) {
@@ -418,7 +424,7 @@ export function percentbImpl(
       upper = middle + tempReal;
       lower = middle - tempReal;
       den = upper - lower;
-      outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+      outReal[i] = (inReal[xBegIdx.value + i] - lower) / den;
       if (den === 0.0) {
         outReal[i] = 0.5;
       }
@@ -444,7 +450,7 @@ export function percentbImpl(
       }
       lower = middle - deviation * optInNbDevDn;
       den = upper - lower;
-      outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+      outReal[i] = (inReal[xBegIdx.value + i] - lower) / den;
       if (den === 0.0) {
         outReal[i] = 0.5;
       }

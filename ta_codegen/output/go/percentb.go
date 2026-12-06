@@ -69,6 +69,7 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 	var i int32
 	var maBegIdx int32
 	var maNbElement int32
+	var xBegIdx int32
 	var xNbElement int32
 	var offsetMA int32
 	var offsetX int32
@@ -295,6 +296,7 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 		if _E11 != nil {
 			return _E11.(RetCode)
 		}
+		xBegIdx = int32(_X11.BegIdx)
 		xNbElement = int32(_X11.NBElement)
 		_X12, _E12 := c.VAR(int(maBegIdx), int(endIdx), inReal, int(optInTimePeriod), 1.0, outReal)
 		if _E12 != nil {
@@ -352,12 +354,13 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 	}
 	*outBegIdx = int32(_X20.BegIdx)
 	*outNBElement = int32(_X20.NBElement)
+	xBegIdx = *outBegIdx
 	offsetMA = maNbElement - *outNBElement
 	if optInNbDevUp == optInNbDevDn {
 		i = 0
 		if _n21 := int(*outNBElement) - int(i); _n21 > 0 {
 			_r23 := outReal[i:][:_n21]
-			_r24 := inReal[*outBegIdx+i:][:_n21]
+			_r24 := inReal[xBegIdx+i:][:_n21]
 			for _k22 := range _r23 {
 				middle = tempMA[i+int32(_k22)+offsetMA]
 				tempReal = float64(math.Sqrt(_r23[_k22]) * optInNbDevUp)
@@ -374,7 +377,7 @@ func (c *Core) percentbImpl(startIdx, endIdx int32, inReal []float64, optInTimeP
 		i = 0
 		if _n25 := int(*outNBElement) - int(i); _n25 > 0 {
 			_r27 := outReal[i:][:_n25]
-			_r28 := inReal[*outBegIdx+i:][:_n25]
+			_r28 := inReal[xBegIdx+i:][:_n25]
 			for _k26 := range _r27 {
 				middle = tempMA[i+int32(_k26)+offsetMA]
 				deviation = math.Sqrt(_r27[_k26])

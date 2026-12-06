@@ -54,6 +54,8 @@
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
  *  120526 KM     Avoid input scratch copy when output is separate.
+ *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+ *                vectorizes. Bit-identical.
  */
 
 // Import types from parent module
@@ -217,6 +219,7 @@ impl Core {
         let mut i: usize = 0_usize;
         let mut maBegIdx: usize = 0_usize;
         let mut maNbElement: usize = 0_usize;
+        let mut xBegIdx: usize = 0_usize;
         let mut offsetMA: usize = 0_usize;
         let mut middle: f64 = 0.0_f64;
         let mut deviation: f64 = 0.0_f64;
@@ -425,9 +428,12 @@ impl Core {
         let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempMA[..]) { Ok(_r) => _r, Err(_e) => return _e };
         maBegIdx = _xr0.beg_idx;
         maNbElement = _xr0.count;
+        // From the moving average's begIdx, as TA_BBANDS enters its deviation:
+        // the variance's shift and reseed schedule are anchored on its start.
         let _xr1 = match self.var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr1.beg_idx;
         *outNBElement = _xr1.count;
+        xBegIdx = *outBegIdx;
         offsetMA = maNbElement - *outNBElement;
         if optInNbDevUp == optInNbDevDn {
             // for( i = 0; i < (*outNBElement); i += 1 )
@@ -438,7 +444,7 @@ impl Core {
                 upper = middle + tempReal;
                 lower = middle - tempReal;
                 den = upper - lower;
-                outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
+                outReal[i] = ((inReal[xBegIdx + i] - lower) / den) as f64;
                 if den == 0.0 {
                     outReal[i] = 0.5;
                 }
@@ -453,7 +459,7 @@ impl Core {
                 upper = fmadd!(deviation, optInNbDevUp, middle);
                 lower = middle - deviation * optInNbDevDn;
                 den = upper - lower;
-                outReal[i] = ((inReal[*outBegIdx + i] - lower) / den) as f64;
+                outReal[i] = ((inReal[xBegIdx + i] - lower) / den) as f64;
                 if den == 0.0 {
                     outReal[i] = 0.5;
                 }

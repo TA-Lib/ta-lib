@@ -12,6 +12,8 @@
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
  *  120526 KM     Avoid input scratch copy when output is separate.
+ *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+ *                vectorizes. Bit-identical.
  */
 
 /* Using percentb_ALT1 for TA_ALT={BATCH,JAVA} */
@@ -299,69 +301,27 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( inReal == outReal ) {
-         tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
-         tempX = new double[(int)((endIdx - startIdx + 1) * 1)];
-         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
-         maBegIdx.value = _xr0.begIdx();
-         maNbElement.value = _xr0.count();
-         retCode = RetCode.SUCCESS;
-         OutRange _xr1 = ma(maBegIdx.value, endIdx, inReal, 1, optInMAType, tempX);
-         xBegIdx.value = _xr1.begIdx();
-         xNbElement.value = _xr1.count();
-         retCode = RetCode.SUCCESS;
-         OutRange _xr2 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-         outBegIdx.value = _xr2.begIdx();
-         outNBElement.value = _xr2.count();
-         retCode = RetCode.SUCCESS;
-         offsetMA = maNbElement.value - outNBElement.value;
-         if( offsetMA != 0 ) {
-            System.arraycopy(tempMA, offsetMA, tempMA, 0, outNBElement.value * 1);
-         }
-         offsetX = xNbElement.value - outNBElement.value;
-         if( offsetX != 0 ) {
-            System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
-         }
-         if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < outNBElement.value; i += 1 ) {
-               middle = tempMA[i];
-               tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
-               upper = tempReal + middle;
-               lower = middle - tempReal;
-               den = upper - lower;
-               outReal[i] = (tempX[i] - lower) / den;
-               tempMA[i] = den;
-            }
-         } else {
-            for( i = 0; i < outNBElement.value; i += 1 ) {
-               middle = tempMA[i];
-               deviation = Math.sqrt(outReal[i]);
-               upper = Math.fma(deviation, optInNbDevUp, middle);
-               lower = middle - deviation * optInNbDevDn;
-               den = upper - lower;
-               outReal[i] = (tempX[i] - lower) / den;
-               tempMA[i] = den;
-            }
-         }
-         for( i = 0; i < outNBElement.value; i += 1 ) {
-            if( tempMA[i] == 0.0 ) {
-               outReal[i] = 0.5;
-            }
-         }
-         return RetCode.SUCCESS ;
-      }
       tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
-      OutRange _xr3 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
-      maBegIdx.value = _xr3.begIdx();
-      maNbElement.value = _xr3.count();
+      tempX = new double[(int)((endIdx - startIdx + 1) * 1)];
+      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
+      maBegIdx.value = _xr0.begIdx();
+      maNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr4 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-      outBegIdx.value = _xr4.begIdx();
-      outNBElement.value = _xr4.count();
+      OutRange _xr1 = ma(maBegIdx.value, endIdx, inReal, 1, optInMAType, tempX);
+      xBegIdx.value = _xr1.begIdx();
+      xNbElement.value = _xr1.count();
+      retCode = RetCode.SUCCESS;
+      OutRange _xr2 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
+      outBegIdx.value = _xr2.begIdx();
+      outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       offsetMA = maNbElement.value - outNBElement.value;
       if( offsetMA != 0 ) {
          System.arraycopy(tempMA, offsetMA, tempMA, 0, outNBElement.value * 1);
+      }
+      offsetX = xNbElement.value - outNBElement.value;
+      if( offsetX != 0 ) {
+         System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -370,7 +330,7 @@
             upper = tempReal + middle;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+            outReal[i] = (tempX[i] - lower) / den;
             tempMA[i] = den;
          }
       } else {
@@ -380,7 +340,7 @@
             upper = Math.fma(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = (inReal[outBegIdx.value + i] - lower) / den;
+            outReal[i] = (tempX[i] - lower) / den;
             tempMA[i] = den;
          }
       }
@@ -598,69 +558,27 @@
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      if( false ) {
-         tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
-         tempX = new double[(int)((endIdx - startIdx + 1) * 1)];
-         OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
-         maBegIdx.value = _xr0.begIdx();
-         maNbElement.value = _xr0.count();
-         retCode = RetCode.SUCCESS;
-         OutRange _xr1 = ma(maBegIdx.value, endIdx, inReal, 1, optInMAType, tempX);
-         xBegIdx.value = _xr1.begIdx();
-         xNbElement.value = _xr1.count();
-         retCode = RetCode.SUCCESS;
-         OutRange _xr2 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-         outBegIdx.value = _xr2.begIdx();
-         outNBElement.value = _xr2.count();
-         retCode = RetCode.SUCCESS;
-         offsetMA = maNbElement.value - outNBElement.value;
-         if( offsetMA != 0 ) {
-            System.arraycopy(tempMA, offsetMA, tempMA, 0, outNBElement.value * 1);
-         }
-         offsetX = xNbElement.value - outNBElement.value;
-         if( offsetX != 0 ) {
-            System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
-         }
-         if( optInNbDevUp == optInNbDevDn ) {
-            for( i = 0; i < outNBElement.value; i += 1 ) {
-               middle = tempMA[i];
-               tempReal = Math.sqrt(outReal[i]) * optInNbDevUp;
-               upper = tempReal + middle;
-               lower = middle - tempReal;
-               den = upper - lower;
-               outReal[i] = (tempX[i] - lower) / den;
-               tempMA[i] = den;
-            }
-         } else {
-            for( i = 0; i < outNBElement.value; i += 1 ) {
-               middle = tempMA[i];
-               deviation = Math.sqrt(outReal[i]);
-               upper = Math.fma(deviation, optInNbDevUp, middle);
-               lower = middle - deviation * optInNbDevDn;
-               den = upper - lower;
-               outReal[i] = (tempX[i] - lower) / den;
-               tempMA[i] = den;
-            }
-         }
-         for( i = 0; i < outNBElement.value; i += 1 ) {
-            if( tempMA[i] == 0.0 ) {
-               outReal[i] = 0.5;
-            }
-         }
-         return RetCode.SUCCESS ;
-      }
       tempMA = new double[(int)((endIdx - startIdx + 1) * 1)];
-      OutRange _xr3 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
-      maBegIdx.value = _xr3.begIdx();
-      maNbElement.value = _xr3.count();
+      tempX = new double[(int)((endIdx - startIdx + 1) * 1)];
+      OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
+      maBegIdx.value = _xr0.begIdx();
+      maNbElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
-      OutRange _xr4 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
-      outBegIdx.value = _xr4.begIdx();
-      outNBElement.value = _xr4.count();
+      OutRange _xr1 = ma(maBegIdx.value, endIdx, inReal, 1, optInMAType, tempX);
+      xBegIdx.value = _xr1.begIdx();
+      xNbElement.value = _xr1.count();
+      retCode = RetCode.SUCCESS;
+      OutRange _xr2 = var(maBegIdx.value, endIdx, inReal, optInTimePeriod, 1.0, outReal);
+      outBegIdx.value = _xr2.begIdx();
+      outNBElement.value = _xr2.count();
       retCode = RetCode.SUCCESS;
       offsetMA = maNbElement.value - outNBElement.value;
       if( offsetMA != 0 ) {
          System.arraycopy(tempMA, offsetMA, tempMA, 0, outNBElement.value * 1);
+      }
+      offsetX = xNbElement.value - outNBElement.value;
+      if( offsetX != 0 ) {
+         System.arraycopy(tempX, offsetX, tempX, 0, outNBElement.value * 1);
       }
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement.value; i += 1 ) {
@@ -669,7 +587,7 @@
             upper = tempReal + middle;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = ((double)inReal[outBegIdx.value + i] - lower) / den;
+            outReal[i] = (tempX[i] - lower) / den;
             tempMA[i] = den;
          }
       } else {
@@ -679,7 +597,7 @@
             upper = Math.fma(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = ((double)inReal[outBegIdx.value + i] - lower) / den;
+            outReal[i] = (tempX[i] - lower) / den;
             tempMA[i] = den;
          }
       }

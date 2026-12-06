@@ -54,6 +54,8 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  092526 MF,CC  First version (issue #449).
     *  120526 KM     Avoid input scratch copy when output is separate.
+    *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+    *                vectorizes. Bit-identical.
     */
    /// <summary>
    /// Number of leading input bars <c>Percentb</c> consumes before it can
@@ -148,6 +150,7 @@ public partial class Core
       int i;
       int maBegIdx = 0;
       int maNbElement = 0;
+      int xBegIdx = 0;
       int xNbElement = 0;
       int offsetMA;
       int offsetX;
@@ -368,6 +371,7 @@ public partial class Core
          maBegIdx = _xr2.BegIdx;
          maNbElement = _xr2.Count;
          OutRange _xr3 = Ma(maBegIdx, endIdx, inReal, 1, optInMAType, tempX);
+         xBegIdx = _xr3.BegIdx;
          xNbElement = _xr3.Count;
          /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
           * the variance's shift and reseed schedule are anchored on its start.
@@ -413,9 +417,13 @@ public partial class Core
       OutRange _xr7 = Ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempMA);
       maBegIdx = _xr7.BegIdx;
       maNbElement = _xr7.Count;
+      /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+       * the variance's shift and reseed schedule are anchored on its start.
+       */
       OutRange _xr8 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr8.BegIdx;
       outNBElement = _xr8.Count;
+      xBegIdx = outBegIdx;
       offsetMA = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement; i += 1 ) {
@@ -425,7 +433,7 @@ public partial class Core
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = (inReal[outBegIdx + i] - lower) / den;
+            outReal[i] = (inReal[xBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
@@ -438,7 +446,7 @@ public partial class Core
             upper = Math.FusedMultiplyAdd(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = (inReal[outBegIdx + i] - lower) / den;
+            outReal[i] = (inReal[xBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
@@ -463,6 +471,7 @@ public partial class Core
       int i;
       int maBegIdx = 0;
       int maNbElement = 0;
+      int xBegIdx = 0;
       int offsetMA;
       double middle;
       double deviation;
@@ -661,6 +670,7 @@ public partial class Core
       OutRange _xr3 = Var(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outReal);
       outBegIdx = _xr3.BegIdx;
       outNBElement = _xr3.Count;
+      xBegIdx = outBegIdx;
       offsetMA = maNbElement - outNBElement;
       if( optInNbDevUp == optInNbDevDn ) {
          for( i = 0; i < outNBElement; i += 1 ) {
@@ -670,7 +680,7 @@ public partial class Core
             upper = middle + tempReal;
             lower = middle - tempReal;
             den = upper - lower;
-            outReal[i] = ((double)inReal[outBegIdx + i] - lower) / den;
+            outReal[i] = ((double)inReal[xBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }
@@ -683,7 +693,7 @@ public partial class Core
             upper = Math.FusedMultiplyAdd(deviation, optInNbDevUp, middle);
             lower = middle - deviation * optInNbDevDn;
             den = upper - lower;
-            outReal[i] = ((double)inReal[outBegIdx + i] - lower) / den;
+            outReal[i] = ((double)inReal[xBegIdx + i] - lower) / den;
             if( den == 0.0 ) {
                outReal[i] = 0.5;
             }

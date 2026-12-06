@@ -1980,7 +1980,7 @@ fn test_c_composed_open_emits_one_null_check_per_intermediate() {
     for (indicator, buffers) in [
         ("adxr", &["adx"][..]),
         ("apo", &["tempBuffer"]),
-        ("bbands", &["tempBuffer1", "tempBuffer2"]),
+        ("bbands", &["tempBuffer1"]),
         ("macdext", &["fastMABuffer", "slowMABuffer"]),
         ("ppo", &["tempBuffer"]),
         ("pvo", &["tempBuffer"]),
@@ -2015,44 +2015,42 @@ fn test_c_composed_open_emits_one_null_check_per_intermediate() {
     }
 }
 
-/// Pin the BBANDS composed Open's allocation-failure cleanup. The general
-/// (non-SMA) path allocates TWO intermediates — `tempBuffer1` for the moving
-/// average, then `tempBuffer2` for the standard deviation. If `tempBuffer2`'s
-/// malloc fails, `tempBuffer1` must be freed or it leaks: the auto-injected
-/// null-check must free every intermediate allocated before it. Same OOM
-/// discipline as ADXR (each malloc-failure path frees everything allocated so
-/// far — no goto, no fault-injection), caught here at generate time.
+/// Pin the composed Open's allocation-failure cleanup. PERCENTB's stream
+/// allocates TWO intermediates, `tempX` then `tempMA`: if `tempMA`'s malloc
+/// fails, `tempX` must be freed or it leaks, so the auto-injected null-check must
+/// free every intermediate allocated before it. BBANDS, with three outputs, pins
+/// the scratch output arrays' progressive cleanup.
 #[test]
-fn test_c_bbands_open_frees_prior_intermediate_on_oom() {
+fn test_c_composed_open_frees_prior_intermediate_on_oom() {
+    let (mut pfunc, penums) = load_indicator("percentb");
+    pfunc.streaming = true;
+    let pc = backends::c::generate(&pfunc, &penums, make_registry(), &HelperRegistry::empty());
+    let popen = &pc[pc.find("TA_RetCode TA_PERCENTB_Open").expect("PERCENTB Open")..];
+
+    let second = &popen[popen.find("tempMA = malloc").expect("tempMA malloc")..];
+    let check = second.find("if( !tempMA )").expect("tempMA null check");
+    let ret = second[check..].find("return TA_ALLOC_ERR").expect("tempMA alloc-err return");
+    assert!(
+        second[check..check + ret].contains("free( tempX )"),
+        "tempMA malloc-failure must free the prior intermediate tempX (else OOM leaks it)"
+    );
+
+    // The first one's malloc-failure block must NOT reference the not-yet-allocated
+    // second (nothing prior is live at that point).
+    let first = &popen[popen.find("tempX = malloc").expect("tempX malloc")..];
+    let first_check = first.find("if( !tempX )").expect("tempX null check");
+    let first_ret = first[first_check..].find("return TA_ALLOC_ERR").expect("tempX alloc-err return");
+    assert!(
+        !first[first_check..first_check + first_ret].contains("tempMA"),
+        "tempX malloc-failure must not touch the not-yet-allocated tempMA"
+    );
+
     let (mut func, enums) = load_indicator("bbands");
     func.streaming = true;
     let registry = make_registry();
     let helpers = HelperRegistry::empty();
     let c = backends::c::generate(&func, &enums, registry, &helpers);
     let open = &c[c.find("TA_RetCode TA_BBANDS_Open").expect("BBANDS Open")..];
-
-    // tempBuffer2's malloc-failure block frees the prior intermediate tempBuffer1.
-    let tb2 = &open[open.find("tempBuffer2 = malloc").expect("tempBuffer2 malloc")..];
-    let check = tb2.find("if( !tempBuffer2 )").expect("tempBuffer2 null check");
-    let ret = tb2[check..]
-        .find("return TA_ALLOC_ERR")
-        .expect("tempBuffer2 alloc-err return");
-    assert!(
-        tb2[check..check + ret].contains("free( tempBuffer1 )"),
-        "tempBuffer2 malloc-failure must free the prior intermediate tempBuffer1 (else OOM leaks it)"
-    );
-
-    // tempBuffer1's own malloc-failure block must NOT reference the
-    // not-yet-allocated tempBuffer2 (nothing prior is live at that point).
-    let tb1 = &open[open.find("tempBuffer1 = malloc").expect("tempBuffer1 malloc")..];
-    let tb1_check = tb1.find("if( !tempBuffer1 )").expect("tempBuffer1 null check");
-    let tb1_ret = tb1[tb1_check..]
-        .find("return TA_ALLOC_ERR")
-        .expect("tempBuffer1 alloc-err return");
-    assert!(
-        !tb1[tb1_check..tb1_check + tb1_ret].contains("tempBuffer2"),
-        "tempBuffer1 malloc-failure must not touch the not-yet-allocated tempBuffer2"
-    );
 
     // The scratch output arrays clean up progressively (each failure frees the
     // ones already allocated).
@@ -2119,8 +2117,9 @@ fn test_period_scaled_arithmetic_is_double_not_int32() {
 // Scratch-buffer election (issue #146)
 // ---------------------------------------------------------------------------
 
-/// SMA elects output scratch; separate-buffer MA calls write directly to the
-/// outputs except where alignment requires preserving leading MA values.
+/// The scratch election must reach the SMA fast path and *only* the SMA fast path:
+/// the calculation writes straight into the caller's slices, while the general MA
+/// path below it keeps the moving average's genuine allocation.
 #[test]
 fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
     let (func, enums) = load_indicator("bbands");
@@ -2184,34 +2183,19 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
         !rust_out.contains("tempBuffer1.as_ptr()"),
         "BBANDS Rust should have no pointer tests left on tempBuffer1: {rust_out}"
     );
-    // The in-place fallback and stream keep paired scratch allocations. The
-    // separate-buffer alignment arm needs only the MA scratch.
+    // The moving average that begins before the deviation keeps its real
+    // buffer, in the batch variant and in the stream tier's; the deviation is
+    // written into outRealUpperBand everywhere, so tempBuffer2 is never allocated.
     let allocs = rust_out.matches("tempBuffer1 = vec![0.0_f64;").count();
     assert!(
         allocs >= 2,
         "the general MA path must keep its tempBuffer1 allocation in every variant \
          (found {allocs}): {rust_out}"
     );
-    let alignment_guard = "else if maBegIdx < self.stddev_lookback(";
-    let aligned_arms = rust_out.matches(alignment_guard).count();
-    assert!(aligned_arms > 0, "missing MA alignment fallback");
-    assert_eq!(
-        allocs,
-        rust_out.matches("tempBuffer2 = vec![0.0_f64;").count() + aligned_arms,
-        "only the alignment arm may allocate unpaired MA scratch: {rust_out}"
+    assert!(
+        !rust_out.contains("tempBuffer2 = vec!["),
+        "the deviation needs no buffer of its own: {rust_out}"
     );
-    for arm in rust_out.split(alignment_guard).skip(1) {
-        let direct_ma = "self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outRealMiddleBand)";
-        let (alignment, direct) = arm.split_once(direct_ma).expect("missing direct-output MA path");
-        assert_eq!(alignment.matches("tempBuffer1 = vec![0.0_f64;").count(), 1);
-        assert!(!alignment.contains("tempBuffer2 = vec!"));
-        assert!(alignment.contains("self.stddev(maBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand)"));
-        assert!(alignment.contains("copy_from_slice(&tempBuffer1["));
-        let (direct, _) = direct.split_once("tempBuffer1 = vec![0.0_f64;").expect("missing in-place fallback");
-        assert!(!direct.contains("tempBuffer2 = vec!"));
-        assert!(direct.contains("self.stddev(*outBegIdx, endIdx, inReal, optInTimePeriod, 1.0, outRealUpperBand)"));
-        assert!(direct.contains("return RetCode::Success;"));
-    }
     // Rust-only: the other backends assign the pointer/reference and keep C's
     // election chain verbatim.
     assert!(

@@ -56,6 +56,8 @@
  *  -------------------------------------------------------------------
  *  092526 MF,CC  First version (issue #449).
  *  120526 KM     Avoid input scratch copy when output is separate.
+ *  120526 MF,CC  #655 the Java batch arm copies x again, which C2
+ *                vectorizes. Bit-identical.
  */
 
 TA_LIB_API int TA_PERCENTB_Lookback( int optInTimePeriod, double optInNbDevUp, double optInNbDevDn, TA_MAType optInMAType )
@@ -434,6 +436,9 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
+   /* From the moving average's begIdx, as TA_BBANDS enters its deviation:
+    * the variance's shift and reseed schedule are anchored on its start.
+    */
    retCode = TA_VAR(maBegIdx,endIdx,inReal,optInTimePeriod,1.0,outBegIdx,outNBElement,outReal);
    if( retCode != TA_SUCCESS )
    {
@@ -442,6 +447,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
+   xBegIdx = *outBegIdx;
    offsetMA = maNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
@@ -452,7 +458,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          upper = middle + tempReal;
          lower = middle - tempReal;
          den = upper - lower;
-         outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+         outReal[i] = (inReal[xBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -467,7 +473,7 @@ TA_LIB_API TA_RetCode TA_PERCENTB( int    startIdx,
          upper = fma(deviation, optInNbDevUp, middle);
          lower = middle - deviation * optInNbDevDn;
          den = upper - lower;
-         outReal[i] = (inReal[*outBegIdx + i] - lower) / den;
+         outReal[i] = (inReal[xBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -812,6 +818,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
       *outNBElement= 0;
       return retCode;
    }
+   xBegIdx = *outBegIdx;
    offsetMA = maNbElement - *outNBElement;
    if( optInNbDevUp == optInNbDevDn )
    {
@@ -822,7 +829,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          upper = middle + tempReal;
          lower = middle - tempReal;
          den = upper - lower;
-         outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+         outReal[i] = ((double)inReal[xBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;
@@ -837,7 +844,7 @@ TA_RetCode TA_S_PERCENTB( int    startIdx,
          upper = fma(deviation, optInNbDevUp, middle);
          lower = middle - deviation * optInNbDevDn;
          den = upper - lower;
-         outReal[i] = ((double)inReal[*outBegIdx + i] - lower) / den;
+         outReal[i] = ((double)inReal[xBegIdx + i] - lower) / den;
          if( den == 0.0 )
          {
             outReal[i] = 0.5;

@@ -4798,8 +4798,9 @@ fn guard_frees_series(st: &Statement, series: &str) -> bool {
 /// those still stream in place.
 ///
 /// The condition must be a compile-time parameter test: it names at least one
-/// optional parameter and reads no series, pointers or calls (enum constants such
-/// as `TA_MAType_SMA` are plain `Var`s and are allowed).
+/// optional parameter and reads no series, pointers or calls other than a
+/// lookback (enum constants such as `TA_MAType_SMA` are plain `Var`s and are
+/// allowed).
 fn is_fastpath_block(
     st: &Statement,
     params: &BTreeSet<String>,
@@ -4821,12 +4822,18 @@ fn is_fastpath_block(
     let mut refs_param = false;
     let mut refs_enum_param = false;
     let mut data_dependent = false;
+    let mut calls_lookback = false;
     walk_expr(condition, &mut |e| match e {
         Expr::Var(v) if params.contains(v) => {
             refs_param = true;
             if enum_params.contains(v) {
                 refs_enum_param = true;
             }
+        }
+        // A lookback is a function of the parameters alone; its arguments are
+        // still walked, so one that reads a series stays data-dependent.
+        Expr::FuncCall(name, _) if name.ends_with("_lookback") || name.ends_with("_Lookback") => {
+            calls_lookback = true;
         }
         Expr::ArrayAccess(..) | Expr::PointerDeref(_) | Expr::FuncCall(..) => {
             data_dependent = true;
@@ -4847,6 +4854,11 @@ fn is_fastpath_block(
     // proven batch-only specialization, regardless of the value it returns.
     if !find_indicator_calls(then_body, lookup).is_empty() {
         return true;
+    }
+    // A lookback guard that delegates nothing is the "nothing to produce" guard,
+    // which the stream keeps.
+    if calls_lookback {
+        return false;
     }
     // Otherwise an MA-type (enum) guard whose body inlines a full computation with
     // no sub-call (BBANDS's fused SMA path). Require a SUCCESS return: an
@@ -11907,6 +11919,21 @@ mod tests {
         assert!(err.contains("not streamable"), "{err}");
     }
 
+    /// A lookup that knows `ma` alone, with MA's arity.
+    struct MaCallee;
+
+    impl CalleeLookup for MaCallee {
+        fn callee(&self, name: &str) -> Option<CalleeSig> {
+            (name == "ma").then_some(CalleeSig {
+                streaming: true,
+                nan_inf_output: false,
+                n_inputs: 1,
+                n_opts: 2,
+                n_outputs: 1,
+            })
+        }
+    }
+
     #[test]
     fn fastpath_enum_guard_requires_success_return() {
         // A sub-call-less fast-path block is recognized only when an MA-type (enum)
@@ -11936,6 +11963,43 @@ mod tests {
         // Integer (period == 1) identity guard -> the enum rule never touches it.
         let p1 = guard(eq(var("optInTimePeriod"), Expr::IntLiteral(1)), "TA_SUCCESS");
         assert!(!is_fastpath_block(&p1, &params, &enum_params, &NoCallees));
+
+        let ge = |l: Expr, r: Expr| Expr::BinOp(Box::new(l), BinOp::GreaterEq, Box::new(r));
+        let call = |n: &str, a: Vec<Expr>| Expr::FuncCall(n.to_string(), a);
+        // A lookback is a parameter test in a block that delegates; any other
+        // call, or a lookback whose argument reads a series, is data. A
+        // lookback guard that delegates nothing is the zero-length guard.
+        let delegating = |cond: Expr| Statement::If {
+            condition: cond,
+            then_body: vec![
+                Statement::Expr(call(
+                    "ma",
+                    vec![
+                        var("startIdx"),
+                        var("endIdx"),
+                        var("inReal"),
+                        var("optInTimePeriod"),
+                        var("optInMAType"),
+                        var("outBegIdx"),
+                        var("outNBElement"),
+                        var("outReal"),
+                    ],
+                )),
+                Statement::Return { value: Some(var("TA_SUCCESS")) },
+            ],
+            else_body: vec![],
+            cond_comments: vec![],
+        };
+        let period_ma = || vec![var("optInTimePeriod"), var("optInMAType")];
+        let lb_cond = || ge(call("ma_lookback", period_ma()), var("optInTimePeriod"));
+        assert!(is_fastpath_block(&delegating(lb_cond()), &params, &enum_params, &MaCallee));
+        let zero_len = guard(lb_cond(), "TA_SUCCESS");
+        assert!(!is_fastpath_block(&zero_len, &params, &enum_params, &MaCallee));
+        let other = ge(call("ma_other", period_ma()), var("optInTimePeriod"));
+        assert!(!is_fastpath_block(&delegating(other), &params, &enum_params, &MaCallee));
+        let bar = Expr::ArrayAccess("inReal".to_string(), Box::new(Expr::IntLiteral(0)));
+        let series = ge(call("ma_lookback", vec![bar, var("optInMAType")]), var("optInTimePeriod"));
+        assert!(!is_fastpath_block(&delegating(series), &params, &enum_params, &MaCallee));
     }
 
     fn adxr_plan_with_a_second_tap(f: &FuncDef) -> ComposedPlan<'_> {
