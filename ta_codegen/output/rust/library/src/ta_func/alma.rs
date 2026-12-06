@@ -379,6 +379,7 @@ impl Core {
     ///   November 2009. The authors' NinjaTrader implementation (2010) fixes the operational form
     ///   above.
     #[doc(alias = "TA_ALMA")]
+    #[doc(alias = "ArnaudLegouxMovingAverage")]
     pub fn alma(
         &self,
         startIdx: usize,

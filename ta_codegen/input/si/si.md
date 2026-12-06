@@ -40,6 +40,10 @@ where $a = |H_t - C_{t-1}|$, $b = |L_t - C_{t-1}|$, $d = |H_t - L_t|$, $q = \tfr
 
 - `optInLimitMove` — Limit move, the largest one-bar price move the index is scaled against, in price units
 
+## Aliases
+
+Swing Index
+
 ## See Also
 
 ASI · WAD · TRANGE · BOP

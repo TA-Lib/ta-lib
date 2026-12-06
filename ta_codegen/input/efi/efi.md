@@ -25,6 +25,10 @@ The EMA is TA-Lib's, seeded with a simple average of the first `optInTimePeriod`
 
 - `optInTimePeriod` — EMA period applied to the force series
 
+## Aliases
+
+Elder Force Index, Force Index
+
 ## See Also
 
 AD · EMA · MFI · OBV · PVO

@@ -203,6 +203,10 @@ Python: `talib.EFI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Elder Force Index, Force Index
+
 ## See Also
 
 [AD](/functions/ad.md) · [EMA](/functions/ema.md) · [MFI](/functions/mfi.md) · [OBV](/functions/obv.md) · [PVO](/functions/pvo.md)

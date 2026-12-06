@@ -237,6 +237,8 @@ impl Core {
     ///   the signs of the bar-to-bar change in this index and in volume. It is an interpretive
     ///   layer, not part of the series; `outReal` is the scalar only.
     #[doc(alias = "TA_MARKETFI")]
+    #[doc(alias = "MarketFacilitationIndex")]
+    #[doc(alias = "BWMFI")]
     pub fn marketfi(
         &self,
         startIdx: usize,
