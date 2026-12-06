@@ -509,6 +509,13 @@ impl Core {
     /// # See also
     ///
     /// [`STOCHF`](Core::stochf) · [`STOCHRSI`](Core::stochrsi) · [`MA`](Core::ma)
+    ///
+    /// # References
+    ///
+    /// * George C. Lane, "Lane's Stochastics", *Technical Analysis of Stocks & Commodities*, V.2:3
+    ///   (May 1984), 87–90
+    /// * [StockCharts ChartSchool: Stochastic Oscillator (Fast, Slow, and
+    ///   Full)](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/stochastic-oscillator-fast-slow-and-full)
     #[doc(alias = "TA_STOCH")]
     #[doc(alias = "Stochastic")]
     #[doc(alias = "StochasticOscillator")]
