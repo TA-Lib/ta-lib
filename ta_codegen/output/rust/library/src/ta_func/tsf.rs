@@ -403,6 +403,17 @@ impl Core {
     /// [`LINEARREG`](Core::linearreg) · [`LINEARREG_SLOPE`](Core::linearreg_slope) ·
     /// [`LINEARREG_INTERCEPT`](Core::linearreg_intercept) ·
     /// [`LINEARREG_ANGLE`](Core::linearreg_angle)
+    ///
+    /// # References
+    ///
+    /// * NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least
+    ///   Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
+    /// * Tushar S. Chande, [Forecasting Tomorrow's Trading
+    ///   Day](https://store.traders.com/-v10-c05-forcast-pdf.html), *Technical Analysis of Stocks &
+    ///   Commodities*, vol. 10, no. 5 (May 1992), pp. 220–224 (publisher excerpt on forecasting
+    ///   one day ahead with linear regression).
+    /// * TC2000 Help Site, [Time Series
+    ///   Forecast](https://help.tc2000.com/m/69404/l/749805-time-series-forecast)
     #[doc(alias = "TA_TSF")]
     #[doc(alias = "TimeSeriesForecast")]
     pub fn tsf(
