@@ -7,7 +7,7 @@
  *
  * Usage:
  *   ./ta_bench [--points=N] [--iters=N] [--language=c,rust] [--function=RSI,SMA]
- *              [--mode=batch|open|openfill] [--cref=X_Y_Z]
+ *              [--mode=batch|open|openfill] [--cref=X_Y_Z] [--period=N] [--matype=N]
  *              [--shape=NAME] [--seed=N] [--regime-period=N] [--trend-strength=F]
  *              [--list-shapes] [--verify-corpus]
  *
@@ -156,6 +156,9 @@ static int send_load_data(BenchLanguage *lang, char *buf, int sz, char *resp, in
 
 /* When >0, overrides any integer optInTimePeriod param (diagnostic period sweep). */
 static int g_period_override = 0;
+/* When >=0, overrides optInMAType: the default is SMA, so without it a
+   function's other MA types are never timed. */
+static int g_matype_override = -1;
 
 /* --mode: which entry point the servers time.
      0 = the batch call (default)
@@ -188,6 +191,8 @@ static int build_bench_request(char *buf, int sz, const TA_FuncInfo *fi,
             int val = (int)optInfo->defaultValue;
             if( g_period_override > 0 && strcmp(optInfo->paramName, "optInTimePeriod") == 0 )
                 val = g_period_override;
+            if( g_matype_override >= 0 && strcmp(optInfo->paramName, "optInMAType") == 0 )
+                val = g_matype_override;
             pos = codegen_appendf(buf, sz, pos, ",\"%s\":%d",
                             optInfo->paramName, val);
         }
@@ -417,6 +422,7 @@ int main(int argc, char *argv[]) {
         else if( strncmp(argv[i], "--language=", 11) == 0 ) lang_filter = argv[i]+11;
         else if( strncmp(argv[i], "--function=", 11) == 0 ) func_filter = argv[i]+11;
         else if( strncmp(argv[i], "--period=", 9) == 0 )    g_period_override = atoi(argv[i]+9);
+        else if( strncmp(argv[i], "--matype=", 9) == 0 )    g_matype_override = atoi(argv[i]+9);
         else if( strncmp(argv[i], "--mode=", 7) == 0 ) {
             g_mode_name = argv[i]+7;
             if( strcmp(g_mode_name, "batch") == 0 )        g_bench_mode = 0;
