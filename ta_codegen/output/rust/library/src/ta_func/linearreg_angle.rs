@@ -373,6 +373,11 @@ impl Core {
     ///
     /// [`LINEARREG`](Core::linearreg) · [`LINEARREG_SLOPE`](Core::linearreg_slope) ·
     /// [`LINEARREG_INTERCEPT`](Core::linearreg_intercept) · [`TSF`](Core::tsf)
+    ///
+    /// # References
+    ///
+    /// * NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least
+    ///   Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
     #[doc(alias = "TA_LINEARREG_ANGLE")]
     #[doc(alias = "LinearRegressionAngle")]
     #[doc(alias = "LeastSquaresAngle")]

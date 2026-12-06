@@ -366,6 +366,11 @@ impl Core {
     ///
     /// [`LINEARREG`](Core::linearreg) · [`LINEARREG_SLOPE`](Core::linearreg_slope) ·
     /// [`LINEARREG_ANGLE`](Core::linearreg_angle) · [`TSF`](Core::tsf)
+    ///
+    /// # References
+    ///
+    /// * NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least
+    ///   Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
     #[doc(alias = "TA_LINEARREG_INTERCEPT")]
     #[doc(alias = "LinearRegressionIntercept")]
     pub fn linearreg_intercept(

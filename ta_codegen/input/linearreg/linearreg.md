@@ -31,3 +31,7 @@ Linear Regression, Least Squares, Best Fit Line
 ## See Also
 
 LINEARREG_SLOPE · LINEARREG_ANGLE · LINEARREG_INTERCEPT · TSF
+
+## References
+
+- NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
