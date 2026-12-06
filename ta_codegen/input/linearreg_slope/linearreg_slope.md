@@ -29,3 +29,7 @@ Linear Regression Slope, LSMA slope, least squares slope
 ## See Also
 
 LINEARREG · LINEARREG_INTERCEPT · LINEARREG_ANGLE · TSF
+
+## References
+
+- NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
