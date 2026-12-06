@@ -211,6 +211,16 @@ impl Core {
     /// # assert!(out[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`IMI`](Core::imi) · [`QSTICK`](Core::qstick)
+    ///
+    /// # References
+    ///
+    /// * Igor Livshin, Balance of Power, *Technical Analysis of Stocks & Commodities*, 2001, as
+    ///   described in [Balance of Power (TradingView Help
+    ///   Center)](https://www.tradingview.com/support/solutions/43000589100-balance-of-power-bop/)
     #[doc(alias = "TA_BOP")]
     #[doc(alias = "BalanceOfPower")]
     pub fn bop(

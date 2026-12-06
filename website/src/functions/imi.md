@@ -206,3 +206,7 @@ Intraday Momentum Index
 ## See Also
 
 [RSI](/functions/rsi.md)
+
+## References
+
+- Tushar S. Chande, Intraday Momentum Index, as described in [Intraday Momentum Index (LuxAlgo Library)](https://www.luxalgo.com/library/concept/intraday-momentum-index/)

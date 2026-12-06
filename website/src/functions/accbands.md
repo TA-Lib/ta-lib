@@ -259,3 +259,7 @@ Acceleration Bands
 ## See Also
 
 [SMA](/functions/sma.md) · [BBANDS](/functions/bbands.md)
+
+## References
+
+- Price Headley, *Indicator in Focus: Acceleration Bands*, MoneyShow, 9 June 2015: [moneyshow.com/articles/daytraders-28080](https://www.moneyshow.com/articles/daytraders-28080/)

@@ -246,6 +246,11 @@ impl Core {
     /// # See also
     ///
     /// [`RSI`](Core::rsi)
+    ///
+    /// # References
+    ///
+    /// * Tushar S. Chande, Intraday Momentum Index, as described in [Intraday Momentum Index
+    ///   (LuxAlgo Library)](https://www.luxalgo.com/library/concept/intraday-momentum-index/)
     #[doc(alias = "TA_IMI")]
     #[doc(alias = "IntradayMomentumIndex")]
     pub fn imi(

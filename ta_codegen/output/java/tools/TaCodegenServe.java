@@ -21553,6 +21553,9 @@ class Core {
         *        patterns take an OHLC series they never index, and it is required all the
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
+        *
+        * @see Core#imi
+        * @see Core#qstick
         */
        public OutRange bop( int startIdx,
                             int endIdx,
@@ -21616,6 +21619,9 @@ class Core {
         *        patterns take an OHLC series they never index, and it is required all the
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
+        *
+        * @see Core#imi
+        * @see Core#qstick
         */
        public OutRange bop( int startIdx,
                             int endIdx,
@@ -216652,6 +216658,9 @@ class Core {
         *        patterns take an OHLC series they never index, and it is required all the
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
+        *
+        * @see Core#ln
+        * @see Core#exp
         */
        public OutRange sqrt( int startIdx,
                              int endIdx,
@@ -216707,6 +216716,9 @@ class Core {
         *        patterns take an OHLC series they never index, and it is required all the
         *        same. Checked before anything is written, so a rejected call leaves every
         *        buffer untouched.
+        *
+        * @see Core#ln
+        * @see Core#exp
         */
        public OutRange sqrt( int startIdx,
                              int endIdx,
@@ -257135,7 +257147,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "4f1f8fe17ecc23c5";
+    static final String SPLICED_GENCODE_DIGEST = "ea60a0ea0c92c721";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

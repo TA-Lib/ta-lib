@@ -118,6 +118,9 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#ln
+    * @see Core#exp
     */
    public OutRange sqrt( int startIdx,
                          int endIdx,
@@ -173,6 +176,9 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#ln
+    * @see Core#exp
     */
    public OutRange sqrt( int startIdx,
                          int endIdx,

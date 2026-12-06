@@ -24,6 +24,10 @@ outReal[i] = sqrt(inReal[i])
 
 Square Root
 
+## See Also
+
+LN · EXP
+
 ## References
 
 - Wikipedia, *Square root*: [en.wikipedia.org/wiki/Square_root](https://en.wikipedia.org/wiki/Square_root)

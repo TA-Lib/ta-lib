@@ -224,6 +224,8 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Imi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Qstick(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Bop( int startIdx,
                         int endIdx,
                         ReadOnlySpan<double> inOpen,
@@ -310,6 +312,8 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Imi(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Qstick(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
    public OutRange Bop( int startIdx,
                         int endIdx,
                         ReadOnlySpan<float> inOpen,
