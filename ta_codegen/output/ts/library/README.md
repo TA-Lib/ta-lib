@@ -1,16 +1,16 @@
 # TA-Lib for TypeScript and JavaScript
 
-[TA-Lib](https://ta-lib.org), the widely used technical-analysis library, as TypeScript
-compiled to standard ES modules: 200+ indicators covering moving averages, momentum
-oscillators (RSI, MACD, Stochastic), volatility (Bollinger Bands, ATR), volume, Hilbert
-Transform cycle analysis, statistics, price transforms and candlestick patterns.
-WebAssembly-accelerated, with automatic TypeScript fallback.
+The official TypeScript port of [TA-Lib](https://ta-lib.org): 200+ indicators, from moving
+averages, RSI, MACD and Bollinger Bands to ATR, Stochastic, Hilbert Transform cycles and
+candlestick patterns.
 
-Every function is generated from the same canonical definitions as the C library and is
-bit-identical to the C reference implementation over the same inputs, except where a
-calculation calls a transcendental math function such as `exp` or `log`: the JavaScript
-engine's `Math` functions can round their result differently from the C library in the last
-bit, which is beyond TA-Lib's control. No native addon, no dependencies.
+- **Same numbers as the C library.** Every function is generated from TA-Lib's own definitions
+  and checked against the C reference.
+- **Fast.** A WebAssembly engine runs most batch calls, with an automatic TypeScript fallback,
+  or TypeScript only through [`ta-lib/js`](#typescript-only-no-webassembly).
+- **Nothing to build.** No native addon, no dependencies, full type definitions.
+- **Runs anywhere.** Node.js, browsers, Deno, Bun, Cloudflare Workers and other edge runtimes.
+- **Live data.** Every indicator also has a streaming form, one bar at a time.
 
 ## Install
 
@@ -18,46 +18,70 @@ bit, which is beyond TA-Lib's control. No native addon, no dependencies.
 npm install ta-lib
 ```
 
-ESM only, with no top-level await, so `require('ta-lib')` also works on every supported Node
-line. Node 22.12 or later; any runtime that loads standard ES modules; TypeScript 5.7 or later
-to read the types, and for a CommonJS TypeScript project 5.8 or later with `module: nodenext`,
-or 5.9 or later with `module: node20`.
-Jest needs its ESM mode.
-
-A library that depends on `ta-lib` should declare it a peer dependency, so that an application
-holds one copy: a call rejects a `Core` built by another copy.
-
-Versions 0.9.0 to 0.11.0 of this package name were an earlier package by another author,
-with a different API. This is the official TA-Lib library, with its own API;
-its version numbers follow the C library's, which is why they are lower.
+Node 22.12 or later. Works with `import` and with `require`.
 
 ## Quick start
 
 ```ts
 import { sma } from 'ta-lib';
 
-const close = new Float64Array([/* ...your closing prices... */]);
+const close = new Float64Array([/* your closing prices, oldest first */]);
 
 const { begIdx, values } = sma(close, { timePeriod: 30 });
 
-// values[k] is the SMA at input bar begIdx + k.
-for (let k = 0; k < values.length; k++) console.log(`bar ${begIdx + k} = ${values[k]}`);
+// values[0] belongs to bar begIdx; the first 29 bars have no SMA yet.
+for (let k = 0; k < values.length; k++) {
+  console.log(`bar ${begIdx + k}: ${values[k]}`);
+}
 ```
 
-Every indicator is a function with the same calling pattern: the input arrays, then one
-optional object holding the parameters, the `startIdx`/`endIdx` range (inclusive; the whole
-input when omitted), a `core` and output buffers. It returns `begIdx` and the values, one
-array per output (`outMacd`, `outMacdSignal`, `outMacdHist` for `macd`). A range that ends
-inside the lookback is a success with no values, not an error. An omitted or `undefined`
-parameter takes its default.
+That is the whole pattern. Every indicator is one function that takes:
 
-Inputs take any `ArrayLike<number>`: a `Float64Array` is read in place, and any other form,
-`number[]` included, is copied into one first. The components of a price input are one
-object: `atr({ high, low, close }, { timePeriod: 14 })`. Outputs are
-`Float64Array<ArrayBuffer>`, or `Int32Array<ArrayBuffer>` for integer outputs. Pass your own buffers (`outReal`,
-`outMacd`, ...) so the call allocates no output; the results are views of them.
+1. **the input series**, a `Float64Array` or a plain `number[]`;
+2. **an optional options object**; any option you leave out takes its default.
 
-Invalid arguments throw a `TALibError`; match on its `code`:
+It returns `begIdx`, the index of the first bar that has a value, and the output arrays.
+`values` when there is one output, named arrays when there are several.
+
+## Common indicators
+
+```ts
+import { ema, rsi, macd, bbands, atr, stoch, cdlengulfing, MAType } from 'ta-lib';
+
+// One series in, one series out
+const fast = ema(close, { timePeriod: 12 }).values;
+const strength = rsi(close, { timePeriod: 14 }).values;
+
+// Several outputs
+const { outMacd, outMacdSignal, outMacdHist } = macd(close, {
+  fastPeriod: 12,
+  slowPeriod: 26,
+  signalPeriod: 9,
+});
+
+const { outUpperBand, outMiddleBand, outLowerBand } = bbands(close, {
+  timePeriod: 20,
+  nbDevUp: 2,
+  nbDevDn: 2,
+  maType: MAType.SMA,
+});
+
+// Price inputs: pass the components as one object
+const range = atr({ high, low, close }, { timePeriod: 14 }).values;
+const { outSlowK, outSlowD } = stoch({ high, low, close });
+
+// Candlestick patterns: non-zero where the pattern appears
+// (positive bullish, negative bearish)
+const signals = cdlengulfing({ open, high, low, close }).values;
+```
+
+All outputs of a result share its `begIdx`, which differs per indicator. Function names are the
+TA-Lib names in lower case; your editor lists every option with its default and range. The
+[function reference](https://ta-lib.org/functions/) explains what each one computes.
+
+## Errors
+
+A bad argument throws a `TALibError`. Check its `code`:
 
 ```ts
 import { sma, type TALibError } from 'ta-lib';
@@ -65,86 +89,112 @@ import { sma, type TALibError } from 'ta-lib';
 try {
   sma(close, { timePeriod: 0 });
 } catch (e) {
-  if ((e as TALibError)?.code === 'TA_BAD_PARAM') { /* ... */ }
+  if ((e as TALibError)?.code === 'TA_BAD_PARAM') {
+    // handle it
+  }
 }
 ```
 
-## Configuration
+Input shorter than the indicator needs is not an error: you get no values. Empty input is
+`TA_BAD_PARAM`.
 
-`Core` is immutable. The value-affecting settings, the unstable period, the candlestick
-thresholds and the EMA variation, are chosen up front and passed as the `core` option:
+## Live data
+
+For a feed that arrives one bar at a time, open a stream on the history you already have, then
+feed it each new bar. It gives the same values as the batch call.
+
+```ts
+import { smaOpen, atrOpen } from 'ta-lib';
+
+const s = smaOpen(history, { timePeriod: 30 });
+
+const v = s.update(newClose);         // a closed bar: committed
+const preview = s.peek(formingClose); // the bar still forming: nothing committed
+
+// Price inputs take one number per component, in the order open, high, low, close, volume
+const a = atrOpen({ high, low, close }, { timePeriod: 14 });
+a.update(h, l, c);
+```
+
+A multi-output stream returns an object: `macdOpen(history).update(x).outMacd`.
+
+## Performance tips
+
+- Pass `Float64Array` inputs. They are read in place; any other array is copied first.
+- Reuse output buffers in a hot loop: pass your own (`outReal`, `outMacd`, ...) in the options
+  and the call allocates no output.
+- In Node.js the WebAssembly engine loads on first use. `await ready()` at startup moves that
+  one-time cost out of your first call.
+
+## TypeScript only, no WebAssembly
+
+Import from `ta-lib/js` instead of `ta-lib` to leave WebAssembly out entirely:
+
+```ts
+import { sma } from 'ta-lib/js';
+```
+
+It is the same API with the same results, minus `ready()`. Nothing loads or compiles
+WebAssembly, and the engine is not in your bundle. Use it when a Content-Security-Policy forbids
+WebAssembly, when bundle size matters more than speed, or when you want one code path everywhere.
+`ta-lib/js/abstract` is the matching form of `ta-lib/abstract`.
+
+## Browsers, bundlers and edge runtimes
+
+In a browser, calls run in TypeScript until you load the engine, once per page or Worker:
+
+```ts
+import { ready } from 'ta-lib';
+
+const { engine } = await ready(); // 'wasm', or 'js' with a reason
+```
+
+Results are the same either way. Some setups do not load the engine and run TypeScript only:
+
+- **Strict Content-Security-Policy.** WebAssembly needs `'wasm-unsafe-eval'` in `script-src`.
+  Without it, use [`ta-lib/js`](#typescript-only-no-webassembly).
+- **Cloudflare Workers, edge and React Native builds** (the `workerd`, `edge-light` and
+  `react-native` export conditions) get the TypeScript-only entry automatically.
+- **Older engines** without WebAssembly relaxed SIMD fall back on their own.
+
+## Going further
+
+**Settings.** The unstable period, candlestick thresholds and EMA variant live in an immutable
+`Core`, passed as the `core` option:
 
 ```ts
 import { CoreBuilder, ema, FuncUnstId } from 'ta-lib';
 
 const core = new CoreBuilder().unstablePeriod(FuncUnstId.EMA, 10).build();
-const { begIdx, values } = ema(close, { timePeriod: 30, core });
+const { values } = ema(close, { timePeriod: 30, core });
 ```
 
-## WebAssembly
+**A sub-range.** `startIdx` and `endIdx` (inclusive) compute part of the input only.
 
-Each batch call runs in a WebAssembly engine or in TypeScript, chosen by function and by the
-number of bars the call reads, with the same results either way, bit for bit on finite inputs.
-That holds with or without your own output buffers, and through `ta-lib/abstract`. A call runs
-in TypeScript when it passes a `core` other than `Core.DEFAULT`, computes in place or can reach
-a transcendental function.
+**Calling by name.** `ta-lib/abstract` describes every function and calls it by name, for
+tools that build their indicator list at run time.
 
-Nothing to configure. In Node.js the engine loads on the first call that uses it; awaiting
-`ready()` first moves its one-time compile out of that call. In a browser, and in any bundle
-built without the `node` export condition, calls run in TypeScript until `ready()` has loaded
-the engine, which each Worker calls for itself.
+**Exactness.** Results are bit-identical to the C library, except where a calculation calls a
+transcendental function such as `exp` or `log`: JavaScript's `Math` may round the last bit
+differently.
 
-```ts
-import { ready } from 'ta-lib';
+## Compatibility notes
 
-const { engine, reason } = await ready(); // 'wasm' once loaded, or 'js' and the reason
-```
-
-The engine needs WebAssembly relaxed SIMD with a fused multiply-add. Where that is missing, or
-a Content-Security-Policy forbids compiling WebAssembly (`'wasm-unsafe-eval'` in `script-src`
-allows it), the package runs its TypeScript code with the same values; under such a policy, a
-page that calls `ready()` also gets the browser's CSP violation report. A bundler that splits
-code fetches the engine's bytes only when `ready()` is called; one that does not puts them in
-the main bundle. `ta-lib/js` and `ta-lib/js/abstract` are the same APIs without `ready`,
-with WebAssembly never loaded, for strict-CSP pages and size budgets. A build for the
-`workerd`, `edge-light` or `react-native` export condition gets entries with no engine,
-where every call runs in TypeScript.
-`getRuntimeInfo('wasm.engine')` from `ta-lib/abstract` is 1 once the engine is loaded, 0
-otherwise.
-
-Streams are TypeScript objects, one class in every entry.
-
-## Live data
-
-For a feed that arrives one bar at a time, each indicator also has a streaming form: open it
-on the history you already have, then each closed bar in gives that bar's value out,
-bit-identical to the batch call.
-
-```ts
-import { smaOpen } from 'ta-lib';
-
-const s = smaOpen(history, { timePeriod: 30 });
-
-const v = s.update(newClose);            // a closed bar: commits it
-const provisional = s.peek(formingClose); // the forming bar: commits nothing
-```
-
-On a price input, `update` and `peek` take one number per component the function reads, in the
-order of its inputs, each price input's components in the order open, high, low, close, volume:
-
-```ts
-const a = atrOpen({ high, low, close }, { timePeriod: 14 });
-a.update(h, l, c); // high, low, close
-```
-
-A multi-output stream returns its outputs (`macdOpen(history).update(x).outMacd`); pass a
-`MacdOut` to fill and reuse it instead.
+- TypeScript 5.7 or later reads the types. A CommonJS TypeScript project needs 5.8 or later with
+  `module: nodenext`, or 5.9 or later with `module: node20`.
+- Jest needs its ESM mode.
+- A library that depends on `ta-lib` should declare it a peer dependency, so the application holds
+  one copy: a call rejects a `Core` built by another copy.
+- Versions 0.9.0 to 0.11.0 of this package name were an earlier package by another author, with
+  a different API. This is the official TA-Lib library; its versions follow the C library's, which
+  is why they are lower.
 
 ## Documentation
 
-- TypeScript guide: <https://ta-lib.org/api/typescript/>, and the streaming tier: <https://ta-lib.org/api/typescript/stream/>
-- Per-function reference (formulas, notes, sources): <https://ta-lib.org/functions/>
-- Source: <https://github.com/TA-Lib/ta-lib>
+- [TypeScript guide](https://ta-lib.org/api/typescript/) and
+  [streaming](https://ta-lib.org/api/typescript/stream/)
+- [Function reference](https://ta-lib.org/functions/): formulas, notes and sources
+- [Source on GitHub](https://github.com/TA-Lib/ta-lib)
 
 ## License
 
