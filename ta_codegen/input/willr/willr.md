@@ -29,3 +29,8 @@ Williams %R, Williams Percent R, %R
 ## See Also
 
 STOCH · STOCHF · MINMAX
+
+## References
+
+- Larry Williams, *How I Made $1,000,000 Trading Commodities Last Year*, Windsor Books (ISBN 0930233107)
+- [StockCharts ChartSchool: Williams %R](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/williams-r)
