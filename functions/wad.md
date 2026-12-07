@@ -219,6 +219,10 @@ Python: `talib.WAD`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Williams Accumulation/Distribution, Williams A/D
+
 ## See Also
 
 [AD](/functions/ad.md) · [ADOSC](/functions/adosc.md) · [NVI](/functions/nvi.md) · [OBV](/functions/obv.md) · [PVI](/functions/pvi.md)

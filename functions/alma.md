@@ -214,6 +214,10 @@ Python: `talib.ALMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
+## Aliases
+
+Arnaud Legoux Moving Average
+
 ## See Also
 
 [WMA](/functions/wma.md) · [SMA](/functions/sma.md) · [TRIMA](/functions/trima.md) · [HMA](/functions/hma.md)

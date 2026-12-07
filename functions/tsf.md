@@ -201,3 +201,9 @@ Time Series Forecast
 ## See Also
 
 [LINEARREG](/functions/linearreg.md) · [LINEARREG_SLOPE](/functions/linearreg_slope.md) · [LINEARREG_INTERCEPT](/functions/linearreg_intercept.md) · [LINEARREG_ANGLE](/functions/linearreg_angle.md)
+
+## References
+
+* NIST/SEMATECH, *e-Handbook of Statistical Methods*, [Section 4.4.3.1, Least Squares](https://www.itl.nist.gov/div898/handbook/pmd/section4/pmd431.htm)
+* Tushar S. Chande, [Forecasting Tomorrow's Trading Day](https://store.traders.com/-v10-c05-forcast-pdf.html), *Technical Analysis of Stocks & Commodities*, vol. 10, no. 5 (May 1992), pp. 220–224 (publisher excerpt on forecasting one day ahead with linear regression).
+* TC2000 Help Site, [Time Series Forecast](https://help.tc2000.com/m/69404/l/749805-time-series-forecast)
