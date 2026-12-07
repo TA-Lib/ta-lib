@@ -295,6 +295,8 @@ export function bopDisplayShift(outputIdx: number, options?: BopOptions): number
  * const { begIdx, values } = bop({ open, high, low, close });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`imi`](https://ta-lib.org/functions/imi)
+ * @see [`qstick`](https://ta-lib.org/functions/qstick)
  */
 export function bop(prices: { open: ArrayLike<number>; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: BopOptions): BopResult {
   requireArgument('BOP', 'prices', prices);

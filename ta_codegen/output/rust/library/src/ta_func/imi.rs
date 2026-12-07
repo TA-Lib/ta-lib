@@ -246,6 +246,11 @@ impl Core {
     /// # See also
     ///
     /// [`RSI`](Core::rsi)
+    ///
+    /// # References
+    ///
+    /// * Tushar S. Chande and Stanley Kroll, *The New Technical Trader*, John Wiley & Sons (ISBN
+    ///   0471597805)
     #[doc(alias = "TA_IMI")]
     #[doc(alias = "IntradayMomentumIndex")]
     pub fn imi(

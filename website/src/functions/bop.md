@@ -212,3 +212,11 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 ## Aliases
 
 Balance Of Power, Balance of Power
+
+## See Also
+
+[IMI](/functions/imi.md) · [QSTICK](/functions/qstick.md)
+
+## References
+
+- Igor Livshin, "Balance Of Market Power", *Technical Analysis of Stocks & Commodities*, V.19:8 (August 2001), 18-32

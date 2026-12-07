@@ -342,6 +342,11 @@ impl Core {
     /// # See also
     ///
     /// [`SMA`](Core::sma) · [`BBANDS`](Core::bbands)
+    ///
+    /// # References
+    ///
+    /// * Price Headley, *Indicator in Focus: Acceleration Bands*, MoneyShow, 9 June 2015:
+    ///   [moneyshow.com/articles/daytraders-28080](https://www.moneyshow.com/articles/daytraders-28080/)
     #[doc(alias = "TA_ACCBANDS")]
     #[doc(alias = "AccelerationBands")]
     pub fn accbands(

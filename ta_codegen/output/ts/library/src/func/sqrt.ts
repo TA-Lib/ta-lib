@@ -267,6 +267,8 @@ export function sqrtDisplayShift(outputIdx: number, options?: SqrtOptions): numb
  * const { begIdx, values } = sqrt(series);
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`ln`](https://ta-lib.org/functions/ln)
+ * @see [`exp`](https://ta-lib.org/functions/exp)
  */
 export function sqrt(real: ArrayLike<number>, options?: SqrtOptions): SqrtResult {
   const o = sqrtOptionsOf('SQRT', options);

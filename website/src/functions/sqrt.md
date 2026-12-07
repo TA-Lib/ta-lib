@@ -193,6 +193,10 @@ TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
 
 Square Root
 
+## See Also
+
+[LN](/functions/ln.md) · [EXP](/functions/exp.md)
+
 ## References
 
 - Wikipedia, *Square root*: [en.wikipedia.org/wiki/Square_root](https://en.wikipedia.org/wiki/Square_root)

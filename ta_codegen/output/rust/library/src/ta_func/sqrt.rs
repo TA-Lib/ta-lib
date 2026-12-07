@@ -169,6 +169,10 @@ impl Core {
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
     ///
+    /// # See also
+    ///
+    /// [`LN`](Core::ln) · [`EXP`](Core::exp)
+    ///
     /// # References
     ///
     /// * Wikipedia, *Square root*:

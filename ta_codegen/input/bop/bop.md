@@ -22,3 +22,11 @@ BOP = (Close - Open) / (High - Low)
 ## Aliases
 
 Balance Of Power, Balance of Power
+
+## See Also
+
+IMI · QSTICK
+
+## References
+
+- Igor Livshin, "Balance Of Market Power", *Technical Analysis of Stocks & Commodities*, V.19:8 (August 2001), 18-32

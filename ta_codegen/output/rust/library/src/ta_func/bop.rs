@@ -211,6 +211,15 @@ impl Core {
     /// # assert!(out[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`IMI`](Core::imi) · [`QSTICK`](Core::qstick)
+    ///
+    /// # References
+    ///
+    /// * Igor Livshin, "Balance Of Market Power", *Technical Analysis of Stocks & Commodities*,
+    ///   V.19:8 (August 2001), 18-32
     #[doc(alias = "TA_BOP")]
     #[doc(alias = "BalanceOfPower")]
     pub fn bop(

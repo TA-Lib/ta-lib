@@ -28,3 +28,7 @@ Intraday Momentum Index
 ## See Also
 
 RSI
+
+## References
+
+- Tushar S. Chande and Stanley Kroll, *The New Technical Trader*, John Wiley & Sons (ISBN 0471597805)
