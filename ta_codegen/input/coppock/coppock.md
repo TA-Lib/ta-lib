@@ -46,5 +46,6 @@ ROC · WMA · KST
 
 ## References
 
-- E. S. Coppock, "The Madness of Crowds", *Barron's*, 15 October 1962, p. 5.
+- E. S. C. Coppock, "The Madness of Crowds", *Barron's*, 15 October 1962, p. 5.
+- Donald J. Dunham Jr., [*An Analysis of Stock Market Indicators*](https://hdl.handle.net/10945/11637), M.S. thesis, U.S. Naval Postgraduate School, 1964: describes the Trendex Model and lists the *Barron's* article in its bibliography.
 - StockCharts ChartSchool, [Coppock Curve](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/coppock-curve)
