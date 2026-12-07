@@ -210,3 +210,15 @@ TA-Lib Definition: [`coppock.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 Python: `talib.COPPOCK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
+
+## Aliases
+
+Coppock Curve, Coppock Indicator
+
+## See Also
+
+[ROC](/functions/roc.md) · [WMA](/functions/wma.md) · [KST](/functions/kst.md)
+
+## References
+
+- E. S. C. Coppock, *Barron's*, 15 October 1962 (original publication, as cited by [Coppock curve](https://en.wikipedia.org/wiki/Coppock_curve), Wikipedia)

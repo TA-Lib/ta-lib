@@ -311,7 +311,17 @@ impl Core {
     /// # assert!(upper_band[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`MAX`](Core::max) · [`MIN`](Core::min) · [`MIDPRICE`](Core::midprice) · [`KC`](Core::kc)
+    ///
+    /// # References
+    ///
+    /// * [Donchian channel](https://en.wikipedia.org/wiki/Donchian_channel), Wikipedia
     #[doc(alias = "TA_DONCHIAN")]
+    #[doc(alias = "DonchianChannel")]
+    #[doc(alias = "PriceChannel")]
     pub fn donchian(
         &self,
         startIdx: usize,

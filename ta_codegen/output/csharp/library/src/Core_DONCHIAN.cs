@@ -407,6 +407,10 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Max(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Min(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Midprice(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Kc(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, int, int, double, Span{double}, Span{double}, Span{double})"/>
    public OutRange Donchian( int startIdx,
                              int endIdx,
                              ReadOnlySpan<double> inHigh,
@@ -511,6 +515,10 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Max(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Min(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Midprice(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Kc(int, int, ReadOnlySpan{double}, ReadOnlySpan{double}, ReadOnlySpan{double}, int, int, double, Span{double}, Span{double}, Span{double})"/>
    public OutRange Donchian( int startIdx,
                              int endIdx,
                              ReadOnlySpan<float> inHigh,

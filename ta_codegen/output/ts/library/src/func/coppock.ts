@@ -521,6 +521,9 @@ export function coppockDisplayShift(outputIdx: number, options?: CoppockOptions)
  * });
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`roc`](https://ta-lib.org/functions/roc)
+ * @see [`wma`](https://ta-lib.org/functions/wma)
+ * @see [`kst`](https://ta-lib.org/functions/kst)
  */
 export function coppock(real: ArrayLike<number>, options?: CoppockOptions): CoppockResult {
   const o = coppockOptionsOf('COPPOCK', options);

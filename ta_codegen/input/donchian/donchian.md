@@ -34,3 +34,15 @@ Middle = (Upper + Lower) / 2
 ## Parameters
 
 - `optInTimePeriod` — Number of bars in the extrema window
+
+## Aliases
+
+Donchian Channel, Price Channel
+
+## See Also
+
+MAX · MIN · MIDPRICE · KC
+
+## References
+
+- [Donchian channel](https://en.wikipedia.org/wiki/Donchian_channel), Wikipedia

@@ -193,7 +193,13 @@ impl Core {
     /// # assert!(out[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`SUM`](Core::sum) · [`AD`](Core::ad) · [`OBV`](Core::obv)
     #[doc(alias = "TA_CUMSUM")]
+    #[doc(alias = "CumulativeSum")]
+    #[doc(alias = "RunningTotal")]
     pub fn cumsum(
         &self,
         startIdx: usize,

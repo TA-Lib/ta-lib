@@ -425,7 +425,18 @@ impl Core {
     /// # assert!(out[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`ROC`](Core::roc) · [`WMA`](Core::wma) · [`KST`](Core::kst)
+    ///
+    /// # References
+    ///
+    /// * E. S. C. Coppock, *Barron's*, 15 October 1962 (original publication, as cited by [Coppock
+    ///   curve](https://en.wikipedia.org/wiki/Coppock_curve), Wikipedia)
     #[doc(alias = "TA_COPPOCK")]
+    #[doc(alias = "CoppockCurve")]
+    #[doc(alias = "CoppockIndicator")]
     pub fn coppock(
         &self,
         startIdx: usize,

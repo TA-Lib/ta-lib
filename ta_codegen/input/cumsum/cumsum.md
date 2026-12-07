@@ -26,3 +26,11 @@ Left-to-right in one double, no compensation — the same plain `+=` convention 
 
 - Lookback 0: `outBegIdx = startIdx`, one output per input bar. Streaming state is a single accumulator, so a peek commits nothing by construction.
 - The sum is uncompensated. A Kahan or Neumaier variant would diverge from `AD`'s own convention, which this follows.
+
+## Aliases
+
+Cumulative Sum, Running Total
+
+## See Also
+
+SUM · AD · OBV
