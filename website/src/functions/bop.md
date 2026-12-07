@@ -219,4 +219,4 @@ Balance Of Power, Balance of Power
 
 ## References
 
-- Igor Livshin, Balance of Power, *Technical Analysis of Stocks & Commodities*, 2001, as described in [Balance of Power (TradingView Help Center)](https://www.tradingview.com/support/solutions/43000589100-balance-of-power-bop/)
+- Igor Livshin, "Balance Of Market Power", *Technical Analysis of Stocks & Commodities*, V.19:8 (August 2001), 18-32

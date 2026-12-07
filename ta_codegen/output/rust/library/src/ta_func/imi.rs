@@ -249,8 +249,8 @@ impl Core {
     ///
     /// # References
     ///
-    /// * Tushar S. Chande, Intraday Momentum Index, as described in [Intraday Momentum Index
-    ///   (LuxAlgo Library)](https://www.luxalgo.com/library/concept/intraday-momentum-index/)
+    /// * Tushar S. Chande and Stanley Kroll, *The New Technical Trader*, John Wiley & Sons (ISBN
+    ///   0471597805)
     #[doc(alias = "TA_IMI")]
     #[doc(alias = "IntradayMomentumIndex")]
     pub fn imi(
