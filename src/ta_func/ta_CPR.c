@@ -133,8 +133,8 @@ TA_LIB_API TA_RetCode TA_CPR( int    startIdx,
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       outRealMiddleBand[outIdx] = p;
-      outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
-      outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
+      outRealUpperBand[outIdx] = TA_SELECT_MAX_GT(bc, tc);
+      outRealLowerBand[outIdx] = TA_SELECT_MIN_LT(tc, bc);
       outIdx += 1;
    }
    *outNBElement= outIdx;
@@ -204,8 +204,8 @@ TA_RetCode TA_S_CPR( int    startIdx,
       bc = (h + l) / 2.0;
       tc = p - bc + p;
       outRealMiddleBand[outIdx] = p;
-      outRealUpperBand[outIdx] = (tc < bc) ? bc : tc;
-      outRealLowerBand[outIdx] = (tc < bc) ? tc : bc;
+      outRealUpperBand[outIdx] = TA_SELECT_MAX_GT(bc, tc);
+      outRealLowerBand[outIdx] = TA_SELECT_MIN_LT(tc, bc);
       outIdx += 1;
    }
    *outNBElement= outIdx;
@@ -248,8 +248,8 @@ static void TA_CPR_StepImpl( struct TA_CPR_Stream *sp, double inHigh, double inL
    bc = (h + l) / 2.0;
    tc = p - bc + p;
    *outRealMiddleBand= p;
-   *outRealUpperBand= (tc < bc) ? bc : tc;
-   *outRealLowerBand= (tc < bc) ? tc : bc;
+   *outRealUpperBand= TA_SELECT_MAX_GT(bc, tc);
+   *outRealLowerBand= TA_SELECT_MIN_LT(tc, bc);
    sp->cur_outRealUpperBand = *outRealUpperBand;
    sp->cur_outRealMiddleBand = *outRealMiddleBand;
    sp->cur_outRealLowerBand = *outRealLowerBand;
@@ -297,8 +297,8 @@ static TA_OPEN_INLINE TA_RetCode TA_CPR_OpenBody( struct TA_CPR_Stream **stream,
          bc = (h + l) / 2.0;
          tc = p - bc + p;
          outRealMiddleBand[outIdx * outStride] = p;
-         outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;
-         outRealLowerBand[outIdx * outStride] = (tc < bc) ? tc : bc;
+         outRealUpperBand[outIdx * outStride] = TA_SELECT_MAX_GT(bc, tc);
+         outRealLowerBand[outIdx * outStride] = TA_SELECT_MIN_LT(tc, bc);
          outIdx += 1;
       }
       *outNBElement= outIdx;
@@ -435,8 +435,8 @@ TA_LIB_API TA_RetCode TA_CPR_Peek( const TA_CPR_Stream *stream, double inHigh, d
    bc = (h + l) / 2.0;
    tc = p - bc + p;
    *outRealMiddleBand= p;
-   *outRealUpperBand= (tc < bc) ? bc : tc;
-   *outRealLowerBand= (tc < bc) ? tc : bc;
+   *outRealUpperBand= TA_SELECT_MAX_GT(bc, tc);
+   *outRealLowerBand= TA_SELECT_MIN_LT(tc, bc);
    return TA_SUCCESS;
 }
 

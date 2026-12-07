@@ -335,10 +335,20 @@
    #define max(a, b)  (((a) > (b)) ? (a) : (b))
 #endif
 
+/* Strict double selects: the second operand wins on equality and unordered inputs. */
+#if defined(__SSE2__) || defined(_M_X64) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+   #include <emmintrin.h>
+   #define TA_SELECT_MIN_LT(a, b) _mm_cvtsd_f64(_mm_min_sd(_mm_set_sd(a), _mm_set_sd(b)))
+   #define TA_SELECT_MAX_GT(a, b) _mm_cvtsd_f64(_mm_max_sd(_mm_set_sd(a), _mm_set_sd(b)))
+#else
+   #define TA_SELECT_MIN_LT(a, b) (((a) < (b)) ? (a) : (b))
+   #define TA_SELECT_MAX_GT(a, b) (((a) > (b)) ? (a) : (b))
+#endif
+
 /* A running `a = a < b ? a : b` or `a = a > b ? a : b`. On ARM64 a double pair
  * is the one instruction the target has for it, which a compiler may not pick
  * for the ternary: the two differ on a NaN operand and on the sign of a zero
- * result. Every other target and type keeps the ternary.
+ * result. On x86, only double pairs use the strict selects above.
  */
 #if defined(__aarch64__) && (defined(__GNUC__) || defined(__clang__))
    #define TA_MIN_LT(a, b) __builtin_choose_expr( \
@@ -347,6 +357,13 @@
    #define TA_MAX_GT(a, b) __builtin_choose_expr( \
       __builtin_types_compatible_p(__typeof__((a) + (b)), double), \
       __builtin_fmax((a), (b)), (((a) > (b)) ? (a) : (b)))
+#elif defined(__SSE2__) && defined(__GNUC__) && !defined(__cplusplus)
+   #define TA_MIN_LT(a, b) __builtin_choose_expr( \
+      __builtin_types_compatible_p(__typeof__(a), double) && __builtin_types_compatible_p(__typeof__(b), double), \
+      TA_SELECT_MIN_LT((a), (b)), (((a) < (b)) ? (a) : (b)))
+   #define TA_MAX_GT(a, b) __builtin_choose_expr( \
+      __builtin_types_compatible_p(__typeof__(a), double) && __builtin_types_compatible_p(__typeof__(b), double), \
+      TA_SELECT_MAX_GT((a), (b)), (((a) > (b)) ? (a) : (b)))
 #else
    #define TA_MIN_LT(a, b) (((a) < (b)) ? (a) : (b))
    #define TA_MAX_GT(a, b) (((a) > (b)) ? (a) : (b))

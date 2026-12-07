@@ -335,7 +335,7 @@ TA_LIB_API TA_RetCode TA_FRAMA( int    startIdx,
       lo2 = slot_oldLow[slot_Idx];
       r1 = hi1 - lo1;
       r2 = hi2 - lo2;
-      r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
+      r = (TA_SELECT_MAX_GT(hi1, hi2)) - (TA_SELECT_MIN_LT(lo1, lo2));
       /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
        * clamped or flat bar returns the price with no transcendental. Keep the
        * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
@@ -620,7 +620,7 @@ TA_RetCode TA_S_FRAMA( int    startIdx,
       lo2 = slot_oldLow[slot_Idx];
       r1 = hi1 - lo1;
       r2 = hi2 - lo2;
-      r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
+      r = (TA_SELECT_MAX_GT(hi1, hi2)) - (TA_SELECT_MIN_LT(lo1, lo2));
       if( r1 > 0.0 && r2 > 0.0 && r1 + r2 > r )
       {
          alpha = exp(expScale * log((r1 + r2) / r));
@@ -756,7 +756,7 @@ static TA_FMA_STEP_INLINE void TA_FRAMA_StepImpl( struct TA_FRAMA_Stream *sp, do
    lo2 = sp->cb_slot_oldLow[sp->slot_Idx];
    r1 = hi1 - lo1;
    r2 = hi2 - lo2;
-   r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
+   r = (TA_SELECT_MAX_GT(hi1, hi2)) - (TA_SELECT_MIN_LT(lo1, lo2));
    /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
     * clamped or flat bar returns the price with no transcendental. Keep the
     * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
@@ -1041,7 +1041,7 @@ static TA_FMA_STEP_INLINE TA_RetCode TA_FRAMA_OpenImpl( struct TA_FRAMA_Stream *
          lo2 = slot_oldLow[slot_Idx];
          r1 = hi1 - lo1;
          r2 = hi2 - lo2;
-         r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
+         r = (TA_SELECT_MAX_GT(hi1, hi2)) - (TA_SELECT_MIN_LT(lo1, lo2));
          /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
           * clamped or flat bar returns the price with no transcendental. Keep the
           * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then
@@ -1271,7 +1271,7 @@ TA_LIB_API TA_RetCode TA_FRAMA_Peek( const TA_FRAMA_Stream *stream, double inHig
    lo2 = cb_slot_oldLow[sp->slot_Idx];
    r1 = hi1 - lo1;
    r2 = hi2 - lo2;
-   r = ((hi1 > hi2) ? hi1 : hi2) - ((lo1 < lo2) ? lo1 : lo2);
+   r = (TA_SELECT_MAX_GT(hi1, hi2)) - (TA_SELECT_MIN_LT(lo1, lo2));
    /* R >= max(R1,R2) makes R1+R2 <= R exactly the alpha >= 1 clamp, so a
     * clamped or flat bar returns the price with no transcendental. Keep the
     * recursion as alpha*P + (1-alpha)*prev: a computed alpha of 1.0 then

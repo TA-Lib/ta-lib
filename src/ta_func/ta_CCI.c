@@ -252,7 +252,7 @@ TA_LIB_API TA_RetCode TA_CCI( int    startIdx,
       }
       circBuffer[circBuffer_Idx] = lastValue;
       tempReal = fabs(periodTotal);
-      periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+      periodPeak = TA_SELECT_MAX_GT(tempReal, periodPeak);
       if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || (sumDirty != 0 && flatRun >= optInTimePeriod - 1) )
       {
          tempReal = 0;
@@ -443,7 +443,7 @@ TA_RetCode TA_S_CCI( int    startIdx,
       }
       circBuffer[circBuffer_Idx] = lastValue;
       tempReal = fabs(periodTotal);
-      periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+      periodPeak = TA_SELECT_MAX_GT(tempReal, periodPeak);
       if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || (sumDirty != 0 && flatRun >= optInTimePeriod - 1) )
       {
          tempReal = 0;
@@ -559,7 +559,7 @@ static void TA_CCI_StepImpl( struct TA_CCI_Stream *sp, double inHigh, double inL
    }
    sp->cb_circBuffer[sp->circBuffer_Idx] = lastValue;
    tempReal = fabs(periodTotal);
-   sp->periodPeak = (tempReal > sp->periodPeak) ? tempReal : sp->periodPeak;
+   sp->periodPeak = TA_SELECT_MAX_GT(tempReal, sp->periodPeak);
    if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(sp->periodPeak <= 1.5 * tempReal) || (sp->sumDirty != 0 && sp->flatRun >= sp->optInTimePeriod - 1) )
    {
       tempReal = 0;
@@ -757,7 +757,7 @@ static TA_OPEN_INLINE TA_RetCode TA_CCI_OpenBody( struct TA_CCI_Stream **stream,
          }
          circBuffer[circBuffer_Idx] = lastValue;
          tempReal = fabs(periodTotal);
-         periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+         periodPeak = TA_SELECT_MAX_GT(tempReal, periodPeak);
          if( circBuffer_Idx == optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || (sumDirty != 0 && flatRun >= optInTimePeriod - 1) )
          {
             tempReal = 0;
@@ -990,7 +990,7 @@ TA_LIB_API TA_RetCode TA_CCI_Peek( const TA_CCI_Stream *stream, double inHigh, d
       sumDirty = 1;
    }
    tempReal = fabs(periodTotal);
-   periodPeak = (tempReal > periodPeak) ? tempReal : periodPeak;
+   periodPeak = TA_SELECT_MAX_GT(tempReal, periodPeak);
    if( sp->circBuffer_Idx == sp->optInTimePeriod - 1 || !(periodPeak <= 1.5 * tempReal) || (sumDirty != 0 && flatRun >= sp->optInTimePeriod - 1) )
    {
       tempReal = 0;

@@ -2470,6 +2470,11 @@ impl ExprEmitter for CExpr<'_> {
     }
 
     fn ternary(&self, cond: &Expr, then_expr: &Expr, else_expr: &Expr) -> String {
+        if let Some((is_max, a, b)) = double_min_max(cond, then_expr, else_expr, self.ctx.fma) {
+            let a = self.walk(a);
+            let b = self.walk(b);
+            return format!("{}({a}, {b})", if is_max { "TA_SELECT_MAX_GT" } else { "TA_SELECT_MIN_LT" });
+        }
         let c = self.walk(cond);
         let t = self.walk(then_expr);
         let e = self.walk(else_expr);
@@ -2484,6 +2489,45 @@ impl ExprEmitter for CExpr<'_> {
         let e = if matches!(else_expr, Expr::Ternary(..)) { format!("({e})") } else { e };
         format!("{c} ? {t} : {e}")
     }
+}
+
+/// The false arm must remain the second operand: it wins on ties and NaNs.
+fn double_min_max<'e>(cond: &'e Expr, yes: &'e Expr, no: &'e Expr, sets: Option<&FmaVarSets>) -> Option<(bool, &'e Expr, &'e Expr)> {
+    let sets = sets?;
+    let Expr::BinOp(left, op, right) = cond else { return None };
+    let real = |e: &Expr| matches!(e, Expr::Var(name) if sets.real_vars.contains(fma::stream_base(name)));
+    if !real(left) || !real(right) {
+        return None;
+    }
+    let same = crate::streaming::exprs_equal;
+    let direct = same(yes, left) && same(no, right);
+    let reversed = same(yes, right) && same(no, left);
+    if !direct && !reversed { return None; }
+    let is_max = match op {
+        BinOp::Less => !direct,
+        BinOp::Greater => direct,
+        _ => return None,
+    };
+    Some((is_max, yes, no))
+}
+
+#[test]
+fn strict_min_max_requires_real_variables_and_preserves_false_arm() {
+    let a = Expr::Var("a".into());
+    let b = Expr::Var("sp->b".into());
+    let mut sets = fma::build_fma_var_sets(&[], &[], &[]);
+    sets.real_vars.extend(["a".to_string(), "b".to_string()]);
+    for (op, direct_max) in [(BinOp::Less, false), (BinOp::Greater, true)] {
+        let cond = Expr::BinOp(Box::new(a.clone()), op, Box::new(b.clone()));
+        assert_eq!(double_min_max(&cond, &a, &b, Some(&sets)), Some((direct_max, &a, &b)));
+        assert_eq!(double_min_max(&cond, &b, &a, Some(&sets)), Some((!direct_max, &b, &a)));
+        assert!(double_min_max(&cond, &a, &b, None).is_none());
+        let mut unknown = sets.clone();
+        unknown.real_vars.remove("b");
+        assert!(double_min_max(&cond, &a, &b, Some(&unknown)).is_none());
+    }
+    let cond = Expr::BinOp(Box::new(a.clone()), BinOp::LessEq, Box::new(b.clone()));
+    assert!(double_min_max(&cond, &a, &b, Some(&sets)).is_none());
 }
 
 /// A running minimum or maximum the body carries from bar to bar, which

@@ -494,11 +494,11 @@ TA_LIB_API TA_RetCode TA_PERCENTILE( int    startIdx,
       result = newValue;
       if( rank <= lookbackTotal )
       {
-         result = (result < hiV) ? result : hiV;
+         result = TA_SELECT_MIN_LT(result, hiV);
       }
       if( rank > 1 )
       {
-         result = (result < loV) ? loV : result;
+         result = TA_SELECT_MAX_GT(loV, result);
       }
       outReal[outIdx] = result;
       outIdx += 1;
@@ -597,7 +597,7 @@ TA_LIB_API TA_RetCode TA_PERCENTILE( int    startIdx,
                 */
                sorted[lookbackTotal] = newValue;
                cur = sorted[0];
-               prv = (newValue < cur) ? newValue : cur;
+               prv = TA_SELECT_MIN_LT(newValue, cur);
                k = 0;
                do
                {
@@ -605,15 +605,15 @@ TA_LIB_API TA_RetCode TA_PERCENTILE( int    startIdx,
                   nx2 = sorted[k + 2];
                   ins = (cur < oldValue) ? cur : nxt;
                   in2 = (nxt < oldValue) ? nxt : nx2;
-                  res = (newValue < ins) ? newValue : ins;
-                  sorted[k] = (prv > res) ? prv : res;
-                  res = (newValue < in2) ? newValue : in2;
-                  sorted[k + 1] = (ins > res) ? ins : res;
+                  res = TA_SELECT_MIN_LT(newValue, ins);
+                  sorted[k] = TA_SELECT_MAX_GT(prv, res);
+                  res = TA_SELECT_MIN_LT(newValue, in2);
+                  sorted[k + 1] = TA_SELECT_MAX_GT(ins, res);
                   prv = in2;
                   cur = nx2;
                   k += 2;
                } while( k < tail );
-               sorted[tail] = (prv > newValue) ? prv : newValue;
+               sorted[tail] = TA_SELECT_MAX_GT(prv, newValue);
                if( rank <= lookbackTotal )
                {
                   hiV = sorted[hiRank];
@@ -1310,11 +1310,11 @@ TA_RetCode TA_S_PERCENTILE( int    startIdx,
       result = newValue;
       if( rank <= lookbackTotal )
       {
-         result = (result < hiV) ? result : hiV;
+         result = TA_SELECT_MIN_LT(result, hiV);
       }
       if( rank > 1 )
       {
-         result = (result < loV) ? loV : result;
+         result = TA_SELECT_MAX_GT(loV, result);
       }
       outReal[outIdx] = result;
       outIdx += 1;
@@ -1399,7 +1399,7 @@ TA_RetCode TA_S_PERCENTILE( int    startIdx,
                }
                sorted[lookbackTotal] = newValue;
                cur = sorted[0];
-               prv = (newValue < cur) ? newValue : cur;
+               prv = TA_SELECT_MIN_LT(newValue, cur);
                k = 0;
                do
                {
@@ -1407,15 +1407,15 @@ TA_RetCode TA_S_PERCENTILE( int    startIdx,
                   nx2 = sorted[k + 2];
                   ins = (cur < oldValue) ? cur : nxt;
                   in2 = (nxt < oldValue) ? nxt : nx2;
-                  res = (newValue < ins) ? newValue : ins;
-                  sorted[k] = (prv > res) ? prv : res;
-                  res = (newValue < in2) ? newValue : in2;
-                  sorted[k + 1] = (ins > res) ? ins : res;
+                  res = TA_SELECT_MIN_LT(newValue, ins);
+                  sorted[k] = TA_SELECT_MAX_GT(prv, res);
+                  res = TA_SELECT_MIN_LT(newValue, in2);
+                  sorted[k + 1] = TA_SELECT_MAX_GT(ins, res);
                   prv = in2;
                   cur = nx2;
                   k += 2;
                } while( k < tail );
-               sorted[tail] = (prv > newValue) ? prv : newValue;
+               sorted[tail] = TA_SELECT_MAX_GT(prv, newValue);
                if( rank <= lookbackTotal )
                {
                   hiV = sorted[hiRank];
@@ -1841,11 +1841,11 @@ static void TA_PERCENTILE_StepImpl( struct TA_PERCENTILE_Stream *sp, double inRe
    result = newValue;
    if( sp->rank <= sp->lookbackTotal )
    {
-      result = (result < sp->hiV) ? result : sp->hiV;
+      result = TA_SELECT_MIN_LT(result, sp->hiV);
    }
    if( sp->rank > 1 )
    {
-      result = (result < sp->loV) ? sp->loV : result;
+      result = TA_SELECT_MAX_GT(sp->loV, result);
    }
    *outReal= result;
    sp->cb_ring[sp->ring_Idx] = newValue;
@@ -1946,7 +1946,7 @@ static void TA_PERCENTILE_StepImpl( struct TA_PERCENTILE_Stream *sp, double inRe
              */
             sp->cb_sorted[sp->lookbackTotal] = newValue;
             cur = sp->cb_sorted[0];
-            prv = (newValue < cur) ? newValue : cur;
+            prv = TA_SELECT_MIN_LT(newValue, cur);
             k = 0;
             do
             {
@@ -1954,15 +1954,15 @@ static void TA_PERCENTILE_StepImpl( struct TA_PERCENTILE_Stream *sp, double inRe
                nx2 = sp->cb_sorted[k + 2];
                ins = (cur < oldValue) ? cur : nxt;
                in2 = (nxt < oldValue) ? nxt : nx2;
-               res = (newValue < ins) ? newValue : ins;
-               sp->cb_sorted[k] = (prv > res) ? prv : res;
-               res = (newValue < in2) ? newValue : in2;
-               sp->cb_sorted[k + 1] = (ins > res) ? ins : res;
+               res = TA_SELECT_MIN_LT(newValue, ins);
+               sp->cb_sorted[k] = TA_SELECT_MAX_GT(prv, res);
+               res = TA_SELECT_MIN_LT(newValue, in2);
+               sp->cb_sorted[k + 1] = TA_SELECT_MAX_GT(ins, res);
                prv = in2;
                cur = nx2;
                k += 2;
             } while( k < sp->tail );
-            sp->cb_sorted[sp->tail] = (prv > newValue) ? prv : newValue;
+            sp->cb_sorted[sp->tail] = TA_SELECT_MAX_GT(prv, newValue);
             if( sp->rank <= sp->lookbackTotal )
             {
                sp->hiV = sp->cb_sorted[sp->hiRank];
@@ -2680,11 +2680,11 @@ static TA_OPEN_INLINE TA_RetCode TA_PERCENTILE_OpenBody( struct TA_PERCENTILE_St
          result = newValue;
          if( rank <= lookbackTotal )
          {
-            result = (result < hiV) ? result : hiV;
+            result = TA_SELECT_MIN_LT(result, hiV);
          }
          if( rank > 1 )
          {
-            result = (result < loV) ? loV : result;
+            result = TA_SELECT_MAX_GT(loV, result);
          }
          outReal[outIdx * outStride] = result;
          outIdx += 1;
@@ -2783,7 +2783,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PERCENTILE_OpenBody( struct TA_PERCENTILE_St
                    */
                   sorted[lookbackTotal] = newValue;
                   cur = sorted[0];
-                  prv = (newValue < cur) ? newValue : cur;
+                  prv = TA_SELECT_MIN_LT(newValue, cur);
                   k = 0;
                   do
                   {
@@ -2791,15 +2791,15 @@ static TA_OPEN_INLINE TA_RetCode TA_PERCENTILE_OpenBody( struct TA_PERCENTILE_St
                      nx2 = sorted[k + 2];
                      ins = (cur < oldValue) ? cur : nxt;
                      in2 = (nxt < oldValue) ? nxt : nx2;
-                     res = (newValue < ins) ? newValue : ins;
-                     sorted[k] = (prv > res) ? prv : res;
-                     res = (newValue < in2) ? newValue : in2;
-                     sorted[k + 1] = (ins > res) ? ins : res;
+                     res = TA_SELECT_MIN_LT(newValue, ins);
+                     sorted[k] = TA_SELECT_MAX_GT(prv, res);
+                     res = TA_SELECT_MIN_LT(newValue, in2);
+                     sorted[k + 1] = TA_SELECT_MAX_GT(ins, res);
                      prv = in2;
                      cur = nx2;
                      k += 2;
                   } while( k < tail );
-                  sorted[tail] = (prv > newValue) ? prv : newValue;
+                  sorted[tail] = TA_SELECT_MAX_GT(prv, newValue);
                   if( rank <= lookbackTotal )
                   {
                      hiV = sorted[hiRank];
@@ -3280,11 +3280,11 @@ TA_LIB_API TA_RetCode TA_PERCENTILE_Peek( const TA_PERCENTILE_Stream *stream, do
    result = newValue;
    if( sp->rank <= sp->lookbackTotal )
    {
-      result = (result < sp->hiV) ? result : sp->hiV;
+      result = TA_SELECT_MIN_LT(result, sp->hiV);
    }
    if( sp->rank > 1 )
    {
-      result = (result < sp->loV) ? sp->loV : result;
+      result = TA_SELECT_MAX_GT(sp->loV, result);
    }
    *outReal= result;
    return TA_SUCCESS;

@@ -284,8 +284,8 @@ TA_LIB_API TA_RetCode TA_MAVP( int    startIdx,
           * bounds check and mispredicts on a varying period series.
           */
          tempPeriod = inPeriods[startIdx + i];
-         tempPeriod = (tempPeriod > minPeriodReal) ? tempPeriod : minPeriodReal;
-         tempPeriod = (tempPeriod < maxPeriodReal) ? tempPeriod : maxPeriodReal;
+         tempPeriod = TA_SELECT_MAX_GT(tempPeriod, minPeriodReal);
+         tempPeriod = TA_SELECT_MIN_LT(tempPeriod, maxPeriodReal);
          tempInt = (int)tempPeriod;
          localPeriodArray[i] = tempInt;
          minUsed = (tempInt < minUsed) ? tempInt : minUsed;
@@ -592,8 +592,8 @@ TA_RetCode TA_S_MAVP( int    startIdx,
       for( i = 0; i < outputSize; i += 1 )
       {
          tempPeriod = (double)inPeriods[startIdx + i];
-         tempPeriod = (tempPeriod > minPeriodReal) ? tempPeriod : minPeriodReal;
-         tempPeriod = (tempPeriod < maxPeriodReal) ? tempPeriod : maxPeriodReal;
+         tempPeriod = TA_SELECT_MAX_GT(tempPeriod, minPeriodReal);
+         tempPeriod = TA_SELECT_MIN_LT(tempPeriod, maxPeriodReal);
          tempInt = (int)tempPeriod;
          localPeriodArray[i] = tempInt;
          minUsed = (tempInt < minUsed) ? tempInt : minUsed;

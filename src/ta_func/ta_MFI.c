@@ -258,7 +258,7 @@ TA_LIB_API TA_RetCode TA_MFI( int    startIdx,
     * then slide the window over the remaining bars below.
     */
    tempValue1 = posSumMF + negSumMF;
-   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+   posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
    if( tempValue1 <= 0.0 )
    {
       outReal[outIdx++] = 0.0;
@@ -294,7 +294,7 @@ TA_LIB_API TA_RetCode TA_MFI( int    startIdx,
          negSumMF = 0.0;
       }
       tempValue1 = posSumMF + negSumMF;
-      posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+      posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
       if( tempValue1 <= 0.0 )
       {
          outReal[outIdx++] = 0.0;
@@ -432,7 +432,7 @@ TA_RetCode TA_S_MFI( int    startIdx,
       if( mflow_Idx > maxIdx_mflow ) mflow_Idx = 0;
    }
    tempValue1 = posSumMF + negSumMF;
-   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+   posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
    if( tempValue1 <= 0.0 )
    {
       outReal[outIdx++] = 0.0;
@@ -464,7 +464,7 @@ TA_RetCode TA_S_MFI( int    startIdx,
          negSumMF = 0.0;
       }
       tempValue1 = posSumMF + negSumMF;
-      posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+      posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
       if( tempValue1 <= 0.0 )
       {
          outReal[outIdx++] = 0.0;
@@ -551,7 +551,7 @@ static void TA_MFI_StepImpl( struct TA_MFI_Stream *sp, double inHigh, double inL
       negSumMF = 0.0;
    }
    tempValue1 = posSumMF + negSumMF;
-   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+   posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
    if( tempValue1 <= 0.0 )
    {
       *outReal= 0.0;
@@ -710,7 +710,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MFI_OpenBody( struct TA_MFI_Stream **stream,
        * then slide the window over the remaining bars below.
        */
       tempValue1 = posSumMF + negSumMF;
-      posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+      posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
       if( tempValue1 <= 0.0 )
       {
          outReal[outIdx++ * outStride] = 0.0;
@@ -746,7 +746,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MFI_OpenBody( struct TA_MFI_Stream **stream,
             negSumMF = 0.0;
          }
          tempValue1 = posSumMF + negSumMF;
-         posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+         posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
          if( tempValue1 <= 0.0 )
          {
             outReal[outIdx++ * outStride] = 0.0;
@@ -924,7 +924,7 @@ TA_LIB_API TA_RetCode TA_MFI_Peek( const TA_MFI_Stream *stream, double inHigh, d
       negSumMF = 0.0;
    }
    tempValue1 = posSumMF + negSumMF;
-   posClamped = (posSumMF < 0.0) ? 0.0 : ((posSumMF > tempValue1) ? tempValue1 : posSumMF);
+   posClamped = (posSumMF < 0.0) ? 0.0 : (TA_SELECT_MIN_LT(tempValue1, posSumMF));
    if( tempValue1 <= 0.0 )
    {
       *outReal= 0.0;

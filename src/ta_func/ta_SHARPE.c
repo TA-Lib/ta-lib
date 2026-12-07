@@ -205,7 +205,7 @@ TA_LIB_API TA_RetCode TA_SHARPE( int    startIdx,
       dev = ret - shift;
       periodTotal1 += dev;
       periodTotal2 += dev * dev;
-      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      peakTotal2 = TA_SELECT_MAX_GT(periodTotal2, peakTotal2);
       meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
       /* inReal and outReal may be the same buffer, and the trailing prices
@@ -435,7 +435,7 @@ TA_RetCode TA_S_SHARPE( int    startIdx,
       dev = ret - shift;
       periodTotal1 += dev;
       periodTotal2 += dev * dev;
-      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      peakTotal2 = TA_SELECT_MAX_GT(periodTotal2, peakTotal2);
       meanDev = periodTotal1 * invPeriod;
       moment2 = periodTotal2 - meanDev * periodTotal1;
       trailingPrevPrice = (double)inReal[trailingIdx];
@@ -593,7 +593,7 @@ static void TA_SHARPE_StepImpl( struct TA_SHARPE_Stream *sp, double inReal, doub
    dev = ret - sp->shift;
    sp->periodTotal1 += dev;
    sp->periodTotal2 += dev * dev;
-   sp->peakTotal2 = (sp->periodTotal2 > sp->peakTotal2) ? sp->periodTotal2 : sp->peakTotal2;
+   sp->peakTotal2 = TA_SELECT_MAX_GT(sp->periodTotal2, sp->peakTotal2);
    meanDev = sp->periodTotal1 * sp->invPeriod;
    moment2 = sp->periodTotal2 - meanDev * sp->periodTotal1;
    /* inReal and outReal may be the same buffer, and the trailing prices
@@ -805,7 +805,7 @@ static TA_OPEN_INLINE TA_RetCode TA_SHARPE_OpenBody( struct TA_SHARPE_Stream **s
          dev = ret - shift;
          periodTotal1 += dev;
          periodTotal2 += dev * dev;
-         peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+         peakTotal2 = TA_SELECT_MAX_GT(periodTotal2, peakTotal2);
          meanDev = periodTotal1 * invPeriod;
          moment2 = periodTotal2 - meanDev * periodTotal1;
          /* inReal and outReal may be the same buffer, and the trailing prices
@@ -1108,7 +1108,7 @@ TA_LIB_API TA_RetCode TA_SHARPE_Peek( const TA_SHARPE_Stream *stream, double inR
    dev = ret - shift;
    periodTotal1 += dev;
    periodTotal2 += dev * dev;
-   peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+   peakTotal2 = TA_SELECT_MAX_GT(periodTotal2, peakTotal2);
    meanDev = periodTotal1 * sp->invPeriod;
    moment2 = periodTotal2 - meanDev * periodTotal1;
    /* inReal and outReal may be the same buffer, and the trailing prices

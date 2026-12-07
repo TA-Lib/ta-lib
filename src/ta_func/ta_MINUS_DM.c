@@ -278,7 +278,7 @@ TA_LIB_API TA_RetCode TA_MINUS_DM( int    startIdx,
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = prevMinusDM - prevMinusDM * invPeriod;
       prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
    }
    /* Now start to write the output in
     * the caller provided outReal.
@@ -300,7 +300,7 @@ TA_LIB_API TA_RetCode TA_MINUS_DM( int    startIdx,
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = prevMinusDM - prevMinusDM * invPeriod;
       prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
       outReal[outIdx++] = prevMinusDM;
    }
    *outNBElement= outIdx;
@@ -416,7 +416,7 @@ TA_RetCode TA_S_MINUS_DM( int    startIdx,
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = prevMinusDM - prevMinusDM * invPeriod;
       prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
    }
    outReal[0] = prevMinusDM;
    outIdx = 1;
@@ -433,7 +433,7 @@ TA_RetCode TA_S_MINUS_DM( int    startIdx,
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = prevMinusDM - prevMinusDM * invPeriod;
       prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
       outReal[outIdx++] = prevMinusDM;
    }
    *outNBElement= outIdx;
@@ -499,7 +499,7 @@ static void TA_MINUS_DM_StepImpl( struct TA_MINUS_DM_Stream *sp, double inHigh, 
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = sp->prevMinusDM - sp->prevMinusDM * sp->invPeriod;
       sp->prevMinusDM = tempReal + minusDM1;
-      sp->prevMinusDM = (tempReal > sp->prevMinusDM) ? tempReal : sp->prevMinusDM;
+      sp->prevMinusDM = TA_SELECT_MAX_GT(tempReal, sp->prevMinusDM);
       *outReal= sp->prevMinusDM;
       sp->cur_outReal = *outReal;
    }
@@ -791,7 +791,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MINUS_DM_OpenBody( struct TA_MINUS_DM_Stream
          minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
          tempReal = prevMinusDM - prevMinusDM * invPeriod;
          prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
       }
       /* Now start to write the output in
        * the caller provided outReal.
@@ -813,7 +813,7 @@ static TA_OPEN_INLINE TA_RetCode TA_MINUS_DM_OpenBody( struct TA_MINUS_DM_Stream
          minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
          tempReal = prevMinusDM - prevMinusDM * invPeriod;
          prevMinusDM = tempReal + minusDM1;
-         prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+         prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
          outReal[outIdx++ * outStride] = prevMinusDM;
       }
       *outNBElement= outIdx;
@@ -980,7 +980,7 @@ TA_LIB_API TA_RetCode TA_MINUS_DM_Peek( const TA_MINUS_DM_Stream *stream, double
       minusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffM);
       tempReal = prevMinusDM - prevMinusDM * sp->invPeriod;
       prevMinusDM = tempReal + minusDM1;
-      prevMinusDM = (tempReal > prevMinusDM) ? tempReal : prevMinusDM;
+      prevMinusDM = TA_SELECT_MAX_GT(tempReal, prevMinusDM);
       *outReal= prevMinusDM;
    }
    return TA_SUCCESS;

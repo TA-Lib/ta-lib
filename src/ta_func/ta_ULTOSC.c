@@ -465,8 +465,8 @@ TA_LIB_API TA_RetCode TA_ULTOSC( int    startIdx,
        * so a1 <= a2 <= a3 and either select stays predictable should a
        * compiler emit it as a branch.
        */
-      lowest = (a1Total < a2Total) ? a1Total : a2Total;
-      lowest = (a3Total < lowest) ? a3Total : lowest;
+      lowest = TA_SELECT_MIN_LT(a1Total, a2Total);
+      lowest = TA_SELECT_MIN_LT(a3Total, lowest);
       if( TA_UNLIKELY(lowest < 0.0) )
       {
          if( negSlot == term_Idx || term_closeMinusTrueLow[negSlot] >= 0.0 )
@@ -799,8 +799,8 @@ TA_RetCode TA_S_ULTOSC( int    startIdx,
          trailingPos3 = 0;
       }
       outReal[outIdx] = 100.0 * (output / 7.0);
-      lowest = (a1Total < a2Total) ? a1Total : a2Total;
-      lowest = (a3Total < lowest) ? a3Total : lowest;
+      lowest = TA_SELECT_MIN_LT(a1Total, a2Total);
+      lowest = TA_SELECT_MIN_LT(a3Total, lowest);
       if( TA_UNLIKELY(lowest < 0.0) )
       {
          if( negSlot == term_Idx || term_closeMinusTrueLow[negSlot] >= 0.0 )
@@ -1027,8 +1027,8 @@ static void TA_ULTOSC_StepImpl( struct TA_ULTOSC_Stream *sp, double inHigh, doub
     * so a1 <= a2 <= a3 and either select stays predictable should a
     * compiler emit it as a branch.
     */
-   lowest = (a1Total < a2Total) ? a1Total : a2Total;
-   lowest = (a3Total < lowest) ? a3Total : lowest;
+   lowest = TA_SELECT_MIN_LT(a1Total, a2Total);
+   lowest = TA_SELECT_MIN_LT(a3Total, lowest);
    if( TA_UNLIKELY(lowest < 0.0) )
    {
       if( sp->negSlot == sp->term_Idx || sp->cb_term_closeMinusTrueLow[sp->negSlot] >= 0.0 )
@@ -1402,8 +1402,8 @@ static TA_OPEN_INLINE TA_RetCode TA_ULTOSC_OpenBody( struct TA_ULTOSC_Stream **s
           * so a1 <= a2 <= a3 and either select stays predictable should a
           * compiler emit it as a branch.
           */
-         lowest = (a1Total < a2Total) ? a1Total : a2Total;
-         lowest = (a3Total < lowest) ? a3Total : lowest;
+         lowest = TA_SELECT_MIN_LT(a1Total, a2Total);
+         lowest = TA_SELECT_MIN_LT(a3Total, lowest);
          if( TA_UNLIKELY(lowest < 0.0) )
          {
             if( negSlot == term_Idx || term_closeMinusTrueLow[negSlot] >= 0.0 )

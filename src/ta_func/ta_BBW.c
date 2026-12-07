@@ -211,7 +211,7 @@ TA_LIB_API TA_RetCode TA_BBW( int    startIdx,
             varTotal1 += _tempReal;
             _tempReal *= _tempReal;
             varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+            _peakTotal2 = TA_SELECT_MAX_GT(varTotal2, _peakTotal2);
             meanValue1 = varTotal1 * _invPeriod;
             variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
             _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;
@@ -504,7 +504,7 @@ TA_RetCode TA_S_BBW( int    startIdx,
             varTotal1 += _tempReal;
             _tempReal *= _tempReal;
             varTotal2 += _tempReal;
-            _peakTotal2 = (varTotal2 > _peakTotal2) ? varTotal2 : _peakTotal2;
+            _peakTotal2 = TA_SELECT_MAX_GT(varTotal2, _peakTotal2);
             meanValue1 = varTotal1 * _invPeriod;
             variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
             _mid[_outIdx - _tileBase] = maTotal / optInTimePeriod;

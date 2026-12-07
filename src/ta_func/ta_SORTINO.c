@@ -217,8 +217,8 @@ TA_LIB_API TA_RetCode TA_SORTINO( int    startIdx,
       {
          nbAbove += 1;
       }
-      peakDown = (downTotal > peakDown) ? downTotal : peakDown;
-      peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+      peakDown = TA_SELECT_MAX_GT(downTotal, peakDown);
+      peakAbs = TA_SELECT_MAX_GT(absTotal, peakAbs);
       windowTotal = periodTotal;
       windowDown = downTotal;
       windowAbs = absTotal;
@@ -449,8 +449,8 @@ TA_RetCode TA_S_SORTINO( int    startIdx,
       {
          nbAbove += 1;
       }
-      peakDown = (downTotal > peakDown) ? downTotal : peakDown;
-      peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+      peakDown = TA_SELECT_MAX_GT(downTotal, peakDown);
+      peakAbs = TA_SELECT_MAX_GT(absTotal, peakAbs);
       windowTotal = periodTotal;
       windowDown = downTotal;
       windowAbs = absTotal;
@@ -610,8 +610,8 @@ static void TA_SORTINO_StepImpl( struct TA_SORTINO_Stream *sp, double inReal, do
    {
       sp->nbAbove += 1;
    }
-   sp->peakDown = (sp->downTotal > sp->peakDown) ? sp->downTotal : sp->peakDown;
-   sp->peakAbs = (sp->absTotal > sp->peakAbs) ? sp->absTotal : sp->peakAbs;
+   sp->peakDown = TA_SELECT_MAX_GT(sp->downTotal, sp->peakDown);
+   sp->peakAbs = TA_SELECT_MAX_GT(sp->absTotal, sp->peakAbs);
    windowTotal = sp->periodTotal;
    windowDown = sp->downTotal;
    windowAbs = sp->absTotal;
@@ -819,8 +819,8 @@ static TA_OPEN_INLINE TA_RetCode TA_SORTINO_OpenBody( struct TA_SORTINO_Stream *
          {
             nbAbove += 1;
          }
-         peakDown = (downTotal > peakDown) ? downTotal : peakDown;
-         peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+         peakDown = TA_SELECT_MAX_GT(downTotal, peakDown);
+         peakAbs = TA_SELECT_MAX_GT(absTotal, peakAbs);
          windowTotal = periodTotal;
          windowDown = downTotal;
          windowAbs = absTotal;
@@ -1126,8 +1126,8 @@ TA_LIB_API TA_RetCode TA_SORTINO_Peek( const TA_SORTINO_Stream *stream, double i
    {
       nbAbove += 1;
    }
-   peakDown = (downTotal > peakDown) ? downTotal : peakDown;
-   peakAbs = (absTotal > peakAbs) ? absTotal : peakAbs;
+   peakDown = TA_SELECT_MAX_GT(downTotal, peakDown);
+   peakAbs = TA_SELECT_MAX_GT(absTotal, peakAbs);
    windowTotal = periodTotal;
    windowDown = downTotal;
    windowAbs = absTotal;

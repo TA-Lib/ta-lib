@@ -280,7 +280,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = prevPlusDM - prevPlusDM * invPeriod;
       prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
    }
    /* Now start to write the output in
     * the caller provided outReal.
@@ -302,7 +302,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DM( int    startIdx,
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = prevPlusDM - prevPlusDM * invPeriod;
       prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
       outReal[outIdx++] = prevPlusDM;
    }
    *outNBElement= outIdx;
@@ -418,7 +418,7 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = prevPlusDM - prevPlusDM * invPeriod;
       prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
    }
    outReal[0] = prevPlusDM;
    outIdx = 1;
@@ -435,7 +435,7 @@ TA_RetCode TA_S_PLUS_DM( int    startIdx,
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = prevPlusDM - prevPlusDM * invPeriod;
       prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
       outReal[outIdx++] = prevPlusDM;
    }
    *outNBElement= outIdx;
@@ -501,7 +501,7 @@ static void TA_PLUS_DM_StepImpl( struct TA_PLUS_DM_Stream *sp, double inHigh, do
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = sp->prevPlusDM - sp->prevPlusDM * sp->invPeriod;
       sp->prevPlusDM = tempReal + plusDM1;
-      sp->prevPlusDM = (tempReal > sp->prevPlusDM) ? tempReal : sp->prevPlusDM;
+      sp->prevPlusDM = TA_SELECT_MAX_GT(tempReal, sp->prevPlusDM);
       *outReal= sp->prevPlusDM;
       sp->cur_outReal = *outReal;
    }
@@ -793,7 +793,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
          plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
          tempReal = prevPlusDM - prevPlusDM * invPeriod;
          prevPlusDM = tempReal + plusDM1;
-         prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+         prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
       }
       /* Now start to write the output in
        * the caller provided outReal.
@@ -815,7 +815,7 @@ static TA_OPEN_INLINE TA_RetCode TA_PLUS_DM_OpenBody( struct TA_PLUS_DM_Stream *
          plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
          tempReal = prevPlusDM - prevPlusDM * invPeriod;
          prevPlusDM = tempReal + plusDM1;
-         prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+         prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
          outReal[outIdx++ * outStride] = prevPlusDM;
       }
       *outNBElement= outIdx;
@@ -982,7 +982,7 @@ TA_LIB_API TA_RetCode TA_PLUS_DM_Peek( const TA_PLUS_DM_Stream *stream, double i
       plusDM1 = TA_KEEP_IF_GT(tempReal, 0.0, diffP);
       tempReal = prevPlusDM - prevPlusDM * sp->invPeriod;
       prevPlusDM = tempReal + plusDM1;
-      prevPlusDM = (tempReal > prevPlusDM) ? tempReal : prevPlusDM;
+      prevPlusDM = TA_SELECT_MAX_GT(tempReal, prevPlusDM);
       *outReal= prevPlusDM;
    }
    return TA_SUCCESS;
