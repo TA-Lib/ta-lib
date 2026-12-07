@@ -257,5 +257,4 @@ Donchian Channels, Price Channel
 
 ## References
 
-- Curtis M. Faith, *Way of the Turtle*, McGraw-Hill (ISBN 9780071486644)
 - StockCharts ChartSchool, [Price Channels](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels)
