@@ -34,3 +34,16 @@ Middle = (Upper + Lower) / 2
 ## Parameters
 
 - `optInTimePeriod` — Number of bars in the extrema window
+
+## Aliases
+
+Donchian Channels, Price Channel
+
+## See Also
+
+MAX · MIN · MIDPRICE · KC
+
+## References
+
+- Curtis M. Faith, *Way of the Turtle*, McGraw-Hill (ISBN 9780071486644)
+- StockCharts ChartSchool, [Price Channels](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels)

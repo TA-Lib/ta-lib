@@ -281,6 +281,9 @@ export function cumsumDisplayShift(outputIdx: number, options?: CumsumOptions): 
  * const { begIdx, values } = cumsum(series);
  * console.log(values.length + ' values from bar ' + begIdx + ': [' + values[0]?.toFixed(4) + ', ..., ' + values[values.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`sum`](https://ta-lib.org/functions/sum)
+ * @see [`ad`](https://ta-lib.org/functions/ad)
+ * @see [`obv`](https://ta-lib.org/functions/obv)
  */
 export function cumsum(real: ArrayLike<number>, options?: CumsumOptions): CumsumResult {
   const o = cumsumOptionsOf('CUMSUM', options);

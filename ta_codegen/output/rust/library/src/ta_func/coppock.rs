@@ -425,7 +425,19 @@ impl Core {
     /// # assert!(out[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`ROC`](Core::roc) · [`WMA`](Core::wma) · [`KST`](Core::kst)
+    ///
+    /// # References
+    ///
+    /// * E. S. Coppock, "The Madness of Crowds", *Barron's*, 15 October 1962, p. 5.
+    /// * StockCharts ChartSchool, [Coppock
+    ///   Curve](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/coppock-curve)
     #[doc(alias = "TA_COPPOCK")]
+    #[doc(alias = "CoppockCurve")]
+    #[doc(alias = "CoppockIndicator")]
     pub fn coppock(
         &self,
         startIdx: usize,
