@@ -499,6 +499,7 @@ export function skew(real: ArrayLike<number>, options?: SkewOptions): SkewResult
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('SKEW', 'startIdx', startIdx);
   endIdx = requireInt32('SKEW', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('SKEW', 'timePeriod', optInTimePeriod);
@@ -511,12 +512,12 @@ export function skew(real: ArrayLike<number>, options?: SkewOptions): SkewResult
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('SKEW', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('SKEW', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('SKEW', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('SKEW', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

@@ -373,6 +373,7 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
   let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
   const inOpen = prices.open;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
   endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
@@ -386,16 +387,16 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
   requireLength('QSTICK', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('QSTICK', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('QSTICK', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('QSTICK', 'outReal', 'prices.open');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('QSTICK', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

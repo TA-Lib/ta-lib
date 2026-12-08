@@ -530,6 +530,9 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outZigZagArg = o.outZigZag;
+  const outTrendArg = o.outTrend;
+  const outPivotIdxArg = o.outPivotIdx;
   startIdx = requireInt32('ZIGZAG', 'startIdx', startIdx);
   endIdx = requireInt32('ZIGZAG', 'endIdx', endIdx);
   optInSensitivity = requireReal('ZIGZAG', 'sensitivity', optInSensitivity);
@@ -544,45 +547,45 @@ export function zigzag(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('ZIGZAG', 'prices.high', inHigh, guardInLen);
   requireLength('ZIGZAG', 'prices.low', inLow, guardInLen);
-  if (o.outZigZag !== undefined) {
-    requireOutput('ZIGZAG', 'outZigZag', o.outZigZag, guardOutLen, Float64Array);
+  if (outZigZagArg !== undefined) {
+    requireOutput('ZIGZAG', 'outZigZag', outZigZagArg, guardOutLen, Float64Array);
   }
-  if (o.outTrend !== undefined) {
-    requireOutput('ZIGZAG', 'outTrend', o.outTrend, guardOutLen, Int32Array);
+  if (outTrendArg !== undefined) {
+    requireOutput('ZIGZAG', 'outTrend', outTrendArg, guardOutLen, Int32Array);
   }
-  if (o.outPivotIdx !== undefined) {
-    requireOutput('ZIGZAG', 'outPivotIdx', o.outPivotIdx, guardOutLen, Int32Array);
+  if (outPivotIdxArg !== undefined) {
+    requireOutput('ZIGZAG', 'outPivotIdx', outPivotIdxArg, guardOutLen, Int32Array);
   }
-  const outZigZag = o.outZigZag === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outZigZag;
-  const outTrend = o.outTrend === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outTrend;
-  const outPivotIdx = o.outPivotIdx === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outPivotIdx;
+  const outZigZag = outZigZagArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outZigZagArg;
+  const outTrend = outTrendArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outTrendArg;
+  const outPivotIdx = outPivotIdxArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outPivotIdxArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outZigZag !== undefined && overlapsPartly(outZigZag, inHighF64)) {
+  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.high');
   }
-  if (o.outZigZag !== undefined && overlapsPartly(outZigZag, inLowF64)) {
+  if (outZigZagArg !== undefined && overlapsPartly(outZigZag, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'prices.low');
   }
-  if (o.outTrend !== undefined && overlaps(outTrend, inHighF64)) {
+  if (outTrendArg !== undefined && overlaps(outTrend, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.high');
   }
-  if (o.outTrend !== undefined && overlaps(outTrend, inLowF64)) {
+  if (outTrendArg !== undefined && overlaps(outTrend, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'prices.low');
   }
-  if (o.outPivotIdx !== undefined && overlaps(outPivotIdx, inHighF64)) {
+  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inHighF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.high');
   }
-  if (o.outPivotIdx !== undefined && overlaps(outPivotIdx, inLowF64)) {
+  if (outPivotIdxArg !== undefined && overlaps(outPivotIdx, inLowF64)) {
     throw sharedMemory('ZIGZAG', 'outPivotIdx', 'prices.low');
   }
-  if (o.outZigZag !== undefined && o.outTrend !== undefined && overlaps(outZigZag, outTrend)) {
+  if (outZigZagArg !== undefined && outTrendArg !== undefined && overlaps(outZigZag, outTrend)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'outTrend');
   }
-  if (o.outZigZag !== undefined && o.outPivotIdx !== undefined && overlaps(outZigZag, outPivotIdx)) {
+  if (outZigZagArg !== undefined && outPivotIdxArg !== undefined && overlaps(outZigZag, outPivotIdx)) {
     throw sharedMemory('ZIGZAG', 'outZigZag', 'outPivotIdx');
   }
-  if (o.outTrend !== undefined && o.outPivotIdx !== undefined && overlaps(outTrend, outPivotIdx)) {
+  if (outTrendArg !== undefined && outPivotIdxArg !== undefined && overlaps(outTrend, outPivotIdx)) {
     throw sharedMemory('ZIGZAG', 'outTrend', 'outPivotIdx');
   }
   const outBegIdx = new MInteger();

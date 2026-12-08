@@ -267,6 +267,7 @@ export function sin(real: ArrayLike<number>, options?: SinOptions): SinResult {
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('SIN', 'startIdx', startIdx);
   endIdx = requireInt32('SIN', 'endIdx', endIdx);
   requireIndexRange('SIN', startIdx, endIdx);
@@ -274,12 +275,12 @@ export function sin(real: ArrayLike<number>, options?: SinOptions): SinResult {
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('SIN', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('SIN', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('SIN', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('SIN', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

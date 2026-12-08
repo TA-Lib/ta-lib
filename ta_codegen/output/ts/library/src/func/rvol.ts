@@ -378,6 +378,7 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? prices.volume.length - 1 : o.endIdx;
   const inVolume = prices.volume;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('RVOL', 'startIdx', startIdx);
   endIdx = requireInt32('RVOL', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
@@ -390,12 +391,12 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('RVOL', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('RVOL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inVolumeF64 = float64(inVolume);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('RVOL', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();

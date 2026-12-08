@@ -371,6 +371,7 @@ export function cdlshortline(prices: { open: ArrayLike<number>; high: ArrayLike<
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('CDLSHORTLINE', 'startIdx', startIdx);
   endIdx = requireInt32('CDLSHORTLINE', 'endIdx', endIdx);
   requireIndexRange('CDLSHORTLINE', startIdx, endIdx);
@@ -381,24 +382,24 @@ export function cdlshortline(prices: { open: ArrayLike<number>; high: ArrayLike<
   requireLength('CDLSHORTLINE', 'prices.high', inHigh, guardInLen);
   requireLength('CDLSHORTLINE', 'prices.low', inLow, guardInLen);
   requireLength('CDLSHORTLINE', 'prices.close', inClose, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('CDLSHORTLINE', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLSHORTLINE', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLSHORTLINE', 'outInteger', 'prices.open');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLSHORTLINE', 'outInteger', 'prices.high');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLSHORTLINE', 'outInteger', 'prices.low');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLSHORTLINE', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();

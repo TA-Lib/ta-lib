@@ -473,6 +473,8 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outMinArg = o.outMin;
+  const outMaxArg = o.outMax;
   startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
   endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
@@ -485,22 +487,22 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MINMAX', 'real', inReal, guardInLen);
-  if (o.outMin !== undefined) {
-    requireOutput('MINMAX', 'outMin', o.outMin, guardOutLen, Float64Array);
+  if (outMinArg !== undefined) {
+    requireOutput('MINMAX', 'outMin', outMinArg, guardOutLen, Float64Array);
   }
-  if (o.outMax !== undefined) {
-    requireOutput('MINMAX', 'outMax', o.outMax, guardOutLen, Float64Array);
+  if (outMaxArg !== undefined) {
+    requireOutput('MINMAX', 'outMax', outMaxArg, guardOutLen, Float64Array);
   }
-  const outMin = o.outMin === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMin;
-  const outMax = o.outMax === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMax;
+  const outMin = outMinArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMinArg;
+  const outMax = outMaxArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMaxArg;
   const inRealF64 = float64(inReal);
-  if (o.outMin !== undefined && overlapsPartly(outMin, inRealF64)) {
+  if (outMinArg !== undefined && overlapsPartly(outMin, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMin', 'real');
   }
-  if (o.outMax !== undefined && overlapsPartly(outMax, inRealF64)) {
+  if (outMaxArg !== undefined && overlapsPartly(outMax, inRealF64)) {
     throw sharedMemory('MINMAX', 'outMax', 'real');
   }
-  if (o.outMin !== undefined && o.outMax !== undefined && overlaps(outMin, outMax)) {
+  if (outMinArg !== undefined && outMaxArg !== undefined && overlaps(outMin, outMax)) {
     throw sharedMemory('MINMAX', 'outMin', 'outMax');
   }
   const outBegIdx = new MInteger();

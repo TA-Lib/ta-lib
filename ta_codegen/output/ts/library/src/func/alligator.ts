@@ -613,6 +613,9 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outJawArg = o.outJaw;
+  const outTeethArg = o.outTeeth;
+  const outLipsArg = o.outLips;
   startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
   endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
   optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
@@ -631,45 +634,45 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
   requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
-  if (o.outJaw !== undefined) {
-    requireOutput('ALLIGATOR', 'outJaw', o.outJaw, guardOutLen, Float64Array);
+  if (outJawArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outJaw', outJawArg, guardOutLen, Float64Array);
   }
-  if (o.outTeeth !== undefined) {
-    requireOutput('ALLIGATOR', 'outTeeth', o.outTeeth, guardOutLen, Float64Array);
+  if (outTeethArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outTeeth', outTeethArg, guardOutLen, Float64Array);
   }
-  if (o.outLips !== undefined) {
-    requireOutput('ALLIGATOR', 'outLips', o.outLips, guardOutLen, Float64Array);
+  if (outLipsArg !== undefined) {
+    requireOutput('ALLIGATOR', 'outLips', outLipsArg, guardOutLen, Float64Array);
   }
-  const outJaw = o.outJaw === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outJaw;
-  const outTeeth = o.outTeeth === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outTeeth;
-  const outLips = o.outLips === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLips;
+  const outJaw = outJawArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJawArg;
+  const outTeeth = outTeethArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outTeethArg;
+  const outLips = outLipsArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLipsArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outJaw !== undefined && overlapsPartly(outJaw, inHighF64)) {
+  if (outJawArg !== undefined && overlapsPartly(outJaw, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
   }
-  if (o.outJaw !== undefined && overlapsPartly(outJaw, inLowF64)) {
+  if (outJawArg !== undefined && overlapsPartly(outJaw, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
   }
-  if (o.outTeeth !== undefined && overlapsPartly(outTeeth, inHighF64)) {
+  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
   }
-  if (o.outTeeth !== undefined && overlapsPartly(outTeeth, inLowF64)) {
+  if (outTeethArg !== undefined && overlapsPartly(outTeeth, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
   }
-  if (o.outLips !== undefined && overlapsPartly(outLips, inHighF64)) {
+  if (outLipsArg !== undefined && overlapsPartly(outLips, inHighF64)) {
     throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
   }
-  if (o.outLips !== undefined && overlapsPartly(outLips, inLowF64)) {
+  if (outLipsArg !== undefined && overlapsPartly(outLips, inLowF64)) {
     throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
   }
-  if (o.outJaw !== undefined && o.outTeeth !== undefined && overlaps(outJaw, outTeeth)) {
+  if (outJawArg !== undefined && outTeethArg !== undefined && overlaps(outJaw, outTeeth)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
   }
-  if (o.outJaw !== undefined && o.outLips !== undefined && overlaps(outJaw, outLips)) {
+  if (outJawArg !== undefined && outLipsArg !== undefined && overlaps(outJaw, outLips)) {
     throw sharedMemory('ALLIGATOR', 'outJaw', 'outLips');
   }
-  if (o.outTeeth !== undefined && o.outLips !== undefined && overlaps(outTeeth, outLips)) {
+  if (outTeethArg !== undefined && outLipsArg !== undefined && overlaps(outTeeth, outLips)) {
     throw sharedMemory('ALLIGATOR', 'outTeeth', 'outLips');
   }
   const outBegIdx = new MInteger();

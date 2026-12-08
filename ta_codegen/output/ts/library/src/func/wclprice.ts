@@ -308,6 +308,7 @@ export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: A
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('WCLPRICE', 'startIdx', startIdx);
   endIdx = requireInt32('WCLPRICE', 'endIdx', endIdx);
   requireIndexRange('WCLPRICE', startIdx, endIdx);
@@ -317,20 +318,20 @@ export function wclprice(prices: { open?: ArrayLike<number> | undefined; high: A
   requireLength('WCLPRICE', 'prices.high', inHigh, guardInLen);
   requireLength('WCLPRICE', 'prices.low', inLow, guardInLen);
   requireLength('WCLPRICE', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('WCLPRICE', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('WCLPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('WCLPRICE', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('WCLPRICE', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('WCLPRICE', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

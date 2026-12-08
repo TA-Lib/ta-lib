@@ -597,6 +597,7 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
   const inPeriods = periods;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('MAVP', 'startIdx', startIdx);
   endIdx = requireInt32('MAVP', 'endIdx', endIdx);
   optInMinPeriod = requireInt32('MAVP', 'minPeriod', optInMinPeriod);
@@ -612,16 +613,16 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MAVP', 'real', inReal, guardInLen);
   requireLength('MAVP', 'periods', inPeriods, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('MAVP', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('MAVP', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
   const inPeriodsF64 = float64(inPeriods);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('MAVP', 'outReal', 'real');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inPeriodsF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inPeriodsF64)) {
     throw sharedMemory('MAVP', 'outReal', 'periods');
   }
   const outBegIdx = new MInteger();

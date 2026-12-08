@@ -468,6 +468,7 @@ export function midprice(prices: { open?: ArrayLike<number> | undefined; high: A
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('MIDPRICE', 'startIdx', startIdx);
   endIdx = requireInt32('MIDPRICE', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('MIDPRICE', 'timePeriod', optInTimePeriod);
@@ -481,16 +482,16 @@ export function midprice(prices: { open?: ArrayLike<number> | undefined; high: A
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MIDPRICE', 'prices.high', inHigh, guardInLen);
   requireLength('MIDPRICE', 'prices.low', inLow, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('MIDPRICE', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('MIDPRICE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('MIDPRICE', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('MIDPRICE', 'outReal', 'prices.low');
   }
   const outBegIdx = new MInteger();

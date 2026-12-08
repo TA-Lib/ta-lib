@@ -493,6 +493,7 @@ export function cmf(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const inVolume = prices.volume;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('CMF', 'startIdx', startIdx);
   endIdx = requireInt32('CMF', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CMF', 'timePeriod', optInTimePeriod);
@@ -508,24 +509,24 @@ export function cmf(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('CMF', 'prices.low', inLow, guardInLen);
   requireLength('CMF', 'prices.close', inClose, guardInLen);
   requireLength('CMF', 'prices.volume', inVolume, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('CMF', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('CMF', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.close');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('CMF', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();

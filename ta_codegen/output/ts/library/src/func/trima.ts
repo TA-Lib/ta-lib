@@ -559,6 +559,7 @@ export function trima(real: ArrayLike<number>, options?: TrimaOptions): TrimaRes
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('TRIMA', 'startIdx', startIdx);
   endIdx = requireInt32('TRIMA', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('TRIMA', 'timePeriod', optInTimePeriod);
@@ -571,12 +572,12 @@ export function trima(real: ArrayLike<number>, options?: TrimaOptions): TrimaRes
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('TRIMA', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('TRIMA', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('TRIMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('TRIMA', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

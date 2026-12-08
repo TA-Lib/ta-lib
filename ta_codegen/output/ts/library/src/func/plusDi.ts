@@ -647,6 +647,7 @@ export function plusDi(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('PLUS_DI', 'startIdx', startIdx);
   endIdx = requireInt32('PLUS_DI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('PLUS_DI', 'timePeriod', optInTimePeriod);
@@ -661,20 +662,20 @@ export function plusDi(prices: { open?: ArrayLike<number> | undefined; high: Arr
   requireLength('PLUS_DI', 'prices.high', inHigh, guardInLen);
   requireLength('PLUS_DI', 'prices.low', inLow, guardInLen);
   requireLength('PLUS_DI', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('PLUS_DI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('PLUS_DI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('PLUS_DI', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('PLUS_DI', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('PLUS_DI', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

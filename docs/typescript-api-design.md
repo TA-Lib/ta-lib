@@ -76,7 +76,7 @@ macd(closes, { outMacd: a });                               // the other two are
 ```
 
 - A buffer key is the output's result name; a single output's key is `outReal` or `outInteger`. Its type is `Float64Array<ArrayBuffer>` (`Int32Array<ArrayBuffer>`): a buffer over a `SharedArrayBuffer` needs a cast, and the result's view is then typed `ArrayBuffer`-backed though it is not. The type is the whole rule; the call does not inspect the buffer's kind.
-- Each returned output is `buf.subarray(0, count)`: the same memory, trimmed to the values written. The buffer holds the values from index 0; what lies past them is as rW3 and rW6 say.
+- Each returned output is `buf.subarray(0, count)`, or `buf` itself when `count` fills it: the same memory, trimmed to the values written. The buffer holds the values from index 0; what lies past them is as rW3 and rW6 say.
 - Each buffer is optional on its own. A given buffer that is too short, has the wrong element type, or shares memory with another output is `TA_BAD_PARAM`; an output may be its input (rW6), but not overlap it partly.
 
 ## 5. Defaults, sentinels, constants

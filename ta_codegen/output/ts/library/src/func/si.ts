@@ -395,6 +395,7 @@ export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('SI', 'startIdx', startIdx);
   endIdx = requireInt32('SI', 'endIdx', endIdx);
   optInLimitMove = requireReal('SI', 'limitMove', optInLimitMove);
@@ -410,24 +411,24 @@ export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
   requireLength('SI', 'prices.high', inHigh, guardInLen);
   requireLength('SI', 'prices.low', inLow, guardInLen);
   requireLength('SI', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('SI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('SI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('SI', 'outReal', 'prices.open');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('SI', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('SI', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('SI', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

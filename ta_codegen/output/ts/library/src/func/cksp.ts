@@ -885,6 +885,8 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outHighStopArg = o.outHighStop;
+  const outLowStopArg = o.outLowStop;
   startIdx = requireInt32('CKSP', 'startIdx', startIdx);
   endIdx = requireInt32('CKSP', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
@@ -901,36 +903,36 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
   requireLength('CKSP', 'prices.high', inHigh, guardInLen);
   requireLength('CKSP', 'prices.low', inLow, guardInLen);
   requireLength('CKSP', 'prices.close', inClose, guardInLen);
-  if (o.outHighStop !== undefined) {
-    requireOutput('CKSP', 'outHighStop', o.outHighStop, guardOutLen, Float64Array);
+  if (outHighStopArg !== undefined) {
+    requireOutput('CKSP', 'outHighStop', outHighStopArg, guardOutLen, Float64Array);
   }
-  if (o.outLowStop !== undefined) {
-    requireOutput('CKSP', 'outLowStop', o.outLowStop, guardOutLen, Float64Array);
+  if (outLowStopArg !== undefined) {
+    requireOutput('CKSP', 'outLowStop', outLowStopArg, guardOutLen, Float64Array);
   }
-  const outHighStop = o.outHighStop === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHighStop;
-  const outLowStop = o.outLowStop === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowStop;
+  const outHighStop = outHighStopArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outHighStopArg;
+  const outLowStop = outLowStopArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowStopArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inHighF64)) {
+  if (outHighStopArg !== undefined && overlapsPartly(outHighStop, inHighF64)) {
     throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
   }
-  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inLowF64)) {
+  if (outHighStopArg !== undefined && overlapsPartly(outHighStop, inLowF64)) {
     throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
   }
-  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inCloseF64)) {
+  if (outHighStopArg !== undefined && overlapsPartly(outHighStop, inCloseF64)) {
     throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
   }
-  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inHighF64)) {
+  if (outLowStopArg !== undefined && overlapsPartly(outLowStop, inHighF64)) {
     throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
   }
-  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inLowF64)) {
+  if (outLowStopArg !== undefined && overlapsPartly(outLowStop, inLowF64)) {
     throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
   }
-  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inCloseF64)) {
+  if (outLowStopArg !== undefined && overlapsPartly(outLowStop, inCloseF64)) {
     throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
   }
-  if (o.outHighStop !== undefined && o.outLowStop !== undefined && overlaps(outHighStop, outLowStop)) {
+  if (outHighStopArg !== undefined && outLowStopArg !== undefined && overlaps(outHighStop, outLowStop)) {
     throw sharedMemory('CKSP', 'outHighStop', 'outLowStop');
   }
   const outBegIdx = new MInteger();

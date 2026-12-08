@@ -527,6 +527,9 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outKArg = o.outK;
+  const outDArg = o.outD;
+  const outJArg = o.outJ;
   startIdx = requireInt32('KDJ', 'startIdx', startIdx);
   endIdx = requireInt32('KDJ', 'endIdx', endIdx);
   optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
@@ -545,55 +548,55 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('KDJ', 'prices.high', inHigh, guardInLen);
   requireLength('KDJ', 'prices.low', inLow, guardInLen);
   requireLength('KDJ', 'prices.close', inClose, guardInLen);
-  if (o.outK !== undefined) {
-    requireOutput('KDJ', 'outK', o.outK, guardOutLen, Float64Array);
+  if (outKArg !== undefined) {
+    requireOutput('KDJ', 'outK', outKArg, guardOutLen, Float64Array);
   }
-  if (o.outD !== undefined) {
-    requireOutput('KDJ', 'outD', o.outD, guardOutLen, Float64Array);
+  if (outDArg !== undefined) {
+    requireOutput('KDJ', 'outD', outDArg, guardOutLen, Float64Array);
   }
-  if (o.outJ !== undefined) {
-    requireOutput('KDJ', 'outJ', o.outJ, guardOutLen, Float64Array);
+  if (outJArg !== undefined) {
+    requireOutput('KDJ', 'outJ', outJArg, guardOutLen, Float64Array);
   }
-  const outK = o.outK === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outK;
-  const outD = o.outD === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outD;
-  const outJ = o.outJ === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outJ;
+  const outK = outKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKArg;
+  const outD = outDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outDArg;
+  const outJ = outJArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outJArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outK !== undefined && overlapsPartly(outK, inHighF64)) {
+  if (outKArg !== undefined && overlapsPartly(outK, inHighF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.high');
   }
-  if (o.outK !== undefined && overlapsPartly(outK, inLowF64)) {
+  if (outKArg !== undefined && overlapsPartly(outK, inLowF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.low');
   }
-  if (o.outK !== undefined && overlapsPartly(outK, inCloseF64)) {
+  if (outKArg !== undefined && overlapsPartly(outK, inCloseF64)) {
     throw sharedMemory('KDJ', 'outK', 'prices.close');
   }
-  if (o.outD !== undefined && overlapsPartly(outD, inHighF64)) {
+  if (outDArg !== undefined && overlapsPartly(outD, inHighF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.high');
   }
-  if (o.outD !== undefined && overlapsPartly(outD, inLowF64)) {
+  if (outDArg !== undefined && overlapsPartly(outD, inLowF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.low');
   }
-  if (o.outD !== undefined && overlapsPartly(outD, inCloseF64)) {
+  if (outDArg !== undefined && overlapsPartly(outD, inCloseF64)) {
     throw sharedMemory('KDJ', 'outD', 'prices.close');
   }
-  if (o.outJ !== undefined && overlapsPartly(outJ, inHighF64)) {
+  if (outJArg !== undefined && overlapsPartly(outJ, inHighF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.high');
   }
-  if (o.outJ !== undefined && overlapsPartly(outJ, inLowF64)) {
+  if (outJArg !== undefined && overlapsPartly(outJ, inLowF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.low');
   }
-  if (o.outJ !== undefined && overlapsPartly(outJ, inCloseF64)) {
+  if (outJArg !== undefined && overlapsPartly(outJ, inCloseF64)) {
     throw sharedMemory('KDJ', 'outJ', 'prices.close');
   }
-  if (o.outK !== undefined && o.outD !== undefined && overlaps(outK, outD)) {
+  if (outKArg !== undefined && outDArg !== undefined && overlaps(outK, outD)) {
     throw sharedMemory('KDJ', 'outK', 'outD');
   }
-  if (o.outK !== undefined && o.outJ !== undefined && overlaps(outK, outJ)) {
+  if (outKArg !== undefined && outJArg !== undefined && overlaps(outK, outJ)) {
     throw sharedMemory('KDJ', 'outK', 'outJ');
   }
-  if (o.outD !== undefined && o.outJ !== undefined && overlaps(outD, outJ)) {
+  if (outDArg !== undefined && outJArg !== undefined && overlaps(outD, outJ)) {
     throw sharedMemory('KDJ', 'outD', 'outJ');
   }
   const outBegIdx = new MInteger();

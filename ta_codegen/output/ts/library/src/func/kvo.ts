@@ -702,6 +702,8 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inLow = prices.low;
   const inClose = prices.close;
   const inVolume = prices.volume;
+  const outKVOArg = o.outKvo;
+  const outKVOSignalArg = o.outKvoSignal;
   startIdx = requireInt32('KVO', 'startIdx', startIdx);
   endIdx = requireInt32('KVO', 'endIdx', endIdx);
   optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
@@ -719,43 +721,43 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('KVO', 'prices.low', inLow, guardInLen);
   requireLength('KVO', 'prices.close', inClose, guardInLen);
   requireLength('KVO', 'prices.volume', inVolume, guardInLen);
-  if (o.outKvo !== undefined) {
-    requireOutput('KVO', 'outKvo', o.outKvo, guardOutLen, Float64Array);
+  if (outKVOArg !== undefined) {
+    requireOutput('KVO', 'outKvo', outKVOArg, guardOutLen, Float64Array);
   }
-  if (o.outKvoSignal !== undefined) {
-    requireOutput('KVO', 'outKvoSignal', o.outKvoSignal, guardOutLen, Float64Array);
+  if (outKVOSignalArg !== undefined) {
+    requireOutput('KVO', 'outKvoSignal', outKVOSignalArg, guardOutLen, Float64Array);
   }
-  const outKVO = o.outKvo === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKvo;
-  const outKVOSignal = o.outKvoSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKvoSignal;
+  const outKVO = outKVOArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOArg;
+  const outKVOSignal = outKVOSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKVOSignalArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (o.outKvo !== undefined && overlapsPartly(outKVO, inHighF64)) {
+  if (outKVOArg !== undefined && overlapsPartly(outKVO, inHighF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.high');
   }
-  if (o.outKvo !== undefined && overlapsPartly(outKVO, inLowF64)) {
+  if (outKVOArg !== undefined && overlapsPartly(outKVO, inLowF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.low');
   }
-  if (o.outKvo !== undefined && overlapsPartly(outKVO, inCloseF64)) {
+  if (outKVOArg !== undefined && overlapsPartly(outKVO, inCloseF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.close');
   }
-  if (o.outKvo !== undefined && overlapsPartly(outKVO, inVolumeF64)) {
+  if (outKVOArg !== undefined && overlapsPartly(outKVO, inVolumeF64)) {
     throw sharedMemory('KVO', 'outKvo', 'prices.volume');
   }
-  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inHighF64)) {
+  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inHighF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
   }
-  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inLowF64)) {
+  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inLowF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
   }
-  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inCloseF64)) {
+  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inCloseF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
   }
-  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inVolumeF64)) {
+  if (outKVOSignalArg !== undefined && overlapsPartly(outKVOSignal, inVolumeF64)) {
     throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
   }
-  if (o.outKvo !== undefined && o.outKvoSignal !== undefined && overlaps(outKVO, outKVOSignal)) {
+  if (outKVOArg !== undefined && outKVOSignalArg !== undefined && overlaps(outKVO, outKVOSignal)) {
     throw sharedMemory('KVO', 'outKvo', 'outKvoSignal');
   }
   const outBegIdx = new MInteger();

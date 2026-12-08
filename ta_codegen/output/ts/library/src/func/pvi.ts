@@ -329,6 +329,7 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   let endIdx = o.endIdx === undefined ? prices.close.length - 1 : o.endIdx;
   const inClose = prices.close;
   const inVolume = prices.volume;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('PVI', 'startIdx', startIdx);
   endIdx = requireInt32('PVI', 'endIdx', endIdx);
   requireIndexRange('PVI', startIdx, endIdx);
@@ -337,16 +338,16 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('PVI', 'prices.close', inClose, guardInLen);
   requireLength('PVI', 'prices.volume', inVolume, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('PVI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('PVI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('PVI', 'outReal', 'prices.close');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('PVI', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();

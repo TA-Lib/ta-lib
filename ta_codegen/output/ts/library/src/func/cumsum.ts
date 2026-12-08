@@ -294,6 +294,7 @@ export function cumsum(real: ArrayLike<number>, options?: CumsumOptions): Cumsum
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('CUMSUM', 'startIdx', startIdx);
   endIdx = requireInt32('CUMSUM', 'endIdx', endIdx);
   requireIndexRange('CUMSUM', startIdx, endIdx);
@@ -301,12 +302,12 @@ export function cumsum(real: ArrayLike<number>, options?: CumsumOptions): Cumsum
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('CUMSUM', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('CUMSUM', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('CUMSUM', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('CUMSUM', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

@@ -823,6 +823,9 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealUpperBandArg = o.outUpperBand;
+  const outRealMiddleBandArg = o.outMiddleBand;
+  const outRealLowerBandArg = o.outLowerBand;
   startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
   endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
@@ -838,35 +841,35 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('BBANDS', 'real', inReal, guardInLen);
-  if (o.outUpperBand !== undefined) {
-    requireOutput('BBANDS', 'outUpperBand', o.outUpperBand, guardOutLen, Float64Array);
+  if (outRealUpperBandArg !== undefined) {
+    requireOutput('BBANDS', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (o.outMiddleBand !== undefined) {
-    requireOutput('BBANDS', 'outMiddleBand', o.outMiddleBand, guardOutLen, Float64Array);
+  if (outRealMiddleBandArg !== undefined) {
+    requireOutput('BBANDS', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (o.outLowerBand !== undefined) {
-    requireOutput('BBANDS', 'outLowerBand', o.outLowerBand, guardOutLen, Float64Array);
+  if (outRealLowerBandArg !== undefined) {
+    requireOutput('BBANDS', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
-  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpperBand;
-  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMiddleBand;
-  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowerBand;
+  const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
+  const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
+  const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
   const inRealF64 = float64(inReal);
-  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inRealF64)) {
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inRealF64)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'real');
   }
-  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inRealF64)) {
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inRealF64)) {
     throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
   }
-  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inRealF64)) {
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inRealF64)) {
     throw sharedMemory('BBANDS', 'outLowerBand', 'real');
   }
-  if (o.outUpperBand !== undefined && o.outMiddleBand !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+  if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'outMiddleBand');
   }
-  if (o.outUpperBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+  if (outRealUpperBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
     throw sharedMemory('BBANDS', 'outUpperBand', 'outLowerBand');
   }
-  if (o.outMiddleBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+  if (outRealMiddleBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
     throw sharedMemory('BBANDS', 'outMiddleBand', 'outLowerBand');
   }
   const outBegIdx = new MInteger();

@@ -446,6 +446,7 @@ export function zlema(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaRes
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('ZLEMA', 'startIdx', startIdx);
   endIdx = requireInt32('ZLEMA', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('ZLEMA', 'timePeriod', optInTimePeriod);
@@ -458,12 +459,12 @@ export function zlema(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaRes
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('ZLEMA', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('ZLEMA', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('ZLEMA', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('ZLEMA', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

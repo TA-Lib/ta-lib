@@ -455,6 +455,8 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outSwingHighArg = o.outSwingHigh;
+  const outSwingLowArg = o.outSwingLow;
   startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
   endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
   optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
@@ -469,29 +471,29 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
   requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
-  if (o.outSwingHigh !== undefined) {
-    requireOutput('FRACTAL', 'outSwingHigh', o.outSwingHigh, guardOutLen, Int32Array);
+  if (outSwingHighArg !== undefined) {
+    requireOutput('FRACTAL', 'outSwingHigh', outSwingHighArg, guardOutLen, Int32Array);
   }
-  if (o.outSwingLow !== undefined) {
-    requireOutput('FRACTAL', 'outSwingLow', o.outSwingLow, guardOutLen, Int32Array);
+  if (outSwingLowArg !== undefined) {
+    requireOutput('FRACTAL', 'outSwingLow', outSwingLowArg, guardOutLen, Int32Array);
   }
-  const outSwingHigh = o.outSwingHigh === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSwingHigh;
-  const outSwingLow = o.outSwingLow === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSwingLow;
+  const outSwingHigh = outSwingHighArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingHighArg;
+  const outSwingLow = outSwingLowArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSwingLowArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outSwingHigh !== undefined && overlaps(outSwingHigh, inHighF64)) {
+  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.high');
   }
-  if (o.outSwingHigh !== undefined && overlaps(outSwingHigh, inLowF64)) {
+  if (outSwingHighArg !== undefined && overlaps(outSwingHigh, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.low');
   }
-  if (o.outSwingLow !== undefined && overlaps(outSwingLow, inHighF64)) {
+  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inHighF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.high');
   }
-  if (o.outSwingLow !== undefined && overlaps(outSwingLow, inLowF64)) {
+  if (outSwingLowArg !== undefined && overlaps(outSwingLow, inLowF64)) {
     throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.low');
   }
-  if (o.outSwingHigh !== undefined && o.outSwingLow !== undefined && overlaps(outSwingHigh, outSwingLow)) {
+  if (outSwingHighArg !== undefined && outSwingLowArg !== undefined && overlaps(outSwingHigh, outSwingLow)) {
     throw sharedMemory('FRACTAL', 'outSwingHigh', 'outSwingLow');
   }
   const outBegIdx = new MInteger();

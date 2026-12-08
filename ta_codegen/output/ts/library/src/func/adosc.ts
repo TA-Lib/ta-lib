@@ -531,6 +531,7 @@ export function adosc(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const inLow = prices.low;
   const inClose = prices.close;
   const inVolume = prices.volume;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
   endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
   optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
@@ -547,24 +548,24 @@ export function adosc(prices: { open?: ArrayLike<number> | undefined; high: Arra
   requireLength('ADOSC', 'prices.low', inLow, guardInLen);
   requireLength('ADOSC', 'prices.close', inClose, guardInLen);
   requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('ADOSC', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('ADOSC', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('ADOSC', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('ADOSC', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('ADOSC', 'outReal', 'prices.close');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('ADOSC', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();

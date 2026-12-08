@@ -343,6 +343,7 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
   const inOpen = prices.open;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('IMI', 'startIdx', startIdx);
   endIdx = requireInt32('IMI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('IMI', 'timePeriod', optInTimePeriod);
@@ -356,16 +357,16 @@ export function imi(prices: { open: ArrayLike<number>; high?: ArrayLike<number> 
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('IMI', 'prices.open', inOpen, guardInLen);
   requireLength('IMI', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('IMI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('IMI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inOpenF64 = float64(inOpen);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inOpenF64)) {
     throw sharedMemory('IMI', 'outReal', 'prices.open');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('IMI', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

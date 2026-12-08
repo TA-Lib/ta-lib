@@ -440,6 +440,7 @@ export function cmou(real: ArrayLike<number>, options?: CmouOptions): CmouResult
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('CMOU', 'startIdx', startIdx);
   endIdx = requireInt32('CMOU', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CMOU', 'timePeriod', optInTimePeriod);
@@ -452,12 +453,12 @@ export function cmou(real: ArrayLike<number>, options?: CmouOptions): CmouResult
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('CMOU', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('CMOU', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('CMOU', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('CMOU', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

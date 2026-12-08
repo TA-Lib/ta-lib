@@ -844,6 +844,8 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outWT1Arg = o.outWt1;
+  const outWT2Arg = o.outWt2;
   startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
   endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
   optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
@@ -860,36 +862,36 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
   requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
   requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
   requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
-  if (o.outWt1 !== undefined) {
-    requireOutput('WAVETREND', 'outWt1', o.outWt1, guardOutLen, Float64Array);
+  if (outWT1Arg !== undefined) {
+    requireOutput('WAVETREND', 'outWt1', outWT1Arg, guardOutLen, Float64Array);
   }
-  if (o.outWt2 !== undefined) {
-    requireOutput('WAVETREND', 'outWt2', o.outWt2, guardOutLen, Float64Array);
+  if (outWT2Arg !== undefined) {
+    requireOutput('WAVETREND', 'outWt2', outWT2Arg, guardOutLen, Float64Array);
   }
-  const outWT1 = o.outWt1 === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outWt1;
-  const outWT2 = o.outWt2 === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outWt2;
+  const outWT1 = outWT1Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT1Arg;
+  const outWT2 = outWT2Arg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outWT2Arg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inHighF64)) {
+  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inHighF64)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
   }
-  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inLowF64)) {
+  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inLowF64)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
   }
-  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inCloseF64)) {
+  if (outWT1Arg !== undefined && overlapsPartly(outWT1, inCloseF64)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
   }
-  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inHighF64)) {
+  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inHighF64)) {
     throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
   }
-  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inLowF64)) {
+  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inLowF64)) {
     throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
   }
-  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inCloseF64)) {
+  if (outWT2Arg !== undefined && overlapsPartly(outWT2, inCloseF64)) {
     throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
   }
-  if (o.outWt1 !== undefined && o.outWt2 !== undefined && overlaps(outWT1, outWT2)) {
+  if (outWT1Arg !== undefined && outWT2Arg !== undefined && overlaps(outWT1, outWT2)) {
     throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
   }
   const outBegIdx = new MInteger();

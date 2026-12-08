@@ -487,6 +487,7 @@ export function cti(real: ArrayLike<number>, options?: CtiOptions): CtiResult {
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('CTI', 'startIdx', startIdx);
   endIdx = requireInt32('CTI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CTI', 'timePeriod', optInTimePeriod);
@@ -499,12 +500,12 @@ export function cti(real: ArrayLike<number>, options?: CtiOptions): CtiResult {
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('CTI', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('CTI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('CTI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('CTI', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

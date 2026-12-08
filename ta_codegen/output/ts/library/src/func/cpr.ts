@@ -445,6 +445,9 @@ export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealUpperBandArg = o.outUpperBand;
+  const outRealMiddleBandArg = o.outMiddleBand;
+  const outRealLowerBandArg = o.outLowerBand;
   startIdx = requireInt32('CPR', 'startIdx', startIdx);
   endIdx = requireInt32('CPR', 'endIdx', endIdx);
   requireIndexRange('CPR', startIdx, endIdx);
@@ -454,55 +457,55 @@ export function cpr(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('CPR', 'prices.high', inHigh, guardInLen);
   requireLength('CPR', 'prices.low', inLow, guardInLen);
   requireLength('CPR', 'prices.close', inClose, guardInLen);
-  if (o.outUpperBand !== undefined) {
-    requireOutput('CPR', 'outUpperBand', o.outUpperBand, guardOutLen, Float64Array);
+  if (outRealUpperBandArg !== undefined) {
+    requireOutput('CPR', 'outUpperBand', outRealUpperBandArg, guardOutLen, Float64Array);
   }
-  if (o.outMiddleBand !== undefined) {
-    requireOutput('CPR', 'outMiddleBand', o.outMiddleBand, guardOutLen, Float64Array);
+  if (outRealMiddleBandArg !== undefined) {
+    requireOutput('CPR', 'outMiddleBand', outRealMiddleBandArg, guardOutLen, Float64Array);
   }
-  if (o.outLowerBand !== undefined) {
-    requireOutput('CPR', 'outLowerBand', o.outLowerBand, guardOutLen, Float64Array);
+  if (outRealLowerBandArg !== undefined) {
+    requireOutput('CPR', 'outLowerBand', outRealLowerBandArg, guardOutLen, Float64Array);
   }
-  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpperBand;
-  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMiddleBand;
-  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowerBand;
+  const outRealUpperBand = outRealUpperBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealUpperBandArg;
+  const outRealMiddleBand = outRealMiddleBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealMiddleBandArg;
+  const outRealLowerBand = outRealLowerBandArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLowerBandArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
     throw sharedMemory('CPR', 'outUpperBand', 'prices.high');
   }
-  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
     throw sharedMemory('CPR', 'outUpperBand', 'prices.low');
   }
-  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+  if (outRealUpperBandArg !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
     throw sharedMemory('CPR', 'outUpperBand', 'prices.close');
   }
-  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
     throw sharedMemory('CPR', 'outMiddleBand', 'prices.high');
   }
-  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
     throw sharedMemory('CPR', 'outMiddleBand', 'prices.low');
   }
-  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+  if (outRealMiddleBandArg !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
     throw sharedMemory('CPR', 'outMiddleBand', 'prices.close');
   }
-  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
     throw sharedMemory('CPR', 'outLowerBand', 'prices.high');
   }
-  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
     throw sharedMemory('CPR', 'outLowerBand', 'prices.low');
   }
-  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+  if (outRealLowerBandArg !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
     throw sharedMemory('CPR', 'outLowerBand', 'prices.close');
   }
-  if (o.outUpperBand !== undefined && o.outMiddleBand !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+  if (outRealUpperBandArg !== undefined && outRealMiddleBandArg !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
     throw sharedMemory('CPR', 'outUpperBand', 'outMiddleBand');
   }
-  if (o.outUpperBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+  if (outRealUpperBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
     throw sharedMemory('CPR', 'outUpperBand', 'outLowerBand');
   }
-  if (o.outMiddleBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+  if (outRealMiddleBandArg !== undefined && outRealLowerBandArg !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
     throw sharedMemory('CPR', 'outMiddleBand', 'outLowerBand');
   }
   const outBegIdx = new MInteger();

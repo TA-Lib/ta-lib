@@ -401,6 +401,7 @@ export function cdlinvertedhammer(prices: { open: ArrayLike<number>; high: Array
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('CDLINVERTEDHAMMER', 'startIdx', startIdx);
   endIdx = requireInt32('CDLINVERTEDHAMMER', 'endIdx', endIdx);
   requireIndexRange('CDLINVERTEDHAMMER', startIdx, endIdx);
@@ -411,24 +412,24 @@ export function cdlinvertedhammer(prices: { open: ArrayLike<number>; high: Array
   requireLength('CDLINVERTEDHAMMER', 'prices.high', inHigh, guardInLen);
   requireLength('CDLINVERTEDHAMMER', 'prices.low', inLow, guardInLen);
   requireLength('CDLINVERTEDHAMMER', 'prices.close', inClose, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('CDLINVERTEDHAMMER', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLINVERTEDHAMMER', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLINVERTEDHAMMER', 'outInteger', 'prices.open');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLINVERTEDHAMMER', 'outInteger', 'prices.high');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLINVERTEDHAMMER', 'outInteger', 'prices.low');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLINVERTEDHAMMER', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();

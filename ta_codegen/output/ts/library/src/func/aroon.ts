@@ -427,6 +427,8 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outAroonDownArg = o.outAroonDown;
+  const outAroonUpArg = o.outAroonUp;
   startIdx = requireInt32('AROON', 'startIdx', startIdx);
   endIdx = requireInt32('AROON', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
@@ -440,29 +442,29 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('AROON', 'prices.high', inHigh, guardInLen);
   requireLength('AROON', 'prices.low', inLow, guardInLen);
-  if (o.outAroonDown !== undefined) {
-    requireOutput('AROON', 'outAroonDown', o.outAroonDown, guardOutLen, Float64Array);
+  if (outAroonDownArg !== undefined) {
+    requireOutput('AROON', 'outAroonDown', outAroonDownArg, guardOutLen, Float64Array);
   }
-  if (o.outAroonUp !== undefined) {
-    requireOutput('AROON', 'outAroonUp', o.outAroonUp, guardOutLen, Float64Array);
+  if (outAroonUpArg !== undefined) {
+    requireOutput('AROON', 'outAroonUp', outAroonUpArg, guardOutLen, Float64Array);
   }
-  const outAroonDown = o.outAroonDown === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outAroonDown;
-  const outAroonUp = o.outAroonUp === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outAroonUp;
+  const outAroonDown = outAroonDownArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonDownArg;
+  const outAroonUp = outAroonUpArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outAroonUpArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outAroonDown !== undefined && overlapsPartly(outAroonDown, inHighF64)) {
+  if (outAroonDownArg !== undefined && overlapsPartly(outAroonDown, inHighF64)) {
     throw sharedMemory('AROON', 'outAroonDown', 'prices.high');
   }
-  if (o.outAroonDown !== undefined && overlapsPartly(outAroonDown, inLowF64)) {
+  if (outAroonDownArg !== undefined && overlapsPartly(outAroonDown, inLowF64)) {
     throw sharedMemory('AROON', 'outAroonDown', 'prices.low');
   }
-  if (o.outAroonUp !== undefined && overlapsPartly(outAroonUp, inHighF64)) {
+  if (outAroonUpArg !== undefined && overlapsPartly(outAroonUp, inHighF64)) {
     throw sharedMemory('AROON', 'outAroonUp', 'prices.high');
   }
-  if (o.outAroonUp !== undefined && overlapsPartly(outAroonUp, inLowF64)) {
+  if (outAroonUpArg !== undefined && overlapsPartly(outAroonUp, inLowF64)) {
     throw sharedMemory('AROON', 'outAroonUp', 'prices.low');
   }
-  if (o.outAroonDown !== undefined && o.outAroonUp !== undefined && overlaps(outAroonDown, outAroonUp)) {
+  if (outAroonDownArg !== undefined && outAroonUpArg !== undefined && overlaps(outAroonDown, outAroonUp)) {
     throw sharedMemory('AROON', 'outAroonDown', 'outAroonUp');
   }
   const outBegIdx = new MInteger();

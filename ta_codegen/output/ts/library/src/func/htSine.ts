@@ -844,6 +844,8 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outSineArg = o.outSine;
+  const outLeadSineArg = o.outLeadSine;
   startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
   endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
   requireIndexRange('HT_SINE', startIdx, endIdx);
@@ -851,22 +853,22 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('HT_SINE', 'real', inReal, guardInLen);
-  if (o.outSine !== undefined) {
-    requireOutput('HT_SINE', 'outSine', o.outSine, guardOutLen, Float64Array);
+  if (outSineArg !== undefined) {
+    requireOutput('HT_SINE', 'outSine', outSineArg, guardOutLen, Float64Array);
   }
-  if (o.outLeadSine !== undefined) {
-    requireOutput('HT_SINE', 'outLeadSine', o.outLeadSine, guardOutLen, Float64Array);
+  if (outLeadSineArg !== undefined) {
+    requireOutput('HT_SINE', 'outLeadSine', outLeadSineArg, guardOutLen, Float64Array);
   }
-  const outSine = o.outSine === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSine;
-  const outLeadSine = o.outLeadSine === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLeadSine;
+  const outSine = outSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSineArg;
+  const outLeadSine = outLeadSineArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLeadSineArg;
   const inRealF64 = float64(inReal);
-  if (o.outSine !== undefined && overlapsPartly(outSine, inRealF64)) {
+  if (outSineArg !== undefined && overlapsPartly(outSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outSine', 'real');
   }
-  if (o.outLeadSine !== undefined && overlapsPartly(outLeadSine, inRealF64)) {
+  if (outLeadSineArg !== undefined && overlapsPartly(outLeadSine, inRealF64)) {
     throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
   }
-  if (o.outSine !== undefined && o.outLeadSine !== undefined && overlaps(outSine, outLeadSine)) {
+  if (outSineArg !== undefined && outLeadSineArg !== undefined && overlaps(outSine, outLeadSine)) {
     throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
   }
   const outBegIdx = new MInteger();

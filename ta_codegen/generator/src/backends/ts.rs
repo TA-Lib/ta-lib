@@ -1448,8 +1448,7 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
     let names = ts_names(&func.name);
     let canonical = &func.name;
     let caller_buffer = |name: &str| -> Option<String> {
-        let out = func.outputs.iter().find(|o| o.name == name)?;
-        (buffers == Buffers::Optional).then(|| format!("o.{}", buffer_key(func, out)))
+        (buffers == Buffers::Optional && func.outputs.iter().any(|o| o.name == name)).then(|| given_buffer(name))
     };
 
     let mut b = String::new();
@@ -1512,6 +1511,12 @@ fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
         let _ = writeln!(b, "  if ({}) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}", cond.join(" && "));
     }
     b
+}
+
+/// The local holding the caller's `o.<key>` for output `name`, read once:
+/// a getter could answer each read differently.
+fn given_buffer(name: &str) -> String {
+    format!("{name}Arg")
 }
 
 /// The body call after [`positional_checks`], and a throw for its rejection.
@@ -1727,9 +1732,9 @@ fn gen_api_display_shift(func: &FuncDef) -> String {
 
 /// The public batch function: options resolved to the positional tier's
 /// arguments, the positional tier's checks, each missing buffer allocated, and
-/// the values written. It calls the body itself rather than `<n>Positional`:
-/// at short lengths a second lookback, a second check pass and the `OutRange`
-/// cost as much as a short body.
+/// the values written. Keep the body call here, not through `<n>Positional`:
+/// at 100 bars a second check pass, lookback and `OutRange` cost as much as a
+/// short body.
 fn gen_api_batch(func: &FuncDef, svc: &Services) -> String {
     let names = ts_names(&func.name);
     let in_names: Vec<String> = func.inputs.iter().map(|i| i.name.clone()).collect();
@@ -1749,6 +1754,9 @@ fn gen_api_batch(func: &FuncDef, svc: &Services) -> String {
         if leg != &i.name {
             let _ = writeln!(b, "  const {} = {leg};", i.name);
         }
+    }
+    for out in &func.outputs {
+        let _ = writeln!(b, "  const {} = o.{};", given_buffer(&out.name), buffer_key(func, out));
     }
     b.push_str(&positional_checks(func, Buffers::Optional));
     b.push_str(&checked_body_call(func));

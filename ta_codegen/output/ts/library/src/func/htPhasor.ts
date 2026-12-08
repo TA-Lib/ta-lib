@@ -751,6 +751,8 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outInPhaseArg = o.outInPhase;
+  const outQuadratureArg = o.outQuadrature;
   startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
   endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
   requireIndexRange('HT_PHASOR', startIdx, endIdx);
@@ -758,22 +760,22 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('HT_PHASOR', 'real', inReal, guardInLen);
-  if (o.outInPhase !== undefined) {
-    requireOutput('HT_PHASOR', 'outInPhase', o.outInPhase, guardOutLen, Float64Array);
+  if (outInPhaseArg !== undefined) {
+    requireOutput('HT_PHASOR', 'outInPhase', outInPhaseArg, guardOutLen, Float64Array);
   }
-  if (o.outQuadrature !== undefined) {
-    requireOutput('HT_PHASOR', 'outQuadrature', o.outQuadrature, guardOutLen, Float64Array);
+  if (outQuadratureArg !== undefined) {
+    requireOutput('HT_PHASOR', 'outQuadrature', outQuadratureArg, guardOutLen, Float64Array);
   }
-  const outInPhase = o.outInPhase === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInPhase;
-  const outQuadrature = o.outQuadrature === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outQuadrature;
+  const outInPhase = outInPhaseArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outInPhaseArg;
+  const outQuadrature = outQuadratureArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outQuadratureArg;
   const inRealF64 = float64(inReal);
-  if (o.outInPhase !== undefined && overlapsPartly(outInPhase, inRealF64)) {
+  if (outInPhaseArg !== undefined && overlapsPartly(outInPhase, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outInPhase', 'real');
   }
-  if (o.outQuadrature !== undefined && overlapsPartly(outQuadrature, inRealF64)) {
+  if (outQuadratureArg !== undefined && overlapsPartly(outQuadrature, inRealF64)) {
     throw sharedMemory('HT_PHASOR', 'outQuadrature', 'real');
   }
-  if (o.outInPhase !== undefined && o.outQuadrature !== undefined && overlaps(outInPhase, outQuadrature)) {
+  if (outInPhaseArg !== undefined && outQuadratureArg !== undefined && overlaps(outInPhase, outQuadrature)) {
     throw sharedMemory('HT_PHASOR', 'outInPhase', 'outQuadrature');
   }
   const outBegIdx = new MInteger();

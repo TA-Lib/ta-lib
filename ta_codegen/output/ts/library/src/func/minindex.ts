@@ -355,6 +355,7 @@ export function minindex(real: ArrayLike<number>, options?: MinindexOptions): Mi
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('MININDEX', 'startIdx', startIdx);
   endIdx = requireInt32('MININDEX', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('MININDEX', 'timePeriod', optInTimePeriod);
@@ -367,12 +368,12 @@ export function minindex(real: ArrayLike<number>, options?: MinindexOptions): Mi
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MININDEX', 'real', inReal, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('MININDEX', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('MININDEX', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inRealF64 = float64(inReal);
-  if (o.outInteger !== undefined && overlaps(outInteger, inRealF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inRealF64)) {
     throw sharedMemory('MININDEX', 'outInteger', 'real');
   }
   const outBegIdx = new MInteger();

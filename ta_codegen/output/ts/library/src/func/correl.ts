@@ -569,6 +569,7 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
   let endIdx = o.endIdx === undefined ? real0.length - 1 : o.endIdx;
   const inReal0 = real0;
   const inReal1 = real1;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('CORREL', 'startIdx', startIdx);
   endIdx = requireInt32('CORREL', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
@@ -582,16 +583,16 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('CORREL', 'real0', inReal0, guardInLen);
   requireLength('CORREL', 'real1', inReal1, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('CORREL', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('CORREL', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inReal0F64 = float64(inReal0);
   const inReal1F64 = float64(inReal1);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inReal0F64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inReal0F64)) {
     throw sharedMemory('CORREL', 'outReal', 'real0');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inReal1F64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inReal1F64)) {
     throw sharedMemory('CORREL', 'outReal', 'real1');
   }
   const outBegIdx = new MInteger();

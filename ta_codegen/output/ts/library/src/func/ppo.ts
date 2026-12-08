@@ -787,6 +787,7 @@ export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('PPO', 'startIdx', startIdx);
   endIdx = requireInt32('PPO', 'endIdx', endIdx);
   optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
@@ -801,12 +802,12 @@ export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('PPO', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('PPO', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('PPO', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('PPO', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

@@ -916,6 +916,7 @@ export function htTrendmode(real: ArrayLike<number>, options?: HtTrendmodeOption
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
   endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
   requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
@@ -923,12 +924,12 @@ export function htTrendmode(real: ArrayLike<number>, options?: HtTrendmodeOption
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('HT_TRENDMODE', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('HT_TRENDMODE', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inRealF64 = float64(inReal);
-  if (o.outInteger !== undefined && overlaps(outInteger, inRealF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inRealF64)) {
     throw sharedMemory('HT_TRENDMODE', 'outInteger', 'real');
   }
   const outBegIdx = new MInteger();

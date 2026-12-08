@@ -273,6 +273,7 @@ export function log10(real: ArrayLike<number>, options?: Log10Options): Log10Res
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('LOG10', 'startIdx', startIdx);
   endIdx = requireInt32('LOG10', 'endIdx', endIdx);
   requireIndexRange('LOG10', startIdx, endIdx);
@@ -280,12 +281,12 @@ export function log10(real: ArrayLike<number>, options?: Log10Options): Log10Res
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('LOG10', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('LOG10', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('LOG10', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('LOG10', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

@@ -890,6 +890,8 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outMAMAArg = o.outMama;
+  const outFAMAArg = o.outFama;
   startIdx = requireInt32('MAMA', 'startIdx', startIdx);
   endIdx = requireInt32('MAMA', 'endIdx', endIdx);
   optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
@@ -903,22 +905,22 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MAMA', 'real', inReal, guardInLen);
-  if (o.outMama !== undefined) {
-    requireOutput('MAMA', 'outMama', o.outMama, guardOutLen, Float64Array);
+  if (outMAMAArg !== undefined) {
+    requireOutput('MAMA', 'outMama', outMAMAArg, guardOutLen, Float64Array);
   }
-  if (o.outFama !== undefined) {
-    requireOutput('MAMA', 'outFama', o.outFama, guardOutLen, Float64Array);
+  if (outFAMAArg !== undefined) {
+    requireOutput('MAMA', 'outFama', outFAMAArg, guardOutLen, Float64Array);
   }
-  const outMAMA = o.outMama === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMama;
-  const outFAMA = o.outFama === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFama;
+  const outMAMA = outMAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMAMAArg;
+  const outFAMA = outFAMAArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFAMAArg;
   const inRealF64 = float64(inReal);
-  if (o.outMama !== undefined && overlapsPartly(outMAMA, inRealF64)) {
+  if (outMAMAArg !== undefined && overlapsPartly(outMAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outMama', 'real');
   }
-  if (o.outFama !== undefined && overlapsPartly(outFAMA, inRealF64)) {
+  if (outFAMAArg !== undefined && overlapsPartly(outFAMA, inRealF64)) {
     throw sharedMemory('MAMA', 'outFama', 'real');
   }
-  if (o.outMama !== undefined && o.outFama !== undefined && overlaps(outMAMA, outFAMA)) {
+  if (outMAMAArg !== undefined && outFAMAArg !== undefined && overlaps(outMAMA, outFAMA)) {
     throw sharedMemory('MAMA', 'outMama', 'outFama');
   }
   const outBegIdx = new MInteger();

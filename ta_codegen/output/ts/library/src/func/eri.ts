@@ -492,6 +492,8 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outBullPowerArg = o.outBullPower;
+  const outBearPowerArg = o.outBearPower;
   startIdx = requireInt32('ERI', 'startIdx', startIdx);
   endIdx = requireInt32('ERI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('ERI', 'timePeriod', optInTimePeriod);
@@ -506,36 +508,36 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('ERI', 'prices.high', inHigh, guardInLen);
   requireLength('ERI', 'prices.low', inLow, guardInLen);
   requireLength('ERI', 'prices.close', inClose, guardInLen);
-  if (o.outBullPower !== undefined) {
-    requireOutput('ERI', 'outBullPower', o.outBullPower, guardOutLen, Float64Array);
+  if (outBullPowerArg !== undefined) {
+    requireOutput('ERI', 'outBullPower', outBullPowerArg, guardOutLen, Float64Array);
   }
-  if (o.outBearPower !== undefined) {
-    requireOutput('ERI', 'outBearPower', o.outBearPower, guardOutLen, Float64Array);
+  if (outBearPowerArg !== undefined) {
+    requireOutput('ERI', 'outBearPower', outBearPowerArg, guardOutLen, Float64Array);
   }
-  const outBullPower = o.outBullPower === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outBullPower;
-  const outBearPower = o.outBearPower === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outBearPower;
+  const outBullPower = outBullPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBullPowerArg;
+  const outBearPower = outBearPowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outBearPowerArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inHighF64)) {
+  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inHighF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.high');
   }
-  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inLowF64)) {
+  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inLowF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.low');
   }
-  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inCloseF64)) {
+  if (outBullPowerArg !== undefined && overlapsPartly(outBullPower, inCloseF64)) {
     throw sharedMemory('ERI', 'outBullPower', 'prices.close');
   }
-  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inHighF64)) {
+  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inHighF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.high');
   }
-  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inLowF64)) {
+  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inLowF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.low');
   }
-  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inCloseF64)) {
+  if (outBearPowerArg !== undefined && overlapsPartly(outBearPower, inCloseF64)) {
     throw sharedMemory('ERI', 'outBearPower', 'prices.close');
   }
-  if (o.outBullPower !== undefined && o.outBearPower !== undefined && overlaps(outBullPower, outBearPower)) {
+  if (outBullPowerArg !== undefined && outBearPowerArg !== undefined && overlaps(outBullPower, outBearPower)) {
     throw sharedMemory('ERI', 'outBullPower', 'outBearPower');
   }
   const outBegIdx = new MInteger();

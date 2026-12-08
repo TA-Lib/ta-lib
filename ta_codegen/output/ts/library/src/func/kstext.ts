@@ -732,6 +732,8 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outKSTArg = o.outKst;
+  const outKSTSignalArg = o.outKstSignal;
   startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
   endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
   optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
@@ -754,22 +756,22 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('KSTEXT', 'real', inReal, guardInLen);
-  if (o.outKst !== undefined) {
-    requireOutput('KSTEXT', 'outKst', o.outKst, guardOutLen, Float64Array);
+  if (outKSTArg !== undefined) {
+    requireOutput('KSTEXT', 'outKst', outKSTArg, guardOutLen, Float64Array);
   }
-  if (o.outKstSignal !== undefined) {
-    requireOutput('KSTEXT', 'outKstSignal', o.outKstSignal, guardOutLen, Float64Array);
+  if (outKSTSignalArg !== undefined) {
+    requireOutput('KSTEXT', 'outKstSignal', outKSTSignalArg, guardOutLen, Float64Array);
   }
-  const outKST = o.outKst === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKst;
-  const outKSTSignal = o.outKstSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKstSignal;
+  const outKST = outKSTArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTArg;
+  const outKSTSignal = outKSTSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outKSTSignalArg;
   const inRealF64 = float64(inReal);
-  if (o.outKst !== undefined && overlapsPartly(outKST, inRealF64)) {
+  if (outKSTArg !== undefined && overlapsPartly(outKST, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKst', 'real');
   }
-  if (o.outKstSignal !== undefined && overlapsPartly(outKSTSignal, inRealF64)) {
+  if (outKSTSignalArg !== undefined && overlapsPartly(outKSTSignal, inRealF64)) {
     throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
   }
-  if (o.outKst !== undefined && o.outKstSignal !== undefined && overlaps(outKST, outKSTSignal)) {
+  if (outKSTArg !== undefined && outKSTSignalArg !== undefined && overlaps(outKST, outKSTSignal)) {
     throw sharedMemory('KSTEXT', 'outKst', 'outKstSignal');
   }
   const outBegIdx = new MInteger();

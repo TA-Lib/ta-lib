@@ -334,6 +334,7 @@ export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inLow = prices.low;
   const inClose = prices.close;
   const inVolume = prices.volume;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('AD', 'startIdx', startIdx);
   endIdx = requireInt32('AD', 'endIdx', endIdx);
   requireIndexRange('AD', startIdx, endIdx);
@@ -344,24 +345,24 @@ export function ad(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   requireLength('AD', 'prices.low', inLow, guardInLen);
   requireLength('AD', 'prices.close', inClose, guardInLen);
   requireLength('AD', 'prices.volume', inVolume, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('AD', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('AD', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
   const inVolumeF64 = float64(inVolume);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('AD', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('AD', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('AD', 'outReal', 'prices.close');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inVolumeF64)) {
     throw sharedMemory('AD', 'outReal', 'prices.volume');
   }
   const outBegIdx = new MInteger();

@@ -336,6 +336,7 @@ export function trange(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('TRANGE', 'startIdx', startIdx);
   endIdx = requireInt32('TRANGE', 'endIdx', endIdx);
   requireIndexRange('TRANGE', startIdx, endIdx);
@@ -345,20 +346,20 @@ export function trange(prices: { open?: ArrayLike<number> | undefined; high: Arr
   requireLength('TRANGE', 'prices.high', inHigh, guardInLen);
   requireLength('TRANGE', 'prices.low', inLow, guardInLen);
   requireLength('TRANGE', 'prices.close', inClose, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('TRANGE', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('TRANGE', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('TRANGE', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('TRANGE', 'outReal', 'prices.low');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inCloseF64)) {
     throw sharedMemory('TRANGE', 'outReal', 'prices.close');
   }
   const outBegIdx = new MInteger();

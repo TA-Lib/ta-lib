@@ -626,6 +626,7 @@ export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('SAR', 'startIdx', startIdx);
   endIdx = requireInt32('SAR', 'endIdx', endIdx);
   optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
@@ -640,16 +641,16 @@ export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('SAR', 'prices.high', inHigh, guardInLen);
   requireLength('SAR', 'prices.low', inLow, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('SAR', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('SAR', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inHighF64)) {
     throw sharedMemory('SAR', 'outReal', 'prices.high');
   }
-  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inLowF64)) {
     throw sharedMemory('SAR', 'outReal', 'prices.low');
   }
   const outBegIdx = new MInteger();

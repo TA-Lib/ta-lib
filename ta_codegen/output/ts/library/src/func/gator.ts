@@ -628,6 +628,8 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
   const inHigh = prices.high;
   const inLow = prices.low;
+  const outUpperArg = o.outUpper;
+  const outLowerArg = o.outLower;
   startIdx = requireInt32('GATOR', 'startIdx', startIdx);
   endIdx = requireInt32('GATOR', 'endIdx', endIdx);
   optInJawPeriod = requireInt32('GATOR', 'jawPeriod', optInJawPeriod);
@@ -646,29 +648,29 @@ export function gator(prices: { open?: ArrayLike<number> | undefined; high: Arra
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('GATOR', 'prices.high', inHigh, guardInLen);
   requireLength('GATOR', 'prices.low', inLow, guardInLen);
-  if (o.outUpper !== undefined) {
-    requireOutput('GATOR', 'outUpper', o.outUpper, guardOutLen, Float64Array);
+  if (outUpperArg !== undefined) {
+    requireOutput('GATOR', 'outUpper', outUpperArg, guardOutLen, Float64Array);
   }
-  if (o.outLower !== undefined) {
-    requireOutput('GATOR', 'outLower', o.outLower, guardOutLen, Float64Array);
+  if (outLowerArg !== undefined) {
+    requireOutput('GATOR', 'outLower', outLowerArg, guardOutLen, Float64Array);
   }
-  const outUpper = o.outUpper === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpper;
-  const outLower = o.outLower === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLower;
+  const outUpper = outUpperArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outUpperArg;
+  const outLower = outLowerArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outLowerArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
-  if (o.outUpper !== undefined && overlapsPartly(outUpper, inHighF64)) {
+  if (outUpperArg !== undefined && overlapsPartly(outUpper, inHighF64)) {
     throw sharedMemory('GATOR', 'outUpper', 'prices.high');
   }
-  if (o.outUpper !== undefined && overlapsPartly(outUpper, inLowF64)) {
+  if (outUpperArg !== undefined && overlapsPartly(outUpper, inLowF64)) {
     throw sharedMemory('GATOR', 'outUpper', 'prices.low');
   }
-  if (o.outLower !== undefined && overlapsPartly(outLower, inHighF64)) {
+  if (outLowerArg !== undefined && overlapsPartly(outLower, inHighF64)) {
     throw sharedMemory('GATOR', 'outLower', 'prices.high');
   }
-  if (o.outLower !== undefined && overlapsPartly(outLower, inLowF64)) {
+  if (outLowerArg !== undefined && overlapsPartly(outLower, inLowF64)) {
     throw sharedMemory('GATOR', 'outLower', 'prices.low');
   }
-  if (o.outUpper !== undefined && o.outLower !== undefined && overlaps(outUpper, outLower)) {
+  if (outUpperArg !== undefined && outLowerArg !== undefined && overlaps(outUpper, outLower)) {
     throw sharedMemory('GATOR', 'outUpper', 'outLower');
   }
   const outBegIdx = new MInteger();

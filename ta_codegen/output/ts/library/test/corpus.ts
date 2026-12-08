@@ -149,14 +149,16 @@ export function specs(): Spec[] {
     const results = new Map([...bodyOf(apiBody, /^ {2}return \{ begIdx: outBegIdx\.value, (.*) \};$/m, `${file}: no return`)[1].matchAll(/(\w+): count === (\w+)\.length \? \2 : \2\.subarray\(0, count\)/g)].map((m) => [m[2], m[1]]));
     const params: Param[] = [];
     for (const line of list.split('\n')) {
+      if (line === '') continue;
       const m = /^ {2}(\w+): (.+?)(?: = .*)?,$/.exec(line);
-      if (m === null) continue;
+      assert.ok(m !== null, `${file}: unparsed positional parameter ${JSON.stringify(line)}`);
       const [, name, type] = m;
       if (name === 'startIdx' || name === 'endIdx' || name === 'core') continue;
       const base = { name, int32: false, dflt: null, key: name, result: null };
       if (type === 'ArrayLike<number>') params.push({ ...base, kind: 'input', key: inputKey(name) });
       else if (type === 'Float64Array' || type === 'Int32Array') {
-        const buf = bodyOf(apiBody, new RegExp(`^ {2}const ${name} = o\\.(\\w+) === undefined \\? new ${type}\\(guardOutLen === 0 \\? 1 : guardOutLen\\) : o\\.\\1;$`, 'm'), `${file}: no buffer key for ${name}`)[1];
+        const buf = bodyOf(apiBody, new RegExp(`^ {2}const ${name}Arg = o\\.(\\w+);$`, 'm'), `${file}: no buffer key for ${name}`)[1];
+        bodyOf(apiBody, new RegExp(`^ {2}const ${name} = ${name}Arg === undefined \\? new ${type}\\(guardOutLen === 0 \\? 1 : guardOutLen\\) : ${name}Arg;$`, 'm'), `${file}: no allocation of ${name}`);
         const result = results.get(name);
         assert.ok(result !== undefined, `${file}: ${name} is not returned`);
         params.push({ ...base, kind: 'output', int32: type === 'Int32Array', key: buf, result });

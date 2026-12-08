@@ -411,6 +411,7 @@ export function min(real: ArrayLike<number>, options?: MinOptions): MinResult {
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('MIN', 'startIdx', startIdx);
   endIdx = requireInt32('MIN', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('MIN', 'timePeriod', optInTimePeriod);
@@ -423,12 +424,12 @@ export function min(real: ArrayLike<number>, options?: MinOptions): MinResult {
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MIN', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('MIN', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('MIN', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('MIN', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

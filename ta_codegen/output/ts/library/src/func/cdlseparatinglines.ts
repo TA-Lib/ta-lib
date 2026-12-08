@@ -403,6 +403,7 @@ export function cdlseparatinglines(prices: { open: ArrayLike<number>; high: Arra
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('CDLSEPARATINGLINES', 'startIdx', startIdx);
   endIdx = requireInt32('CDLSEPARATINGLINES', 'endIdx', endIdx);
   requireIndexRange('CDLSEPARATINGLINES', startIdx, endIdx);
@@ -413,24 +414,24 @@ export function cdlseparatinglines(prices: { open: ArrayLike<number>; high: Arra
   requireLength('CDLSEPARATINGLINES', 'prices.high', inHigh, guardInLen);
   requireLength('CDLSEPARATINGLINES', 'prices.low', inLow, guardInLen);
   requireLength('CDLSEPARATINGLINES', 'prices.close', inClose, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('CDLSEPARATINGLINES', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLSEPARATINGLINES', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLSEPARATINGLINES', 'outInteger', 'prices.open');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLSEPARATINGLINES', 'outInteger', 'prices.high');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLSEPARATINGLINES', 'outInteger', 'prices.low');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLSEPARATINGLINES', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();

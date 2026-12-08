@@ -677,6 +677,8 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outMomentumArg = o.outMomentum;
+  const outSqueezeArg = o.outSqueeze;
   startIdx = requireInt32('SQZMOM', 'startIdx', startIdx);
   endIdx = requireInt32('SQZMOM', 'endIdx', endIdx);
   optInBBPeriod = requireInt32('SQZMOM', 'bbPeriod', optInBBPeriod);
@@ -696,36 +698,36 @@ export function sqzmom(prices: { open?: ArrayLike<number> | undefined; high: Arr
   requireLength('SQZMOM', 'prices.high', inHigh, guardInLen);
   requireLength('SQZMOM', 'prices.low', inLow, guardInLen);
   requireLength('SQZMOM', 'prices.close', inClose, guardInLen);
-  if (o.outMomentum !== undefined) {
-    requireOutput('SQZMOM', 'outMomentum', o.outMomentum, guardOutLen, Float64Array);
+  if (outMomentumArg !== undefined) {
+    requireOutput('SQZMOM', 'outMomentum', outMomentumArg, guardOutLen, Float64Array);
   }
-  if (o.outSqueeze !== undefined) {
-    requireOutput('SQZMOM', 'outSqueeze', o.outSqueeze, guardOutLen, Int32Array);
+  if (outSqueezeArg !== undefined) {
+    requireOutput('SQZMOM', 'outSqueeze', outSqueezeArg, guardOutLen, Int32Array);
   }
-  const outMomentum = o.outMomentum === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMomentum;
-  const outSqueeze = o.outSqueeze === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSqueeze;
+  const outMomentum = outMomentumArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMomentumArg;
+  const outSqueeze = outSqueezeArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outSqueezeArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outMomentum !== undefined && overlapsPartly(outMomentum, inHighF64)) {
+  if (outMomentumArg !== undefined && overlapsPartly(outMomentum, inHighF64)) {
     throw sharedMemory('SQZMOM', 'outMomentum', 'prices.high');
   }
-  if (o.outMomentum !== undefined && overlapsPartly(outMomentum, inLowF64)) {
+  if (outMomentumArg !== undefined && overlapsPartly(outMomentum, inLowF64)) {
     throw sharedMemory('SQZMOM', 'outMomentum', 'prices.low');
   }
-  if (o.outMomentum !== undefined && overlapsPartly(outMomentum, inCloseF64)) {
+  if (outMomentumArg !== undefined && overlapsPartly(outMomentum, inCloseF64)) {
     throw sharedMemory('SQZMOM', 'outMomentum', 'prices.close');
   }
-  if (o.outSqueeze !== undefined && overlaps(outSqueeze, inHighF64)) {
+  if (outSqueezeArg !== undefined && overlaps(outSqueeze, inHighF64)) {
     throw sharedMemory('SQZMOM', 'outSqueeze', 'prices.high');
   }
-  if (o.outSqueeze !== undefined && overlaps(outSqueeze, inLowF64)) {
+  if (outSqueezeArg !== undefined && overlaps(outSqueeze, inLowF64)) {
     throw sharedMemory('SQZMOM', 'outSqueeze', 'prices.low');
   }
-  if (o.outSqueeze !== undefined && overlaps(outSqueeze, inCloseF64)) {
+  if (outSqueezeArg !== undefined && overlaps(outSqueeze, inCloseF64)) {
     throw sharedMemory('SQZMOM', 'outSqueeze', 'prices.close');
   }
-  if (o.outMomentum !== undefined && o.outSqueeze !== undefined && overlaps(outMomentum, outSqueeze)) {
+  if (outMomentumArg !== undefined && outSqueezeArg !== undefined && overlaps(outMomentum, outSqueeze)) {
     throw sharedMemory('SQZMOM', 'outMomentum', 'outSqueeze');
   }
   const outBegIdx = new MInteger();

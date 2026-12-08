@@ -673,6 +673,7 @@ export function rvi(real: ArrayLike<number>, options?: RviOptions): RviResult {
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outRealArg = o.outReal;
   startIdx = requireInt32('RVI', 'startIdx', startIdx);
   endIdx = requireInt32('RVI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('RVI', 'timePeriod', optInTimePeriod);
@@ -686,12 +687,12 @@ export function rvi(real: ArrayLike<number>, options?: RviOptions): RviResult {
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('RVI', 'real', inReal, guardInLen);
-  if (o.outReal !== undefined) {
-    requireOutput('RVI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  if (outRealArg !== undefined) {
+    requireOutput('RVI', 'outReal', outRealArg, guardOutLen, Float64Array);
   }
-  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const outReal = outRealArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealArg;
   const inRealF64 = float64(inReal);
-  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+  if (outRealArg !== undefined && overlapsPartly(outReal, inRealF64)) {
     throw sharedMemory('RVI', 'outReal', 'real');
   }
   const outBegIdx = new MInteger();

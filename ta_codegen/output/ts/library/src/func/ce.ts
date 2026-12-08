@@ -633,6 +633,8 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outRealLongArg = o.outLong;
+  const outRealShortArg = o.outShort;
   startIdx = requireInt32('CE', 'startIdx', startIdx);
   endIdx = requireInt32('CE', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
@@ -648,36 +650,36 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
   requireLength('CE', 'prices.high', inHigh, guardInLen);
   requireLength('CE', 'prices.low', inLow, guardInLen);
   requireLength('CE', 'prices.close', inClose, guardInLen);
-  if (o.outLong !== undefined) {
-    requireOutput('CE', 'outLong', o.outLong, guardOutLen, Float64Array);
+  if (outRealLongArg !== undefined) {
+    requireOutput('CE', 'outLong', outRealLongArg, guardOutLen, Float64Array);
   }
-  if (o.outShort !== undefined) {
-    requireOutput('CE', 'outShort', o.outShort, guardOutLen, Float64Array);
+  if (outRealShortArg !== undefined) {
+    requireOutput('CE', 'outShort', outRealShortArg, guardOutLen, Float64Array);
   }
-  const outRealLong = o.outLong === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLong;
-  const outRealShort = o.outShort === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outShort;
+  const outRealLong = outRealLongArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealLongArg;
+  const outRealShort = outRealShortArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outRealShortArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outLong !== undefined && overlapsPartly(outRealLong, inHighF64)) {
+  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inHighF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.high');
   }
-  if (o.outLong !== undefined && overlapsPartly(outRealLong, inLowF64)) {
+  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inLowF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.low');
   }
-  if (o.outLong !== undefined && overlapsPartly(outRealLong, inCloseF64)) {
+  if (outRealLongArg !== undefined && overlapsPartly(outRealLong, inCloseF64)) {
     throw sharedMemory('CE', 'outLong', 'prices.close');
   }
-  if (o.outShort !== undefined && overlapsPartly(outRealShort, inHighF64)) {
+  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inHighF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.high');
   }
-  if (o.outShort !== undefined && overlapsPartly(outRealShort, inLowF64)) {
+  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inLowF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.low');
   }
-  if (o.outShort !== undefined && overlapsPartly(outRealShort, inCloseF64)) {
+  if (outRealShortArg !== undefined && overlapsPartly(outRealShort, inCloseF64)) {
     throw sharedMemory('CE', 'outShort', 'prices.close');
   }
-  if (o.outLong !== undefined && o.outShort !== undefined && overlaps(outRealLong, outRealShort)) {
+  if (outRealLongArg !== undefined && outRealShortArg !== undefined && overlaps(outRealLong, outRealShort)) {
     throw sharedMemory('CE', 'outLong', 'outShort');
   }
   const outBegIdx = new MInteger();

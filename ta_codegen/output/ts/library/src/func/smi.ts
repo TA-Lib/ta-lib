@@ -1010,6 +1010,8 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outSMIArg = o.outSmi;
+  const outSMISignalArg = o.outSmiSignal;
   startIdx = requireInt32('SMI', 'startIdx', startIdx);
   endIdx = requireInt32('SMI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
@@ -1027,36 +1029,36 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
   requireLength('SMI', 'prices.high', inHigh, guardInLen);
   requireLength('SMI', 'prices.low', inLow, guardInLen);
   requireLength('SMI', 'prices.close', inClose, guardInLen);
-  if (o.outSmi !== undefined) {
-    requireOutput('SMI', 'outSmi', o.outSmi, guardOutLen, Float64Array);
+  if (outSMIArg !== undefined) {
+    requireOutput('SMI', 'outSmi', outSMIArg, guardOutLen, Float64Array);
   }
-  if (o.outSmiSignal !== undefined) {
-    requireOutput('SMI', 'outSmiSignal', o.outSmiSignal, guardOutLen, Float64Array);
+  if (outSMISignalArg !== undefined) {
+    requireOutput('SMI', 'outSmiSignal', outSMISignalArg, guardOutLen, Float64Array);
   }
-  const outSMI = o.outSmi === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSmi;
-  const outSMISignal = o.outSmiSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSmiSignal;
+  const outSMI = outSMIArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMIArg;
+  const outSMISignal = outSMISignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outSMISignalArg;
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outSmi !== undefined && overlapsPartly(outSMI, inHighF64)) {
+  if (outSMIArg !== undefined && overlapsPartly(outSMI, inHighF64)) {
     throw sharedMemory('SMI', 'outSmi', 'prices.high');
   }
-  if (o.outSmi !== undefined && overlapsPartly(outSMI, inLowF64)) {
+  if (outSMIArg !== undefined && overlapsPartly(outSMI, inLowF64)) {
     throw sharedMemory('SMI', 'outSmi', 'prices.low');
   }
-  if (o.outSmi !== undefined && overlapsPartly(outSMI, inCloseF64)) {
+  if (outSMIArg !== undefined && overlapsPartly(outSMI, inCloseF64)) {
     throw sharedMemory('SMI', 'outSmi', 'prices.close');
   }
-  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inHighF64)) {
+  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inHighF64)) {
     throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
   }
-  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inLowF64)) {
+  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inLowF64)) {
     throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
   }
-  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inCloseF64)) {
+  if (outSMISignalArg !== undefined && overlapsPartly(outSMISignal, inCloseF64)) {
     throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
   }
-  if (o.outSmi !== undefined && o.outSmiSignal !== undefined && overlaps(outSMI, outSMISignal)) {
+  if (outSMIArg !== undefined && outSMISignalArg !== undefined && overlaps(outSMI, outSMISignal)) {
     throw sharedMemory('SMI', 'outSmi', 'outSmiSignal');
   }
   const outBegIdx = new MInteger();

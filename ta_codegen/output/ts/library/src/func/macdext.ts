@@ -610,6 +610,9 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outMACDArg = o.outMacd;
+  const outMACDSignalArg = o.outMacdSignal;
+  const outMACDHistArg = o.outMacdHist;
   startIdx = requireInt32('MACDEXT', 'startIdx', startIdx);
   endIdx = requireInt32('MACDEXT', 'endIdx', endIdx);
   optInFastPeriod = requireInt32('MACDEXT', 'fastPeriod', optInFastPeriod);
@@ -627,35 +630,35 @@ export function macdext(real: ArrayLike<number>, options?: MacdextOptions): Macd
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('MACDEXT', 'real', inReal, guardInLen);
-  if (o.outMacd !== undefined) {
-    requireOutput('MACDEXT', 'outMacd', o.outMacd, guardOutLen, Float64Array);
+  if (outMACDArg !== undefined) {
+    requireOutput('MACDEXT', 'outMacd', outMACDArg, guardOutLen, Float64Array);
   }
-  if (o.outMacdSignal !== undefined) {
-    requireOutput('MACDEXT', 'outMacdSignal', o.outMacdSignal, guardOutLen, Float64Array);
+  if (outMACDSignalArg !== undefined) {
+    requireOutput('MACDEXT', 'outMacdSignal', outMACDSignalArg, guardOutLen, Float64Array);
   }
-  if (o.outMacdHist !== undefined) {
-    requireOutput('MACDEXT', 'outMacdHist', o.outMacdHist, guardOutLen, Float64Array);
+  if (outMACDHistArg !== undefined) {
+    requireOutput('MACDEXT', 'outMacdHist', outMACDHistArg, guardOutLen, Float64Array);
   }
-  const outMACD = o.outMacd === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacd;
-  const outMACDSignal = o.outMacdSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdSignal;
-  const outMACDHist = o.outMacdHist === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdHist;
+  const outMACD = outMACDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDArg;
+  const outMACDSignal = outMACDSignalArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDSignalArg;
+  const outMACDHist = outMACDHistArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outMACDHistArg;
   const inRealF64 = float64(inReal);
-  if (o.outMacd !== undefined && overlapsPartly(outMACD, inRealF64)) {
+  if (outMACDArg !== undefined && overlapsPartly(outMACD, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'real');
   }
-  if (o.outMacdSignal !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
+  if (outMACDSignalArg !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacdSignal', 'real');
   }
-  if (o.outMacdHist !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
+  if (outMACDHistArg !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
     throw sharedMemory('MACDEXT', 'outMacdHist', 'real');
   }
-  if (o.outMacd !== undefined && o.outMacdSignal !== undefined && overlaps(outMACD, outMACDSignal)) {
+  if (outMACDArg !== undefined && outMACDSignalArg !== undefined && overlaps(outMACD, outMACDSignal)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'outMacdSignal');
   }
-  if (o.outMacd !== undefined && o.outMacdHist !== undefined && overlaps(outMACD, outMACDHist)) {
+  if (outMACDArg !== undefined && outMACDHistArg !== undefined && overlaps(outMACD, outMACDHist)) {
     throw sharedMemory('MACDEXT', 'outMacd', 'outMacdHist');
   }
-  if (o.outMacdSignal !== undefined && o.outMacdHist !== undefined && overlaps(outMACDSignal, outMACDHist)) {
+  if (outMACDSignalArg !== undefined && outMACDHistArg !== undefined && overlaps(outMACDSignal, outMACDHist)) {
     throw sharedMemory('MACDEXT', 'outMacdSignal', 'outMacdHist');
   }
   const outBegIdx = new MInteger();

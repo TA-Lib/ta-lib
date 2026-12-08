@@ -473,6 +473,8 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   let startIdx = orDefault(o.startIdx, 0);
   let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
   const inReal = real;
+  const outFastKArg = o.outFastK;
+  const outFastDArg = o.outFastD;
   startIdx = requireInt32('STOCHRSI', 'startIdx', startIdx);
   endIdx = requireInt32('STOCHRSI', 'endIdx', endIdx);
   optInTimePeriod = requireInt32('STOCHRSI', 'timePeriod', optInTimePeriod);
@@ -488,22 +490,22 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   const guardInLen = endIdx + 1;
   const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
   requireLength('STOCHRSI', 'real', inReal, guardInLen);
-  if (o.outFastK !== undefined) {
-    requireOutput('STOCHRSI', 'outFastK', o.outFastK, guardOutLen, Float64Array);
+  if (outFastKArg !== undefined) {
+    requireOutput('STOCHRSI', 'outFastK', outFastKArg, guardOutLen, Float64Array);
   }
-  if (o.outFastD !== undefined) {
-    requireOutput('STOCHRSI', 'outFastD', o.outFastD, guardOutLen, Float64Array);
+  if (outFastDArg !== undefined) {
+    requireOutput('STOCHRSI', 'outFastD', outFastDArg, guardOutLen, Float64Array);
   }
-  const outFastK = o.outFastK === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastK;
-  const outFastD = o.outFastD === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastD;
+  const outFastK = outFastKArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastKArg;
+  const outFastD = outFastDArg === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : outFastDArg;
   const inRealF64 = float64(inReal);
-  if (o.outFastK !== undefined && overlapsPartly(outFastK, inRealF64)) {
+  if (outFastKArg !== undefined && overlapsPartly(outFastK, inRealF64)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'real');
   }
-  if (o.outFastD !== undefined && overlapsPartly(outFastD, inRealF64)) {
+  if (outFastDArg !== undefined && overlapsPartly(outFastD, inRealF64)) {
     throw sharedMemory('STOCHRSI', 'outFastD', 'real');
   }
-  if (o.outFastK !== undefined && o.outFastD !== undefined && overlaps(outFastK, outFastD)) {
+  if (outFastKArg !== undefined && outFastDArg !== undefined && overlaps(outFastK, outFastD)) {
     throw sharedMemory('STOCHRSI', 'outFastK', 'outFastD');
   }
   const outBegIdx = new MInteger();

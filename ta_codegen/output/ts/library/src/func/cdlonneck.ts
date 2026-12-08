@@ -385,6 +385,7 @@ export function cdlonneck(prices: { open: ArrayLike<number>; high: ArrayLike<num
   const inHigh = prices.high;
   const inLow = prices.low;
   const inClose = prices.close;
+  const outIntegerArg = o.outInteger;
   startIdx = requireInt32('CDLONNECK', 'startIdx', startIdx);
   endIdx = requireInt32('CDLONNECK', 'endIdx', endIdx);
   requireIndexRange('CDLONNECK', startIdx, endIdx);
@@ -395,24 +396,24 @@ export function cdlonneck(prices: { open: ArrayLike<number>; high: ArrayLike<num
   requireLength('CDLONNECK', 'prices.high', inHigh, guardInLen);
   requireLength('CDLONNECK', 'prices.low', inLow, guardInLen);
   requireLength('CDLONNECK', 'prices.close', inClose, guardInLen);
-  if (o.outInteger !== undefined) {
-    requireOutput('CDLONNECK', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  if (outIntegerArg !== undefined) {
+    requireOutput('CDLONNECK', 'outInteger', outIntegerArg, guardOutLen, Int32Array);
   }
-  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const outInteger = outIntegerArg === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : outIntegerArg;
   const inOpenF64 = float64(inOpen);
   const inHighF64 = float64(inHigh);
   const inLowF64 = float64(inLow);
   const inCloseF64 = float64(inClose);
-  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inOpenF64)) {
     throw sharedMemory('CDLONNECK', 'outInteger', 'prices.open');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inHighF64)) {
     throw sharedMemory('CDLONNECK', 'outInteger', 'prices.high');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inLowF64)) {
     throw sharedMemory('CDLONNECK', 'outInteger', 'prices.low');
   }
-  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+  if (outIntegerArg !== undefined && overlaps(outInteger, inCloseF64)) {
     throw sharedMemory('CDLONNECK', 'outInteger', 'prices.close');
   }
   const outBegIdx = new MInteger();
