@@ -247,6 +247,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeHtSine(),
             MakeHtTrendline(),
             MakeHtTrendmode(),
+            MakeHv(),
             MakeIbs(),
             MakeIchimoku(),
             MakeImi(),
@@ -3518,6 +3519,32 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.HtTrendmode(
                 startIdx, endIdx, c.Series(0), c.IntOut(0)));
+
+    private static FuncInfo MakeHv() => new(
+        name: "HV",
+        group: FunctionGroup.VolatilityIndicators,
+        hint: "Historical Volatility",
+        flags: FuncFlags.Stream | FuncFlags.UsesTranscendental | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Number of returns in the window", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 20, 4, 200, 1)),
+            new OptInputInfo("optInAnnualization", "Annualization", "Periods per year; 1 leaves the per-bar figure", OptInputFlags.None, new OptInputDomain.RealRange(0.0, 3e37, 2, 252.0, 1.0, 365.0, 1.0)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.HvLookback(c.IntOpt(0), c.RealOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.HvDisplayShift(c.IntOpt(0), c.RealOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Hv(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), c.RealOut(0)));
 
     private static FuncInfo MakeIbs() => new(
         name: "IBS",

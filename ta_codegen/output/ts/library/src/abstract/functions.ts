@@ -1413,6 +1413,18 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.INTEGER, paramName: 'outInteger', key: 'values', flags: 0x00000001 },
       ],
       '{}', FuncUnstId.HT_TRENDMODE, dispatch),
+    FuncInfo.of('HV', 'Volatility Indicators', 'Historical Volatility', 0x0200000C,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Number of returns in the window', defaultValue: 20.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.REAL_RANGE, paramName: 'optInAnnualization', key: 'annualization', flags: 0x00000000, displayName: 'Annualization', hint: 'Periods per year; 1 leaves the per-bar figure', defaultValue: 252.0, min: 0.0, max: 3e37, precision: 2, suggestedStart: 1.0, suggestedEnd: 365.0, suggestedIncrement: 1.0 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000501 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('IBS', 'Momentum Indicators', 'Internal Bar Strength', 0x02000000,
       [
         { type: InputType.PRICE, paramName: 'inPriceHLC', key: 'prices', flags: 0x0000070E },

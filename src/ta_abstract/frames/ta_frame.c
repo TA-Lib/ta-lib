@@ -3612,6 +3612,32 @@ int TA_HT_TRENDMODE_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
    (void)params;
    return TA_HT_TRENDMODE_DisplayShift( outputIdx );
 }
+TA_RetCode TA_HV_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_HV(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               params->optIn[1].data.optInReal, /* optInAnnualization*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_HV_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_HV_Lookback(params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+                    params->optIn[1].data.optInReal /* optInAnnualization*/ );
+}
+int TA_HV_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_HV_DisplayShift( params->optIn[0].data.optInInteger, params->optIn[1].data.optInReal, outputIdx );
+}
 TA_RetCode TA_IBS_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

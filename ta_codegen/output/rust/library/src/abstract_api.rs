@@ -545,11 +545,13 @@ pub enum FuncId {
     PSY,
     /// Rolling Maximum Drawdown — [`Core::maxdd`](crate::Core::maxdd).
     MAXDD,
+    /// Historical Volatility — [`Core::hv`](crate::Core::hv).
+    HV,
 }
 
 impl FuncId {
     /// Number of functions in the registry.
-    pub const COUNT: usize = 251;
+    pub const COUNT: usize = 252;
     /// Metadata for this function (O(1) index into the const table).
     #[inline] pub fn info(self) -> &'static FuncInfo { &FUNC_TABLE[self as usize] }
     /// Upper-case TA name, e.g. "RSI".
@@ -926,7 +928,7 @@ impl FuncInfo {
 
 /// Backing storage for [`FUNCS`], indexed by [`FuncId`]. Link-time const, in
 /// `.rodata`. Private, so its length is nobody's business but this module's.
-static FUNC_TABLE: [FuncInfo; 251] = [
+static FUNC_TABLE: [FuncInfo; 252] = [
     FuncInfo {
         id: FuncId::AC,
         name: "AC",
@@ -3688,10 +3690,21 @@ static FUNC_TABLE: [FuncInfo; 251] = [
         outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000001) }, ],
         unst_id: None,
     },
+    FuncInfo {
+        id: FuncId::HV,
+        name: "HV",
+        group: Group::VolatilityIndicators,
+        hint: "Historical Volatility",
+        flags: FuncFlags(0x0200000c),
+        inputs: &[InputInfo { param_name: "inReal", kind: InputType::Real, flags: InputFlags(0x00000100) }, ],
+        opt_inputs: &[OptInputInfo { param_name: "optInTimePeriod", display_name: "Time Period", hint: "Number of returns in the window", flags: OptInputFlags(0x00000000), kind: OptInputType::IntegerRange { min: 2, max: 100000, default: 20, suggested: (4, 200, 1) } }, OptInputInfo { param_name: "optInAnnualization", display_name: "Annualization", hint: "Periods per year; 1 leaves the per-bar figure", flags: OptInputFlags(0x00000000), kind: OptInputType::RealRange { min: 0.0, max: 3e37, precision: 2, default: 252.0, suggested: (1.0, 365.0, 1.0) } }, ],
+        outputs: &[OutputInfo { param_name: "outReal", kind: OutputType::Real, flags: OutputFlags(0x00000501) }, ],
+        unst_id: None,
+    },
 ];
 
 /// [`FuncInfo::attributes`], indexed by [`FuncId`].
-static ATTRIBUTES: [&str; 251] = [
+static ATTRIBUTES: [&str; 252] = [
     "{}",
     "{}",
     "{}",
@@ -3942,6 +3955,7 @@ static ATTRIBUTES: [&str; 251] = [
     "{}",
     "{}",
     "{\"outputs\":{\"outReal\":{\"levels\":[25,75]}}}",
+    "{}",
     "{}",
 ];
 
@@ -4212,6 +4226,7 @@ fn get_func_handle_exact(name: &str) -> Option<FuncId> {
         "ULCER" => FuncId::ULCER,
         "PSY" => FuncId::PSY,
         "MAXDD" => FuncId::MAXDD,
+        "HV" => FuncId::HV,
         _ => return None,
     })
 }
@@ -4728,6 +4743,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ULCER => self.core.ulcer_lookback(self.int_opt[0]),
             FuncId::PSY => self.core.psy_lookback(self.int_opt[0]),
             FuncId::MAXDD => self.core.maxdd_lookback(self.int_opt[0]),
+            FuncId::HV => self.core.hv_lookback(self.int_opt[0], self.real_opt[1]),
         }
     }
 
@@ -4992,6 +5008,7 @@ impl<'a> ParamHolder<'a> {
             FuncId::ULCER => self.core.ulcer_display_shift(self.int_opt[0], output_idx),
             FuncId::PSY => self.core.psy_display_shift(self.int_opt[0], output_idx),
             FuncId::MAXDD => self.core.maxdd_display_shift(self.int_opt[0], output_idx),
+            FuncId::HV => self.core.hv_display_shift(self.int_opt[0], self.real_opt[1], output_idx),
         }
     }
 
@@ -8486,6 +8503,18 @@ impl<'a> ParamHolder<'a> {
                 Self::check_range(start_idx, end_idx)?;
                 let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
                 let res = self.core.maxdd(start_idx, end_idx, i0, self.int_opt[0], &mut *o0);
+                self.real_out[0] = Some(o0);
+                match res {
+                    Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }
+                    Err(e) => e,
+                }
+            }
+            FuncId::HV => {
+                let i0 = self.real_in[0].ok_or(RetCode::InputNotAllInitialize)?;
+                if self.real_out[0].is_none() { return Err(RetCode::OutputNotAllInitialize); }
+                Self::check_range(start_idx, end_idx)?;
+                let o0 = self.real_out[0].take().ok_or(RetCode::OutputNotAllInitialize)?;
+                let res = self.core.hv(start_idx, end_idx, i0, self.int_opt[0], self.real_opt[1], &mut *o0);
                 self.real_out[0] = Some(o0);
                 match res {
                     Ok(r) => { beg = r.beg_idx; nb = r.count; RetCode::Success }

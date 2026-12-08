@@ -2283,6 +2283,19 @@ public static class ExamplesTest
         Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outInteger[0]}, ..., {outInteger[r.Count - 1]}]"));
     }
 
+    private static void Hv()
+    {
+        var series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        var outReal = new double[252];
+
+        var core = Core.Default;
+        OutRange r = core.Hv(0, series.Length - 1, series, 20, 252.0, outReal);
+        if (!Check("HV", r.Count > 2)) return;
+        Console.WriteLine(FormattableString.Invariant($"{r.Count} values from bar {r.BegIdx}: [{outReal[0]:F4}, ..., {outReal[r.Count - 1]:F4}]"));
+        Check("HV", AllFinite(outReal, r.Count));
+    }
+
     private static void Ibs()
     {
         var high = new double[252]; // your data, oldest first
@@ -4231,6 +4244,7 @@ public static class ExamplesTest
         HtSine();
         HtTrendline();
         HtTrendmode();
+        Hv();
         Ibs();
         Ichimoku();
         Imi();

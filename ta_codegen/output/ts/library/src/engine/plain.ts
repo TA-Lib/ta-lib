@@ -303,6 +303,8 @@ export { htTrendline, htTrendlineLookback, htTrendlineDisplayShift, htTrendlineO
 export type { HtTrendlineOptions, HtTrendlineResult } from '../func/htTrendline.ts';
 export { htTrendmode, htTrendmodeLookback, htTrendmodeDisplayShift, htTrendmodeOpen, htTrendmodeOpenAndFill, HtTrendmodeStream } from '../func/htTrendmode.ts';
 export type { HtTrendmodeOptions, HtTrendmodeResult } from '../func/htTrendmode.ts';
+export { hv, hvLookback, hvDisplayShift, hvOpen, hvOpenAndFill, HvStream } from '../func/hv.ts';
+export type { HvOptions, HvResult } from '../func/hv.ts';
 export { ibs, ibsLookback, ibsDisplayShift, ibsOpen, ibsOpenAndFill, IbsStream } from '../func/ibs.ts';
 export type { IbsOptions, IbsResult } from '../func/ibs.ts';
 export { ichimoku, ichimokuLookback, ichimokuDisplayShift, ichimokuOpen, ichimokuOpenAndFill, IchimokuStream, IchimokuOut } from '../func/ichimoku.ts';

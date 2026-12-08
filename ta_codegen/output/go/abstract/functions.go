@@ -1427,6 +1427,18 @@ var registry = [...]FuncInfo{
 			{OutputInteger, "outInteger", 0x00000001},
 		},
 		"{}", lookbackHT_TRENDMODE, displayShiftHT_TRENDMODE, callHT_TRENDMODE},
+	{"HV", GroupVolatilityIndicators, "Historical Volatility", 0x0200000C, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Number of returns in the window", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
+			{OptRealRange, "optInAnnualization", "Annualization", "Periods per year; 1 leaves the per-bar figure", 0x00000000, 252.0, RealRange{0.0, 3e37, 2, 252.0, 1.0, 365.0, 1.0}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000501},
+		},
+		"{}", lookbackHV, displayShiftHV, callHV},
 	{"IBS", GroupMomentumIndicators, "Internal Bar Strength", 0x02000000, -1,
 		[]InputInfo{
 			{InputPrice, "inPriceHLC", 0x0000070E},
@@ -4415,6 +4427,18 @@ func displayShiftHT_TRENDMODE(c *talib.Core, h *ParamHolder, outputIdx int) (int
 
 func callHT_TRENDMODE(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.HT_TRENDMODE(startIdx, endIdx, h.reals[0], h.intOuts[0])
+}
+
+func lookbackHV(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.HVLookback(h.intOpts[0], h.realOpts[1])
+}
+
+func displayShiftHV(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.HVDisplayShift(h.intOpts[0], h.realOpts[1], outputIdx)
+}
+
+func callHV(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.HV(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOpts[1], h.realOuts[0])
 }
 
 func lookbackIBS(c *talib.Core, h *ParamHolder) (int, error) {

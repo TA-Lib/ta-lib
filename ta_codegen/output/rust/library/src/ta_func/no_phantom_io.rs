@@ -12107,6 +12107,64 @@ fn legs_HT_TRENDMODE(r: &mut Report) {
     r.legs_done("HT_TRENDMODE", 1);
 }
 
+const V_HV: &[(&str, i32, f64)] = &[
+    ("defaults", i32::MIN, Core::REAL_DEFAULT),
+    ("minimums", 2i32, 0.0f64),
+];
+
+fn sub_HV(r: &mut Report) {
+    let core = Core::new();
+    for &(label, optInTimePeriod, optInAnnualization) in V_HV {
+        let Ok(lb) = core.hv_lookback(optInTimePeriod, optInAnnualization) else { continue; };
+        r.control("HV", label, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.hv_impl(0, lb, &inReal, optInTimePeriod, optInAnnualization, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+        if lb < 1 { r.no_quiet_range("HV", label); continue; }
+        r.quiet("HV", label, lb, run(|| {
+            let inReal: Vec<f64> = Vec::with_capacity(1);
+            let mut outReal: Vec<f64> = Vec::with_capacity(1);
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.hv_impl(0, lb - 1, &inReal, optInTimePeriod, optInAnnualization, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+}
+
+fn legs_HV(r: &mut Report) {
+    let core = Core::new();
+    let optInTimePeriod = i32::MIN;
+    let optInAnnualization = Core::REAL_DEFAULT;
+    let Ok(lb) = core.hv_lookback(optInTimePeriod, optInAnnualization) else { r.no_legs("HV"); return; };
+    let (startIdx, endIdx) = (lb, lb + 4);
+    {
+        let inReal: Vec<f64> = series("real", endIdx + 1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.legs_control("HV", run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.hv_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInAnnualization, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    {
+        let inReal: Vec<f64> = Vec::with_capacity(1);
+        let mut outReal: Vec<f64> = vec![Default::default(); 5];
+        r.leg("HV", "inReal", 0, run(|| {
+            let mut _b: usize = 0;
+            let mut _n: usize = 0;
+            let rc = core.hv_impl(startIdx, endIdx, &inReal, optInTimePeriod, optInAnnualization, &mut _b, &mut _n, &mut outReal);
+            (rc, _n)
+        }));
+    }
+    r.legs_done("HV", 1);
+}
+
 const V_IBS: &[&str] = &[
     "defaults",
 ];
@@ -21143,6 +21201,7 @@ const PROBES: &[(&str, Probe, Probe)] = &[
     ("HT_SINE", sub_HT_SINE, legs_HT_SINE),
     ("HT_TRENDLINE", sub_HT_TRENDLINE, legs_HT_TRENDLINE),
     ("HT_TRENDMODE", sub_HT_TRENDMODE, legs_HT_TRENDMODE),
+    ("HV", sub_HV, legs_HV),
     ("IBS", sub_IBS, legs_IBS),
     ("ICHIMOKU", sub_ICHIMOKU, legs_ICHIMOKU),
     ("IMI", sub_IMI, legs_IMI),
@@ -21301,7 +21360,7 @@ fn no_phantom_io() {
     // The corpus is the generator's, not a list kept by hand: a probe that
     // stopped being emitted is a shrinking sweep, which is the one way this
     // file can fail open.
-    assert_eq!(PROBES.len(), 251, "probe count");
+    assert_eq!(PROBES.len(), 252, "probe count");
     assert_eq!(
         PROBES.len(),
         crate::abstract_api::funcs().count(),

@@ -4,7 +4,7 @@ format 9
 soname libta-lib.so.1
 version-info 5:0:4
 headers ta_abstract.h ta_common.h ta_defs.h ta_func.h ta_libc.h
-function-count 3307
+function-count 3320
 platform pointer=8 long=8 int=4 enum=4
 type TA_FuncInfo sizeof=48 name:const_char_*=0 group:const_char_*=8 hint:const_char_*=16 flags:TA_FuncFlags=24 nbInput:unsigned_int=28 nbOptInput:unsigned_int=32 nbOutput:unsigned_int=36 handle:const_TA_FuncHandle_*=40
 type TA_InputParameterInfo sizeof=24 type:TA_InputParameterType=0 paramName:const_char_*=8 flags:TA_InputFlags=16
@@ -1530,6 +1530,16 @@ function TA_RetCode TA_HT_TRENDMODE_OutRange(const TA_HT_TRENDMODE_Stream *, int
 function TA_RetCode TA_HT_TRENDMODE_Peek(const TA_HT_TRENDMODE_Stream *, double, int *)
 function TA_RetCode TA_HT_TRENDMODE_Update(TA_HT_TRENDMODE_Stream *, double, int *)
 function TA_RetCode TA_HT_TRENDMODE_Value(const TA_HT_TRENDMODE_Stream *, int *)
+function TA_RetCode TA_HV(int, int, const double *, int, double, int *, int *, double *)
+function TA_RetCode TA_HV_Advance(TA_HV_Stream *)
+function TA_RetCode TA_HV_Clone(const TA_HV_Stream *, TA_HV_Stream **)
+function TA_RetCode TA_HV_Close(TA_HV_Stream *)
+function TA_RetCode TA_HV_Open(TA_HV_Stream **, const double *, int, int, double, double *)
+function TA_RetCode TA_HV_OpenAndFill(TA_HV_Stream **, const double *, int, int, double, int *, int *, double *)
+function TA_RetCode TA_HV_OutRange(const TA_HV_Stream *, int *, int *)
+function TA_RetCode TA_HV_Peek(const TA_HV_Stream *, double, double *)
+function TA_RetCode TA_HV_Update(TA_HV_Stream *, double, double *)
+function TA_RetCode TA_HV_Value(const TA_HV_Stream *, double *)
 function TA_RetCode TA_IBS(int, int, const double *, const double *, const double *, int *, int *, double *)
 function TA_RetCode TA_IBS_Advance(TA_IBS_Stream *)
 function TA_RetCode TA_IBS_Clone(const TA_IBS_Stream *, TA_IBS_Stream **)
@@ -2605,6 +2615,7 @@ function TA_RetCode TA_S_HT_PHASOR(int, int, const float *, int *, int *, double
 function TA_RetCode TA_S_HT_SINE(int, int, const float *, int *, int *, double *, double *)
 function TA_RetCode TA_S_HT_TRENDLINE(int, int, const float *, int *, int *, double *)
 function TA_RetCode TA_S_HT_TRENDMODE(int, int, const float *, int *, int *, int *)
+function TA_RetCode TA_S_HV(int, int, const float *, int, double, int *, int *, double *)
 function TA_RetCode TA_S_IBS(int, int, const float *, const float *, const float *, int *, int *, double *)
 function TA_RetCode TA_S_ICHIMOKU(int, int, const float *, const float *, int, int, int, int *, int *, double *, double *, double *, double *)
 function TA_RetCode TA_S_IMI(int, int, const float *, const float *, int, int *, int *, double *)
@@ -3268,6 +3279,8 @@ function int TA_HT_TRENDLINE_DisplayShift(int)
 function int TA_HT_TRENDLINE_Lookback(void)
 function int TA_HT_TRENDMODE_DisplayShift(int)
 function int TA_HT_TRENDMODE_Lookback(void)
+function int TA_HV_DisplayShift(int, double, int)
+function int TA_HV_Lookback(int, double)
 function int TA_IBS_DisplayShift(int)
 function int TA_IBS_Lookback(void)
 function int TA_ICHIMOKU_DisplayShift(int, int, int, int)

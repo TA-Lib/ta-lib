@@ -171,6 +171,7 @@ extern const TA_FuncDef TA_DEF_HT_PHASOR;
 extern const TA_FuncDef TA_DEF_HT_SINE;
 extern const TA_FuncDef TA_DEF_HT_TRENDLINE;
 extern const TA_FuncDef TA_DEF_HT_TRENDMODE;
+extern const TA_FuncDef TA_DEF_HV;
 extern const TA_FuncDef TA_DEF_IBS;
 extern const TA_FuncDef TA_DEF_ICHIMOKU;
 extern const TA_FuncDef TA_DEF_IMI;
@@ -375,6 +376,7 @@ const TA_FuncDef *TA_PerGroupFunc_3[] = {
 &TA_DEF_ATR,
 &TA_DEF_BBW,
 &TA_DEF_CVI,
+&TA_DEF_HV,
 &TA_DEF_MASSI,
 &TA_DEF_MAXDD,
 &TA_DEF_NATR,

@@ -5647,6 +5647,48 @@ static TA_RetCode TA_HT_TRENDMODE_VFrameS( int startIdx, int endIdx,
 static const TA_VInputKind TA_VIn_HT_TRENDMODE[] = { TA_VIN_REAL };
 static const int TA_VOutIsInt_HT_TRENDMODE[] = { 1 };
 
+static TA_RetCode TA_HV_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HV(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HV_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_HV(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_HV[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_HV[] = { 0 };
+static const TA_VOptSpec TA_VOpt_HV[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 20.0 },
+   { "optInAnnualization", TA_VOPT_REAL, 0.0, 3.00000000000000022e37, 252.0 },
+};
+
 static TA_RetCode TA_IBS_VFrameD( int startIdx, int endIdx,
                   const double *const in[], const double optIn[],
                   int *outBegIdx, int *outNBElement,
@@ -11045,6 +11087,8 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_HT_TRENDLINE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDLINE, 0 },
    { "HT_TRENDMODE", TA_HT_TRENDMODE_VFrameD, TA_HT_TRENDMODE_VFrameS,
      1, TA_VIn_HT_TRENDMODE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDMODE, 0 },
+   { "HV", TA_HV_VFrameD, TA_HV_VFrameS,
+     1, TA_VIn_HV, 2, TA_VOpt_HV, 1, TA_VOutIsInt_HV, 0 },
    { "IBS", TA_IBS_VFrameD, TA_IBS_VFrameS,
      3, TA_VIn_IBS, 0, NULL, 1, TA_VOutIsInt_IBS, 0 },
    { "ICHIMOKU", TA_ICHIMOKU_VFrameD, TA_ICHIMOKU_VFrameS,
@@ -11287,6 +11331,6 @@ static const TA_VariantEntry TA_VariantTable[] = {
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 251
+#define TA_VARIANT_TABLE_SIZE 252
 
 #endif /* TA_VARIANT_FRAME_H */
