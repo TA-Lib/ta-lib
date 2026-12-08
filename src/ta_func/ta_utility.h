@@ -404,6 +404,30 @@
    #define TA_ORDER_STEP(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
 #endif
 
+/* TA_MAX_GT_UNPREDICTABLE(a, b) is `a > b ? a : b`, MIN the same with `<`, for
+ * a compare that goes either way from one bar to the next. gcc before 14 makes
+ * a branch of two such picks on one compare, so there they are MAXSD and MINSD
+ * in asm: both return `b` on a tie and on a NaN. gcc 14 and later emit them
+ * itself, and may vectorize the loop around them, which the asm stops.
+ */
+#if defined(TA_ZERO_PICK_ASM) && __GNUC__ < 14
+   static __inline__ __attribute__((always_inline)) double ta_max_gt_unpredictable( double a, double b )
+   {
+      __asm__( "%vmaxsd {%1, %d0|%d0, %1}" : "+x"(a) : "x"(b) );
+      return a;
+   }
+   static __inline__ __attribute__((always_inline)) double ta_min_lt_unpredictable( double a, double b )
+   {
+      __asm__( "%vminsd {%1, %d0|%d0, %1}" : "+x"(a) : "x"(b) );
+      return a;
+   }
+   #define TA_MAX_GT_UNPREDICTABLE(a, b) ta_max_gt_unpredictable( (a), (b) )
+   #define TA_MIN_LT_UNPREDICTABLE(a, b) ta_min_lt_unpredictable( (a), (b) )
+#else
+   #define TA_MAX_GT_UNPREDICTABLE(a, b) (((b) < (a)) ? (a) : (b))
+   #define TA_MIN_LT_UNPREDICTABLE(a, b) (((a) < (b)) ? (a) : (b))
+#endif
+
 /* `c >= o ? c : o` and `c >= o ? o : c` as maxsd/minsd, which a candle's colour
  * test, a coin flip on real prices, cannot be compiled back into a branch from.
  * Same bits but on a NaN operand (the operand order is load-bearing). */

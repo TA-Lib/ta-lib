@@ -569,6 +569,28 @@ fn c_running_extreme_macro_reaches_zigzag_and_not_percentile() {
     assert!(!c.contains("TA_MIN_LT(") && !c.contains("TA_MAX_GT("), "and is still a ternary");
 }
 
+/// A pick stored to a real output takes the _UNPREDICTABLE macros, with
+/// the ternary's false arm second. The ternary stays in TA_S_CPR, in CPR's stream
+/// Open body and in PERCENTILE's scan of its sorted window, which stores to a
+/// scratch array.
+#[test]
+fn c_unpredictable_macro_reaches_fresh_picks_and_not_peaks() {
+    let enums = common::load_enums();
+    let (cpr, _) = common::load_indicator("cpr");
+    let c = common::generate_all(&cpr, &enums).c;
+    assert!(c.contains("outRealUpperBand[outIdx] = TA_MAX_GT_UNPREDICTABLE(bc, tc);"), "upper line");
+    assert!(c.contains("outRealLowerBand[outIdx] = TA_MIN_LT_UNPREDICTABLE(tc, bc);"), "lower line");
+    assert!(c.contains("*outRealUpperBand= TA_MAX_GT_UNPREDICTABLE(bc, tc);"), "stream upper line");
+    let s_body = &c[c.find("TA_RetCode TA_S_CPR(").expect("TA_S_CPR")..];
+    let s_body = &s_body[..s_body.find("\n}\n").expect("end of TA_S_CPR")];
+    assert!(s_body.contains("(tc < bc) ? bc : tc") && !s_body.contains("_UNPREDICTABLE("), "TA_S_CPR keeps the vectorizable ternary");
+    assert!(c.contains("outRealUpperBand[outIdx * outStride] = (tc < bc) ? bc : tc;"), "the Open body keeps the ternary");
+    let (percentile, _) = common::load_indicator("percentile");
+    let c = common::generate_all(&percentile, &enums).c;
+    assert!(c.contains("? prv : res;"), "PERCENTILE's sorted-window pick is still in the body");
+    assert!(!c.contains("_UNPREDICTABLE("), "and is still a ternary");
+}
+
 // ---------------------------------------------------------------------------
 // C: Increment/Decrement expressions
 // ---------------------------------------------------------------------------

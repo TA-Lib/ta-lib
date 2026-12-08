@@ -235,7 +235,7 @@ fn out_params_sig(func: &FuncDef) -> String {
 /// Exempt tiers keep two hand-written bodies and never used this machinery:
 /// `Dispatch` (MA) hands the fill to a sub's public `OpenAndFill`, and
 /// `PeriodBank` (MAVP) runs a genuinely different warm-up per mode.
-const OUT_STRIDE: &str = "outStride";
+pub(crate) const OUT_STRIDE: &str = "outStride";
 
 /// The stride-scaled subscript for an output write/read inside the core.
 fn stride_index(idx: &str) -> String {
@@ -6347,6 +6347,7 @@ mod tests {
             index_vars: set(&["count", "i", "both"]),
             real_array_vars: set(&[]),
             int_output_names: set(&[]),
+            real_output_names: set(&[]),
             sentinel_vars: set(&[]),
             recurrent_select_targets: set(&[]),
             running_extreme_targets: set(&[]),

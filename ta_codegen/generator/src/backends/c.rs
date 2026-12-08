@@ -1796,7 +1796,14 @@ impl StatementEmitter for CStmt<'_> {
                         args.iter().map(|e| render_expr(e, self.ctx, self.registry, self.helpers)).collect();
                     format!("{name}({})", args.join(", "))
                 }
-                None => render_expr(&new_value, self.ctx, self.registry, self.helpers),
+                None => match unpredictable_min_max(target, &new_value, self.ctx) {
+                    Some((name, [a, b])) => format!(
+                        "{name}({}, {})",
+                        render_expr(a, self.ctx, self.registry, self.helpers),
+                        render_expr(b, self.ctx, self.registry, self.helpers)
+                    ),
+                    None => render_expr(&new_value, self.ctx, self.registry, self.helpers),
+                },
             },
         };
         let reload = !compound
@@ -2547,6 +2554,54 @@ fn zero_pick<'e>(target: &Expr, value: &'e Expr, ctx: &CRenderCtx) -> Option<(&'
         return Some((if gt { "TA_ZERO_IF_GT" } else { "TA_ZERO_IF_LT" }, [l, r, else_e]));
     }
     None
+}
+
+/// `out[i] = a < b ? a : b` or `out[i] = a > b ? a : b` over two real
+/// variables, in any spelling, as `TA_MIN_LT_UNPREDICTABLE(a, b)` /
+/// `TA_MAX_GT_UNPREDICTABLE(a, b)` when the target is a real output: two values
+/// computed for the bar, whose compare a branch mispredicts on about half of
+/// them. Elsewhere (a running peak, a clamp, a scan over a sorted window) the
+/// compare goes one way on most bars and the branch is faster. Never in a
+/// `TA_S_` body: gcc vectorizes its ternary loop, and the asm would stop it.
+/// Nor in the stream Open body (a subscript scaled by the stride): its plain
+/// `Open` stores every bar to one local, and gcc computes only the last bar of
+/// a ternary there, but every bar of the asm. The ternary's false arm must stay
+/// `b`.
+fn unpredictable_min_max<'e>(target: &Expr, value: &'e Expr, ctx: &CRenderCtx) -> Option<(&'static str, [&'e Expr; 2])> {
+    if ctx.single_precision {
+        return None;
+    }
+    if let Expr::ArrayAccess(_, idx) = target {
+        if matches!(idx.as_ref(), Expr::BinOp(_, BinOp::Mul, s) if matches!(s.as_ref(), Expr::Var(v) if v == super::c_stream::OUT_STRIDE)) {
+            return None;
+        }
+    }
+    let sets = ctx.fma?;
+    let Expr::Ternary(cond, then_e, else_e) = value else { return None };
+    let Expr::BinOp(l, op, r) = cond.as_ref() else { return None };
+    let fs = sets.view();
+    let real = |e: &Expr| {
+        matches!(e, Expr::Var(_)) && !fma::is_definitely_integer(e, &fs) && fma::expr_is_float_typed(e, Some(&fs))
+    };
+    if !real(l) || !real(r) {
+        return None;
+    }
+    let (Expr::ArrayAccess(out, _) | Expr::PointerDeref(out)) = target else { return None };
+    if !sets.real_output_names.contains(out) {
+        return None;
+    }
+    let same = crate::streaming::exprs_equal;
+    let direct = same(then_e, l) && same(else_e, r);
+    let reversed = same(then_e, r) && same(else_e, l);
+    if !direct && !reversed {
+        return None;
+    }
+    let is_max = match op {
+        BinOp::Greater => direct,
+        BinOp::Less => !direct,
+        _ => return None,
+    };
+    Some((if is_max { "TA_MAX_GT_UNPREDICTABLE" } else { "TA_MIN_LT_UNPREDICTABLE" }, [then_e.as_ref(), else_e.as_ref()]))
 }
 
 /// An [`super::select_rule::admitted_step`] that adds under one order and

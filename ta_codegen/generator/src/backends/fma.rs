@@ -87,6 +87,7 @@ pub struct FmaVarSets {
     pub index_vars: HashSet<String>,
     pub real_array_vars: HashSet<String>,
     pub int_output_names: HashSet<String>,
+    pub real_output_names: HashSet<String>,
     pub sentinel_vars: HashSet<String>,
     /// [`super::select_chain::recurrent_select_targets`] of the same body.
     pub recurrent_select_targets: HashSet<String>,
@@ -153,11 +154,17 @@ pub fn build_fma_var_sets(
         .filter(|o| o.param_type == ParamType::Integer)
         .map(|o| o.name.clone())
         .collect();
+    let real_output_names = outputs
+        .iter()
+        .filter(|o| o.param_type == ParamType::Real)
+        .map(|o| o.name.clone())
+        .collect();
     FmaVarSets {
         real_vars,
         index_vars,
         real_array_vars,
         int_output_names,
+        real_output_names,
         sentinel_vars,
         recurrent_select_targets: super::select_chain::recurrent_select_targets(body),
         running_extreme_targets: super::select_chain::running_extreme_targets(body),
