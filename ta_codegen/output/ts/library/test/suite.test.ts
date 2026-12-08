@@ -73,6 +73,7 @@ const TESTS: Record<string, number> = {
   'phantomIo.test.ts': 5,
   'publicApi.test.ts': 6,
   'runtime.test.ts': 15,
+  'scratchPool.test.ts': 1,
   'stream.test.ts': 6,
   'streamContract.test.ts': 13,
   'suite.test.ts': 2,

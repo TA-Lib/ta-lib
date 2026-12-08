@@ -53,6 +53,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { AtrStream, atrLookbackPositional, atrOpenAndFillInternal, atrPositional } from './atr.ts';
 import { EmaStream, emaLookbackPositional, emaOpenAndFillInternal, emaPositional } from './ema.ts';
 import { TyppriceStream, typpriceOpenAndFillInternal, typpricePositional } from './typprice.ts';
@@ -107,6 +108,9 @@ export function kcDisplayShiftPositional(optInTimePeriod: number, optInATRPeriod
   }
   return 0;
 }
+
+let kc_tempATR_slot: Float64Array | null = null;
+let kc_tempTP_slot: Float64Array | null = null;
 
 /** @internal */
 export function kcImpl(
@@ -189,8 +193,10 @@ export function kcImpl(
   } else {
     tpStartIdx = startIdx - emaLookback;
   }
-  tempTP = new Float64Array(endIdx - tpStartIdx + 1);
-  tempATR = new Float64Array(endIdx - startIdx + 1);
+  tempTP = scratchF64(kc_tempTP_slot, endIdx - tpStartIdx + 1);
+  kc_tempTP_slot = null;
+  tempATR = scratchF64(kc_tempATR_slot, endIdx - startIdx + 1);
+  kc_tempATR_slot = null;
   const _xr0 = typpricePositional(tpStartIdx, endIdx, inHigh, inLow, inClose, tempTP, core);
   tempBegIdx.value = _xr0.begIdx;
   tempNbElement.value = _xr0.count;
@@ -210,6 +216,8 @@ export function kcImpl(
   outNBElement.value = _xr2.count;
   retCode = RetCode.SUCCESS;
   if (outNBElement.value === 0) {
+    kc_tempTP_slot = keepScratch(kc_tempTP_slot, tempTP);
+    kc_tempATR_slot = keepScratch(kc_tempATR_slot, tempATR);
     outNBElement.value = 0;
     return retCode;
   }
@@ -220,6 +228,8 @@ export function kcImpl(
     outRealUpperBand[i] = middle + tempReal;
     outRealLowerBand[i] = middle - tempReal;
   }
+  kc_tempTP_slot = keepScratch(kc_tempTP_slot, tempTP);
+  kc_tempATR_slot = keepScratch(kc_tempATR_slot, tempATR);
   return RetCode.SUCCESS;
 }
 

@@ -114,6 +114,9 @@ export function ultoscDisplayShiftPositional(optInTimePeriod1: number, optInTime
   return 0;
 }
 
+let ultosc_term_closeMinusTrueLow_slot: Float64Array | null = null;
+let ultosc_term_trueRange_slot: Float64Array | null = null;
+
 /** @internal */
 export function ultoscImpl(
   core: Core,
@@ -236,8 +239,24 @@ export function ultoscImpl(
   if (optInTimePeriod3 < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  term_closeMinusTrueLow = new Float64Array(optInTimePeriod3);
-  term_trueRange = new Float64Array(optInTimePeriod3);
+  if (optInTimePeriod3 <= 32) {
+    term_closeMinusTrueLow = ultosc_term_closeMinusTrueLow_slot ?? new Float64Array(32);
+    ultosc_term_closeMinusTrueLow_slot = null;
+  } else {
+    term_closeMinusTrueLow = new Float64Array(optInTimePeriod3);
+  }
+  if (term_closeMinusTrueLow.length < optInTimePeriod3) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod3 <= 32) {
+    term_trueRange = ultosc_term_trueRange_slot ?? new Float64Array(32);
+    ultosc_term_trueRange_slot = null;
+  } else {
+    term_trueRange = new Float64Array(optInTimePeriod3);
+  }
+  if (term_trueRange.length < optInTimePeriod3) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_term = optInTimePeriod3 - 1;
   term_Idx = 0;
   /* Prime running totals used in moving averages.
@@ -466,6 +485,10 @@ export function ultoscImpl(
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
+  if (term_closeMinusTrueLow.length === 32) {
+    ultosc_term_closeMinusTrueLow_slot = term_closeMinusTrueLow;
+    ultosc_term_trueRange_slot = term_trueRange;
+  }
   return RetCode.SUCCESS;
 }
 

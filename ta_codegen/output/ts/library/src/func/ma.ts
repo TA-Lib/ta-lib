@@ -65,6 +65,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { AlmaStream, almaLookbackPositional, almaOpenAndFillInternal, almaOpenAndFillPositional, almaOpenInternal, almaPeekTape, almaPositional, almaStepTape, almaTapeDetach } from './alma.ts';
 import { DemaStream, demaLookbackPositional, demaOpenAndFillInternal, demaOpenAndFillPositional, demaOpenInternal, demaPeekTape, demaPositional, demaStepTape, demaTapeDetach } from './dema.ts';
 import { EmaStream, emaLookbackPositional, emaOpenAndFillInternal, emaOpenAndFillPositional, emaOpenInternal, emaPeekTape, emaPositional, emaStepTape, emaTapeDetach } from './ema.ts';
@@ -182,6 +183,8 @@ export function maDisplayShiftPositional(optInTimePeriod: number, optInMAType: M
   }
   return 0;
 }
+
+let ma_famaScratch_slot: Float64Array | null = null;
 
 /** @internal */
 export function maImpl(
@@ -326,11 +329,13 @@ export function maImpl(
     }
     case MAType.MAMA: {
       /* The optInTimePeriod is ignored. */
-      famaScratch = new Float64Array(endIdx - startIdx + 1);
+      famaScratch = scratchF64(ma_famaScratch_slot, endIdx - startIdx + 1);
+      ma_famaScratch_slot = null;
       const _xr7 = mamaPositional(startIdx, endIdx, inReal, 0.5, 0.05, outReal, famaScratch, core);
       outBegIdx.value = _xr7.begIdx;
       outNBElement.value = _xr7.count;
       retCode = RetCode.SUCCESS;
+      ma_famaScratch_slot = keepScratch(ma_famaScratch_slot, famaScratch);
       break;
     }
     case MAType.T3: {

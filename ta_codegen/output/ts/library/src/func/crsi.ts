@@ -51,6 +51,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { PercentrankStream, percentrankLookbackPositional, percentrankOpenAndFillInternal, percentrankPositional } from './percentrank.ts';
 import { RocpStream, rocpLookbackPositional, rocpOpenAndFillInternal, rocpPositional } from './rocp.ts';
 import { RsiStream, rsiLookbackPositional, rsiOpenAndFillInternal, rsiPositional } from './rsi.ts';
@@ -98,6 +99,10 @@ export function crsiDisplayShiftPositional(optInTimePeriod: number, optInStreakP
   }
   return 0;
 }
+
+let crsi_tempRSI_slot: Float64Array | null = null;
+let crsi_tempStreak_slot: Float64Array | null = null;
+let crsi_tempStreakRSI_slot: Float64Array | null = null;
 
 /** @internal */
 export function crsiImpl(
@@ -164,9 +169,12 @@ export function crsiImpl(
    * up over the spare bars instead of starting cold at its own lookback.
    */
   anchorIdx = startIdx - lookbackTotal;
-  tempStreak = new Float64Array(endIdx - anchorIdx);
-  tempRSI = new Float64Array(endIdx - anchorIdx - rsiLookbackPositional(optInTimePeriod, core) + 1);
-  tempStreakRSI = new Float64Array(endIdx - anchorIdx - rsiLookbackPositional(optInStreakPeriod, core));
+  tempStreak = scratchF64(crsi_tempStreak_slot, endIdx - anchorIdx);
+  crsi_tempStreak_slot = null;
+  tempRSI = scratchF64(crsi_tempRSI_slot, endIdx - anchorIdx - rsiLookbackPositional(optInTimePeriod, core) + 1);
+  crsi_tempRSI_slot = null;
+  tempStreakRSI = scratchF64(crsi_tempStreakRSI_slot, endIdx - anchorIdx - rsiLookbackPositional(optInStreakPeriod, core));
+  crsi_tempStreakRSI_slot = null;
   streak = 0.0;
   prevClose = inReal[anchorIdx];
   outIdx = 0;
@@ -202,6 +210,9 @@ export function crsiImpl(
   for (i = 0; i < outNBElement.value; i += 1) {
     outReal[i] = (tempRSI[i + offsetRSI] + tempStreakRSI[i + offsetStreak] + outReal[i]) / 3.0;
   }
+  crsi_tempStreak_slot = keepScratch(crsi_tempStreak_slot, tempStreak);
+  crsi_tempRSI_slot = keepScratch(crsi_tempRSI_slot, tempRSI);
+  crsi_tempStreakRSI_slot = keepScratch(crsi_tempStreakRSI_slot, tempStreakRSI);
   outBegIdx.value = startIdx;
   return RetCode.SUCCESS;
 }

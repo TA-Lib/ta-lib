@@ -98,6 +98,8 @@ export function acDisplayShiftPositional(optInFastPeriod: number, optInSlowPerio
   return 0;
 }
 
+let ac_oscBuffer_slot: Float64Array | null = null;
+
 /** @internal */
 export function acImpl(
   core: Core,
@@ -194,7 +196,15 @@ export function acImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  oscBuffer = new Float64Array(optInSignalPeriod);
+  if (optInSignalPeriod <= 32) {
+    oscBuffer = ac_oscBuffer_slot ?? new Float64Array(32);
+    ac_oscBuffer_slot = null;
+  } else {
+    oscBuffer = new Float64Array(optInSignalPeriod);
+  }
+  if (oscBuffer.length < optInSignalPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_oscBuffer = optInSignalPeriod - 1;
   oscBuffer_Idx = 0;
   /* The first bar the oscillator is evaluated on for this call. It trails
@@ -289,6 +299,9 @@ export function acImpl(
      */
     outReal[outIdx] = tempReal;
     outIdx = outIdx + 1;
+  }
+  if (oscBuffer.length === 32) {
+    ac_oscBuffer_slot = oscBuffer;
   }
   /* All done. Indicate the output limits and return. */
   outNBElement.value = outIdx;

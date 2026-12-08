@@ -55,6 +55,7 @@ import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maOpenInternal, maPositional } from './ma.ts';
 import { RocStream, rocOpenAndFillInternal, rocPositional } from './roc.ts';
 
@@ -176,6 +177,9 @@ export function kstextDisplayShiftPositional(optInROC1Period: number, optInROC2P
   }
   return 0;
 }
+
+let kstext_kstBuffer_slot: Float64Array | null = null;
+let kstext_tempBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function kstextImpl(
@@ -346,8 +350,10 @@ export function kstextImpl(
     rocStart4 = sigStart - lookbackMA4;
     tempInteger = endIdx - sigStart + 1 + lookbackMA;
   }
-  kstBuffer = new Float64Array(tempInteger);
-  tempBuffer = new Float64Array(tempInteger);
+  kstBuffer = scratchF64(kstext_kstBuffer_slot, tempInteger);
+  kstext_kstBuffer_slot = null;
+  tempBuffer = scratchF64(kstext_tempBuffer_slot, tempInteger);
+  kstext_tempBuffer_slot = null;
   const _xr0 = rocPositional(rocStart1, endIdx, inReal, optInROC1Period, kstBuffer, core);
   tempBegIdx.value = _xr0.begIdx;
   rocNb.value = _xr0.count;
@@ -400,6 +406,8 @@ export function kstextImpl(
   const _xr9 = maPositional(0, kstNb.value - 1, kstBuffer, optInSignalPeriod, (optInSignalMAType as MAType), outKSTSignal, core);
   tempBegIdx.value = _xr9.begIdx;
   sigNb.value = _xr9.count;
+  kstext_kstBuffer_slot = keepScratch(kstext_kstBuffer_slot, kstBuffer);
+  kstext_tempBuffer_slot = keepScratch(kstext_tempBuffer_slot, tempBuffer);
   outBegIdx.value = startIdx;
   outNBElement.value = sigNb.value;
   return RetCode.SUCCESS;

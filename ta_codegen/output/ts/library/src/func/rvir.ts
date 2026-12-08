@@ -50,6 +50,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { RviStream, rviLookbackPositional, rviOpenAndFillInternal, rviPositional } from './rvi.ts';
 
 /** @internal */
@@ -88,6 +89,8 @@ export function rvirDisplayShiftPositional(optInTimePeriod: number, optInStdDevP
   }
   return 0;
 }
+
+let rvir_tempHigh_slot: Float64Array | null = null;
 
 /** @internal */
 export function rvirImpl(
@@ -150,7 +153,8 @@ export function rvirImpl(
    * fusing would cost this function the streaming tier. Composing keeps it,
    * for the reason KC's legs do: each leg streams as itself.
    */
-  tempHigh = new Float64Array(endIdx - startIdx + 1);
+  tempHigh = scratchF64(rvir_tempHigh_slot, endIdx - startIdx + 1);
+  rvir_tempHigh_slot = null;
   /* Either input may be aliased onto outReal. Both legs are safe against that
    * for TA_RVI's own reason -- its write index trails its read index by the
    * lookback and never overtakes it -- so the order of the two calls is an
@@ -173,6 +177,7 @@ export function rvirImpl(
   for (i = 0; i < outNBElement.value; i += 1) {
     outReal[i] = 0.5 * (tempHigh[i] + outReal[i]);
   }
+  rvir_tempHigh_slot = keepScratch(rvir_tempHigh_slot, tempHigh);
   return RetCode.SUCCESS;
 }
 

@@ -91,6 +91,8 @@ export function cviDisplayShiftPositional(optInTimePeriod: number, optInROCPerio
   return 0;
 }
 
+let cvi_emaRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function cviImpl(
   core: Core,
@@ -158,7 +160,15 @@ export function cviImpl(
   if (optInROCPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  emaRing = new Float64Array(optInROCPeriod);
+  if (optInROCPeriod <= 32) {
+    emaRing = cvi_emaRing_slot ?? new Float64Array(32);
+    cvi_emaRing_slot = null;
+  } else {
+    emaRing = new Float64Array(optInROCPeriod);
+  }
+  if (emaRing.length < optInROCPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_emaRing = optInROCPeriod - 1;
   emaRing_Idx = 0;
   emaBeta = (optInTimePeriod - 1) / (optInTimePeriod + 1);
@@ -221,6 +231,9 @@ export function cviImpl(
     } else {
       outReal[outIdx++] = 0.0;
     }
+  }
+  if (emaRing.length === 32) {
+    cvi_emaRing_slot = emaRing;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

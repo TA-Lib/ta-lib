@@ -115,6 +115,8 @@ export function doscDisplayShiftPositional(optInTimePeriod: number, optInFirstPe
   return 0;
 }
 
+let dosc_dsBuffer_slot: Float64Array | null = null;
+
 /** @internal */
 export function doscImpl(
   core: Core,
@@ -222,7 +224,15 @@ export function doscImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  dsBuffer = new Float64Array(optInSignalPeriod);
+  if (optInSignalPeriod <= 32) {
+    dsBuffer = dosc_dsBuffer_slot ?? new Float64Array(32);
+    dosc_dsBuffer_slot = null;
+  } else {
+    dsBuffer = new Float64Array(optInSignalPeriod);
+  }
+  if (dsBuffer.length < optInSignalPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_dsBuffer = optInSignalPeriod - 1;
   dsBuffer_Idx = 0;
   lookbackRSI = rsiLookbackPositional(optInTimePeriod, core);
@@ -516,6 +526,9 @@ export function doscImpl(
       dsBuffer_Idx = 0;
     }
     sumSignal = sumSignal - dsBuffer[dsBuffer_Idx];
+  }
+  if (dsBuffer.length === 32) {
+    dosc_dsBuffer_slot = dsBuffer;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

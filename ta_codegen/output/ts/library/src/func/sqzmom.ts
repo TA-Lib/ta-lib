@@ -56,6 +56,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { LinearregStream, linearregLookbackPositional, linearregOpenAndFillInternal, linearregPositional } from './linearreg.ts';
 import { MidpriceStream, midpriceLookbackPositional, midpriceOpenAndFillInternal, midpricePositional } from './midprice.ts';
 import { SmaStream, smaLookbackPositional, smaOpenAndFillInternal, smaOpenInternal, smaPositional } from './sma.ts';
@@ -158,6 +159,12 @@ export function sqzmomDisplayShiftPositional(optInBBPeriod: number, optInNbDev: 
   }
   return 0;
 }
+
+let sqzmom_tempDev_slot: Float64Array | null = null;
+let sqzmom_tempKCM_slot: Float64Array | null = null;
+let sqzmom_tempMid_slot: Float64Array | null = null;
+let sqzmom_tempSD_slot: Float64Array | null = null;
+let sqzmom_tempWork_slot: Float64Array | null = null;
 
 /** @internal */
 export function sqzmomImpl(
@@ -280,11 +287,16 @@ export function sqzmomImpl(
   stageLookback = linearregLookbackPositional(optInKCPeriod, core);
   stageIdx = startIdx - stageLookback;
   stageLen = n + stageLookback;
-  tempDev = new Float64Array(stageLen);
-  tempWork = new Float64Array(stageLen);
-  tempKCM = new Float64Array(stageLen);
-  tempMid = new Float64Array(n);
-  tempSD = new Float64Array(n);
+  tempDev = scratchF64(sqzmom_tempDev_slot, stageLen);
+  sqzmom_tempDev_slot = null;
+  tempWork = scratchF64(sqzmom_tempWork_slot, stageLen);
+  sqzmom_tempWork_slot = null;
+  tempKCM = scratchF64(sqzmom_tempKCM_slot, stageLen);
+  sqzmom_tempKCM_slot = null;
+  tempMid = scratchF64(sqzmom_tempMid_slot, n);
+  sqzmom_tempMid_slot = null;
+  tempSD = scratchF64(sqzmom_tempSD_slot, n);
+  sqzmom_tempSD_slot = null;
   /* The momentum anchor: the Donchian midpoint and the Keltner centre, averaged.
    * midprice is bit-identical to donchian's middle band.
    */
@@ -358,6 +370,11 @@ export function sqzmomImpl(
       outSqueeze[i] = 0;
     }
   }
+  sqzmom_tempDev_slot = keepScratch(sqzmom_tempDev_slot, tempDev);
+  sqzmom_tempWork_slot = keepScratch(sqzmom_tempWork_slot, tempWork);
+  sqzmom_tempKCM_slot = keepScratch(sqzmom_tempKCM_slot, tempKCM);
+  sqzmom_tempMid_slot = keepScratch(sqzmom_tempMid_slot, tempMid);
+  sqzmom_tempSD_slot = keepScratch(sqzmom_tempSD_slot, tempSD);
   outBegIdx.value = startIdx;
   outNBElement.value = n;
   return RetCode.SUCCESS;

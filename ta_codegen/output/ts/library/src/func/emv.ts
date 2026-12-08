@@ -86,6 +86,8 @@ export function emvDisplayShiftPositional(optInTimePeriod: number, optInVolumeDi
   return 0;
 }
 
+let emv_rawBuffer_slot: Float64Array | null = null;
+
 /** @internal */
 export function emvImpl(
   core: Core,
@@ -145,7 +147,15 @@ export function emvImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  rawBuffer = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 50) {
+    rawBuffer = emv_rawBuffer_slot ?? new Float64Array(50);
+    emv_rawBuffer_slot = null;
+  } else {
+    rawBuffer = new Float64Array(optInTimePeriod);
+  }
+  if (rawBuffer.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_rawBuffer = optInTimePeriod - 1;
   rawBuffer_Idx = 0;
   /* Keep the operand order and sma.c's add / snapshot / subtract order: the
@@ -202,6 +212,9 @@ export function emvImpl(
     periodTotal -= rawBuffer[rawBuffer_Idx];
     outReal[outIdx] = tempReal / optInTimePeriod;
     outIdx = outIdx + 1;
+  }
+  if (rawBuffer.length === 50) {
+    emv_rawBuffer_slot = rawBuffer;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

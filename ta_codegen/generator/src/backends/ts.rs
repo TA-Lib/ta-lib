@@ -412,6 +412,9 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("OutRange", "../runtime/outRange.ts"),
     ("fma", "../runtime/fma.ts"),
     ("orderStepPick", "../runtime/bits.ts"),
+    ("scratchF64", "../runtime/scratch.ts"),
+    ("scratchI32", "../runtime/scratch.ts"),
+    ("keepScratch", "../runtime/scratch.ts"),
     ("fmaSlow", "../runtime/fma.ts"),
     ("clampedStart", "../runtime/checks.ts"),
     ("failure", "../runtime/checks.ts"),
@@ -553,6 +556,130 @@ pub(crate) struct TsCtx<'a> {
     matype_map: HashMap<String, String>,
     /// The C return type of the function being rendered.
     pub(crate) ret: CType,
+    /// Set for a batch body only: a ring or scratch that outlives the call
+    /// would alias stream state.
+    pool: Option<TsPool>,
+}
+
+/// The rings and `malloc` scratch a batch body takes from its module's slots,
+/// one slot per array, and puts back where C frees them. A slot is emptied on
+/// take, so a re-entrant or throwing call never shares a buffer.
+pub(crate) struct TsPool {
+    module: String,
+    /// Ring id and C's static size: a ring that size is pooled, a larger one
+    /// is allocated exactly, as C's heap fallback is.
+    rings: BTreeMap<String, i64>,
+    /// Scratch name and its typed-array constructor.
+    temps: BTreeMap<String, &'static str>,
+}
+
+impl TsPool {
+    fn plan(body: &[Statement], module: &str) -> Self {
+        let mut rings = BTreeMap::new();
+        for s in body {
+            if let Statement::CircBuf(CircBuf::Prolog { id, static_size, .. }) = s {
+                rings.insert(id.clone(), *static_size);
+            }
+        }
+        // `InitLocalOnly` allocates `maxIdx + 1`, the static size only when the bound is static.
+        rings.retain(|id, _| {
+            any_stmt(body, &|s| matches!(s, Statement::CircBuf(CircBuf::Destroy { id: i, .. }) if i == id))
+                && (!any_stmt(body, &|s| matches!(s, Statement::CircBuf(CircBuf::InitLocalOnly { id: i, .. }) if i == id))
+                    || super::common::circbuf_bound_is_static(body, id))
+        });
+        let mut temps: BTreeMap<String, &'static str> = BTreeMap::new();
+        let mut refused = BTreeSet::new();
+        for (name, size) in super::ir_cleanup::scratch_allocations(body) {
+            let ctor = if find_sizeof_type(&size).as_deref() == Some("int") { "Int32Array" } else { "Float64Array" };
+            if rings.contains_key(&name) || !only_malloc_writes(body, &name) || *temps.entry(name.clone()).or_insert(ctor) != ctor {
+                refused.insert(name);
+            }
+        }
+        temps.retain(|n, _| !refused.contains(n));
+        TsPool { module: module.to_string(), rings, temps }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.rings.is_empty() && self.temps.is_empty()
+    }
+
+    fn kept(&self) -> BTreeSet<String> {
+        self.rings.keys().chain(self.temps.keys()).cloned().collect()
+    }
+
+    fn slot(&self, arr: &str) -> String {
+        format!("{}_{arr}_slot", self.module)
+    }
+
+    fn slot_decls(&self, body: &[Statement]) -> String {
+        let mut out = String::new();
+        for s in body {
+            if let Statement::CircBuf(CircBuf::Prolog { id, layout, .. }) = s {
+                if self.rings.contains_key(id) {
+                    for (arr, t) in circbuf_arrays(id, layout) {
+                        let _ = writeln!(out, "let {}: {} | null = null;", self.slot(&arr), circbuf_ctor(&t));
+                    }
+                }
+            }
+        }
+        for (name, ctor) in &self.temps {
+            let _ = writeln!(out, "let {}: {ctor} | null = null;", self.slot(name));
+        }
+        out
+    }
+}
+
+/// Proves the taken ring an object to TurboFan; without it, an access in the body's loops can
+/// re-check the slot value for a small integer (the slot's fallback branch has no feedback).
+/// It never fires: a pooled or fresh ring is never shorter than `size`.
+fn ring_guard(arr: &str, size: &str, pad: &str) -> String {
+    format!("{pad}if ({arr}.length < {size}) {{\n{pad}  return RetCode.INTERNAL_ERROR;\n{pad}}}\n")
+}
+
+fn any_stmt(body: &[Statement], pred: &dyn Fn(&Statement) -> bool) -> bool {
+    body.iter().any(|s| {
+        let found = Cell::new(pred(s));
+        super::ir_cleanup::recurse(s, &|b| {
+            found.set(found.get() || any_stmt(b, pred));
+            Vec::new()
+        });
+        found.get()
+    })
+}
+
+/// Whether `name` is written only by `name = malloc(..)`: anything else could
+/// hand a caller's buffer to the pool.
+fn only_malloc_writes(body: &[Statement], name: &str) -> bool {
+    let mut addressed = false;
+    for s in body {
+        crate::streaming::walk_stmt_exprs(s, &mut |e| {
+            crate::streaming::walk_expr(e, &mut |x| {
+                addressed |= matches!(x, Expr::AddressOf(v) if matches!(v.as_ref(), Expr::Var(n) if n == name));
+            });
+        });
+    }
+    !addressed && body.iter().all(|s| only_malloc_writes_stmt(s, name))
+}
+
+fn only_malloc_writes_stmt(s: &Statement, name: &str) -> bool {
+    let is_malloc = |v: &Expr| matches!(v, Expr::FuncCall(f, _) if matches!(StdlibFn::from_name(f), Some(StdlibFn::Malloc)));
+    match s {
+        Statement::Assign { target: Expr::Var(n), value, compound } if n == name => !compound && is_malloc(value),
+        Statement::VarDecl { name: n, init: Some(v), .. } if n == name => is_malloc(v),
+        Statement::ForC { init, update, body, .. } => {
+            only_malloc_writes_stmt(init, name)
+                && only_malloc_writes_stmt(update, name)
+                && body.iter().all(|b| only_malloc_writes_stmt(b, name))
+        }
+        _ => {
+            let ok = Cell::new(true);
+            super::ir_cleanup::recurse(s, &|b| {
+                ok.set(ok.get() && b.iter().all(|x| only_malloc_writes_stmt(x, name)));
+                Vec::new()
+            });
+            ok.get()
+        }
+    }
 }
 
 const INT_MIN: &str = "-2147483648";
@@ -585,6 +712,7 @@ impl<'a> TsCtx<'a> {
             in_for_header: Cell::new(false),
             matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
+            pool: None,
         }
     }
 
@@ -619,6 +747,7 @@ impl<'a> TsCtx<'a> {
             in_for_header: Cell::new(false),
             matype_map: build_matype_map(svc.enums, Lang::Ts),
             ret: CType::Int32,
+            pool: None,
         }
     }
 
@@ -1284,6 +1413,16 @@ pub(crate) fn cleaned(body: &[Statement], registry: &Registry) -> Vec<Statement>
     super::ir_cleanup::drop_inert_guards(&folded)
 }
 
+/// [`cleaned`] for a batch body, keeping the frees of what [`TsPool`] pools;
+/// `None` when it pools nothing.
+fn cleaned_pooling(body: &[Statement], registry: &Registry, module: &str) -> (Vec<Statement>, Option<TsPool>) {
+    let admits = |f: &str, a: &[Expr]| cross_call_split(f, a, registry).is_some();
+    let folded = super::ir_cleanup::drop_answered_cross_call_guards(body, &admits, None);
+    let pool = TsPool::plan(&folded, module);
+    let folded = super::ir_cleanup::drop_deallocation_keeping(&folded, &pool.kept());
+    (super::ir_cleanup::drop_inert_guards(&folded), (!pool.is_empty()).then_some(pool))
+}
+
 /// The signature of a body tier: `(core, startIdx, endIdx, ins.., opts..,
 /// [private extras..], outBegIdx, outNBElement, outs..)`.
 fn impl_params(func: &FuncDef, private: bool) -> Vec<String> {
@@ -1352,14 +1491,19 @@ fn gen_impl(func: &FuncDef, private: bool, svc: &Services) -> String {
     let names = ts_names(&func.name);
     let name = if private { format!("{}Private", names.module) } else { names.body.clone() };
     let raw = if private { &func.private_body } else { &func.body };
-    let folded = cleaned(raw, svc.registry);
+    let (folded, pool) = if private { (cleaned(raw, svc.registry), None) } else { cleaned_pooling(raw, svc.registry, &names.module) };
     let body: &[Statement] = &folded;
-    let ctx = TsCtx::new(svc, body, &func.outputs, true);
+    let mut ctx = TsCtx::new(svc, body, &func.outputs, true);
     ctx.env.seed_signature(func);
     ctx.windows.set(true);
 
-    let mut out = String::new();
-    let _ = writeln!(out, "\n/** @internal */\nexport function {name}(\n  {},\n): RetCode {{", impl_params(func, private).join(",\n  "));
+    let mut out = String::from("\n");
+    if let Some(pool) = &pool {
+        out.push_str(&pool.slot_decls(body));
+        out.push('\n');
+    }
+    ctx.pool = pool;
+    let _ = writeln!(out, "/** @internal */\nexport function {name}(\n  {},\n): RetCode {{", impl_params(func, private).join(",\n  "));
 
     for stmt in body {
         if let Statement::CircBuf(CircBuf::Prolog { id, layout, static_size }) = stmt {
@@ -1908,7 +2052,19 @@ impl StatementEmitter for TsStmt<'_> {
     fn circ_buf(&self, op: &CircBuf, indent: usize) -> String {
         let pad = " ".repeat(indent);
         match op {
-            CircBuf::Prolog { .. } | CircBuf::Destroy { .. } => String::new(),
+            CircBuf::Prolog { .. } => String::new(),
+            CircBuf::Destroy { id, layout } => {
+                let Some(pool) = self.c.pool.as_ref() else { return String::new() };
+                // Only a ring from the slot or its size is exactly the static size. Test the array, not
+                // `maxIdx`: a read here keeps `maxIdx` live through the body's loops.
+                let arrays = circbuf_arrays(id, layout);
+                let mut s = format!("{pad}if ({}.length === {}) {{\n", arrays[0].0, pool.rings[id]);
+                for (arr, _) in arrays {
+                    let _ = writeln!(s, "{pad}  {} = {arr};", pool.slot(&arr));
+                }
+                let _ = writeln!(s, "{pad}}}");
+                s
+            }
             CircBuf::Next { id } => {
                 format!("{pad}{id}_Idx++;\n{pad}if ({id}_Idx > maxIdx_{id}) {{\n{pad}  {id}_Idx = 0;\n{pad}}}\n")
             }
@@ -1916,7 +2072,20 @@ impl StatementEmitter for TsStmt<'_> {
                 let sz = self.c.value_for(CType::Int32, size);
                 let mut s = format!("{pad}if ({sz} < 1) {{\n{pad}  return RetCode.INTERNAL_ERROR;\n{pad}}}\n");
                 for (arr, t) in circbuf_arrays(id, layout) {
-                    let _ = writeln!(s, "{pad}{arr} = new {}({sz});", circbuf_ctor(&t));
+                    let ctor = circbuf_ctor(&t);
+                    match self.c.pool.as_ref().and_then(|p| p.rings.get(id).map(|cap| (*cap, p.slot(&arr)))) {
+                        // A ring above the static size leaves the slot alone, so the next small call still finds it.
+                        Some((cap, slot)) => {
+                            let _ = writeln!(
+                                s,
+                                "{pad}if ({sz} <= {cap}) {{\n{pad}  {arr} = {slot} ?? new {ctor}({cap});\n{pad}  {slot} = null;\n{pad}}} else {{\n{pad}  {arr} = new {ctor}({sz});\n{pad}}}"
+                            );
+                            s.push_str(&ring_guard(&arr, &sz, &pad));
+                        }
+                        None => {
+                            let _ = writeln!(s, "{pad}{arr} = new {ctor}({sz});");
+                        }
+                    }
                 }
                 let _ = writeln!(s, "{pad}maxIdx_{id} = {sz} - 1;");
                 let _ = writeln!(s, "{pad}{id}_Idx = 0;");
@@ -1925,7 +2094,17 @@ impl StatementEmitter for TsStmt<'_> {
             CircBuf::InitLocalOnly { id, layout } => {
                 let mut s = String::new();
                 for (arr, t) in circbuf_arrays(id, layout) {
-                    let _ = writeln!(s, "{pad}{arr} = new {}(maxIdx_{id} + 1);", circbuf_ctor(&t));
+                    let ctor = circbuf_ctor(&t);
+                    let sz = format!("maxIdx_{id} + 1");
+                    match self.c.pool.as_ref().filter(|p| p.rings.contains_key(id)).map(|p| p.slot(&arr)) {
+                        Some(slot) => {
+                            let _ = writeln!(s, "{pad}{arr} = {slot} ?? new {ctor}({sz});\n{pad}{slot} = null;");
+                            s.push_str(&ring_guard(&arr, &sz, &pad));
+                        }
+                        None => {
+                            let _ = writeln!(s, "{pad}{arr} = new {ctor}({sz});");
+                        }
+                    }
                 }
                 s
             }
@@ -1962,6 +2141,16 @@ impl StatementEmitter for TsStmt<'_> {
     fn assign(&self, target: &Expr, value: &Expr, compound: bool, indent: usize) -> String {
         let pad = " ".repeat(indent);
         let c = self.c;
+        if let (Expr::Var(x), Expr::FuncCall(fname, cargs), Some(pool)) = (target, value, &c.pool) {
+            if let (Some(ctor), Some(StdlibFn::Malloc), [size]) = (pool.temps.get(x), StdlibFn::from_name(fname), cargs.as_slice()) {
+                let take = if *ctor == "Int32Array" { "scratchI32" } else { "scratchF64" };
+                let (n, hoisted) = c.hoist(&strip_sizeof(size));
+                let mut out = render_hoisted_blocks(&hoisted, indent, c);
+                let (slot, n) = (pool.slot(x), c.value_for(CType::Int32, &n));
+                let _ = write!(out, "{pad}{x} = {take}({slot}, {n});\n{pad}{slot} = null;\n");
+                return out;
+            }
+        }
         if let Expr::FuncCall(fname, cargs) = value {
             if c.svc.registry.contains(fname) {
                 if let Some(block) = render_cross_indicator_call(fname, cargs, indent, c) {
@@ -2027,6 +2216,13 @@ impl StatementEmitter for TsStmt<'_> {
         let pad = " ".repeat(indent);
         if matches!(e, Expr::Var(_)) {
             return String::new();
+        }
+        if let (Expr::FuncCall(fname, args), Some(pool)) = (e, &self.c.pool) {
+            if let (Some(StdlibFn::Free), [Expr::Var(x)]) = (StdlibFn::from_name(fname), args.as_slice()) {
+                assert!(pool.temps.contains_key(x), "free({x}) of an unpooled buffer survived the cleanup");
+                let slot = pool.slot(x);
+                return format!("{pad}{slot} = keepScratch({slot}, {x});\n");
+            }
         }
         if let Expr::FuncCall(fname, args) = e {
             if let Some(helper) = self.c.svc.helpers.get(fname) {
@@ -2624,7 +2820,7 @@ fn render_func_call(fname: &str, args: &[Expr], ctx: &TsCtx) -> String {
                 let ctor = if find_sizeof_type(&args[0]).as_deref() == Some("int") { "Int32Array" } else { "Float64Array" };
                 format!("new {ctor}({})", ctx.value_for(CType::Int32, &strip_sizeof(&args[0])))
             }
-            StdlibFn::Free => unreachable!("free() reached the TS renderer: `ir_cleanup::drop_deallocation` runs on every body"),
+            StdlibFn::Free => unreachable!("free() of an unpooled buffer reached the TS renderer"),
             StdlibFn::Memcpy | StdlibFn::Memmove => {
                 let (dst, dst_off) = decompose_array_ref(&args[0], ctx);
                 let (src, src_off) = decompose_array_ref(&args[1], ctx);

@@ -94,6 +94,8 @@ export function massiDisplayShiftPositional(optInFastPeriod: number, optInSlowPe
   return 0;
 }
 
+let massi_ratioRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function massiImpl(
   core: Core,
@@ -157,7 +159,15 @@ export function massiImpl(
   if (optInSlowPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ratioRing = new Float64Array(optInSlowPeriod);
+  if (optInSlowPeriod <= 32) {
+    ratioRing = massi_ratioRing_slot ?? new Float64Array(32);
+    massi_ratioRing_slot = null;
+  } else {
+    ratioRing = new Float64Array(optInSlowPeriod);
+  }
+  if (ratioRing.length < optInSlowPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ratioRing = optInSlowPeriod - 1;
   ratioRing_Idx = 0;
   outBegIdx.value = startIdx;
@@ -398,6 +408,9 @@ export function massiImpl(
     today = today + 1;
   }
   outNBElement.value = outIdx;
+  if (ratioRing.length === 32) {
+    massi_ratioRing_slot = ratioRing;
+  }
   return RetCode.SUCCESS;
 }
 

@@ -89,6 +89,11 @@ export function framaDisplayShiftPositional(optInTimePeriod: number, outputIdx: 
   return 0;
 }
 
+let frama_slot_sufHigh_slot: Float64Array | null = null;
+let frama_slot_sufLow_slot: Float64Array | null = null;
+let frama_slot_oldHigh_slot: Float64Array | null = null;
+let frama_slot_oldLow_slot: Float64Array | null = null;
+
 /** @internal */
 export function framaImpl(
   core: Core,
@@ -169,10 +174,42 @@ export function framaImpl(
   if (half < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  slot_sufHigh = new Float64Array(half);
-  slot_sufLow = new Float64Array(half);
-  slot_oldHigh = new Float64Array(half);
-  slot_oldLow = new Float64Array(half);
+  if (half <= 32) {
+    slot_sufHigh = frama_slot_sufHigh_slot ?? new Float64Array(32);
+    frama_slot_sufHigh_slot = null;
+  } else {
+    slot_sufHigh = new Float64Array(half);
+  }
+  if (slot_sufHigh.length < half) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (half <= 32) {
+    slot_sufLow = frama_slot_sufLow_slot ?? new Float64Array(32);
+    frama_slot_sufLow_slot = null;
+  } else {
+    slot_sufLow = new Float64Array(half);
+  }
+  if (slot_sufLow.length < half) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (half <= 32) {
+    slot_oldHigh = frama_slot_oldHigh_slot ?? new Float64Array(32);
+    frama_slot_oldHigh_slot = null;
+  } else {
+    slot_oldHigh = new Float64Array(half);
+  }
+  if (slot_oldHigh.length < half) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (half <= 32) {
+    slot_oldLow = frama_slot_oldLow_slot ?? new Float64Array(32);
+    frama_slot_oldLow_slot = null;
+  } else {
+    slot_oldLow = new Float64Array(half);
+  }
+  if (slot_oldLow.length < half) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_slot = half - 1;
   slot_Idx = 0;
   today = startIdx - lookbackTotal + 1;
@@ -310,6 +347,12 @@ export function framaImpl(
       slot_Idx = 0;
     }
     today += 1;
+  }
+  if (slot_sufHigh.length === 32) {
+    frama_slot_sufHigh_slot = slot_sufHigh;
+    frama_slot_sufLow_slot = slot_sufLow;
+    frama_slot_oldHigh_slot = slot_oldHigh;
+    frama_slot_oldLow_slot = slot_oldLow;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

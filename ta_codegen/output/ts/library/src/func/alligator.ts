@@ -51,6 +51,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { MedpriceStream, medpriceOpenAndFillInternal, medpricePositional } from './medprice.ts';
 import { RmaStream, rmaLookbackPositional, rmaOpenAndFillInternal, rmaPositional } from './rma.ts';
 
@@ -166,6 +167,8 @@ export function alligatorDisplayShiftPositional(optInJawPeriod: number, optInJaw
   return optInLipsShift;
 }
 
+let alligator_tempMP_slot: Float64Array | null = null;
+
 /** @internal */
 export function alligatorImpl(
   core: Core,
@@ -243,7 +246,8 @@ export function alligatorImpl(
     startIdx = lookbackTotal;
   }
   mpStartIdx = startIdx - lookbackTotal;
-  tempMP = new Float64Array(endIdx - mpStartIdx + 1);
+  tempMP = scratchF64(alligator_tempMP_slot, endIdx - mpStartIdx + 1);
+  alligator_tempMP_slot = null;
   /* Every price is consumed here, before any output is written: an output
    * may be aliased onto inHigh or inLow.
    */
@@ -261,6 +265,7 @@ export function alligatorImpl(
   tempNbElement.value = _xr1.count;
   retCode = RetCode.SUCCESS;
   if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return retCode;
@@ -270,6 +275,7 @@ export function alligatorImpl(
   tempNbElement.value = _xr2.count;
   retCode = RetCode.SUCCESS;
   if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return retCode;
@@ -279,10 +285,12 @@ export function alligatorImpl(
   tempNbElement.value = _xr3.count;
   retCode = RetCode.SUCCESS;
   if (tempNbElement.value === 0) {
+    alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return retCode;
   }
+  alligator_tempMP_slot = keepScratch(alligator_tempMP_slot, tempMP);
   outBegIdx.value = startIdx;
   outNBElement.value = tempNbElement.value;
   return RetCode.SUCCESS;

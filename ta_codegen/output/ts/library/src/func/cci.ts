@@ -101,6 +101,8 @@ export function cciDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let cci_circBuffer_slot: Float64Array | null = null;
+
 /** @internal */
 export function cciImpl(
   _core: Core,
@@ -168,7 +170,15 @@ export function cciImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  circBuffer = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    circBuffer = cci_circBuffer_slot ?? new Float64Array(30);
+    cci_circBuffer_slot = null;
+  } else {
+    circBuffer = new Float64Array(optInTimePeriod);
+  }
+  if (circBuffer.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_circBuffer = optInTimePeriod - 1;
   circBuffer_Idx = 0;
   /* Do the MA calculation using tight loops. */
@@ -289,6 +299,9 @@ export function cciImpl(
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   /* Free the circular buffer if it was dynamically allocated. */
+  if (circBuffer.length === 30) {
+    cci_circBuffer_slot = circBuffer;
+  }
   return RetCode.SUCCESS;
 }
 

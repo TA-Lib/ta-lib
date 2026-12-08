@@ -67,6 +67,7 @@ import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { emaLookbackPositional } from './ema.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maPositional } from './ma.ts';
 
@@ -110,6 +111,8 @@ export function ppoDisplayShiftPositional(optInFastPeriod: number, optInSlowPeri
   }
   return 0;
 }
+
+let ppo_tempBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function ppoImpl(
@@ -465,7 +468,8 @@ export function ppoImpl(
     return RetCode.SUCCESS;
   }
   /* Allocate an intermediate buffer. */
-  tempBuffer = new Float64Array(endIdx - startIdx + 1);
+  tempBuffer = scratchF64(ppo_tempBuffer_slot, endIdx - startIdx + 1);
+  ppo_tempBuffer_slot = null;
   /* Make sure slow is really slower than
    * the fast period! if not, swap...
    */
@@ -513,6 +517,7 @@ export function ppoImpl(
         outReal[i] = 0.0;
       }
     }
+    ppo_tempBuffer_slot = keepScratch(ppo_tempBuffer_slot, tempBuffer);
     return RetCode.SUCCESS;
   }
   /* Calculate the fast MA into the tempBuffer. */
@@ -565,6 +570,7 @@ export function ppoImpl(
       }
     }
   }
+  ppo_tempBuffer_slot = keepScratch(ppo_tempBuffer_slot, tempBuffer);
   return RetCode.SUCCESS;
 }
 

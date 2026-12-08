@@ -56,6 +56,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maPositional } from './ma.ts';
 import { macdPositional } from './macd.ts';
 
@@ -131,6 +132,9 @@ export function macdextDisplayShiftPositional(optInFastPeriod: number, optInFast
   }
   return 0;
 }
+
+let macdext_fastMABuffer_slot: Float64Array | null = null;
+let macdext_slowMABuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function macdextImpl(
@@ -255,8 +259,10 @@ export function macdextImpl(
   }
   /* Allocate intermediate buffer for fast/slow MA. */
   tempInteger = endIdx - startIdx + 1 + lookbackSignal;
-  fastMABuffer = new Float64Array(tempInteger);
-  slowMABuffer = new Float64Array(tempInteger);
+  fastMABuffer = scratchF64(macdext_fastMABuffer_slot, tempInteger);
+  macdext_fastMABuffer_slot = null;
+  slowMABuffer = scratchF64(macdext_slowMABuffer_slot, tempInteger);
+  macdext_slowMABuffer_slot = null;
   /* Calculate the slow MA.
    *
    * Move back the startIdx to get enough data
@@ -274,6 +280,8 @@ export function macdextImpl(
   outNbElement2.value = _xr2.count;
   /* Parano tests. Will be removed eventually. */
   if (outBegIdx1.value !== tempInteger || outBegIdx2.value !== tempInteger || outNbElement1.value !== outNbElement2.value || outNbElement1.value !== endIdx - startIdx + 1 + lookbackSignal) {
+    macdext_fastMABuffer_slot = keepScratch(macdext_fastMABuffer_slot, fastMABuffer);
+    macdext_slowMABuffer_slot = keepScratch(macdext_slowMABuffer_slot, slowMABuffer);
     return RetCode.BAD_PARAM;
   }
   /* Calculate (fast MA) - (slow MA). */
@@ -289,6 +297,8 @@ export function macdextImpl(
   const _xr3 = maPositional(0, outNbElement1.value - 1, fastMABuffer, optInSignalPeriod, (optInSignalMAType as MAType), outMACDSignal, core);
   outBegIdx2.value = _xr3.begIdx;
   outNbElement2.value = _xr3.count;
+  macdext_fastMABuffer_slot = keepScratch(macdext_fastMABuffer_slot, fastMABuffer);
+  macdext_slowMABuffer_slot = keepScratch(macdext_slowMABuffer_slot, slowMABuffer);
   /* Calculate the histogram. */
   for (i = 0; i < outNbElement2.value; i += 1) {
     outMACDHist[i] = outMACD[i] - outMACDSignal[i];

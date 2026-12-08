@@ -80,6 +80,11 @@ export function midpointDisplayShiftPositional(optInTimePeriod: number, outputId
   return 0;
 }
 
+let midpoint_sufHighest_slot: Float64Array | null = null;
+let midpoint_preHighest_slot: Float64Array | null = null;
+let midpoint_sufLowest_slot: Float64Array | null = null;
+let midpoint_preLowest_slot: Float64Array | null = null;
+
 /** @internal */
 export function midpointImpl(
   _core: Core,
@@ -166,19 +171,51 @@ export function midpointImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufHighest = midpoint_sufHighest_slot ?? new Float64Array(30);
+    midpoint_sufHighest_slot = null;
+  } else {
+    sufHighest = new Float64Array(optInTimePeriod);
+  }
+  if (sufHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preHighest = midpoint_preHighest_slot ?? new Float64Array(30);
+    midpoint_preHighest_slot = null;
+  } else {
+    preHighest = new Float64Array(optInTimePeriod);
+  }
+  if (preHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufLowest = midpoint_sufLowest_slot ?? new Float64Array(30);
+    midpoint_sufLowest_slot = null;
+  } else {
+    sufLowest = new Float64Array(optInTimePeriod);
+  }
+  if (sufLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preLowest = midpoint_preLowest_slot ?? new Float64Array(30);
+    midpoint_preLowest_slot = null;
+  } else {
+    preLowest = new Float64Array(optInTimePeriod);
+  }
+  if (preLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   blockStart = trailingIdx;
   while (today <= endIdx) {
     /* Suffix extrema of the block [blockStart, blockStart+p-1], which
@@ -255,6 +292,18 @@ export function midpointImpl(
       today = today + nAvail;
       blockStart = blockStart + optInTimePeriod;
     }
+  }
+  if (sufHighest.length === 30) {
+    midpoint_sufHighest_slot = sufHighest;
+  }
+  if (preHighest.length === 30) {
+    midpoint_preHighest_slot = preHighest;
+  }
+  if (sufLowest.length === 30) {
+    midpoint_sufLowest_slot = sufLowest;
+  }
+  if (preLowest.length === 30) {
+    midpoint_preLowest_slot = preLowest;
   }
   /* Keep the outBegIdx relative to the
    * caller input before returning.

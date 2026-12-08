@@ -90,6 +90,11 @@ export function fisherDisplayShiftPositional(optInTimePeriod: number, outputIdx:
   return 0;
 }
 
+let fisher_sufHighest_slot: Float64Array | null = null;
+let fisher_preHighest_slot: Float64Array | null = null;
+let fisher_sufLowest_slot: Float64Array | null = null;
+let fisher_preLowest_slot: Float64Array | null = null;
+
 /** @internal */
 export function fisherImpl(
   core: Core,
@@ -168,19 +173,51 @@ export function fisherImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufHighest = fisher_sufHighest_slot ?? new Float64Array(30);
+    fisher_sufHighest_slot = null;
+  } else {
+    sufHighest = new Float64Array(optInTimePeriod);
+  }
+  if (sufHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preHighest = fisher_preHighest_slot ?? new Float64Array(30);
+    fisher_preHighest_slot = null;
+  } else {
+    preHighest = new Float64Array(optInTimePeriod);
+  }
+  if (preHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufLowest = fisher_sufLowest_slot ?? new Float64Array(30);
+    fisher_sufLowest_slot = null;
+  } else {
+    sufLowest = new Float64Array(optInTimePeriod);
+  }
+  if (sufLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preLowest = fisher_preLowest_slot ?? new Float64Array(30);
+    fisher_preLowest_slot = null;
+  } else {
+    preLowest = new Float64Array(optInTimePeriod);
+  }
+  if (preLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   while (today <= endIdx) {
     /* Suffix extrema of the block [blockStart, today]. */
     i = today;
@@ -275,6 +312,18 @@ export function fisherImpl(
     }
     today = today + nAvail + 1;
     blockStart = blockNext;
+  }
+  if (sufHighest.length === 30) {
+    fisher_sufHighest_slot = sufHighest;
+  }
+  if (preHighest.length === 30) {
+    fisher_preHighest_slot = preHighest;
+  }
+  if (sufLowest.length === 30) {
+    fisher_sufLowest_slot = sufLowest;
+  }
+  if (preLowest.length === 30) {
+    fisher_preLowest_slot = preLowest;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

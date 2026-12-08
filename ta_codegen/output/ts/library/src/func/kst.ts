@@ -156,6 +156,12 @@ export function kstDisplayShiftPositional(optInROC1Period: number, optInROC2Peri
   return 0;
 }
 
+let kst_ring1_slot: Float64Array | null = null;
+let kst_ring2_slot: Float64Array | null = null;
+let kst_ring3_slot: Float64Array | null = null;
+let kst_ring4_slot: Float64Array | null = null;
+let kst_sigRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function kstImpl(
   core: Core,
@@ -286,31 +292,71 @@ export function kstImpl(
   if (optInSMA1Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring1 = new Float64Array(optInSMA1Period);
+  if (optInSMA1Period <= 30) {
+    ring1 = kst_ring1_slot ?? new Float64Array(30);
+    kst_ring1_slot = null;
+  } else {
+    ring1 = new Float64Array(optInSMA1Period);
+  }
+  if (ring1.length < optInSMA1Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring1 = optInSMA1Period - 1;
   ring1_Idx = 0;
   if (optInSMA2Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring2 = new Float64Array(optInSMA2Period);
+  if (optInSMA2Period <= 30) {
+    ring2 = kst_ring2_slot ?? new Float64Array(30);
+    kst_ring2_slot = null;
+  } else {
+    ring2 = new Float64Array(optInSMA2Period);
+  }
+  if (ring2.length < optInSMA2Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring2 = optInSMA2Period - 1;
   ring2_Idx = 0;
   if (optInSMA3Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring3 = new Float64Array(optInSMA3Period);
+  if (optInSMA3Period <= 30) {
+    ring3 = kst_ring3_slot ?? new Float64Array(30);
+    kst_ring3_slot = null;
+  } else {
+    ring3 = new Float64Array(optInSMA3Period);
+  }
+  if (ring3.length < optInSMA3Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring3 = optInSMA3Period - 1;
   ring3_Idx = 0;
   if (optInSMA4Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring4 = new Float64Array(optInSMA4Period);
+  if (optInSMA4Period <= 30) {
+    ring4 = kst_ring4_slot ?? new Float64Array(30);
+    kst_ring4_slot = null;
+  } else {
+    ring4 = new Float64Array(optInSMA4Period);
+  }
+  if (ring4.length < optInSMA4Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring4 = optInSMA4Period - 1;
   ring4_Idx = 0;
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sigRing = new Float64Array(optInSignalPeriod);
+  if (optInSignalPeriod <= 30) {
+    sigRing = kst_sigRing_slot ?? new Float64Array(30);
+    kst_sigRing_slot = null;
+  } else {
+    sigRing = new Float64Array(optInSignalPeriod);
+  }
+  if (sigRing.length < optInSignalPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_sigRing = optInSignalPeriod - 1;
   sigRing_Idx = 0;
   sigStart = startIdx - (optInSignalPeriod - 1);
@@ -521,6 +567,21 @@ export function kstImpl(
     outKSTSignal[outIdx] = sig;
     outIdx += 1;
     inIdx += 1;
+  }
+  if (ring1.length === 30) {
+    kst_ring1_slot = ring1;
+  }
+  if (ring2.length === 30) {
+    kst_ring2_slot = ring2;
+  }
+  if (ring3.length === 30) {
+    kst_ring3_slot = ring3;
+  }
+  if (ring4.length === 30) {
+    kst_ring4_slot = ring4;
+  }
+  if (sigRing.length === 30) {
+    kst_sigRing_slot = sigRing;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

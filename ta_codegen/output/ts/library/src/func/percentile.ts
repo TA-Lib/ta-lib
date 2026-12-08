@@ -88,6 +88,9 @@ export function percentileDisplayShiftPositional(optInTimePeriod: number, optInP
   return 0;
 }
 
+let percentile_ring_slot: Float64Array | null = null;
+let percentile_sorted_slot: Float64Array | null = null;
+
 /** @internal */
 export function percentileImpl(
   _core: Core,
@@ -218,13 +221,29 @@ export function percentileImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 100) {
+    ring = percentile_ring_slot ?? new Float64Array(100);
+    percentile_ring_slot = null;
+  } else {
+    ring = new Float64Array(optInTimePeriod);
+  }
+  if (ring.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring = optInTimePeriod - 1;
   ring_Idx = 0;
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sorted = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 100) {
+    sorted = percentile_sorted_slot ?? new Float64Array(100);
+    percentile_sorted_slot = null;
+  } else {
+    sorted = new Float64Array(optInTimePeriod);
+  }
+  if (sorted.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   /* Never read as a value, but from 2048 values it is the first free slot and
    * travels with the ring: set so two handles over the same bars hold the same
    * state.
@@ -815,6 +834,12 @@ export function percentileImpl(
   } while (i <= endIdx);
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
+  if (ring.length === 100) {
+    percentile_ring_slot = ring;
+  }
+  if (sorted.length === 100) {
+    percentile_sorted_slot = sorted;
+  }
   return RetCode.SUCCESS;
 }
 

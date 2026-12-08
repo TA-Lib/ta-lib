@@ -107,6 +107,11 @@ export function ckspDisplayShiftPositional(optInTimePeriod: number, optInMultipl
   return 0;
 }
 
+let cksp_hhBuf_slot: Float64Array | null = null;
+let cksp_llBuf_slot: Float64Array | null = null;
+let cksp_hsBuf_slot: Float64Array | null = null;
+let cksp_lsBuf_slot: Float64Array | null = null;
+
 /** @internal */
 export function ckspImpl(
   core: Core,
@@ -209,23 +214,55 @@ export function ckspImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  hhBuf = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    hhBuf = cksp_hhBuf_slot ?? new Float64Array(30);
+    cksp_hhBuf_slot = null;
+  } else {
+    hhBuf = new Float64Array(optInTimePeriod);
+  }
+  if (hhBuf.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_hhBuf = optInTimePeriod - 1;
   hhBuf_Idx = 0;
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  llBuf = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    llBuf = cksp_llBuf_slot ?? new Float64Array(30);
+    cksp_llBuf_slot = null;
+  } else {
+    llBuf = new Float64Array(optInTimePeriod);
+  }
+  if (llBuf.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  hsBuf = new Float64Array(optInStopPeriod);
+  if (optInStopPeriod <= 30) {
+    hsBuf = cksp_hsBuf_slot ?? new Float64Array(30);
+    cksp_hsBuf_slot = null;
+  } else {
+    hsBuf = new Float64Array(optInStopPeriod);
+  }
+  if (hsBuf.length < optInStopPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_hsBuf = optInStopPeriod - 1;
   hsBuf_Idx = 0;
   if (optInStopPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  lsBuf = new Float64Array(optInStopPeriod);
+  if (optInStopPeriod <= 30) {
+    lsBuf = cksp_lsBuf_slot ?? new Float64Array(30);
+    cksp_lsBuf_slot = null;
+  } else {
+    lsBuf = new Float64Array(optInStopPeriod);
+  }
+  if (lsBuf.length < optInStopPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   lastP = optInTimePeriod - 1;
   lastQ = optInStopPeriod - 1;
   /* The Average True Range is carried inline rather than taken from a call,
@@ -596,6 +633,18 @@ export function ckspImpl(
     }
     outIdx += 1;
     today += 1;
+  }
+  if (hhBuf.length === 30) {
+    cksp_hhBuf_slot = hhBuf;
+  }
+  if (llBuf.length === 30) {
+    cksp_llBuf_slot = llBuf;
+  }
+  if (hsBuf.length === 30) {
+    cksp_hsBuf_slot = hsBuf;
+  }
+  if (lsBuf.length === 30) {
+    cksp_lsBuf_slot = lsBuf;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

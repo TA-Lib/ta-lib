@@ -58,6 +58,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { AdxStream, adxLookbackPositional, adxOpenAndFillInternal, adxPositional } from './adx.ts';
 
 /** @internal */
@@ -87,6 +88,8 @@ export function adxrDisplayShiftPositional(optInTimePeriod: number, outputIdx: n
   }
   return 0;
 }
+
+let adxr_adx_slot: Float64Array | null = null;
 
 /** @internal */
 export function adxrImpl(
@@ -142,7 +145,8 @@ export function adxrImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  adx = new Float64Array(endIdx - startIdx + optInTimePeriod);
+  adx = scratchF64(adxr_adx_slot, endIdx - startIdx + optInTimePeriod);
+  adxr_adx_slot = null;
   /* Compute ADX over a range that starts (period-1) bars earlier, so each
    * ADXR bar can pair the current ADX with the ADX from (period-1) bars ago.
    */
@@ -157,6 +161,7 @@ export function adxrImpl(
   for (outIdx = 0; outIdx < nbElement; outIdx += 1) {
     outReal[outIdx] = ((adx[outIdx + (optInTimePeriod - 1)] + adx[outIdx]) / 2.0);
   }
+  adxr_adx_slot = keepScratch(adxr_adx_slot, adx);
   outBegIdx.value = startIdx;
   outNBElement.value = nbElement;
   return RetCode.SUCCESS;

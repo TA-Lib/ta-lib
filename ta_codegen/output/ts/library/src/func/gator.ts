@@ -51,6 +51,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { MedpriceStream, medpriceOpenAndFillInternal, medpricePositional } from './medprice.ts';
 import { RmaStream, rmaLookbackPositional, rmaOpenAndFillInternal, rmaPositional } from './rma.ts';
 
@@ -189,6 +190,10 @@ export function gatorDisplayShiftPositional(optInJawPeriod: number, optInJawShif
   return (optInTeethShift < optInLipsShift) ? optInTeethShift : optInLipsShift;
 }
 
+let gator_tempA_slot: Float64Array | null = null;
+let gator_tempB_slot: Float64Array | null = null;
+let gator_tempMP_slot: Float64Array | null = null;
+
 /** @internal */
 export function gatorImpl(
   core: Core,
@@ -296,9 +301,12 @@ export function gatorImpl(
   localStart = lookbackTotal;
   localEnd = endIdx - mpStartIdx;
   nbElement = endIdx - startIdx + 1;
-  tempMP = new Float64Array(endIdx - mpStartIdx + 1);
-  tempA = new Float64Array(nbElement + maxBack);
-  tempB = new Float64Array(nbElement + maxBack);
+  tempMP = scratchF64(gator_tempMP_slot, endIdx - mpStartIdx + 1);
+  gator_tempMP_slot = null;
+  tempA = scratchF64(gator_tempA_slot, nbElement + maxBack);
+  gator_tempA_slot = null;
+  tempB = scratchF64(gator_tempB_slot, nbElement + maxBack);
+  gator_tempB_slot = null;
   /* Every price is consumed here, before any output is written: an output
    * may be aliased onto inHigh or inLow.
    */
@@ -333,6 +341,9 @@ export function gatorImpl(
   for (i = 0; i < nbElement; i += 1) {
     outLower[i] = (tempA[i] < tempB[i]) ? tempA[i] - tempB[i] : tempB[i] - tempA[i];
   }
+  gator_tempMP_slot = keepScratch(gator_tempMP_slot, tempMP);
+  gator_tempA_slot = keepScratch(gator_tempA_slot, tempA);
+  gator_tempB_slot = keepScratch(gator_tempB_slot, tempB);
   outBegIdx.value = startIdx;
   outNBElement.value = nbElement;
   return RetCode.SUCCESS;

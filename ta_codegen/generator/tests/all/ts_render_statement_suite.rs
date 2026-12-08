@@ -185,6 +185,71 @@ fn no_generated_module_spells_a_js_only_numeric_form() {
     assert!(modules > 0, "VACUOUS: no module generated");
 }
 
+/// A pooled ring or scratch arrives dirty and can be longer than the body asked
+/// for, so a `.length` read would change values without an error (the take's guard
+/// and the put-back test, which change none, are the reads allowed); and its slot
+/// is touched only by the batch body, where no stream can come to share it, and
+/// stays empty while the body holds the array.
+#[test]
+fn a_pooled_array_is_never_measured_and_its_slot_stays_in_the_batch_body() {
+    let (registry, helpers) = (make_registry(), make_helpers());
+    let is_ident = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+    let names_at = |hay: &str, word: &str| -> usize {
+        hay.match_indices(word)
+            .filter(|(i, _)| {
+                let before = hay[..*i].chars().next_back();
+                let after = hay[i + word.len()..].chars().next();
+                !before.is_some_and(|c| is_ident(c) || c == '.') && !after.is_some_and(is_ident)
+            })
+            .count()
+    };
+    let mut pooled = Vec::new();
+    for name in discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        let text = ts::generate(&func, &enums, registry, helpers);
+        let names = ts::ts_names(&func.name);
+        let Some(start) = text.find(&format!("export function {}(", names.body)) else { continue };
+        let body = &text[start..start + text[start..].find("\n}\n").expect("the body closes")];
+        let rest = text.replacen(body, "", 1);
+        for line in text.lines() {
+            let Some((slot, _)) = line.strip_prefix("let ").and_then(|l| l.split_once(": ")) else { continue };
+            let Some(arr) = slot.strip_prefix(&format!("{}_", names.module)).and_then(|a| a.strip_suffix("_slot")) else {
+                continue;
+            };
+            let lines: Vec<&str> = body.lines().map(str::trim).collect();
+            let guards = lines
+                .windows(2)
+                .filter(|w| w[0].starts_with(&format!("if ({arr}.length < ")) && w[1] == "return RetCode.INTERNAL_ERROR;")
+                .count();
+            let allowed = body.matches(&format!("if ({arr}.length === ")).count() + guards;
+            assert_eq!(names_at(body, &format!("{arr}.length")), allowed, "{name}: the batch body reads `{arr}.length`");
+            let takes = body.matches(&format!("= {slot} ?? ")).count()
+                + body.matches(&format!("scratchF64({slot}, ")).count()
+                + body.matches(&format!("scratchI32({slot}, ")).count();
+            assert_eq!(names_at(body, &format!("{slot} = null;")), takes, "{name}: a take leaves `{slot}` holding `{arr}`");
+            // A ring outgrows its static size up to the period's max, and the slot would keep it for good.
+            for (i, _) in lines.iter().enumerate().filter(|(_, l)| **l == format!("{slot} = {arr};")) {
+                let head = lines[..i].iter().rev().find(|l| !(l.contains("_slot = ") && !l.contains('(')));
+                assert!(
+                    head.is_some_and(|h| h.starts_with("if (") && h.contains(".length === ")),
+                    "{name}: `{arr}` goes back to `{slot}` whatever its length"
+                );
+            }
+            assert_eq!(names_at(&rest, slot), 1, "{name}: `{slot}` is used outside the batch body");
+            assert!(
+                body.contains(&format!("{slot} = {arr};")) || body.contains(&format!("{slot} = keepScratch({slot}, {arr});")),
+                "{name}: `{arr}` is taken from `{slot}` and never put back"
+            );
+            pooled.push(format!("{name}.{arr}"));
+        }
+    }
+    if !sweep_filtered() {
+        for want in ["max.sufHighest", "apo.tempBuffer"] {
+            assert!(pooled.iter().any(|p| p == want), "VACUOUS: `{want}` is not pooled");
+        }
+    }
+}
+
 /// The two factors of each fused site of a module, called or copied in.
 fn ts_fma_factors(src: &str) -> Vec<(String, String)> {
     let mut out = fma_factors(src, "fma(");

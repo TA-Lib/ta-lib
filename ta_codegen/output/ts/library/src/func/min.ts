@@ -79,6 +79,9 @@ export function minDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let min_sufLowest_slot: Float64Array | null = null;
+let min_preLowest_slot: Float64Array | null = null;
+
 /** @internal */
 export function minImpl(
   _core: Core,
@@ -152,11 +155,27 @@ export function minImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufLowest = min_sufLowest_slot ?? new Float64Array(30);
+    min_sufLowest_slot = null;
+  } else {
+    sufLowest = new Float64Array(optInTimePeriod);
+  }
+  if (sufLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preLowest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preLowest = min_preLowest_slot ?? new Float64Array(30);
+    min_preLowest_slot = null;
+  } else {
+    preLowest = new Float64Array(optInTimePeriod);
+  }
+  if (preLowest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   blockStart = trailingIdx;
   while (today <= endIdx) {
     /* Suffix extrema of the block [blockStart, blockStart+p-1], which
@@ -217,6 +236,12 @@ export function minImpl(
       today = today + nAvail;
       blockStart = blockStart + optInTimePeriod;
     }
+  }
+  if (sufLowest.length === 30) {
+    min_sufLowest_slot = sufLowest;
+  }
+  if (preLowest.length === 30) {
+    min_preLowest_slot = preLowest;
   }
   /* Keep the outBegIdx relative to the
    * caller input before returning.

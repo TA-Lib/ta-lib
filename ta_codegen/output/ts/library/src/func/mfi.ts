@@ -93,6 +93,9 @@ export function mfiDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let mfi_mflow_positive_slot: Float64Array | null = null;
+let mfi_mflow_negative_slot: Float64Array | null = null;
+
 /** @internal */
 export function mfiImpl(
   _core: Core,
@@ -152,8 +155,24 @@ export function mfiImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  mflow_positive = new Float64Array(optInTimePeriod);
-  mflow_negative = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 50) {
+    mflow_positive = mfi_mflow_positive_slot ?? new Float64Array(50);
+    mfi_mflow_positive_slot = null;
+  } else {
+    mflow_positive = new Float64Array(optInTimePeriod);
+  }
+  if (mflow_positive.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 50) {
+    mflow_negative = mfi_mflow_negative_slot ?? new Float64Array(50);
+    mfi_mflow_negative_slot = null;
+  } else {
+    mflow_negative = new Float64Array(optInTimePeriod);
+  }
+  if (mflow_negative.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_mflow = optInTimePeriod - 1;
   mflow_Idx = 0;
   outIdx = 0;
@@ -274,6 +293,10 @@ export function mfiImpl(
     if (mflow_Idx > maxIdx_mflow) {
       mflow_Idx = 0;
     }
+  }
+  if (mflow_positive.length === 50) {
+    mfi_mflow_positive_slot = mflow_positive;
+    mfi_mflow_negative_slot = mflow_negative;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

@@ -100,6 +100,8 @@ export function coppockDisplayShiftPositional(optInWMAPeriod: number, optInROC1P
   return 0;
 }
 
+let coppock_sRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function coppockImpl(
   core: Core,
@@ -212,7 +214,15 @@ export function coppockImpl(
   if (ringSize < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sRing = new Float64Array(ringSize);
+  if (ringSize <= 50) {
+    sRing = coppock_sRing_slot ?? new Float64Array(50);
+    coppock_sRing_slot = null;
+  } else {
+    sRing = new Float64Array(ringSize);
+  }
+  if (sRing.length < ringSize) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_sRing = ringSize - 1;
   sRing_Idx = 0;
   /* At w == 1 the priming loop below never runs, so the first trailing read
@@ -314,6 +324,9 @@ export function coppockImpl(
     outIdx += 1;
     periodSum -= periodSub;
     inIdx += 1;
+  }
+  if (sRing.length === 50) {
+    coppock_sRing_slot = sRing;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

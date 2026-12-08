@@ -53,6 +53,7 @@ import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { bbandsLookbackPositional } from './bbands.ts';
 import { MaStream, maOpenAndFillInternal, maPositional } from './ma.ts';
 import { VarStream, varOpenAndFillInternal, varPositional } from './var.ts';
@@ -104,6 +105,8 @@ export function bbwDisplayShiftPositional(optInTimePeriod: number, optInNbDevUp:
   }
   return 0;
 }
+
+let bbw_tempBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function bbwImpl(
@@ -319,7 +322,8 @@ export function bbwImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  tempBuffer = new Float64Array(endIdx - startIdx + 1);
+  tempBuffer = scratchF64(bbw_tempBuffer_slot, endIdx - startIdx + 1);
+  bbw_tempBuffer_slot = null;
   /* Before the variance: it may be written over inReal. */
   const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer, core);
   maBegIdx.value = _xr0.begIdx;
@@ -354,6 +358,7 @@ export function bbwImpl(
       }
     }
   }
+  bbw_tempBuffer_slot = keepScratch(bbw_tempBuffer_slot, tempBuffer);
   return RetCode.SUCCESS;
 }
 

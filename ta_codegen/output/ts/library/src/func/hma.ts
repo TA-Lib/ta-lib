@@ -87,6 +87,8 @@ export function hmaDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let hma_dRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function hmaImpl(
   core: Core,
@@ -310,7 +312,15 @@ export function hmaImpl(
     if (ringSize < 1) {
       return RetCode.INTERNAL_ERROR;
     }
-    dRing = new Float64Array(ringSize);
+    if (ringSize <= 50) {
+      dRing = hma_dRing_slot ?? new Float64Array(50);
+      hma_dRing_slot = null;
+    } else {
+      dRing = new Float64Array(ringSize);
+    }
+    if (dRing.length < ringSize) {
+      return RetCode.INTERNAL_ERROR;
+    }
     maxIdx_dRing = ringSize - 1;
     dRing_Idx = 0;
     dRing[ringSize - 1] = 0.0;
@@ -465,6 +475,9 @@ export function hmaImpl(
       }
       outReal[outIdx++] = periodSumSqrt / dividerSqrt;
       periodSumSqrt -= periodSubSqrt;
+    }
+    if (dRing.length === 50) {
+      hma_dRing_slot = dRing;
     }
   }
   outBegIdx.value = startIdx;

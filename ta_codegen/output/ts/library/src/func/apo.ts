@@ -65,6 +65,7 @@ import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { emaLookbackPositional } from './ema.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maPositional } from './ma.ts';
 
@@ -108,6 +109,8 @@ export function apoDisplayShiftPositional(optInFastPeriod: number, optInSlowPeri
   }
   return 0;
 }
+
+let apo_tempBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function apoImpl(
@@ -427,7 +430,8 @@ export function apoImpl(
     return RetCode.SUCCESS;
   }
   /* Allocate an intermediate buffer. */
-  tempBuffer = new Float64Array(endIdx - startIdx + 1);
+  tempBuffer = scratchF64(apo_tempBuffer_slot, endIdx - startIdx + 1);
+  apo_tempBuffer_slot = null;
   /* Make sure slow is really slower than
    * the fast period! if not, swap...
    */
@@ -454,6 +458,7 @@ export function apoImpl(
   for (i = 0; i < outNBElement.value; i += 1) {
     outReal[i] = tempBuffer[i + offset] - outReal[i];
   }
+  apo_tempBuffer_slot = keepScratch(apo_tempBuffer_slot, tempBuffer);
   return RetCode.SUCCESS;
 }
 

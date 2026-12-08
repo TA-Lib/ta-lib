@@ -64,6 +64,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64, scratchI32 } from '../runtime/scratch.ts';
 import { MaStream, maLookbackPositional, maOpenInternal, maPeekTape, maPositional, maStepTape, maTapeDetach } from './ma.ts';
 
 /** @internal */
@@ -112,6 +113,11 @@ export function mavpDisplayShiftPositional(optInMinPeriod: number, optInMaxPerio
   }
   return 0;
 }
+
+let mavp_bucketOfs_slot: Int32Array | null = null;
+let mavp_localOutputArray_slot: Float64Array | null = null;
+let mavp_localPeriodArray_slot: Int32Array | null = null;
+let mavp_sortedIdx_slot: Int32Array | null = null;
 
 /** @internal */
 export function mavpImpl(
@@ -210,7 +216,8 @@ export function mavpImpl(
     return RetCode.SUCCESS;
   }
   outputSize = endIdx - firstOut + 1;
-  localPeriodArray = new Int32Array(outputSize);
+  localPeriodArray = scratchI32(mavp_localPeriodArray_slot, outputSize);
+  mavp_localPeriodArray_slot = null;
   /* In-place defence (issue #130): each ma() pass below re-reads inReal over
    * the full range, so with outReal==inReal the results are staged in a
    * scratch buffer and copied once at the end. A regular call writes
@@ -289,6 +296,7 @@ export function mavpImpl(
    * If you delete this, delete the clamps and the comments together.
    */
   if (maxUsed < minUsed || maxUsed - minUsed > 100000) {
+    mavp_localPeriodArray_slot = keepScratch(mavp_localPeriodArray_slot, localPeriodArray);
     return RetCode.BAD_PARAM;
   }
   if (minUsed === maxUsed) {
@@ -299,9 +307,12 @@ export function mavpImpl(
     localBegIdx.value = _xr0.begIdx;
     localNbElement.value = _xr0.count;
   } else {
-    localOutputArray = new Float64Array(outputSize);
-    sortedIdx = new Int32Array(outputSize);
-    bucketOfs = new Int32Array(maxUsed - minUsed + 2);
+    localOutputArray = scratchF64(mavp_localOutputArray_slot, outputSize);
+    mavp_localOutputArray_slot = null;
+    sortedIdx = scratchI32(mavp_sortedIdx_slot, outputSize);
+    mavp_sortedIdx_slot = null;
+    bucketOfs = scratchI32(mavp_bucketOfs_slot, maxUsed - minUsed + 2);
+    mavp_bucketOfs_slot = null;
     /* Counting sort: sortedIdx ends up holding the output indices ordered
      * by period, one contiguous ascending slice per distinct period, with
      * bucketOfs[p] the end of period p's slice.
@@ -360,10 +371,14 @@ export function mavpImpl(
       }
       bucketStart = bucketEnd;
     }
+    mavp_localOutputArray_slot = keepScratch(mavp_localOutputArray_slot, localOutputArray);
+    mavp_sortedIdx_slot = keepScratch(mavp_sortedIdx_slot, sortedIdx);
+    mavp_bucketOfs_slot = keepScratch(mavp_bucketOfs_slot, bucketOfs);
   }
   if (!(localFinalArray.buffer === outReal.buffer && localFinalArray.byteOffset === outReal.byteOffset)) {
     outReal.set(localFinalArray.subarray(0, outputSize), 0);
   }
+  mavp_localPeriodArray_slot = keepScratch(mavp_localPeriodArray_slot, localPeriodArray);
   /* Done. Inform the caller of the success. */
   outBegIdx.value = startIdx;
   outNBElement.value = outputSize;

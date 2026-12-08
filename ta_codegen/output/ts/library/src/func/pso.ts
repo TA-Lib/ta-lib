@@ -98,6 +98,11 @@ export function psoDisplayShiftPositional(optInFastK_Period: number, optInEMAPer
   return 0;
 }
 
+let pso_sufHighest_slot: Float64Array | null = null;
+let pso_preHighest_slot: Float64Array | null = null;
+let pso_sufLowest_slot: Float64Array | null = null;
+let pso_preLowest_slot: Float64Array | null = null;
+
 /** @internal */
 export function psoImpl(
   core: Core,
@@ -195,19 +200,51 @@ export function psoImpl(
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufHighest = new Float64Array(optInFastK_Period);
+  if (optInFastK_Period <= 30) {
+    sufHighest = pso_sufHighest_slot ?? new Float64Array(30);
+    pso_sufHighest_slot = null;
+  } else {
+    sufHighest = new Float64Array(optInFastK_Period);
+  }
+  if (sufHighest.length < optInFastK_Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preHighest = new Float64Array(optInFastK_Period);
+  if (optInFastK_Period <= 30) {
+    preHighest = pso_preHighest_slot ?? new Float64Array(30);
+    pso_preHighest_slot = null;
+  } else {
+    preHighest = new Float64Array(optInFastK_Period);
+  }
+  if (preHighest.length < optInFastK_Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufLowest = new Float64Array(optInFastK_Period);
+  if (optInFastK_Period <= 30) {
+    sufLowest = pso_sufLowest_slot ?? new Float64Array(30);
+    pso_sufLowest_slot = null;
+  } else {
+    sufLowest = new Float64Array(optInFastK_Period);
+  }
+  if (sufLowest.length < optInFastK_Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInFastK_Period < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preLowest = new Float64Array(optInFastK_Period);
+  if (optInFastK_Period <= 30) {
+    preLowest = pso_preLowest_slot ?? new Float64Array(30);
+    pso_preLowest_slot = null;
+  } else {
+    preLowest = new Float64Array(optInFastK_Period);
+  }
+  if (preLowest.length < optInFastK_Period) {
+    return RetCode.INTERNAL_ERROR;
+  }
   /* The first-bar seed: both passes run up to the bar before startIdx here,
    * as pso_ALT1 runs them, and the scan below enters on its recursion.
    */
@@ -451,6 +488,18 @@ export function psoImpl(
     }
     today = today + nAvail + 1;
     blockStart = blockNext;
+  }
+  if (sufHighest.length === 30) {
+    pso_sufHighest_slot = sufHighest;
+  }
+  if (preHighest.length === 30) {
+    pso_preHighest_slot = preHighest;
+  }
+  if (sufLowest.length === 30) {
+    pso_sufLowest_slot = sufLowest;
+  }
+  if (preLowest.length === 30) {
+    pso_preLowest_slot = preLowest;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

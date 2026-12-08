@@ -53,6 +53,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { MedpriceStream, medpriceOpenAndFillInternal, medpricePositional } from './medprice.ts';
 import { MidpriceStream, midpriceOpenAndFillInternal, midpricePositional } from './midprice.ts';
 
@@ -127,6 +128,9 @@ export function ichimokuDisplayShiftPositional(optInTenkanPeriod: number, optInK
   return 0;
 }
 
+let ichimoku_tempK_slot: Float64Array | null = null;
+let ichimoku_tempT_slot: Float64Array | null = null;
+
 /** @internal */
 export function ichimokuImpl(
   core: Core,
@@ -185,8 +189,10 @@ export function ichimokuImpl(
     return RetCode.SUCCESS;
   }
   n = endIdx - startIdx + 1;
-  tempT = new Float64Array(n);
-  tempK = new Float64Array(n);
+  tempT = scratchF64(ichimoku_tempT_slot, n);
+  ichimoku_tempT_slot = null;
+  tempK = scratchF64(ichimoku_tempK_slot, n);
+  ichimoku_tempK_slot = null;
   /* An output may alias inHigh or inLow: no output is written before the
    * last midprice call, which is the last read of either input.
    */
@@ -209,6 +215,8 @@ export function ichimokuImpl(
     outTenkanSen[i] = tempT[i];
     outKijunSen[i] = tempK[i];
   }
+  ichimoku_tempT_slot = keepScratch(ichimoku_tempT_slot, tempT);
+  ichimoku_tempK_slot = keepScratch(ichimoku_tempK_slot, tempK);
   outBegIdx.value = startIdx;
   outNBElement.value = n;
   return RetCode.SUCCESS;

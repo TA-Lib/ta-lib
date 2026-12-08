@@ -87,6 +87,8 @@ export function rogerssatchellDisplayShiftPositional(optInTimePeriod: number, op
   return 0;
 }
 
+let rogerssatchell_termRing_slot: Float64Array | null = null;
+
 /** @internal */
 export function rogerssatchellImpl(
   _core: Core,
@@ -154,7 +156,15 @@ export function rogerssatchellImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  termRing = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 32) {
+    termRing = rogerssatchell_termRing_slot ?? new Float64Array(32);
+    rogerssatchell_termRing_slot = null;
+  } else {
+    termRing = new Float64Array(optInTimePeriod);
+  }
+  if (termRing.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_termRing = optInTimePeriod - 1;
   termRing_Idx = 0;
   /* Rogers and Satchell, The Annals of Applied Probability 1(4):504-512 (1991),
@@ -269,6 +279,9 @@ export function rogerssatchellImpl(
     outIdx = outIdx + 1;
     i += 1;
   } while (i <= endIdx);
+  if (termRing.length === 32) {
+    rogerssatchell_termRing_slot = termRing;
+  }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
   return RetCode.SUCCESS;

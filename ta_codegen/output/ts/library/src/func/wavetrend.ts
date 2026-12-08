@@ -104,6 +104,8 @@ export function wavetrendDisplayShiftPositional(optInChannelPeriod: number, optI
   return 0;
 }
 
+let wavetrend_wtBuffer_slot: Float64Array | null = null;
+
 /** @internal */
 export function wavetrendImpl(
   core: Core,
@@ -211,7 +213,15 @@ export function wavetrendImpl(
   if (optInSignalPeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  wtBuffer = new Float64Array(optInSignalPeriod);
+  if (optInSignalPeriod <= 32) {
+    wtBuffer = wavetrend_wtBuffer_slot ?? new Float64Array(32);
+    wavetrend_wtBuffer_slot = null;
+  } else {
+    wtBuffer = new Float64Array(optInSignalPeriod);
+  }
+  if (wtBuffer.length < optInSignalPeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_wtBuffer = optInSignalPeriod - 1;
   wtBuffer_Idx = 0;
   lookbackChannel = emaLookbackPositional(optInChannelPeriod, core);
@@ -551,6 +561,9 @@ export function wavetrendImpl(
     prevAp = ap;
     prevEsa = esa;
     today = today + 1;
+  }
+  if (wtBuffer.length === 32) {
+    wavetrend_wtBuffer_slot = wtBuffer;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

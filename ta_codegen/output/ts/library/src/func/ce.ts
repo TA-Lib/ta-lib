@@ -89,6 +89,9 @@ export function ceDisplayShiftPositional(optInTimePeriod: number, optInMultiplie
   return 0;
 }
 
+let ce_hhBuf_slot: Float64Array | null = null;
+let ce_llBuf_slot: Float64Array | null = null;
+
 /** @internal */
 export function ceImpl(
   core: Core,
@@ -175,13 +178,29 @@ export function ceImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  hhBuf = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    hhBuf = ce_hhBuf_slot ?? new Float64Array(30);
+    ce_hhBuf_slot = null;
+  } else {
+    hhBuf = new Float64Array(optInTimePeriod);
+  }
+  if (hhBuf.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_hhBuf = optInTimePeriod - 1;
   hhBuf_Idx = 0;
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  llBuf = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    llBuf = ce_llBuf_slot ?? new Float64Array(30);
+    ce_llBuf_slot = null;
+  } else {
+    llBuf = new Float64Array(optInTimePeriod);
+  }
+  if (llBuf.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   lastP = optInTimePeriod - 1;
   /* The Average True Range is carried inline rather than taken from a call,
    * so that the extreme window and the average advance together one bar at
@@ -349,6 +368,12 @@ export function ceImpl(
     }
     outIdx += 1;
     today += 1;
+  }
+  if (hhBuf.length === 30) {
+    ce_hhBuf_slot = hhBuf;
+  }
+  if (llBuf.length === 30) {
+    ce_llBuf_slot = llBuf;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

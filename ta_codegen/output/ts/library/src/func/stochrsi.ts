@@ -56,6 +56,7 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { RsiStream, rsiLookbackPositional, rsiOpenAndFillInternal, rsiPositional } from './rsi.ts';
 import { StochfOut, StochfStream, stochfLookbackPositional, stochfOpenAndFillInternal, stochfPositional } from './stochf.ts';
 
@@ -108,6 +109,8 @@ export function stochrsiDisplayShiftPositional(optInTimePeriod: number, optInFas
   }
   return 0;
 }
+
+let stochrsi_tempRSIBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function stochrsiImpl(
@@ -201,12 +204,14 @@ export function stochrsiImpl(
   }
   outBegIdx.value = startIdx;
   tempArraySize = endIdx - startIdx + 1 + lookbackSTOCHF;
-  tempRSIBuffer = new Float64Array(tempArraySize);
+  tempRSIBuffer = scratchF64(stochrsi_tempRSIBuffer_slot, tempArraySize);
+  stochrsi_tempRSIBuffer_slot = null;
   const _xr0 = rsiPositional(startIdx - lookbackSTOCHF, endIdx, inReal, optInTimePeriod, tempRSIBuffer, core);
   outBegIdx1.value = _xr0.begIdx;
   outNbElement1.value = _xr0.count;
   retCode = RetCode.SUCCESS;
   if (outNbElement1.value === 0) {
+    stochrsi_tempRSIBuffer_slot = keepScratch(stochrsi_tempRSIBuffer_slot, tempRSIBuffer);
     outBegIdx.value = 0;
     outNBElement.value = 0;
     return retCode;
@@ -215,6 +220,7 @@ export function stochrsiImpl(
   outBegIdx2.value = _xr1.begIdx;
   outNBElement.value = _xr1.count;
   retCode = RetCode.SUCCESS;
+  stochrsi_tempRSIBuffer_slot = keepScratch(stochrsi_tempRSIBuffer_slot, tempRSIBuffer);
   if (outNBElement.value === 0) {
     outBegIdx.value = 0;
     outNBElement.value = 0;

@@ -57,6 +57,7 @@ import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+import { keepScratch, scratchF64 } from '../runtime/scratch.ts';
 import { bbandsLookbackPositional } from './bbands.ts';
 import { MaStream, maOpenAndFillInternal, maPositional } from './ma.ts';
 import { VarStream, varOpenAndFillInternal, varPositional } from './var.ts';
@@ -108,6 +109,9 @@ export function percentbDisplayShiftPositional(optInTimePeriod: number, optInNbD
   }
   return 0;
 }
+
+let percentb_tempMA_slot: Float64Array | null = null;
+let percentb_tempX_slot: Float64Array | null = null;
 
 /** @internal */
 export function percentbImpl(
@@ -347,8 +351,10 @@ export function percentbImpl(
     return RetCode.SUCCESS;
   }
   if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
-    tempMA = new Float64Array(endIdx - startIdx + 1);
-    tempX = new Float64Array(endIdx - startIdx + 1);
+    tempMA = scratchF64(percentb_tempMA_slot, endIdx - startIdx + 1);
+    percentb_tempMA_slot = null;
+    tempX = scratchF64(percentb_tempX_slot, endIdx - startIdx + 1);
+    percentb_tempX_slot = null;
     /* Both before the variance: it may be written over inReal. */
     const _xr1 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
     maBegIdx.value = _xr1.begIdx;
@@ -403,9 +409,12 @@ export function percentbImpl(
         }
       }
     }
+    percentb_tempMA_slot = keepScratch(percentb_tempMA_slot, tempMA);
+    percentb_tempX_slot = keepScratch(percentb_tempX_slot, tempX);
     return RetCode.SUCCESS;
   }
-  tempMA = new Float64Array(endIdx - startIdx + 1);
+  tempMA = scratchF64(percentb_tempMA_slot, endIdx - startIdx + 1);
+  percentb_tempMA_slot = null;
   const _xr5 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempMA, core);
   maBegIdx.value = _xr5.begIdx;
   maNbElement.value = _xr5.count;
@@ -456,6 +465,7 @@ export function percentbImpl(
       }
     }
   }
+  percentb_tempMA_slot = keepScratch(percentb_tempMA_slot, tempMA);
   return RetCode.SUCCESS;
 }
 

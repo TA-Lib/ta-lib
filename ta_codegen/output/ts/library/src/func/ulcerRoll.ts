@@ -76,6 +76,8 @@ export function ulcerRollDisplayShiftPositional(optInTimePeriod: number, outputI
   return 0;
 }
 
+let ulcerRoll_sqDrawdown_slot: Float64Array | null = null;
+
 /** @internal */
 export function ulcerRollImpl(
   _core: Core,
@@ -125,7 +127,15 @@ export function ulcerRollImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sqDrawdown = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sqDrawdown = ulcerRoll_sqDrawdown_slot ?? new Float64Array(30);
+    ulcerRoll_sqDrawdown_slot = null;
+  } else {
+    sqDrawdown = new Float64Array(optInTimePeriod);
+  }
+  if (sqDrawdown.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_sqDrawdown = optInTimePeriod - 1;
   sqDrawdown_Idx = 0;
   /* Start on the oldest bar of the first output's window. highestAge counts
@@ -181,6 +191,9 @@ export function ulcerRollImpl(
       sqDrawdown_Idx = 0;
     }
     today += 1;
+  }
+  if (sqDrawdown.length === 30) {
+    ulcerRoll_sqDrawdown_slot = sqDrawdown;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

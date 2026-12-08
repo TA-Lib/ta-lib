@@ -112,6 +112,13 @@ export function stcDisplayShiftPositional(optInFastPeriod: number, optInSlowPeri
   return 0;
 }
 
+let stc_lineRing_slot: Float64Array | null = null;
+let stc_lineSufHi_slot: Float64Array | null = null;
+let stc_lineSufLo_slot: Float64Array | null = null;
+let stc_pfRing_slot: Float64Array | null = null;
+let stc_pfSufHi_slot: Float64Array | null = null;
+let stc_pfSufLo_slot: Float64Array | null = null;
+
 /** @internal */
 export function stcImpl(
   core: Core,
@@ -221,31 +228,79 @@ export function stcImpl(
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  lineRing = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    lineRing = stc_lineRing_slot ?? new Float64Array(30);
+    stc_lineRing_slot = null;
+  } else {
+    lineRing = new Float64Array(optInCyclePeriod);
+  }
+  if (lineRing.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_lineRing = optInCyclePeriod - 1;
   lineRing_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  lineSufHi = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    lineSufHi = stc_lineSufHi_slot ?? new Float64Array(30);
+    stc_lineSufHi_slot = null;
+  } else {
+    lineSufHi = new Float64Array(optInCyclePeriod);
+  }
+  if (lineSufHi.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  lineSufLo = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    lineSufLo = stc_lineSufLo_slot ?? new Float64Array(30);
+    stc_lineSufLo_slot = null;
+  } else {
+    lineSufLo = new Float64Array(optInCyclePeriod);
+  }
+  if (lineSufLo.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  pfRing = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    pfRing = stc_pfRing_slot ?? new Float64Array(30);
+    stc_pfRing_slot = null;
+  } else {
+    pfRing = new Float64Array(optInCyclePeriod);
+  }
+  if (pfRing.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_pfRing = optInCyclePeriod - 1;
   pfRing_Idx = 0;
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  pfSufHi = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    pfSufHi = stc_pfSufHi_slot ?? new Float64Array(30);
+    stc_pfSufHi_slot = null;
+  } else {
+    pfSufHi = new Float64Array(optInCyclePeriod);
+  }
+  if (pfSufHi.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInCyclePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  pfSufLo = new Float64Array(optInCyclePeriod);
+  if (optInCyclePeriod <= 30) {
+    pfSufLo = stc_pfSufLo_slot ?? new Float64Array(30);
+    stc_pfSufLo_slot = null;
+  } else {
+    pfSufLo = new Float64Array(optInCyclePeriod);
+  }
+  if (pfSufLo.length < optInCyclePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   lastIdx = optInCyclePeriod - 1;
   /* The line is TA_MACD's: each SMA seed placed by its own EMA lookback, then
    * both EMAs advanced to lineStart, so that from lineStart on it is
@@ -705,6 +760,24 @@ export function stcImpl(
     }
     outReal[outIdx++] = pff;
     today = today + 1;
+  }
+  if (lineRing.length === 30) {
+    stc_lineRing_slot = lineRing;
+  }
+  if (lineSufHi.length === 30) {
+    stc_lineSufHi_slot = lineSufHi;
+  }
+  if (lineSufLo.length === 30) {
+    stc_lineSufLo_slot = lineSufLo;
+  }
+  if (pfRing.length === 30) {
+    stc_pfRing_slot = pfRing;
+  }
+  if (pfSufHi.length === 30) {
+    stc_pfSufHi_slot = pfSufHi;
+  }
+  if (pfSufLo.length === 30) {
+    stc_pfSufLo_slot = pfSufLo;
   }
   outNBElement.value = outIdx;
   return RetCode.SUCCESS;

@@ -316,14 +316,20 @@ pub(crate) fn drop_deallocation(body: &[Statement]) -> Vec<Statement> {
         .collect()
 }
 
-/// As [`drop_deallocation`], but a `free(x)` survives for each `x` in `kept`:
-/// the backend renders that one as the return of a pooled buffer.
+/// As [`drop_deallocation`], but a `free(x)` or `CircBuf::Destroy` of `x`
+/// survives for each `x` in `kept`: the backend renders that one as the return
+/// of a pooled buffer.
 pub(crate) fn drop_deallocation_keeping(body: &[Statement], kept: &BTreeSet<String>) -> Vec<Statement> {
     body.iter()
         .map(|s| {
-            let frees_kept = matches!(s, Statement::Expr(Expr::FuncCall(f, args))
-                if matches!(StdlibFn::from_name(f), Some(StdlibFn::Free))
-                    && matches!(args.as_slice(), [Expr::Var(x)] if kept.contains(x)));
+            let frees_kept = match s {
+                Statement::Expr(Expr::FuncCall(f, args)) => {
+                    matches!(StdlibFn::from_name(f), Some(StdlibFn::Free))
+                        && matches!(args.as_slice(), [Expr::Var(x)] if kept.contains(x))
+                }
+                Statement::CircBuf(CircBuf::Destroy { id, .. }) => kept.contains(id),
+                _ => false,
+            };
             if is_deallocation(s) && !frees_kept {
                 Statement::Block { body: Vec::new() }
             } else {

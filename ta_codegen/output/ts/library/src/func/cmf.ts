@@ -79,6 +79,9 @@ export function cmfDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let cmf_mfv_flow_slot: Float64Array | null = null;
+let cmf_mfv_volume_slot: Float64Array | null = null;
+
 /** @internal */
 export function cmfImpl(
   _core: Core,
@@ -146,8 +149,24 @@ export function cmfImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  mfv_flow = new Float64Array(optInTimePeriod);
-  mfv_volume = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 50) {
+    mfv_flow = cmf_mfv_flow_slot ?? new Float64Array(50);
+    cmf_mfv_flow_slot = null;
+  } else {
+    mfv_flow = new Float64Array(optInTimePeriod);
+  }
+  if (mfv_flow.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
+  if (optInTimePeriod <= 50) {
+    mfv_volume = cmf_mfv_volume_slot ?? new Float64Array(50);
+    cmf_mfv_volume_slot = null;
+  } else {
+    mfv_volume = new Float64Array(optInTimePeriod);
+  }
+  if (mfv_volume.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_mfv = optInTimePeriod - 1;
   mfv_Idx = 0;
   outIdx = 0;
@@ -235,6 +254,10 @@ export function cmfImpl(
     if (mfv_Idx > maxIdx_mfv) {
       mfv_Idx = 0;
     }
+  }
+  if (mfv_flow.length === 50) {
+    cmf_mfv_flow_slot = mfv_flow;
+    cmf_mfv_volume_slot = mfv_volume;
   }
   outBegIdx.value = startIdx;
   outNBElement.value = outIdx;

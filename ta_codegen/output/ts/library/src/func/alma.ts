@@ -98,6 +98,8 @@ export function almaDisplayShiftPositional(optInTimePeriod: number, optInSigma: 
   return 0;
 }
 
+let alma_weights_slot: Float64Array | null = null;
+
 /** @internal */
 export function almaImpl(
   _core: Core,
@@ -187,7 +189,15 @@ export function almaImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  weights = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    weights = alma_weights_slot ?? new Float64Array(30);
+    alma_weights_slot = null;
+  } else {
+    weights = new Float64Array(optInTimePeriod);
+  }
+  if (weights.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   /* The expression order is the spec: it is what makes the output bitwise
    * equal to Tulip's beta/alma.c. Keep the floor in binary64 and (j-m) squared
    * in double (an int square overflows at large periods).
@@ -246,6 +256,9 @@ export function almaImpl(
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
+  if (weights.length === 30) {
+    alma_weights_slot = weights;
+  }
   return RetCode.SUCCESS;
 }
 

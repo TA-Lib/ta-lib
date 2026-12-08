@@ -79,6 +79,9 @@ export function maxDisplayShiftPositional(optInTimePeriod: number, outputIdx: nu
   return 0;
 }
 
+let max_sufHighest_slot: Float64Array | null = null;
+let max_preHighest_slot: Float64Array | null = null;
+
 /** @internal */
 export function maxImpl(
   _core: Core,
@@ -153,11 +156,27 @@ export function maxImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sufHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sufHighest = max_sufHighest_slot ?? new Float64Array(30);
+    max_sufHighest_slot = null;
+  } else {
+    sufHighest = new Float64Array(optInTimePeriod);
+  }
+  if (sufHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  preHighest = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    preHighest = max_preHighest_slot ?? new Float64Array(30);
+    max_preHighest_slot = null;
+  } else {
+    preHighest = new Float64Array(optInTimePeriod);
+  }
+  if (preHighest.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   blockStart = trailingIdx;
   while (today <= endIdx) {
     /* Suffix extrema of the block [blockStart, blockStart+p-1], which
@@ -218,6 +237,12 @@ export function maxImpl(
       today = today + nAvail;
       blockStart = blockStart + optInTimePeriod;
     }
+  }
+  if (sufHighest.length === 30) {
+    max_sufHighest_slot = sufHighest;
+  }
+  if (preHighest.length === 30) {
+    max_preHighest_slot = preHighest;
   }
   /* Keep the outBegIdx relative to the
    * caller input before returning.

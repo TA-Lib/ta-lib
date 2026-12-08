@@ -78,6 +78,9 @@ export function medianDisplayShiftPositional(optInTimePeriod: number, outputIdx:
   return 0;
 }
 
+let median_ring_slot: Float64Array | null = null;
+let median_sorted_slot: Float64Array | null = null;
+
 /** @internal */
 export function medianImpl(
   _core: Core,
@@ -133,13 +136,29 @@ export function medianImpl(
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  ring = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    ring = median_ring_slot ?? new Float64Array(30);
+    median_ring_slot = null;
+  } else {
+    ring = new Float64Array(optInTimePeriod);
+  }
+  if (ring.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   maxIdx_ring = optInTimePeriod - 1;
   ring_Idx = 0;
   if (optInTimePeriod < 1) {
     return RetCode.INTERNAL_ERROR;
   }
-  sorted = new Float64Array(optInTimePeriod);
+  if (optInTimePeriod <= 30) {
+    sorted = median_sorted_slot ?? new Float64Array(30);
+    median_sorted_slot = null;
+  } else {
+    sorted = new Float64Array(optInTimePeriod);
+  }
+  if (sorted.length < optInTimePeriod) {
+    return RetCode.INTERNAL_ERROR;
+  }
   /* Never read: set so two handles opened over the same bars hold the same
    * state.
    */
@@ -291,6 +310,12 @@ export function medianImpl(
   } while (i <= endIdx);
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;
+  if (ring.length === 30) {
+    median_ring_slot = ring;
+  }
+  if (sorted.length === 30) {
+    median_sorted_slot = sorted;
+  }
   return RetCode.SUCCESS;
 }
 
