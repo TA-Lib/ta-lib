@@ -171,6 +171,7 @@ import * as m_htPhasor from '../src/func/htPhasor.ts';
 import * as m_htSine from '../src/func/htSine.ts';
 import * as m_htTrendline from '../src/func/htTrendline.ts';
 import * as m_htTrendmode from '../src/func/htTrendmode.ts';
+import * as m_hv from '../src/func/hv.ts';
 import * as m_ibs from '../src/func/ibs.ts';
 import * as m_ichimoku from '../src/func/ichimoku.ts';
 import * as m_imi from '../src/func/imi.ts';
@@ -2351,6 +2352,20 @@ const PROBES: Probe[] = [
     outs: ['i'],
     vectors: [
       ['defaults'],
+    ],
+  },
+  {
+    name: 'HV',
+    batch: m_hv.hvPositional,
+    body: m_hv.hvImpl,
+    lookback: m_hv.hvLookbackPositional,
+    open: m_hv.hvOpenPositional,
+    fill: m_hv.hvOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT, Core.REAL_DEFAULT],
+      ['minimums', 2, 0.0],
     ],
   },
   {
@@ -4606,7 +4621,7 @@ const PROBES: Probe[] = [
   },
 ];
 
-const CORPUS = 252;
+const CORPUS = 253;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

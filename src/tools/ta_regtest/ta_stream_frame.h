@@ -5413,6 +5413,44 @@ static TA_RetCode TA_HT_TRENDMODE_SFrameClose( void *stream )
    return TA_HT_TRENDMODE_Close( (TA_HT_TRENDMODE_Stream *)stream );
 }
 
+static TA_RetCode TA_HV_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HV_Open(
+               (TA_HV_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HV_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_HV_OpenAndFill(
+               (TA_HV_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               optIn[1] /* optInAnnualization */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_HV_SFrameClose( void *stream )
+{
+   return TA_HV_Close( (TA_HV_Stream *)stream );
+}
+
 static TA_RetCode TA_IBS_SFrameOpen( void **stream,
                   const double *const in[], int historyLen,
                   const double optIn[],
@@ -10450,6 +10488,8 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_HT_TRENDLINE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDLINE, 0, { -1, -1, -1 } },
    { "HT_TRENDMODE", TA_HT_TRENDMODE_SFrameOpen, TA_HT_TRENDMODE_SFrameFill, TA_HT_TRENDMODE_SFrameClose,
      1, TA_VIn_HT_TRENDMODE, 0, NULL, 1, TA_VOutIsInt_HT_TRENDMODE, 0, { -1, -1, -1 } },
+   { "HV", TA_HV_SFrameOpen, TA_HV_SFrameFill, TA_HV_SFrameClose,
+     1, TA_VIn_HV, 2, TA_VOpt_HV, 1, TA_VOutIsInt_HV, 0, { -1, -1, -1 } },
    { "IBS", TA_IBS_SFrameOpen, TA_IBS_SFrameFill, TA_IBS_SFrameClose,
      3, TA_VIn_IBS, 0, NULL, 1, TA_VOutIsInt_IBS, 0, { -1, -1, -1 } },
    { "ICHIMOKU", TA_ICHIMOKU_SFrameOpen, TA_ICHIMOKU_SFrameFill, TA_ICHIMOKU_SFrameClose,
@@ -10694,6 +10734,6 @@ static const TA_StreamEntry TA_StreamTable[] = {
      1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 252
+#define TA_STREAM_TABLE_SIZE 253
 
 #endif /* TA_STREAM_FRAME_H */

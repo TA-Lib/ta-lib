@@ -273,6 +273,76 @@ DEF_FUNCTION( HT_TRENDMODE,
              );
 /* HT_TRENDMODE END */
 
+/* HV BEGIN */
+static const TA_OptInputParameterInfo TA_DEF_UI_D_HV_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_TimePeriod_Positive_Minimum2,
+   20,
+   "Number of returns in the window",
+
+   NULL
+};
+
+static const TA_RealRange TA_DEF_HV_Annualization =
+{
+   0.0,
+   TA_REAL_MAX,
+   2,
+   1.0,
+   365.0,
+   1.0
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_HV_Annualization =
+{
+   TA_OptInput_RealRange,
+   "optInAnnualization",
+   0,
+
+   "Annualization",
+   (const void *)&TA_DEF_HV_Annualization,
+   252.0,
+   "Periods per year; 1 leaves the per-bar figure",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_HV_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE };
+
+static const TA_InputParameterInfo TA_HV_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_HV_Inputs[]    =
+{
+  &TA_HV_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_HV_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_HV_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_HV_OptInputs[] =
+{ &TA_DEF_UI_D_HV_TimePeriod,
+  &TA_DEF_UI_D_HV_Annualization,
+  NULL
+};
+
+DEF_FUNCTION( HV,
+              TA_GroupId_VolatilityIndicators,
+              "Historical Volatility",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_USES_TRANSCENDENTAL | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* HV END */
+
 /****************************************************************************
  * Step 2 - Add your TA function to the table.
  *          Keep in alphabetical order. Must be NULL terminated.
@@ -287,6 +357,7 @@ const TA_FuncDef *TA_DEF_TableH[] =
    ADD_TO_TABLE(HT_SINE),
    ADD_TO_TABLE(HT_TRENDLINE),
    ADD_TO_TABLE(HT_TRENDMODE),
+   ADD_TO_TABLE(HV),
    NULL
 };
 

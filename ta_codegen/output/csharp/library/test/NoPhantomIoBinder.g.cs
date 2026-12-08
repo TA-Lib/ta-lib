@@ -905,6 +905,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), out int b, out int n, c.IntOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["HV"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.HvImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["IBS"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.IbsImpl(
@@ -2422,6 +2428,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), out int b, out int n, c.IntOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["HV"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.HvImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), c.RealOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["IBS"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.IbsImpl(
@@ -3284,6 +3296,7 @@ internal static class NoPhantomIoBinder
         ["HT_SINE"] = static (core, c) => core.HtSineOpen(c.Series(0)),
         ["HT_TRENDLINE"] = static (core, c) => core.HtTrendlineOpen(c.Series(0)),
         ["HT_TRENDMODE"] = static (core, c) => core.HtTrendmodeOpen(c.Series(0)),
+        ["HV"] = static (core, c) => core.HvOpen(c.Series(0), c.IntOpt(0), c.RealOpt(1)),
         ["IBS"] = static (core, c) => core.IbsOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.Price(0, PriceComponents.Close)),
         ["ICHIMOKU"] = static (core, c) => core.IchimokuOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2)),
         ["IMI"] = static (core, c) => core.ImiOpen(c.Price(0, PriceComponents.Open), c.Price(0, PriceComponents.Close), c.IntOpt(0)),

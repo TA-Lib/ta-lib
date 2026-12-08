@@ -328,6 +328,7 @@ public final class Functions {
       put(m, f_HT_SINE());
       put(m, f_HT_TRENDLINE());
       put(m, f_HT_TRENDMODE());
+      put(m, f_HV());
       put(m, f_IBS());
       put(m, f_ICHIMOKU());
       put(m, f_IMI());
@@ -2474,6 +2475,27 @@ public final class Functions {
          List.of(),
          List.of(
             new OutputInfo(OutputType.INTEGER, "outInteger", 0x00000001)
+         ));
+   }
+
+   private static FuncInfo f_HV() {
+      return new FuncInfo(
+         "HV", "Volatility Indicators", "Historical Volatility", 0x0200000C,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000100)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Number of returns in the window", 20.0,
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1)),
+            new OptInputInfo(
+               OptInputType.REAL_RANGE, "optInAnnualization", 0x00000000,
+               "Annualization", "Periods per year; 1 leaves the per-bar figure", 252.0,
+               new OptInputDomain.RealRange(0.0, 3e37, 2, 1.0, 365.0, 1.0))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000501)
          ));
    }
 

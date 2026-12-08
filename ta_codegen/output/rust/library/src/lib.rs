@@ -385,12 +385,13 @@
 //! * [`VAR`](Core::var) — Variance
 //! * [`ZSCORE`](Core::zscore) — Z-Score
 //!
-//! ## Volatility Indicators (14)
+//! ## Volatility Indicators (15)
 //!
 //! * [`ADR`](Core::adr) — Average Day Range
 //! * [`ATR`](Core::atr) — Average True Range
 //! * [`BBW`](Core::bbw) — Bollinger BandWidth
 //! * [`CVI`](Core::cvi) — Chaikin's Volatility
+//! * [`HV`](Core::hv) — Historical Volatility
 //! * [`MASSI`](Core::massi) — Mass Index
 //! * [`MAXDD`](Core::maxdd) — Rolling Maximum Drawdown
 //! * [`NATR`](Core::natr) — Normalized Average True Range

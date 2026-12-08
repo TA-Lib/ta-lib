@@ -259,6 +259,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [ATR](/functions/atr.md) — Average True Range
 - [BBW](/functions/bbw.md) — Bollinger BandWidth
 - [CVI](/functions/cvi.md) — Chaikin's Volatility
+- [HV](/functions/hv.md) — Historical Volatility
 - [MASSI](/functions/massi.md) — Mass Index
 - [MAXDD](/functions/maxdd.md) — Rolling Maximum Drawdown
 - [NATR](/functions/natr.md) — Normalized Average True Range

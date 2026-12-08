@@ -167,6 +167,7 @@ import * as HT_PHASOR from '../func/htPhasor.ts';
 import * as HT_SINE from '../func/htSine.ts';
 import * as HT_TRENDLINE from '../func/htTrendline.ts';
 import * as HT_TRENDMODE from '../func/htTrendmode.ts';
+import * as HV from '../func/hv.ts';
 import * as IBS from '../engine/func/ibs.ts';
 import * as ICHIMOKU from '../engine/func/ichimoku.ts';
 import * as IMI from '../engine/func/imi.ts';
@@ -945,6 +946,11 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => HT_TRENDMODE.htTrendmodeLookbackPositional(h.core),
     displayShift: (h, o) => HT_TRENDMODE.htTrendmodeDisplayShiftPositional(o, h.core),
     call: (h, s, e) => HT_TRENDMODE.htTrendmodePositional(s, e, h.inputs[0]!, h.outputs[0] as Int32Array, h.core),
+  }],
+  ['HV', {
+    lookback: (h) => HV.hvLookbackPositional(h.opts[0], h.opts[1], h.core),
+    displayShift: (h, o) => HV.hvDisplayShiftPositional(h.opts[0], h.opts[1], o, h.core),
+    call: (h, s, e) => HV.hvPositional(s, e, h.inputs[0]!, h.opts[0], h.opts[1], h.outputs[0] as Float64Array, h.core),
   }],
   ['IBS', {
     lookback: (h) => IBS.ibsLookbackPositional(h.core),
