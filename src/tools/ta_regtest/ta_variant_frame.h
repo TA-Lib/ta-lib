@@ -10782,6 +10782,45 @@ static const TA_VOptSpec TA_VOpt_ZLEMA[] = {
    { "optInTimePeriod", TA_VOPT_INT, 1.0, 100000.0, 30.0 },
 };
 
+static TA_RetCode TA_ZSCORE_VFrameD( int startIdx, int endIdx,
+                  const double *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ZSCORE(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ZSCORE_VFrameS( int startIdx, int endIdx,
+                  const float *const in[], const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_S_ZSCORE(
+               startIdx,
+               endIdx,
+               in[0] /* inReal */,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+
+static const TA_VInputKind TA_VIn_ZSCORE[] = { TA_VIN_REAL };
+static const int TA_VOutIsInt_ZSCORE[] = { 0 };
+static const TA_VOptSpec TA_VOpt_ZSCORE[] = {
+   { "optInTimePeriod", TA_VOPT_INT, 2.0, 100000.0, 20.0 },
+};
+
 static const TA_VariantEntry TA_VariantTable[] = {
    { "AC", TA_AC_VFrameD, TA_AC_VFrameS,
      2, TA_VIn_AC, 3, TA_VOpt_AC, 1, TA_VOutIsInt_AC, 0 },
@@ -11285,8 +11324,10 @@ static const TA_VariantEntry TA_VariantTable[] = {
      2, TA_VIn_ZIGZAG, 2, TA_VOpt_ZIGZAG, 3, TA_VOutIsInt_ZIGZAG, 0 },
    { "ZLEMA", TA_ZLEMA_VFrameD, TA_ZLEMA_VFrameS,
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0 },
+   { "ZSCORE", TA_ZSCORE_VFrameD, TA_ZSCORE_VFrameS,
+     1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0 },
 };
 
-#define TA_VARIANT_TABLE_SIZE 251
+#define TA_VARIANT_TABLE_SIZE 252
 
 #endif /* TA_VARIANT_FRAME_H */

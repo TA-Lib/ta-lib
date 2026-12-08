@@ -47,7 +47,7 @@
    #include "ta_func.h"
 #endif
 
-#define TA_META_FRAME_SIZE 251
+#define TA_META_FRAME_SIZE 252
 
 TA_RetCode TA_AC_MetaRide( int startIdx, int endIdx, const double inHigh[], const double inLow[], int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_S_AC_MetaRide( int startIdx, int endIdx, const float inHigh[], const float inLow[], int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] );
@@ -551,6 +551,8 @@ TA_RetCode TA_ZIGZAG_MetaRide( int startIdx, int endIdx, const double inHigh[], 
 TA_RetCode TA_S_ZIGZAG_MetaRide( int startIdx, int endIdx, const float inHigh[], const float inLow[], double optInSensitivity, int optInMinTrendLength, int *outBegIdx, int *outNBElement, double outZigZag[], int outTrend[], int outPivotIdx[] );
 TA_RetCode TA_ZLEMA_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 TA_RetCode TA_S_ZLEMA_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_ZSCORE_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
+TA_RetCode TA_S_ZSCORE_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] );
 
 #ifdef TA_META_FRAME_IMPL
 
@@ -806,6 +808,7 @@ const char *const TA_MetaFrameName[TA_META_FRAME_SIZE] = {
    "WMA",
    "ZIGZAG",
    "ZLEMA",
+   "ZSCORE",
 };
 
 TA_RetCode TA_AC_MetaRide( int startIdx, int endIdx, const double inHigh[], const double inLow[], int optInFastPeriod, int optInSlowPeriod, int optInSignalPeriod, int *outBegIdx, int *outNBElement, double outReal[] )
@@ -8087,6 +8090,35 @@ TA_RetCode TA_S_ZLEMA_MetaRide( int startIdx, int endIdx, const float inReal[], 
    return retCode;
 }
 
+TA_RetCode TA_ZSCORE_MetaRide( int startIdx, int endIdx, const double inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] )
+{
+   TA_RetCode retCode = TA_ZSCORE( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+   if( retCode == TA_SUCCESS )
+   {
+      const void *in[] = { inReal };
+      const void *out[] = { outReal };
+      int shift[] = { TA_ZSCORE_DisplayShift( optInTimePeriod, 0 ) };
+      meta_ride_check( 251, 0, startIdx, endIdx, in, 1,
+                       *outBegIdx, *outNBElement,
+                       TA_ZSCORE_Lookback( optInTimePeriod ), shift, out );
+   }
+   return retCode;
+}
+TA_RetCode TA_S_ZSCORE_MetaRide( int startIdx, int endIdx, const float inReal[], int optInTimePeriod, int *outBegIdx, int *outNBElement, double outReal[] )
+{
+   TA_RetCode retCode = TA_S_ZSCORE( startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal );
+   if( retCode == TA_SUCCESS )
+   {
+      const void *in[] = { inReal };
+      const void *out[] = { outReal };
+      int shift[] = { TA_ZSCORE_DisplayShift( optInTimePeriod, 0 ) };
+      meta_ride_check( 251, 1, startIdx, endIdx, in, 1,
+                       *outBegIdx, *outNBElement,
+                       TA_ZSCORE_Lookback( optInTimePeriod ), shift, out );
+   }
+   return retCode;
+}
+
 #endif /* TA_META_FRAME_IMPL */
 
 #define TA_AC TA_AC_MetaRide
@@ -8591,5 +8623,7 @@ TA_RetCode TA_S_ZLEMA_MetaRide( int startIdx, int endIdx, const float inReal[], 
 #define TA_S_ZIGZAG TA_S_ZIGZAG_MetaRide
 #define TA_ZLEMA TA_ZLEMA_MetaRide
 #define TA_S_ZLEMA TA_S_ZLEMA_MetaRide
+#define TA_ZSCORE TA_ZSCORE_MetaRide
+#define TA_S_ZSCORE TA_S_ZSCORE_MetaRide
 
 #endif /* TA_META_FRAME_H */

@@ -2829,6 +2829,17 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('ZSCORE', 'Statistic Functions', 'Z-Score', 0x02000000,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000700 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 2, max: 100000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{"outputs":{"outReal":{"levels":[-2,2]}}}', undefined, dispatch),
   ]);
   const byName: ReadonlyMap<string, FuncInfo> = new Map(all.map((f) => [f.name, f]));
   const groups: readonly string[] = Object.freeze(['Cycle Indicators', 'Math Operators', 'Math Transform', 'Momentum Indicators', 'Overlap Studies', 'Pattern Recognition', 'Price Transform', 'Statistic Functions', 'Volatility Indicators', 'Volume Indicators']);

@@ -129,6 +129,7 @@ ta_regtest_SOURCES = ta_regtest.c \
 	ta_test_func/test_ulcer.c \
 	ta_test_func/test_maxdd.c \
 	ta_test_func/test_psy.c \
+	ta_test_func/test_zscore.c \
 	ta_test_func/test_variants.c \
 	ta_test_legacy.c \
 	test_internals.c

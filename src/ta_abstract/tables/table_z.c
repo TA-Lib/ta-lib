@@ -150,6 +150,35 @@ DEF_FUNCTION( ZLEMA,
              );
 /* ZLEMA END */
 
+/* ZSCORE BEGIN */
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_ZSCORE_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo    *TA_ZSCORE_Inputs[]    =
+{
+  &TA_DEF_UI_Input_Real,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_ZSCORE_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_ZSCORE_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_ZSCORE_OptInputs[] =
+{ &TA_DEF_UI_TimePeriod_20_MINIMUM2,
+  NULL
+};
+
+DEF_FUNCTION_ATTRIBUTES( ZSCORE,
+                         TA_GroupId_Statistic,
+                         "Z-Score",
+                         TA_FUNC_FLG_STREAM,
+                         "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}"
+                       );
+/* ZSCORE END */
+
 /****************************************************************************
  * Step 2 - Add your TA function to the table.
  *          Keep in alphabetical order. Must be NULL terminated.
@@ -158,6 +187,7 @@ const TA_FuncDef *TA_DEF_TableZ[] =
 {
    ADD_TO_TABLE(ZIGZAG),
    ADD_TO_TABLE(ZLEMA),
+   ADD_TO_TABLE(ZSCORE),
    NULL
 };
 

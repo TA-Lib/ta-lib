@@ -389,6 +389,7 @@ mod willr;
 mod wma;
 mod zigzag;
 mod zlema;
+mod zscore;
 
 // Generated stream handles (one per streamable indicator):
 pub use ac::AcStream;
@@ -642,3 +643,4 @@ pub use willr::WillrStream;
 pub use wma::WmaStream;
 pub use zigzag::ZigzagStream;
 pub use zlema::ZlemaStream;
+pub use zscore::ZscoreStream;
