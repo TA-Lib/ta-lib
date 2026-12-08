@@ -50,7 +50,7 @@
  *  110126 MF,CC  Pre-check the colour and close tests in an outer if, the candle averages inside
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { CandleSettingType, Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -380,12 +380,50 @@ export function cdlhomingpigeon(prices: { open: ArrayLike<number>; high: ArrayLi
     requireSeries('CDLHOMINGPIGEON', 'prices.close', prices.close);
   }
   const core = coreOf('CDLHOMINGPIGEON', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, cdlhomingpigeonLookbackPositional(core), prices.open, prices.high, prices.low, prices.close);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = cdlhomingpigeonPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CDLHOMINGPIGEON', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLHOMINGPIGEON', 'endIdx', endIdx);
+  requireIndexRange('CDLHOMINGPIGEON', startIdx, endIdx);
+  const guardStart = clampedStart('CDLHOMINGPIGEON', startIdx, cdlhomingpigeonLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLHOMINGPIGEON', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLHOMINGPIGEON', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLHOMINGPIGEON', 'prices.low', inLow, guardInLen);
+  requireLength('CDLHOMINGPIGEON', 'prices.close', inClose, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('CDLHOMINGPIGEON', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLHOMINGPIGEON', 'outInteger', 'prices.open');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLHOMINGPIGEON', 'outInteger', 'prices.high');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLHOMINGPIGEON', 'outInteger', 'prices.low');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLHOMINGPIGEON', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlhomingpigeonImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLHOMINGPIGEON', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1133,5 +1171,5 @@ export function cdlhomingpigeonOpenAndFill(prices: { open: ArrayLike<number>; hi
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = cdlhomingpigeonOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

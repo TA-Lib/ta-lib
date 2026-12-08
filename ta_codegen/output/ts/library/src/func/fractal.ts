@@ -47,7 +47,7 @@
  *  100426 MF,CC  Display shift (#500).
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -448,16 +448,60 @@ export function fractal(prices: { open?: ArrayLike<number> | undefined; high: Ar
     requireSeries('FRACTAL', 'prices.high', prices.high);
     requireSeries('FRACTAL', 'prices.low', prices.low);
   }
-  const optInLeftBars = orDefault(o.leftBars, Core.INTEGER_DEFAULT);
-  const optInRightBars = orDefault(o.rightBars, Core.INTEGER_DEFAULT);
+  let optInLeftBars = orDefault(o.leftBars, Core.INTEGER_DEFAULT);
+  let optInRightBars = orDefault(o.rightBars, Core.INTEGER_DEFAULT);
   const core = coreOf('FRACTAL', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, fractalLookbackPositional(optInLeftBars, optInRightBars, core), prices.high, prices.low);
-  const outSwingHigh = o.outSwingHigh === undefined ? new Int32Array(capacity) : o.outSwingHigh;
-  const outSwingLow = o.outSwingLow === undefined ? new Int32Array(capacity) : o.outSwingLow;
-  const range = fractalPositional(startIdx, endIdx, prices.high, prices.low, optInLeftBars, optInRightBars, outSwingHigh, outSwingLow, core);
-  return { begIdx: range.begIdx, outSwingHigh: outSwingHigh.subarray(0, range.count), outSwingLow: outSwingLow.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('FRACTAL', 'startIdx', startIdx);
+  endIdx = requireInt32('FRACTAL', 'endIdx', endIdx);
+  optInLeftBars = requireInt32('FRACTAL', 'leftBars', optInLeftBars);
+  optInRightBars = requireInt32('FRACTAL', 'rightBars', optInRightBars);
+  requireIndexRange('FRACTAL', startIdx, endIdx);
+  const guardLookback = fractalLookbackPositional(optInLeftBars, optInRightBars, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('FRACTAL', PARAM_RANGES, optInLeftBars, optInRightBars);
+  }
+  const guardStart = clampedStart('FRACTAL', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('FRACTAL', 'prices.high', inHigh, guardInLen);
+  requireLength('FRACTAL', 'prices.low', inLow, guardInLen);
+  if (o.outSwingHigh !== undefined) {
+    requireOutput('FRACTAL', 'outSwingHigh', o.outSwingHigh, guardOutLen, Int32Array);
+  }
+  if (o.outSwingLow !== undefined) {
+    requireOutput('FRACTAL', 'outSwingLow', o.outSwingLow, guardOutLen, Int32Array);
+  }
+  const outSwingHigh = o.outSwingHigh === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSwingHigh;
+  const outSwingLow = o.outSwingLow === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSwingLow;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outSwingHigh !== undefined && overlaps(outSwingHigh, inHighF64)) {
+    throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.high');
+  }
+  if (o.outSwingHigh !== undefined && overlaps(outSwingHigh, inLowF64)) {
+    throw sharedMemory('FRACTAL', 'outSwingHigh', 'prices.low');
+  }
+  if (o.outSwingLow !== undefined && overlaps(outSwingLow, inHighF64)) {
+    throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.high');
+  }
+  if (o.outSwingLow !== undefined && overlaps(outSwingLow, inLowF64)) {
+    throw sharedMemory('FRACTAL', 'outSwingLow', 'prices.low');
+  }
+  if (o.outSwingHigh !== undefined && o.outSwingLow !== undefined && overlaps(outSwingHigh, outSwingLow)) {
+    throw sharedMemory('FRACTAL', 'outSwingHigh', 'outSwingLow');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = fractalImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInLeftBars, optInRightBars, outBegIdx, outNBElement, outSwingHigh, outSwingLow);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('FRACTAL', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outSwingHigh: count === outSwingHigh.length ? outSwingHigh : outSwingHigh.subarray(0, count), outSwingLow: count === outSwingLow.length ? outSwingLow : outSwingLow.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1085,5 +1129,5 @@ export function fractalOpenAndFill(prices: { open?: ArrayLike<number> | undefine
   const outSwingLow = o.outSwingLow === undefined ? new Int32Array(capacity) : o.outSwingLow;
   const stream = fractalOpenAndFillPositional(prices.high, prices.low, optInLeftBars, optInRightBars, outSwingHigh, outSwingLow, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outSwingHigh: outSwingHigh.subarray(0, range.count), outSwingLow: outSwingLow.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outSwingHigh: range.count === outSwingHigh.length ? outSwingHigh : outSwingHigh.subarray(0, range.count), outSwingLow: range.count === outSwingLow.length ? outSwingLow : outSwingLow.subarray(0, range.count) };
 }

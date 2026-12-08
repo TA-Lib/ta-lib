@@ -47,7 +47,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -485,15 +485,67 @@ export function eri(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireSeries('ERI', 'prices.low', prices.low);
     requireSeries('ERI', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('ERI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, eriLookbackPositional(optInTimePeriod, core), prices.high, prices.low, prices.close);
-  const outBullPower = o.outBullPower === undefined ? new Float64Array(capacity) : o.outBullPower;
-  const outBearPower = o.outBearPower === undefined ? new Float64Array(capacity) : o.outBearPower;
-  const range = eriPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, outBullPower, outBearPower, core);
-  return { begIdx: range.begIdx, outBullPower: outBullPower.subarray(0, range.count), outBearPower: outBearPower.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('ERI', 'startIdx', startIdx);
+  endIdx = requireInt32('ERI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ERI', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ERI', startIdx, endIdx);
+  const guardLookback = eriLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ERI', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ERI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ERI', 'prices.high', inHigh, guardInLen);
+  requireLength('ERI', 'prices.low', inLow, guardInLen);
+  requireLength('ERI', 'prices.close', inClose, guardInLen);
+  if (o.outBullPower !== undefined) {
+    requireOutput('ERI', 'outBullPower', o.outBullPower, guardOutLen, Float64Array);
+  }
+  if (o.outBearPower !== undefined) {
+    requireOutput('ERI', 'outBearPower', o.outBearPower, guardOutLen, Float64Array);
+  }
+  const outBullPower = o.outBullPower === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outBullPower;
+  const outBearPower = o.outBearPower === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outBearPower;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inHighF64)) {
+    throw sharedMemory('ERI', 'outBullPower', 'prices.high');
+  }
+  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inLowF64)) {
+    throw sharedMemory('ERI', 'outBullPower', 'prices.low');
+  }
+  if (o.outBullPower !== undefined && overlapsPartly(outBullPower, inCloseF64)) {
+    throw sharedMemory('ERI', 'outBullPower', 'prices.close');
+  }
+  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inHighF64)) {
+    throw sharedMemory('ERI', 'outBearPower', 'prices.high');
+  }
+  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inLowF64)) {
+    throw sharedMemory('ERI', 'outBearPower', 'prices.low');
+  }
+  if (o.outBearPower !== undefined && overlapsPartly(outBearPower, inCloseF64)) {
+    throw sharedMemory('ERI', 'outBearPower', 'prices.close');
+  }
+  if (o.outBullPower !== undefined && o.outBearPower !== undefined && overlaps(outBullPower, outBearPower)) {
+    throw sharedMemory('ERI', 'outBullPower', 'outBearPower');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = eriImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outBullPower, outBearPower);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ERI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outBullPower: count === outBullPower.length ? outBullPower : outBullPower.subarray(0, count), outBearPower: count === outBearPower.length ? outBearPower : outBearPower.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1141,5 +1193,5 @@ export function eriOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outBearPower = o.outBearPower === undefined ? new Float64Array(capacity) : o.outBearPower;
   const stream = eriOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, outBullPower, outBearPower, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outBullPower: outBullPower.subarray(0, range.count), outBearPower: outBearPower.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outBullPower: range.count === outBullPower.length ? outBullPower : outBullPower.subarray(0, range.count), outBearPower: range.count === outBearPower.length ? outBearPower : outBearPower.subarray(0, range.count) };
 }

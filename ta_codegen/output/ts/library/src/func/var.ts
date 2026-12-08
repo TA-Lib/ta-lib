@@ -52,7 +52,7 @@
  *  092226 MF,CC  #434 rebuild against the peak sum of squares; re-anchor a flat window.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -450,15 +450,41 @@ export function var_(real: ArrayLike<number>, options?: VarOptions): VarResult {
   if (o.endIdx === undefined) {
     requireSeries('VAR', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInNbDev = orDefault(o.nbDev, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInNbDev = orDefault(o.nbDev, Core.REAL_DEFAULT);
   const core = coreOf('VAR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, varLookbackPositional(optInTimePeriod, optInNbDev, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = varPositional(startIdx, endIdx, real, optInTimePeriod, optInNbDev, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('VAR', 'startIdx', startIdx);
+  endIdx = requireInt32('VAR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('VAR', 'timePeriod', optInTimePeriod);
+  optInNbDev = requireReal('VAR', 'nbDev', optInNbDev);
+  requireIndexRange('VAR', startIdx, endIdx);
+  const guardLookback = varLookbackPositional(optInTimePeriod, optInNbDev, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('VAR', PARAM_RANGES, optInTimePeriod, optInNbDev);
+  }
+  const guardStart = clampedStart('VAR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('VAR', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('VAR', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('VAR', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = varImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDev, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('VAR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1170,5 +1196,5 @@ export function varOpenAndFill(real: ArrayLike<number>, options?: VarOptions): V
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = varOpenAndFillPositional(real, optInTimePeriod, optInNbDev, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

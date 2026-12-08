@@ -45,7 +45,7 @@
  *  081226 KL   Initial version.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -367,14 +367,45 @@ export function qstick(prices: { open: ArrayLike<number>; high?: ArrayLike<numbe
     requireSeries('QSTICK', 'prices.open', prices.open);
     requireSeries('QSTICK', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('QSTICK', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, qstickLookbackPositional(optInTimePeriod, core), prices.open, prices.close);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = qstickPositional(startIdx, endIdx, prices.open, prices.close, optInTimePeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inClose = prices.close;
+  startIdx = requireInt32('QSTICK', 'startIdx', startIdx);
+  endIdx = requireInt32('QSTICK', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('QSTICK', 'timePeriod', optInTimePeriod);
+  requireIndexRange('QSTICK', startIdx, endIdx);
+  const guardLookback = qstickLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('QSTICK', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('QSTICK', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('QSTICK', 'prices.open', inOpen, guardInLen);
+  requireLength('QSTICK', 'prices.close', inClose, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('QSTICK', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inOpenF64 = float64(inOpen);
+  const inCloseF64 = float64(inClose);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.open');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('QSTICK', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = qstickImpl(core, startIdx, endIdx, inOpenF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('QSTICK', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -837,5 +868,5 @@ export function qstickOpenAndFill(prices: { open: ArrayLike<number>; high?: Arra
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = qstickOpenAndFillPositional(prices.open, prices.close, optInTimePeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

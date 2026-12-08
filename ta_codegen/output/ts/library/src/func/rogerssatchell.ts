@@ -49,7 +49,7 @@
  *  100526 MF,CC  Rebuild trigger compares magnitudes (#483).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -509,15 +509,59 @@ export function rogerssatchell(prices: { open: ArrayLike<number>; high: ArrayLik
     requireSeries('ROGERSSATCHELL', 'prices.low', prices.low);
     requireSeries('ROGERSSATCHELL', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInAnnualization = orDefault(o.annualization, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInAnnualization = orDefault(o.annualization, Core.REAL_DEFAULT);
   const core = coreOf('ROGERSSATCHELL', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, rogerssatchellLookbackPositional(optInTimePeriod, optInAnnualization, core), prices.open, prices.high, prices.low, prices.close);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = rogerssatchellPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, optInTimePeriod, optInAnnualization, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('ROGERSSATCHELL', 'startIdx', startIdx);
+  endIdx = requireInt32('ROGERSSATCHELL', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ROGERSSATCHELL', 'timePeriod', optInTimePeriod);
+  optInAnnualization = requireReal('ROGERSSATCHELL', 'annualization', optInAnnualization);
+  requireIndexRange('ROGERSSATCHELL', startIdx, endIdx);
+  const guardLookback = rogerssatchellLookbackPositional(optInTimePeriod, optInAnnualization, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ROGERSSATCHELL', PARAM_RANGES, optInTimePeriod, optInAnnualization);
+  }
+  const guardStart = clampedStart('ROGERSSATCHELL', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ROGERSSATCHELL', 'prices.open', inOpen, guardInLen);
+  requireLength('ROGERSSATCHELL', 'prices.high', inHigh, guardInLen);
+  requireLength('ROGERSSATCHELL', 'prices.low', inLow, guardInLen);
+  requireLength('ROGERSSATCHELL', 'prices.close', inClose, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ROGERSSATCHELL', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('ROGERSSATCHELL', 'outReal', 'prices.open');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ROGERSSATCHELL', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ROGERSSATCHELL', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('ROGERSSATCHELL', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = rogerssatchellImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInAnnualization, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ROGERSSATCHELL', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1270,5 +1314,5 @@ export function rogerssatchellOpenAndFill(prices: { open: ArrayLike<number>; hig
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = rogerssatchellOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, optInTimePeriod, optInAnnualization, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

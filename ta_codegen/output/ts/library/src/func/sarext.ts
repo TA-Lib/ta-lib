@@ -53,7 +53,7 @@
  *               the read was of an uninitialised local.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -801,21 +801,59 @@ export function sarext(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireSeries('SAREXT', 'prices.high', prices.high);
     requireSeries('SAREXT', 'prices.low', prices.low);
   }
-  const optInStartValue = orDefault(o.startValue, Core.REAL_DEFAULT);
-  const optInOffsetOnReverse = orDefault(o.offsetOnReverse, Core.REAL_DEFAULT);
-  const optInAccelerationInitLong = orDefault(o.accelerationInitLong, Core.REAL_DEFAULT);
-  const optInAccelerationLong = orDefault(o.accelerationLong, Core.REAL_DEFAULT);
-  const optInAccelerationMaxLong = orDefault(o.accelerationMaxLong, Core.REAL_DEFAULT);
-  const optInAccelerationInitShort = orDefault(o.accelerationInitShort, Core.REAL_DEFAULT);
-  const optInAccelerationShort = orDefault(o.accelerationShort, Core.REAL_DEFAULT);
-  const optInAccelerationMaxShort = orDefault(o.accelerationMaxShort, Core.REAL_DEFAULT);
+  let optInStartValue = orDefault(o.startValue, Core.REAL_DEFAULT);
+  let optInOffsetOnReverse = orDefault(o.offsetOnReverse, Core.REAL_DEFAULT);
+  let optInAccelerationInitLong = orDefault(o.accelerationInitLong, Core.REAL_DEFAULT);
+  let optInAccelerationLong = orDefault(o.accelerationLong, Core.REAL_DEFAULT);
+  let optInAccelerationMaxLong = orDefault(o.accelerationMaxLong, Core.REAL_DEFAULT);
+  let optInAccelerationInitShort = orDefault(o.accelerationInitShort, Core.REAL_DEFAULT);
+  let optInAccelerationShort = orDefault(o.accelerationShort, Core.REAL_DEFAULT);
+  let optInAccelerationMaxShort = orDefault(o.accelerationMaxShort, Core.REAL_DEFAULT);
   const core = coreOf('SAREXT', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, sarextLookbackPositional(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, core), prices.high, prices.low);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = sarextPositional(startIdx, endIdx, prices.high, prices.low, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('SAREXT', 'startIdx', startIdx);
+  endIdx = requireInt32('SAREXT', 'endIdx', endIdx);
+  optInStartValue = requireReal('SAREXT', 'startValue', optInStartValue);
+  optInOffsetOnReverse = requireReal('SAREXT', 'offsetOnReverse', optInOffsetOnReverse);
+  optInAccelerationInitLong = requireReal('SAREXT', 'accelerationInitLong', optInAccelerationInitLong);
+  optInAccelerationLong = requireReal('SAREXT', 'accelerationLong', optInAccelerationLong);
+  optInAccelerationMaxLong = requireReal('SAREXT', 'accelerationMaxLong', optInAccelerationMaxLong);
+  optInAccelerationInitShort = requireReal('SAREXT', 'accelerationInitShort', optInAccelerationInitShort);
+  optInAccelerationShort = requireReal('SAREXT', 'accelerationShort', optInAccelerationShort);
+  optInAccelerationMaxShort = requireReal('SAREXT', 'accelerationMaxShort', optInAccelerationMaxShort);
+  requireIndexRange('SAREXT', startIdx, endIdx);
+  const guardLookback = sarextLookbackPositional(optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SAREXT', PARAM_RANGES, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort);
+  }
+  const guardStart = clampedStart('SAREXT', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SAREXT', 'prices.high', inHigh, guardInLen);
+  requireLength('SAREXT', 'prices.low', inLow, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('SAREXT', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('SAREXT', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('SAREXT', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = sarextImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SAREXT', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2001,5 +2039,5 @@ export function sarextOpenAndFill(prices: { open?: ArrayLike<number> | undefined
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = sarextOpenAndFillPositional(prices.high, prices.low, optInStartValue, optInOffsetOnReverse, optInAccelerationInitLong, optInAccelerationLong, optInAccelerationMaxLong, optInAccelerationInitShort, optInAccelerationShort, optInAccelerationMaxShort, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

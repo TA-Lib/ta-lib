@@ -48,7 +48,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -441,14 +441,39 @@ export function zlema(real: ArrayLike<number>, options?: ZlemaOptions): ZlemaRes
   if (o.endIdx === undefined) {
     requireSeries('ZLEMA', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('ZLEMA', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, zlemaLookbackPositional(optInTimePeriod, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = zlemaPositional(startIdx, endIdx, real, optInTimePeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('ZLEMA', 'startIdx', startIdx);
+  endIdx = requireInt32('ZLEMA', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ZLEMA', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ZLEMA', startIdx, endIdx);
+  const guardLookback = zlemaLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ZLEMA', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ZLEMA', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ZLEMA', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ZLEMA', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ZLEMA', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = zlemaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ZLEMA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -918,7 +943,7 @@ export function zlemaOpenAndFill(real: ArrayLike<number>, options?: ZlemaOptions
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = zlemaOpenAndFillPositional(real, optInTimePeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }
 
 /** @internal */

@@ -62,7 +62,7 @@
  *               skip all work on a fully flat window.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -691,16 +691,55 @@ export function ultosc(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireSeries('ULTOSC', 'prices.low', prices.low);
     requireSeries('ULTOSC', 'prices.close', prices.close);
   }
-  const optInTimePeriod1 = orDefault(o.timePeriod1, Core.INTEGER_DEFAULT);
-  const optInTimePeriod2 = orDefault(o.timePeriod2, Core.INTEGER_DEFAULT);
-  const optInTimePeriod3 = orDefault(o.timePeriod3, Core.INTEGER_DEFAULT);
+  let optInTimePeriod1 = orDefault(o.timePeriod1, Core.INTEGER_DEFAULT);
+  let optInTimePeriod2 = orDefault(o.timePeriod2, Core.INTEGER_DEFAULT);
+  let optInTimePeriod3 = orDefault(o.timePeriod3, Core.INTEGER_DEFAULT);
   const core = coreOf('ULTOSC', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, ultoscLookbackPositional(optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, core), prices.high, prices.low, prices.close);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = ultoscPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('ULTOSC', 'startIdx', startIdx);
+  endIdx = requireInt32('ULTOSC', 'endIdx', endIdx);
+  optInTimePeriod1 = requireInt32('ULTOSC', 'timePeriod1', optInTimePeriod1);
+  optInTimePeriod2 = requireInt32('ULTOSC', 'timePeriod2', optInTimePeriod2);
+  optInTimePeriod3 = requireInt32('ULTOSC', 'timePeriod3', optInTimePeriod3);
+  requireIndexRange('ULTOSC', startIdx, endIdx);
+  const guardLookback = ultoscLookbackPositional(optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ULTOSC', PARAM_RANGES, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3);
+  }
+  const guardStart = clampedStart('ULTOSC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ULTOSC', 'prices.high', inHigh, guardInLen);
+  requireLength('ULTOSC', 'prices.low', inLow, guardInLen);
+  requireLength('ULTOSC', 'prices.close', inClose, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ULTOSC', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ULTOSC', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ULTOSC', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('ULTOSC', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ultoscImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ULTOSC', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1742,5 +1781,5 @@ export function ultoscOpenAndFill(prices: { open?: ArrayLike<number> | undefined
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = ultoscOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod1, optInTimePeriod2, optInTimePeriod3, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

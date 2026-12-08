@@ -61,7 +61,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -780,16 +780,43 @@ export function ppo(real: ArrayLike<number>, options?: PpoOptions): PpoResult {
   if (o.endIdx === undefined) {
     requireSeries('PPO', 'real', real);
   }
-  const optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
-  const optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  let optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
   const core = coreOf('PPO', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = ppoPositional(startIdx, endIdx, real, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('PPO', 'startIdx', startIdx);
+  endIdx = requireInt32('PPO', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('PPO', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('PPO', 'slowPeriod', optInSlowPeriod);
+  optInMAType = requireInt32('PPO', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('PPO', startIdx, endIdx);
+  const guardLookback = ppoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInMAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('PPO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInMAType);
+  }
+  const guardStart = clampedStart('PPO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('PPO', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('PPO', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('PPO', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ppoImpl(core, startIdx, endIdx, inRealF64, optInFastPeriod, optInSlowPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('PPO', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1311,5 +1338,5 @@ export function ppoOpenAndFill(real: ArrayLike<number>, options?: PpoOptions): P
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = ppoOpenAndFillPositional(real, optInFastPeriod, optInSlowPeriod, optInMAType, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

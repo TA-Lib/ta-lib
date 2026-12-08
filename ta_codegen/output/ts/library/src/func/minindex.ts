@@ -48,7 +48,7 @@
  *  100526 MF,CC A tie names the newest bar from any start (#503)
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -350,14 +350,39 @@ export function minindex(real: ArrayLike<number>, options?: MinindexOptions): Mi
   if (o.endIdx === undefined) {
     requireSeries('MININDEX', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MININDEX', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, minindexLookbackPositional(optInTimePeriod, core), real);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = minindexPositional(startIdx, endIdx, real, optInTimePeriod, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('MININDEX', 'startIdx', startIdx);
+  endIdx = requireInt32('MININDEX', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('MININDEX', 'timePeriod', optInTimePeriod);
+  requireIndexRange('MININDEX', startIdx, endIdx);
+  const guardLookback = minindexLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MININDEX', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('MININDEX', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MININDEX', 'real', inReal, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('MININDEX', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inRealF64 = float64(inReal);
+  if (o.outInteger !== undefined && overlaps(outInteger, inRealF64)) {
+    throw sharedMemory('MININDEX', 'outInteger', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = minindexImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MININDEX', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -813,5 +838,5 @@ export function minindexOpenAndFill(real: ArrayLike<number>, options?: MinindexO
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = minindexOpenAndFillPositional(real, optInTimePeriod, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

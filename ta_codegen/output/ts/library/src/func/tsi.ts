@@ -50,7 +50,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -700,15 +700,41 @@ export function tsi(real: ArrayLike<number>, options?: TsiOptions): TsiResult {
   if (o.endIdx === undefined) {
     requireSeries('TSI', 'real', real);
   }
-  const optInFirstPeriod = orDefault(o.firstPeriod, Core.INTEGER_DEFAULT);
-  const optInSecondPeriod = orDefault(o.secondPeriod, Core.INTEGER_DEFAULT);
+  let optInFirstPeriod = orDefault(o.firstPeriod, Core.INTEGER_DEFAULT);
+  let optInSecondPeriod = orDefault(o.secondPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('TSI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, tsiLookbackPositional(optInFirstPeriod, optInSecondPeriod, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = tsiPositional(startIdx, endIdx, real, optInFirstPeriod, optInSecondPeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('TSI', 'startIdx', startIdx);
+  endIdx = requireInt32('TSI', 'endIdx', endIdx);
+  optInFirstPeriod = requireInt32('TSI', 'firstPeriod', optInFirstPeriod);
+  optInSecondPeriod = requireInt32('TSI', 'secondPeriod', optInSecondPeriod);
+  requireIndexRange('TSI', startIdx, endIdx);
+  const guardLookback = tsiLookbackPositional(optInFirstPeriod, optInSecondPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('TSI', PARAM_RANGES, optInFirstPeriod, optInSecondPeriod);
+  }
+  const guardStart = clampedStart('TSI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('TSI', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('TSI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('TSI', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = tsiImpl(core, startIdx, endIdx, inRealF64, optInFirstPeriod, optInSecondPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('TSI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1580,5 +1606,5 @@ export function tsiOpenAndFill(real: ArrayLike<number>, options?: TsiOptions): T
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = tsiOpenAndFillPositional(real, optInFirstPeriod, optInSecondPeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

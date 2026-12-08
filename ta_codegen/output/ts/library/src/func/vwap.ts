@@ -46,7 +46,7 @@
  *  082126 MF,CC  First version (issue #237).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -431,12 +431,50 @@ export function vwap(prices: { open?: ArrayLike<number> | undefined; high: Array
     requireSeries('VWAP', 'prices.volume', prices.volume);
   }
   const core = coreOf('VWAP', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, vwapLookbackPositional(core), prices.high, prices.low, prices.close, prices.volume);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = vwapPositional(startIdx, endIdx, prices.high, prices.low, prices.close, prices.volume, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const inVolume = prices.volume;
+  startIdx = requireInt32('VWAP', 'startIdx', startIdx);
+  endIdx = requireInt32('VWAP', 'endIdx', endIdx);
+  requireIndexRange('VWAP', startIdx, endIdx);
+  const guardStart = clampedStart('VWAP', startIdx, vwapLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('VWAP', 'prices.high', inHigh, guardInLen);
+  requireLength('VWAP', 'prices.low', inLow, guardInLen);
+  requireLength('VWAP', 'prices.close', inClose, guardInLen);
+  requireLength('VWAP', 'prices.volume', inVolume, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('VWAP', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('VWAP', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('VWAP', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('VWAP', 'outReal', 'prices.close');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('VWAP', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = vwapImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('VWAP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1101,5 +1139,5 @@ export function vwapOpenAndFill(prices: { open?: ArrayLike<number> | undefined; 
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = vwapOpenAndFillPositional(prices.high, prices.low, prices.close, prices.volume, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

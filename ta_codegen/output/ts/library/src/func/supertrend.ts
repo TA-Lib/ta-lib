@@ -47,7 +47,7 @@
  *  090326 MF,CC  #338 Two-coefficient Wilder step, in lockstep with TA_ATR.
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -575,16 +575,69 @@ export function supertrend(prices: { open?: ArrayLike<number> | undefined; high:
     requireSeries('SUPERTREND', 'prices.low', prices.low);
     requireSeries('SUPERTREND', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
   const core = coreOf('SUPERTREND', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core), prices.high, prices.low, prices.close);
-  const outSupertrend = o.outSupertrend === undefined ? new Float64Array(capacity) : o.outSupertrend;
-  const outTrend = o.outTrend === undefined ? new Int32Array(capacity) : o.outTrend;
-  const range = supertrendPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, outSupertrend, outTrend, core);
-  return { begIdx: range.begIdx, outSupertrend: outSupertrend.subarray(0, range.count), outTrend: outTrend.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('SUPERTREND', 'startIdx', startIdx);
+  endIdx = requireInt32('SUPERTREND', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('SUPERTREND', 'timePeriod', optInTimePeriod);
+  optInMultiplier = requireReal('SUPERTREND', 'multiplier', optInMultiplier);
+  requireIndexRange('SUPERTREND', startIdx, endIdx);
+  const guardLookback = supertrendLookbackPositional(optInTimePeriod, optInMultiplier, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SUPERTREND', PARAM_RANGES, optInTimePeriod, optInMultiplier);
+  }
+  const guardStart = clampedStart('SUPERTREND', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SUPERTREND', 'prices.high', inHigh, guardInLen);
+  requireLength('SUPERTREND', 'prices.low', inLow, guardInLen);
+  requireLength('SUPERTREND', 'prices.close', inClose, guardInLen);
+  if (o.outSupertrend !== undefined) {
+    requireOutput('SUPERTREND', 'outSupertrend', o.outSupertrend, guardOutLen, Float64Array);
+  }
+  if (o.outTrend !== undefined) {
+    requireOutput('SUPERTREND', 'outTrend', o.outTrend, guardOutLen, Int32Array);
+  }
+  const outSupertrend = o.outSupertrend === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSupertrend;
+  const outTrend = o.outTrend === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outTrend;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outSupertrend !== undefined && overlapsPartly(outSupertrend, inHighF64)) {
+    throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.high');
+  }
+  if (o.outSupertrend !== undefined && overlapsPartly(outSupertrend, inLowF64)) {
+    throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.low');
+  }
+  if (o.outSupertrend !== undefined && overlapsPartly(outSupertrend, inCloseF64)) {
+    throw sharedMemory('SUPERTREND', 'outSupertrend', 'prices.close');
+  }
+  if (o.outTrend !== undefined && overlaps(outTrend, inHighF64)) {
+    throw sharedMemory('SUPERTREND', 'outTrend', 'prices.high');
+  }
+  if (o.outTrend !== undefined && overlaps(outTrend, inLowF64)) {
+    throw sharedMemory('SUPERTREND', 'outTrend', 'prices.low');
+  }
+  if (o.outTrend !== undefined && overlaps(outTrend, inCloseF64)) {
+    throw sharedMemory('SUPERTREND', 'outTrend', 'prices.close');
+  }
+  if (o.outSupertrend !== undefined && o.outTrend !== undefined && overlaps(outSupertrend, outTrend)) {
+    throw sharedMemory('SUPERTREND', 'outSupertrend', 'outTrend');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = supertrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outSupertrend, outTrend);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SUPERTREND', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outSupertrend: count === outSupertrend.length ? outSupertrend : outSupertrend.subarray(0, count), outTrend: count === outTrend.length ? outTrend : outTrend.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1404,5 +1457,5 @@ export function supertrendOpenAndFill(prices: { open?: ArrayLike<number> | undef
   const outTrend = o.outTrend === undefined ? new Int32Array(capacity) : o.outTrend;
   const stream = supertrendOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, outSupertrend, outTrend, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outSupertrend: outSupertrend.subarray(0, range.count), outTrend: outTrend.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outSupertrend: range.count === outSupertrend.length ? outSupertrend : outSupertrend.subarray(0, range.count), outTrend: range.count === outTrend.length ? outTrend : outTrend.subarray(0, range.count) };
 }

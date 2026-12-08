@@ -49,7 +49,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -692,17 +692,80 @@ export function kvo(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireSeries('KVO', 'prices.close', prices.close);
     requireSeries('KVO', 'prices.volume', prices.volume);
   }
-  const optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('KVO', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, kvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core), prices.high, prices.low, prices.close, prices.volume);
-  const outKVO = o.outKvo === undefined ? new Float64Array(capacity) : o.outKvo;
-  const outKVOSignal = o.outKvoSignal === undefined ? new Float64Array(capacity) : o.outKvoSignal;
-  const range = kvoPositional(startIdx, endIdx, prices.high, prices.low, prices.close, prices.volume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outKVO, outKVOSignal, core);
-  return { begIdx: range.begIdx, outKvo: outKVO.subarray(0, range.count), outKvoSignal: outKVOSignal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const inVolume = prices.volume;
+  startIdx = requireInt32('KVO', 'startIdx', startIdx);
+  endIdx = requireInt32('KVO', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('KVO', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('KVO', 'slowPeriod', optInSlowPeriod);
+  optInSignalPeriod = requireInt32('KVO', 'signalPeriod', optInSignalPeriod);
+  requireIndexRange('KVO', startIdx, endIdx);
+  const guardLookback = kvoLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('KVO', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  }
+  const guardStart = clampedStart('KVO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('KVO', 'prices.high', inHigh, guardInLen);
+  requireLength('KVO', 'prices.low', inLow, guardInLen);
+  requireLength('KVO', 'prices.close', inClose, guardInLen);
+  requireLength('KVO', 'prices.volume', inVolume, guardInLen);
+  if (o.outKvo !== undefined) {
+    requireOutput('KVO', 'outKvo', o.outKvo, guardOutLen, Float64Array);
+  }
+  if (o.outKvoSignal !== undefined) {
+    requireOutput('KVO', 'outKvoSignal', o.outKvoSignal, guardOutLen, Float64Array);
+  }
+  const outKVO = o.outKvo === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKvo;
+  const outKVOSignal = o.outKvoSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKvoSignal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (o.outKvo !== undefined && overlapsPartly(outKVO, inHighF64)) {
+    throw sharedMemory('KVO', 'outKvo', 'prices.high');
+  }
+  if (o.outKvo !== undefined && overlapsPartly(outKVO, inLowF64)) {
+    throw sharedMemory('KVO', 'outKvo', 'prices.low');
+  }
+  if (o.outKvo !== undefined && overlapsPartly(outKVO, inCloseF64)) {
+    throw sharedMemory('KVO', 'outKvo', 'prices.close');
+  }
+  if (o.outKvo !== undefined && overlapsPartly(outKVO, inVolumeF64)) {
+    throw sharedMemory('KVO', 'outKvo', 'prices.volume');
+  }
+  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inHighF64)) {
+    throw sharedMemory('KVO', 'outKvoSignal', 'prices.high');
+  }
+  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inLowF64)) {
+    throw sharedMemory('KVO', 'outKvoSignal', 'prices.low');
+  }
+  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inCloseF64)) {
+    throw sharedMemory('KVO', 'outKvoSignal', 'prices.close');
+  }
+  if (o.outKvoSignal !== undefined && overlapsPartly(outKVOSignal, inVolumeF64)) {
+    throw sharedMemory('KVO', 'outKvoSignal', 'prices.volume');
+  }
+  if (o.outKvo !== undefined && o.outKvoSignal !== undefined && overlaps(outKVO, outKVOSignal)) {
+    throw sharedMemory('KVO', 'outKvo', 'outKvoSignal');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = kvoImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outKVO, outKVOSignal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('KVO', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outKvo: count === outKVO.length ? outKVO : outKVO.subarray(0, count), outKvoSignal: count === outKVOSignal.length ? outKVOSignal : outKVOSignal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1689,5 +1752,5 @@ export function kvoOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outKVOSignal = o.outKvoSignal === undefined ? new Float64Array(capacity) : o.outKvoSignal;
   const stream = kvoOpenAndFillPositional(prices.high, prices.low, prices.close, prices.volume, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outKVO, outKVOSignal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outKvo: outKVO.subarray(0, range.count), outKvoSignal: outKVOSignal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outKvo: range.count === outKVO.length ? outKVO : outKVO.subarray(0, range.count), outKvoSignal: range.count === outKVOSignal.length ? outKVOSignal : outKVOSignal.subarray(0, range.count) };
 }

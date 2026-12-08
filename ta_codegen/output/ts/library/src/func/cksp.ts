@@ -50,7 +50,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
@@ -876,17 +876,71 @@ export function cksp(prices: { open?: ArrayLike<number> | undefined; high: Array
     requireSeries('CKSP', 'prices.low', prices.low);
     requireSeries('CKSP', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
-  const optInStopPeriod = orDefault(o.stopPeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
+  let optInStopPeriod = orDefault(o.stopPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('CKSP', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, ckspLookbackPositional(optInTimePeriod, optInMultiplier, optInStopPeriod, core), prices.high, prices.low, prices.close);
-  const outHighStop = o.outHighStop === undefined ? new Float64Array(capacity) : o.outHighStop;
-  const outLowStop = o.outLowStop === undefined ? new Float64Array(capacity) : o.outLowStop;
-  const range = ckspPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, optInStopPeriod, outHighStop, outLowStop, core);
-  return { begIdx: range.begIdx, outHighStop: outHighStop.subarray(0, range.count), outLowStop: outLowStop.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CKSP', 'startIdx', startIdx);
+  endIdx = requireInt32('CKSP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CKSP', 'timePeriod', optInTimePeriod);
+  optInMultiplier = requireReal('CKSP', 'multiplier', optInMultiplier);
+  optInStopPeriod = requireInt32('CKSP', 'stopPeriod', optInStopPeriod);
+  requireIndexRange('CKSP', startIdx, endIdx);
+  const guardLookback = ckspLookbackPositional(optInTimePeriod, optInMultiplier, optInStopPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CKSP', PARAM_RANGES, optInTimePeriod, optInMultiplier, optInStopPeriod);
+  }
+  const guardStart = clampedStart('CKSP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CKSP', 'prices.high', inHigh, guardInLen);
+  requireLength('CKSP', 'prices.low', inLow, guardInLen);
+  requireLength('CKSP', 'prices.close', inClose, guardInLen);
+  if (o.outHighStop !== undefined) {
+    requireOutput('CKSP', 'outHighStop', o.outHighStop, guardOutLen, Float64Array);
+  }
+  if (o.outLowStop !== undefined) {
+    requireOutput('CKSP', 'outLowStop', o.outLowStop, guardOutLen, Float64Array);
+  }
+  const outHighStop = o.outHighStop === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHighStop;
+  const outLowStop = o.outLowStop === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowStop;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inHighF64)) {
+    throw sharedMemory('CKSP', 'outHighStop', 'prices.high');
+  }
+  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inLowF64)) {
+    throw sharedMemory('CKSP', 'outHighStop', 'prices.low');
+  }
+  if (o.outHighStop !== undefined && overlapsPartly(outHighStop, inCloseF64)) {
+    throw sharedMemory('CKSP', 'outHighStop', 'prices.close');
+  }
+  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inHighF64)) {
+    throw sharedMemory('CKSP', 'outLowStop', 'prices.high');
+  }
+  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inLowF64)) {
+    throw sharedMemory('CKSP', 'outLowStop', 'prices.low');
+  }
+  if (o.outLowStop !== undefined && overlapsPartly(outLowStop, inCloseF64)) {
+    throw sharedMemory('CKSP', 'outLowStop', 'prices.close');
+  }
+  if (o.outHighStop !== undefined && o.outLowStop !== undefined && overlaps(outHighStop, outLowStop)) {
+    throw sharedMemory('CKSP', 'outHighStop', 'outLowStop');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ckspImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, optInStopPeriod, outBegIdx, outNBElement, outHighStop, outLowStop);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CKSP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outHighStop: count === outHighStop.length ? outHighStop : outHighStop.subarray(0, count), outLowStop: count === outLowStop.length ? outLowStop : outLowStop.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2170,5 +2224,5 @@ export function ckspOpenAndFill(prices: { open?: ArrayLike<number> | undefined; 
   const outLowStop = o.outLowStop === undefined ? new Float64Array(capacity) : o.outLowStop;
   const stream = ckspOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, optInStopPeriod, outHighStop, outLowStop, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outHighStop: outHighStop.subarray(0, range.count), outLowStop: outLowStop.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outHighStop: range.count === outHighStop.length ? outHighStop : outHighStop.subarray(0, range.count), outLowStop: range.count === outLowStop.length ? outLowStop : outLowStop.subarray(0, range.count) };
 }

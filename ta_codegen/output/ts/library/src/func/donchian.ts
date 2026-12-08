@@ -47,7 +47,7 @@
  *  090326 MF     Drop optInLag; the window ends at the current bar.
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -483,16 +483,74 @@ export function donchian(prices: { open?: ArrayLike<number> | undefined; high: A
     requireSeries('DONCHIAN', 'prices.high', prices.high);
     requireSeries('DONCHIAN', 'prices.low', prices.low);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('DONCHIAN', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, donchianLookbackPositional(optInTimePeriod, core), prices.high, prices.low);
-  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(capacity) : o.outUpperBand;
-  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(capacity) : o.outMiddleBand;
-  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
-  const range = donchianPositional(startIdx, endIdx, prices.high, prices.low, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-  return { begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('DONCHIAN', 'startIdx', startIdx);
+  endIdx = requireInt32('DONCHIAN', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('DONCHIAN', 'timePeriod', optInTimePeriod);
+  requireIndexRange('DONCHIAN', startIdx, endIdx);
+  const guardLookback = donchianLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('DONCHIAN', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('DONCHIAN', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('DONCHIAN', 'prices.high', inHigh, guardInLen);
+  requireLength('DONCHIAN', 'prices.low', inLow, guardInLen);
+  if (o.outUpperBand !== undefined) {
+    requireOutput('DONCHIAN', 'outUpperBand', o.outUpperBand, guardOutLen, Float64Array);
+  }
+  if (o.outMiddleBand !== undefined) {
+    requireOutput('DONCHIAN', 'outMiddleBand', o.outMiddleBand, guardOutLen, Float64Array);
+  }
+  if (o.outLowerBand !== undefined) {
+    requireOutput('DONCHIAN', 'outLowerBand', o.outLowerBand, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpperBand;
+  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMiddleBand;
+  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowerBand;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.high');
+  }
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('DONCHIAN', 'outUpperBand', 'prices.low');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.high');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'prices.low');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.high');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('DONCHIAN', 'outLowerBand', 'prices.low');
+  }
+  if (o.outUpperBand !== undefined && o.outMiddleBand !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('DONCHIAN', 'outUpperBand', 'outMiddleBand');
+  }
+  if (o.outUpperBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('DONCHIAN', 'outUpperBand', 'outLowerBand');
+  }
+  if (o.outMiddleBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('DONCHIAN', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = donchianImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('DONCHIAN', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1202,5 +1260,5 @@ export function donchianOpenAndFill(prices: { open?: ArrayLike<number> | undefin
   const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
   const stream = donchianOpenAndFillPositional(prices.high, prices.low, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outUpperBand: range.count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, range.count), outMiddleBand: range.count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, range.count), outLowerBand: range.count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, range.count) };
 }

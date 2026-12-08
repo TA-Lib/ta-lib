@@ -45,7 +45,7 @@
  *  090807 MF     Initial Version
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -288,12 +288,38 @@ export function div(real0: ArrayLike<number>, real1: ArrayLike<number>, options?
     requireSeries('DIV', 'real1', real1);
   }
   const core = coreOf('DIV', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real0.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, divLookbackPositional(core), real0, real1);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = divPositional(startIdx, endIdx, real0, real1, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real0.length - 1 : o.endIdx;
+  const inReal0 = real0;
+  const inReal1 = real1;
+  startIdx = requireInt32('DIV', 'startIdx', startIdx);
+  endIdx = requireInt32('DIV', 'endIdx', endIdx);
+  requireIndexRange('DIV', startIdx, endIdx);
+  const guardStart = clampedStart('DIV', startIdx, divLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('DIV', 'real0', inReal0, guardInLen);
+  requireLength('DIV', 'real1', inReal1, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('DIV', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inReal0F64 = float64(inReal0);
+  const inReal1F64 = float64(inReal1);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inReal0F64)) {
+    throw sharedMemory('DIV', 'outReal', 'real0');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inReal1F64)) {
+    throw sharedMemory('DIV', 'outReal', 'real1');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = divImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('DIV', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -607,5 +633,5 @@ export function divOpenAndFill(real0: ArrayLike<number>, real1: ArrayLike<number
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = divOpenAndFillPositional(real0, real1, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

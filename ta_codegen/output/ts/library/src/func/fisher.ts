@@ -50,7 +50,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -512,15 +512,58 @@ export function fisher(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireSeries('FISHER', 'prices.high', prices.high);
     requireSeries('FISHER', 'prices.low', prices.low);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('FISHER', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, fisherLookbackPositional(optInTimePeriod, core), prices.high, prices.low);
-  const outFisher = o.outFisher === undefined ? new Float64Array(capacity) : o.outFisher;
-  const outTrigger = o.outTrigger === undefined ? new Float64Array(capacity) : o.outTrigger;
-  const range = fisherPositional(startIdx, endIdx, prices.high, prices.low, optInTimePeriod, outFisher, outTrigger, core);
-  return { begIdx: range.begIdx, outFisher: outFisher.subarray(0, range.count), outTrigger: outTrigger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('FISHER', 'startIdx', startIdx);
+  endIdx = requireInt32('FISHER', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('FISHER', 'timePeriod', optInTimePeriod);
+  requireIndexRange('FISHER', startIdx, endIdx);
+  const guardLookback = fisherLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('FISHER', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('FISHER', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('FISHER', 'prices.high', inHigh, guardInLen);
+  requireLength('FISHER', 'prices.low', inLow, guardInLen);
+  if (o.outFisher !== undefined) {
+    requireOutput('FISHER', 'outFisher', o.outFisher, guardOutLen, Float64Array);
+  }
+  if (o.outTrigger !== undefined) {
+    requireOutput('FISHER', 'outTrigger', o.outTrigger, guardOutLen, Float64Array);
+  }
+  const outFisher = o.outFisher === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFisher;
+  const outTrigger = o.outTrigger === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outTrigger;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outFisher !== undefined && overlapsPartly(outFisher, inHighF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.high');
+  }
+  if (o.outFisher !== undefined && overlapsPartly(outFisher, inLowF64)) {
+    throw sharedMemory('FISHER', 'outFisher', 'prices.low');
+  }
+  if (o.outTrigger !== undefined && overlapsPartly(outTrigger, inHighF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.high');
+  }
+  if (o.outTrigger !== undefined && overlapsPartly(outTrigger, inLowF64)) {
+    throw sharedMemory('FISHER', 'outTrigger', 'prices.low');
+  }
+  if (o.outFisher !== undefined && o.outTrigger !== undefined && overlaps(outFisher, outTrigger)) {
+    throw sharedMemory('FISHER', 'outFisher', 'outTrigger');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = fisherImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outFisher, outTrigger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('FISHER', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outFisher: count === outFisher.length ? outFisher : outFisher.subarray(0, count), outTrigger: count === outTrigger.length ? outTrigger : outTrigger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1339,5 +1382,5 @@ export function fisherOpenAndFill(prices: { open?: ArrayLike<number> | undefined
   const outTrigger = o.outTrigger === undefined ? new Float64Array(capacity) : o.outTrigger;
   const stream = fisherOpenAndFillPositional(prices.high, prices.low, optInTimePeriod, outFisher, outTrigger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outFisher: outFisher.subarray(0, range.count), outTrigger: outTrigger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outFisher: range.count === outFisher.length ? outFisher : outFisher.subarray(0, range.count), outTrigger: range.count === outTrigger.length ? outTrigger : outTrigger.subarray(0, range.count) };
 }

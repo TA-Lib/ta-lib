@@ -48,7 +48,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -523,15 +523,116 @@ export function ha(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
     requireSeries('HA', 'prices.close', prices.close);
   }
   const core = coreOf('HA', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, haLookbackPositional(core), prices.open, prices.high, prices.low, prices.close);
-  const outHAOpen = o.outHaOpen === undefined ? new Float64Array(capacity) : o.outHaOpen;
-  const outHAHigh = o.outHaHigh === undefined ? new Float64Array(capacity) : o.outHaHigh;
-  const outHALow = o.outHaLow === undefined ? new Float64Array(capacity) : o.outHaLow;
-  const outHAClose = o.outHaClose === undefined ? new Float64Array(capacity) : o.outHaClose;
-  const range = haPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, outHAOpen, outHAHigh, outHALow, outHAClose, core);
-  return { begIdx: range.begIdx, outHaOpen: outHAOpen.subarray(0, range.count), outHaHigh: outHAHigh.subarray(0, range.count), outHaLow: outHALow.subarray(0, range.count), outHaClose: outHAClose.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('HA', 'startIdx', startIdx);
+  endIdx = requireInt32('HA', 'endIdx', endIdx);
+  requireIndexRange('HA', startIdx, endIdx);
+  const guardStart = clampedStart('HA', startIdx, haLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HA', 'prices.open', inOpen, guardInLen);
+  requireLength('HA', 'prices.high', inHigh, guardInLen);
+  requireLength('HA', 'prices.low', inLow, guardInLen);
+  requireLength('HA', 'prices.close', inClose, guardInLen);
+  if (o.outHaOpen !== undefined) {
+    requireOutput('HA', 'outHaOpen', o.outHaOpen, guardOutLen, Float64Array);
+  }
+  if (o.outHaHigh !== undefined) {
+    requireOutput('HA', 'outHaHigh', o.outHaHigh, guardOutLen, Float64Array);
+  }
+  if (o.outHaLow !== undefined) {
+    requireOutput('HA', 'outHaLow', o.outHaLow, guardOutLen, Float64Array);
+  }
+  if (o.outHaClose !== undefined) {
+    requireOutput('HA', 'outHaClose', o.outHaClose, guardOutLen, Float64Array);
+  }
+  const outHAOpen = o.outHaOpen === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHaOpen;
+  const outHAHigh = o.outHaHigh === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHaHigh;
+  const outHALow = o.outHaLow === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHaLow;
+  const outHAClose = o.outHaClose === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outHaClose;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outHaOpen !== undefined && overlapsPartly(outHAOpen, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.open');
+  }
+  if (o.outHaOpen !== undefined && overlapsPartly(outHAOpen, inHighF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.high');
+  }
+  if (o.outHaOpen !== undefined && overlapsPartly(outHAOpen, inLowF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.low');
+  }
+  if (o.outHaOpen !== undefined && overlapsPartly(outHAOpen, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaOpen', 'prices.close');
+  }
+  if (o.outHaHigh !== undefined && overlapsPartly(outHAHigh, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.open');
+  }
+  if (o.outHaHigh !== undefined && overlapsPartly(outHAHigh, inHighF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.high');
+  }
+  if (o.outHaHigh !== undefined && overlapsPartly(outHAHigh, inLowF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.low');
+  }
+  if (o.outHaHigh !== undefined && overlapsPartly(outHAHigh, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaHigh', 'prices.close');
+  }
+  if (o.outHaLow !== undefined && overlapsPartly(outHALow, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.open');
+  }
+  if (o.outHaLow !== undefined && overlapsPartly(outHALow, inHighF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.high');
+  }
+  if (o.outHaLow !== undefined && overlapsPartly(outHALow, inLowF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.low');
+  }
+  if (o.outHaLow !== undefined && overlapsPartly(outHALow, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaLow', 'prices.close');
+  }
+  if (o.outHaClose !== undefined && overlapsPartly(outHAClose, inOpenF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.open');
+  }
+  if (o.outHaClose !== undefined && overlapsPartly(outHAClose, inHighF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.high');
+  }
+  if (o.outHaClose !== undefined && overlapsPartly(outHAClose, inLowF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.low');
+  }
+  if (o.outHaClose !== undefined && overlapsPartly(outHAClose, inCloseF64)) {
+    throw sharedMemory('HA', 'outHaClose', 'prices.close');
+  }
+  if (o.outHaOpen !== undefined && o.outHaHigh !== undefined && overlaps(outHAOpen, outHAHigh)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaHigh');
+  }
+  if (o.outHaOpen !== undefined && o.outHaLow !== undefined && overlaps(outHAOpen, outHALow)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaLow');
+  }
+  if (o.outHaOpen !== undefined && o.outHaClose !== undefined && overlaps(outHAOpen, outHAClose)) {
+    throw sharedMemory('HA', 'outHaOpen', 'outHaClose');
+  }
+  if (o.outHaHigh !== undefined && o.outHaLow !== undefined && overlaps(outHAHigh, outHALow)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaLow');
+  }
+  if (o.outHaHigh !== undefined && o.outHaClose !== undefined && overlaps(outHAHigh, outHAClose)) {
+    throw sharedMemory('HA', 'outHaHigh', 'outHaClose');
+  }
+  if (o.outHaLow !== undefined && o.outHaClose !== undefined && overlaps(outHALow, outHAClose)) {
+    throw sharedMemory('HA', 'outHaLow', 'outHaClose');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = haImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outHAOpen, outHAHigh, outHALow, outHAClose);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outHaOpen: count === outHAOpen.length ? outHAOpen : outHAOpen.subarray(0, count), outHaHigh: count === outHAHigh.length ? outHAHigh : outHAHigh.subarray(0, count), outHaLow: count === outHALow.length ? outHALow : outHALow.subarray(0, count), outHaClose: count === outHAClose.length ? outHAClose : outHAClose.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1281,5 +1382,5 @@ export function haOpenAndFill(prices: { open: ArrayLike<number>; high: ArrayLike
   const outHAClose = o.outHaClose === undefined ? new Float64Array(capacity) : o.outHaClose;
   const stream = haOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, outHAOpen, outHAHigh, outHALow, outHAClose, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outHaOpen: outHAOpen.subarray(0, range.count), outHaHigh: outHAHigh.subarray(0, range.count), outHaLow: outHALow.subarray(0, range.count), outHaClose: outHAClose.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outHaOpen: range.count === outHAOpen.length ? outHAOpen : outHAOpen.subarray(0, range.count), outHaHigh: range.count === outHAHigh.length ? outHAHigh : outHAHigh.subarray(0, range.count), outHaLow: range.count === outHALow.length ? outHALow : outHALow.subarray(0, range.count), outHaClose: range.count === outHAClose.length ? outHAClose : outHAClose.subarray(0, range.count) };
 }

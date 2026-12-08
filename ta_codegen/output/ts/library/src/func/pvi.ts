@@ -47,7 +47,7 @@
  *  071726 MF,CC Implement Positive Volume Index (#126).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -325,12 +325,38 @@ export function pvi(prices: { open?: ArrayLike<number> | undefined; high?: Array
     requireSeries('PVI', 'prices.volume', prices.volume);
   }
   const core = coreOf('PVI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.close.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, pviLookbackPositional(core), prices.close, prices.volume);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = pviPositional(startIdx, endIdx, prices.close, prices.volume, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.close.length - 1 : o.endIdx;
+  const inClose = prices.close;
+  const inVolume = prices.volume;
+  startIdx = requireInt32('PVI', 'startIdx', startIdx);
+  endIdx = requireInt32('PVI', 'endIdx', endIdx);
+  requireIndexRange('PVI', startIdx, endIdx);
+  const guardStart = clampedStart('PVI', startIdx, pviLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('PVI', 'prices.close', inClose, guardInLen);
+  requireLength('PVI', 'prices.volume', inVolume, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('PVI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('PVI', 'outReal', 'prices.close');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('PVI', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = pviImpl(core, startIdx, endIdx, inCloseF64, inVolumeF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('PVI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -758,5 +784,5 @@ export function pviOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = pviOpenAndFillPositional(prices.close, prices.volume, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

@@ -50,7 +50,7 @@
  *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { CandleSettingType, Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -426,14 +426,57 @@ export function cdlmorningstar(prices: { open: ArrayLike<number>; high: ArrayLik
     requireSeries('CDLMORNINGSTAR', 'prices.low', prices.low);
     requireSeries('CDLMORNINGSTAR', 'prices.close', prices.close);
   }
-  const optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
+  let optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
   const core = coreOf('CDLMORNINGSTAR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, cdlmorningstarLookbackPositional(optInPenetration, core), prices.open, prices.high, prices.low, prices.close);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = cdlmorningstarPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, optInPenetration, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CDLMORNINGSTAR', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLMORNINGSTAR', 'endIdx', endIdx);
+  optInPenetration = requireReal('CDLMORNINGSTAR', 'penetration', optInPenetration);
+  requireIndexRange('CDLMORNINGSTAR', startIdx, endIdx);
+  const guardLookback = cdlmorningstarLookbackPositional(optInPenetration, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CDLMORNINGSTAR', PARAM_RANGES, optInPenetration);
+  }
+  const guardStart = clampedStart('CDLMORNINGSTAR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLMORNINGSTAR', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLMORNINGSTAR', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLMORNINGSTAR', 'prices.low', inLow, guardInLen);
+  requireLength('CDLMORNINGSTAR', 'prices.close', inClose, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('CDLMORNINGSTAR', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLMORNINGSTAR', 'outInteger', 'prices.open');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLMORNINGSTAR', 'outInteger', 'prices.high');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLMORNINGSTAR', 'outInteger', 'prices.low');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLMORNINGSTAR', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlmorningstarImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInPenetration, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLMORNINGSTAR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1272,5 +1315,5 @@ export function cdlmorningstarOpenAndFill(prices: { open: ArrayLike<number>; hig
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = cdlmorningstarOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, optInPenetration, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

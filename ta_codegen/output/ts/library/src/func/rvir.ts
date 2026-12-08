@@ -45,7 +45,7 @@
  *  091126 KL     First version (proposal-drafts issue #68).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -387,15 +387,47 @@ export function rvir(prices: { open?: ArrayLike<number> | undefined; high: Array
     requireSeries('RVIR', 'prices.high', prices.high);
     requireSeries('RVIR', 'prices.low', prices.low);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInStdDevPeriod = orDefault(o.stdDevPeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInStdDevPeriod = orDefault(o.stdDevPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('RVIR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, rvirLookbackPositional(optInTimePeriod, optInStdDevPeriod, core), prices.high, prices.low);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = rvirPositional(startIdx, endIdx, prices.high, prices.low, optInTimePeriod, optInStdDevPeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('RVIR', 'startIdx', startIdx);
+  endIdx = requireInt32('RVIR', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('RVIR', 'timePeriod', optInTimePeriod);
+  optInStdDevPeriod = requireInt32('RVIR', 'stdDevPeriod', optInStdDevPeriod);
+  requireIndexRange('RVIR', startIdx, endIdx);
+  const guardLookback = rvirLookbackPositional(optInTimePeriod, optInStdDevPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('RVIR', PARAM_RANGES, optInTimePeriod, optInStdDevPeriod);
+  }
+  const guardStart = clampedStart('RVIR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('RVIR', 'prices.high', inHigh, guardInLen);
+  requireLength('RVIR', 'prices.low', inLow, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('RVIR', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('RVIR', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('RVIR', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = rvirImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, optInStdDevPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('RVIR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -834,5 +866,5 @@ export function rvirOpenAndFill(prices: { open?: ArrayLike<number> | undefined; 
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = rvirOpenAndFillPositional(prices.high, prices.low, optInTimePeriod, optInStdDevPeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

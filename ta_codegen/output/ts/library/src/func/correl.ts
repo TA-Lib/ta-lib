@@ -57,7 +57,7 @@
  *  092226 MF,CC #434 rebuild against each side's peak sum of squares.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -563,14 +563,45 @@ export function correl(real0: ArrayLike<number>, real1: ArrayLike<number>, optio
     requireSeries('CORREL', 'real0', real0);
     requireSeries('CORREL', 'real1', real1);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('CORREL', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real0.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, correlLookbackPositional(optInTimePeriod, core), real0, real1);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = correlPositional(startIdx, endIdx, real0, real1, optInTimePeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real0.length - 1 : o.endIdx;
+  const inReal0 = real0;
+  const inReal1 = real1;
+  startIdx = requireInt32('CORREL', 'startIdx', startIdx);
+  endIdx = requireInt32('CORREL', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CORREL', 'timePeriod', optInTimePeriod);
+  requireIndexRange('CORREL', startIdx, endIdx);
+  const guardLookback = correlLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CORREL', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('CORREL', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CORREL', 'real0', inReal0, guardInLen);
+  requireLength('CORREL', 'real1', inReal1, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('CORREL', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inReal0F64 = float64(inReal0);
+  const inReal1F64 = float64(inReal1);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inReal0F64)) {
+    throw sharedMemory('CORREL', 'outReal', 'real0');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inReal1F64)) {
+    throw sharedMemory('CORREL', 'outReal', 'real1');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = correlImpl(core, startIdx, endIdx, inReal0F64, inReal1F64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CORREL', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1611,5 +1642,5 @@ export function correlOpenAndFill(real0: ArrayLike<number>, real1: ArrayLike<num
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = correlOpenAndFillPositional(real0, real1, optInTimePeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

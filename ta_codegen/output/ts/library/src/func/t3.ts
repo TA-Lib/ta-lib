@@ -61,7 +61,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
@@ -914,15 +914,41 @@ export function t3(real: ArrayLike<number>, options?: T3Options): T3Result {
   if (o.endIdx === undefined) {
     requireSeries('T3', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInVFactor = orDefault(o.vFactor, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInVFactor = orDefault(o.vFactor, Core.REAL_DEFAULT);
   const core = coreOf('T3', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, t3LookbackPositional(optInTimePeriod, optInVFactor, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = t3Positional(startIdx, endIdx, real, optInTimePeriod, optInVFactor, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('T3', 'startIdx', startIdx);
+  endIdx = requireInt32('T3', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('T3', 'timePeriod', optInTimePeriod);
+  optInVFactor = requireReal('T3', 'vFactor', optInVFactor);
+  requireIndexRange('T3', startIdx, endIdx);
+  const guardLookback = t3LookbackPositional(optInTimePeriod, optInVFactor, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('T3', PARAM_RANGES, optInTimePeriod, optInVFactor);
+  }
+  const guardStart = clampedStart('T3', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('T3', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('T3', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('T3', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = t3Impl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInVFactor, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('T3', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2179,7 +2205,7 @@ export function t3OpenAndFill(real: ArrayLike<number>, options?: T3Options): T3R
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = t3OpenAndFillPositional(real, optInTimePeriod, optInVFactor, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }
 
 /** @internal */

@@ -50,7 +50,7 @@
  *  103126 MF,CC  Nest the cheap, selective pre-check conjuncts in an outer if
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { CandleSettingType, Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -395,12 +395,50 @@ export function cdlrickshawman(prices: { open: ArrayLike<number>; high: ArrayLik
     requireSeries('CDLRICKSHAWMAN', 'prices.close', prices.close);
   }
   const core = coreOf('CDLRICKSHAWMAN', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, cdlrickshawmanLookbackPositional(core), prices.open, prices.high, prices.low, prices.close);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = cdlrickshawmanPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CDLRICKSHAWMAN', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLRICKSHAWMAN', 'endIdx', endIdx);
+  requireIndexRange('CDLRICKSHAWMAN', startIdx, endIdx);
+  const guardStart = clampedStart('CDLRICKSHAWMAN', startIdx, cdlrickshawmanLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLRICKSHAWMAN', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLRICKSHAWMAN', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLRICKSHAWMAN', 'prices.low', inLow, guardInLen);
+  requireLength('CDLRICKSHAWMAN', 'prices.close', inClose, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('CDLRICKSHAWMAN', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLRICKSHAWMAN', 'outInteger', 'prices.open');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLRICKSHAWMAN', 'outInteger', 'prices.high');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLRICKSHAWMAN', 'outInteger', 'prices.low');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLRICKSHAWMAN', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlrickshawmanImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLRICKSHAWMAN', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1217,5 +1255,5 @@ export function cdlrickshawmanOpenAndFill(prices: { open: ArrayLike<number>; hig
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = cdlrickshawmanOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

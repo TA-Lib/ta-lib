@@ -53,7 +53,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -1000,18 +1000,73 @@ export function smi(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireSeries('SMI', 'prices.low', prices.low);
     requireSeries('SMI', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('SMI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core), prices.high, prices.low, prices.close);
-  const outSMI = o.outSmi === undefined ? new Float64Array(capacity) : o.outSmi;
-  const outSMISignal = o.outSmiSignal === undefined ? new Float64Array(capacity) : o.outSmiSignal;
-  const range = smiPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal, core);
-  return { begIdx: range.begIdx, outSmi: outSMI.subarray(0, range.count), outSmiSignal: outSMISignal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('SMI', 'startIdx', startIdx);
+  endIdx = requireInt32('SMI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('SMI', 'timePeriod', optInTimePeriod);
+  optInFastPeriod = requireInt32('SMI', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('SMI', 'slowPeriod', optInSlowPeriod);
+  optInSignalPeriod = requireInt32('SMI', 'signalPeriod', optInSignalPeriod);
+  requireIndexRange('SMI', startIdx, endIdx);
+  const guardLookback = smiLookbackPositional(optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SMI', PARAM_RANGES, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  }
+  const guardStart = clampedStart('SMI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SMI', 'prices.high', inHigh, guardInLen);
+  requireLength('SMI', 'prices.low', inLow, guardInLen);
+  requireLength('SMI', 'prices.close', inClose, guardInLen);
+  if (o.outSmi !== undefined) {
+    requireOutput('SMI', 'outSmi', o.outSmi, guardOutLen, Float64Array);
+  }
+  if (o.outSmiSignal !== undefined) {
+    requireOutput('SMI', 'outSmiSignal', o.outSmiSignal, guardOutLen, Float64Array);
+  }
+  const outSMI = o.outSmi === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSmi;
+  const outSMISignal = o.outSmiSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSmiSignal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outSmi !== undefined && overlapsPartly(outSMI, inHighF64)) {
+    throw sharedMemory('SMI', 'outSmi', 'prices.high');
+  }
+  if (o.outSmi !== undefined && overlapsPartly(outSMI, inLowF64)) {
+    throw sharedMemory('SMI', 'outSmi', 'prices.low');
+  }
+  if (o.outSmi !== undefined && overlapsPartly(outSMI, inCloseF64)) {
+    throw sharedMemory('SMI', 'outSmi', 'prices.close');
+  }
+  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inHighF64)) {
+    throw sharedMemory('SMI', 'outSmiSignal', 'prices.high');
+  }
+  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inLowF64)) {
+    throw sharedMemory('SMI', 'outSmiSignal', 'prices.low');
+  }
+  if (o.outSmiSignal !== undefined && overlapsPartly(outSMISignal, inCloseF64)) {
+    throw sharedMemory('SMI', 'outSmiSignal', 'prices.close');
+  }
+  if (o.outSmi !== undefined && o.outSmiSignal !== undefined && overlaps(outSMI, outSMISignal)) {
+    throw sharedMemory('SMI', 'outSmi', 'outSmiSignal');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = smiImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outSMI, outSMISignal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SMI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outSmi: count === outSMI.length ? outSMI : outSMI.subarray(0, count), outSmiSignal: count === outSMISignal.length ? outSMISignal : outSMISignal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2475,5 +2530,5 @@ export function smiOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outSMISignal = o.outSmiSignal === undefined ? new Float64Array(capacity) : o.outSmiSignal;
   const stream = smiOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outSMI, outSMISignal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outSmi: outSMI.subarray(0, range.count), outSmiSignal: outSMISignal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outSmi: range.count === outSMI.length ? outSMI : outSMI.subarray(0, range.count), outSmiSignal: range.count === outSMISignal.length ? outSMISignal : outSMISignal.subarray(0, range.count) };
 }

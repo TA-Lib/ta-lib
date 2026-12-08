@@ -46,7 +46,7 @@
  *  110726 MF,CC  Initial version (#572).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -534,16 +534,43 @@ export function sortino(real: ArrayLike<number>, options?: SortinoOptions): Sort
   if (o.endIdx === undefined) {
     requireSeries('SORTINO', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInMAR = orDefault(o.mar, Core.REAL_DEFAULT);
-  const optInAnnualization = orDefault(o.annualization, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInMAR = orDefault(o.mar, Core.REAL_DEFAULT);
+  let optInAnnualization = orDefault(o.annualization, Core.REAL_DEFAULT);
   const core = coreOf('SORTINO', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, sortinoLookbackPositional(optInTimePeriod, optInMAR, optInAnnualization, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = sortinoPositional(startIdx, endIdx, real, optInTimePeriod, optInMAR, optInAnnualization, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('SORTINO', 'startIdx', startIdx);
+  endIdx = requireInt32('SORTINO', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('SORTINO', 'timePeriod', optInTimePeriod);
+  optInMAR = requireReal('SORTINO', 'mar', optInMAR);
+  optInAnnualization = requireReal('SORTINO', 'annualization', optInAnnualization);
+  requireIndexRange('SORTINO', startIdx, endIdx);
+  const guardLookback = sortinoLookbackPositional(optInTimePeriod, optInMAR, optInAnnualization, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SORTINO', PARAM_RANGES, optInTimePeriod, optInMAR, optInAnnualization);
+  }
+  const guardStart = clampedStart('SORTINO', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SORTINO', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('SORTINO', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('SORTINO', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = sortinoImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInMAR, optInAnnualization, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SORTINO', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1403,5 +1430,5 @@ export function sortinoOpenAndFill(real: ArrayLike<number>, options?: SortinoOpt
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = sortinoOpenAndFillPositional(real, optInTimePeriod, optInMAR, optInAnnualization, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

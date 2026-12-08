@@ -58,7 +58,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -913,12 +913,32 @@ export function htTrendmode(real: ArrayLike<number>, options?: HtTrendmodeOption
     requireSeries('HT_TRENDMODE', 'real', real);
   }
   const core = coreOf('HT_TRENDMODE', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, htTrendmodeLookbackPositional(core), real);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = htTrendmodePositional(startIdx, endIdx, real, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('HT_TRENDMODE', 'startIdx', startIdx);
+  endIdx = requireInt32('HT_TRENDMODE', 'endIdx', endIdx);
+  requireIndexRange('HT_TRENDMODE', startIdx, endIdx);
+  const guardStart = clampedStart('HT_TRENDMODE', startIdx, htTrendmodeLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HT_TRENDMODE', 'real', inReal, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('HT_TRENDMODE', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inRealF64 = float64(inReal);
+  if (o.outInteger !== undefined && overlaps(outInteger, inRealF64)) {
+    throw sharedMemory('HT_TRENDMODE', 'outInteger', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = htTrendmodeImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HT_TRENDMODE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2924,5 +2944,5 @@ export function htTrendmodeOpenAndFill(real: ArrayLike<number>, options?: HtTren
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = htTrendmodeOpenAndFillPositional(real, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

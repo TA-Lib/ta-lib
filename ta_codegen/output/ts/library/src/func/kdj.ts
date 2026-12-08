@@ -47,7 +47,7 @@
  */
 
 import { MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -516,20 +516,94 @@ export function kdj(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireSeries('KDJ', 'prices.low', prices.low);
     requireSeries('KDJ', 'prices.close', prices.close);
   }
-  const optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowK_Period = orDefault(o.slowKPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowK_MAType = orDefault(o.slowKMaType, Core.INTEGER_DEFAULT);
-  const optInSlowD_Period = orDefault(o.slowDPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowD_MAType = orDefault(o.slowDMaType, Core.INTEGER_DEFAULT);
+  let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowK_Period = orDefault(o.slowKPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowK_MAType = orDefault(o.slowKMaType, Core.INTEGER_DEFAULT);
+  let optInSlowD_Period = orDefault(o.slowDPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowD_MAType = orDefault(o.slowDMaType, Core.INTEGER_DEFAULT);
   const core = coreOf('KDJ', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core), prices.high, prices.low, prices.close);
-  const outK = o.outK === undefined ? new Float64Array(capacity) : o.outK;
-  const outD = o.outD === undefined ? new Float64Array(capacity) : o.outD;
-  const outJ = o.outJ === undefined ? new Float64Array(capacity) : o.outJ;
-  const range = kdjPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ, core);
-  return { begIdx: range.begIdx, outK: outK.subarray(0, range.count), outD: outD.subarray(0, range.count), outJ: outJ.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('KDJ', 'startIdx', startIdx);
+  endIdx = requireInt32('KDJ', 'endIdx', endIdx);
+  optInFastK_Period = requireInt32('KDJ', 'fastKPeriod', optInFastK_Period);
+  optInSlowK_Period = requireInt32('KDJ', 'slowKPeriod', optInSlowK_Period);
+  optInSlowK_MAType = requireInt32('KDJ', 'slowKMaType', optInSlowK_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  optInSlowD_Period = requireInt32('KDJ', 'slowDPeriod', optInSlowD_Period);
+  optInSlowD_MAType = requireInt32('KDJ', 'slowDMaType', optInSlowD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('KDJ', startIdx, endIdx);
+  const guardLookback = kdjLookbackPositional(optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('KDJ', PARAM_RANGES, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType);
+  }
+  const guardStart = clampedStart('KDJ', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('KDJ', 'prices.high', inHigh, guardInLen);
+  requireLength('KDJ', 'prices.low', inLow, guardInLen);
+  requireLength('KDJ', 'prices.close', inClose, guardInLen);
+  if (o.outK !== undefined) {
+    requireOutput('KDJ', 'outK', o.outK, guardOutLen, Float64Array);
+  }
+  if (o.outD !== undefined) {
+    requireOutput('KDJ', 'outD', o.outD, guardOutLen, Float64Array);
+  }
+  if (o.outJ !== undefined) {
+    requireOutput('KDJ', 'outJ', o.outJ, guardOutLen, Float64Array);
+  }
+  const outK = o.outK === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outK;
+  const outD = o.outD === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outD;
+  const outJ = o.outJ === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outJ;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outK !== undefined && overlapsPartly(outK, inHighF64)) {
+    throw sharedMemory('KDJ', 'outK', 'prices.high');
+  }
+  if (o.outK !== undefined && overlapsPartly(outK, inLowF64)) {
+    throw sharedMemory('KDJ', 'outK', 'prices.low');
+  }
+  if (o.outK !== undefined && overlapsPartly(outK, inCloseF64)) {
+    throw sharedMemory('KDJ', 'outK', 'prices.close');
+  }
+  if (o.outD !== undefined && overlapsPartly(outD, inHighF64)) {
+    throw sharedMemory('KDJ', 'outD', 'prices.high');
+  }
+  if (o.outD !== undefined && overlapsPartly(outD, inLowF64)) {
+    throw sharedMemory('KDJ', 'outD', 'prices.low');
+  }
+  if (o.outD !== undefined && overlapsPartly(outD, inCloseF64)) {
+    throw sharedMemory('KDJ', 'outD', 'prices.close');
+  }
+  if (o.outJ !== undefined && overlapsPartly(outJ, inHighF64)) {
+    throw sharedMemory('KDJ', 'outJ', 'prices.high');
+  }
+  if (o.outJ !== undefined && overlapsPartly(outJ, inLowF64)) {
+    throw sharedMemory('KDJ', 'outJ', 'prices.low');
+  }
+  if (o.outJ !== undefined && overlapsPartly(outJ, inCloseF64)) {
+    throw sharedMemory('KDJ', 'outJ', 'prices.close');
+  }
+  if (o.outK !== undefined && o.outD !== undefined && overlaps(outK, outD)) {
+    throw sharedMemory('KDJ', 'outK', 'outD');
+  }
+  if (o.outK !== undefined && o.outJ !== undefined && overlaps(outK, outJ)) {
+    throw sharedMemory('KDJ', 'outK', 'outJ');
+  }
+  if (o.outD !== undefined && o.outJ !== undefined && overlaps(outD, outJ)) {
+    throw sharedMemory('KDJ', 'outD', 'outJ');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = kdjImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outBegIdx, outNBElement, outK, outD, outJ);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('KDJ', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outK: count === outK.length ? outK : outK.subarray(0, count), outD: count === outD.length ? outD : outD.subarray(0, count), outJ: count === outJ.length ? outJ : outJ.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1168,7 +1242,7 @@ export function kdjOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outJ = o.outJ === undefined ? new Float64Array(capacity) : o.outJ;
   const stream = kdjOpenAndFillPositional(prices.high, prices.low, prices.close, optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType, outK, outD, outJ, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outK: outK.subarray(0, range.count), outD: outD.subarray(0, range.count), outJ: outJ.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outK: range.count === outK.length ? outK : outK.subarray(0, range.count), outD: range.count === outD.length ? outD : outD.subarray(0, range.count), outJ: range.count === outJ.length ? outJ : outJ.subarray(0, range.count) };
 }
 
 let scratchStochOut: StochOut | null = null;

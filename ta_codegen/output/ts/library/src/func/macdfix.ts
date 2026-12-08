@@ -52,7 +52,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -697,16 +697,62 @@ export function macdfix(real: ArrayLike<number>, options?: MacdfixOptions): Macd
   if (o.endIdx === undefined) {
     requireSeries('MACDFIX', 'real', real);
   }
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MACDFIX', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, macdfixLookbackPositional(optInSignalPeriod, core), real);
-  const outMACD = o.outMacd === undefined ? new Float64Array(capacity) : o.outMacd;
-  const outMACDSignal = o.outMacdSignal === undefined ? new Float64Array(capacity) : o.outMacdSignal;
-  const outMACDHist = o.outMacdHist === undefined ? new Float64Array(capacity) : o.outMacdHist;
-  const range = macdfixPositional(startIdx, endIdx, real, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
-  return { begIdx: range.begIdx, outMacd: outMACD.subarray(0, range.count), outMacdSignal: outMACDSignal.subarray(0, range.count), outMacdHist: outMACDHist.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('MACDFIX', 'startIdx', startIdx);
+  endIdx = requireInt32('MACDFIX', 'endIdx', endIdx);
+  optInSignalPeriod = requireInt32('MACDFIX', 'signalPeriod', optInSignalPeriod);
+  requireIndexRange('MACDFIX', startIdx, endIdx);
+  const guardLookback = macdfixLookbackPositional(optInSignalPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MACDFIX', PARAM_RANGES, optInSignalPeriod);
+  }
+  const guardStart = clampedStart('MACDFIX', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MACDFIX', 'real', inReal, guardInLen);
+  if (o.outMacd !== undefined) {
+    requireOutput('MACDFIX', 'outMacd', o.outMacd, guardOutLen, Float64Array);
+  }
+  if (o.outMacdSignal !== undefined) {
+    requireOutput('MACDFIX', 'outMacdSignal', o.outMacdSignal, guardOutLen, Float64Array);
+  }
+  if (o.outMacdHist !== undefined) {
+    requireOutput('MACDFIX', 'outMacdHist', o.outMacdHist, guardOutLen, Float64Array);
+  }
+  const outMACD = o.outMacd === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacd;
+  const outMACDSignal = o.outMacdSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdSignal;
+  const outMACDHist = o.outMacdHist === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdHist;
+  const inRealF64 = float64(inReal);
+  if (o.outMacd !== undefined && overlapsPartly(outMACD, inRealF64)) {
+    throw sharedMemory('MACDFIX', 'outMacd', 'real');
+  }
+  if (o.outMacdSignal !== undefined && overlapsPartly(outMACDSignal, inRealF64)) {
+    throw sharedMemory('MACDFIX', 'outMacdSignal', 'real');
+  }
+  if (o.outMacdHist !== undefined && overlapsPartly(outMACDHist, inRealF64)) {
+    throw sharedMemory('MACDFIX', 'outMacdHist', 'real');
+  }
+  if (o.outMacd !== undefined && o.outMacdSignal !== undefined && overlaps(outMACD, outMACDSignal)) {
+    throw sharedMemory('MACDFIX', 'outMacd', 'outMacdSignal');
+  }
+  if (o.outMacd !== undefined && o.outMacdHist !== undefined && overlaps(outMACD, outMACDHist)) {
+    throw sharedMemory('MACDFIX', 'outMacd', 'outMacdHist');
+  }
+  if (o.outMacdSignal !== undefined && o.outMacdHist !== undefined && overlaps(outMACDSignal, outMACDHist)) {
+    throw sharedMemory('MACDFIX', 'outMacdSignal', 'outMacdHist');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = macdfixImpl(core, startIdx, endIdx, inRealF64, optInSignalPeriod, outBegIdx, outNBElement, outMACD, outMACDSignal, outMACDHist);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MACDFIX', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outMacd: count === outMACD.length ? outMACD : outMACD.subarray(0, count), outMacdSignal: count === outMACDSignal.length ? outMACDSignal : outMACDSignal.subarray(0, count), outMacdHist: count === outMACDHist.length ? outMACDHist : outMACDHist.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1624,5 +1670,5 @@ export function macdfixOpenAndFill(real: ArrayLike<number>, options?: MacdfixOpt
   const outMACDHist = o.outMacdHist === undefined ? new Float64Array(capacity) : o.outMacdHist;
   const stream = macdfixOpenAndFillPositional(real, optInSignalPeriod, outMACD, outMACDSignal, outMACDHist, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outMacd: outMACD.subarray(0, range.count), outMacdSignal: outMACDSignal.subarray(0, range.count), outMacdHist: outMACDHist.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outMacd: range.count === outMACD.length ? outMACD : outMACD.subarray(0, range.count), outMacdSignal: range.count === outMACDSignal.length ? outMACDSignal : outMACDSignal.subarray(0, range.count), outMacdHist: range.count === outMACDHist.length ? outMACDHist : outMACDHist.subarray(0, range.count) };
 }

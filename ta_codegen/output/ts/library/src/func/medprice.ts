@@ -48,7 +48,7 @@
  *  112605 MF   Fix outBegIdx when startIdx != 0
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -299,12 +299,38 @@ export function medprice(prices: { open?: ArrayLike<number> | undefined; high: A
     requireSeries('MEDPRICE', 'prices.low', prices.low);
   }
   const core = coreOf('MEDPRICE', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, medpriceLookbackPositional(core), prices.high, prices.low);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = medpricePositional(startIdx, endIdx, prices.high, prices.low, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('MEDPRICE', 'startIdx', startIdx);
+  endIdx = requireInt32('MEDPRICE', 'endIdx', endIdx);
+  requireIndexRange('MEDPRICE', startIdx, endIdx);
+  const guardStart = clampedStart('MEDPRICE', startIdx, medpriceLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MEDPRICE', 'prices.high', inHigh, guardInLen);
+  requireLength('MEDPRICE', 'prices.low', inLow, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('MEDPRICE', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('MEDPRICE', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('MEDPRICE', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = medpriceImpl(core, startIdx, endIdx, inHighF64, inLowF64, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MEDPRICE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -632,5 +658,5 @@ export function medpriceOpenAndFill(prices: { open?: ArrayLike<number> | undefin
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = medpriceOpenAndFillPositional(prices.high, prices.low, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

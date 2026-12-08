@@ -432,32 +432,9 @@ function isIndex(v: number): boolean {
 }
 
 /**
- * @internal Elements to allocate for a batch output the caller did not give:
- * the count the call writes, or 1 for a call whose range or parameters the
- * positional tier will reject, so no allocation exceeds the inputs' length.
- * Never 0: an empty output is itself a rejection.
- */
-export function batchCapacity(
-  startIdx: number,
-  endIdx: number,
-  lookback: number,
-  ...inputs: readonly (ArrayLike<number> | null | undefined)[]
-): number {
-  if (!isIndex(startIdx) || !isIndex(endIdx) || endIdx < startIdx || !isIndex(lookback)) {
-    return 1;
-  }
-  for (const input of inputs) {
-    if (input == null || !(input.length > endIdx)) {
-      return 1;
-    }
-  }
-  const first = startIdx > lookback ? startIdx : lookback;
-  return first > endIdx ? 1 : endIdx - first + 1;
-}
-
-/**
- * @internal {@link batchCapacity} for an `OpenAndFill`: the history less the
- * lookback when every input is a history of one valid length, else 1.
+ * @internal Elements to allocate for an `OpenAndFill` output the caller did not
+ * give: the history less the lookback when every input is a history of one
+ * valid length, else 1, so no allocation exceeds the history and none is empty.
  */
 export function fillCapacity(lookback: number, ...inputs: readonly (ArrayLike<number> | null | undefined)[]): number {
   const first = inputs[0];

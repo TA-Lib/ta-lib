@@ -50,7 +50,7 @@
  *                the read was of an uninitialised local.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -619,15 +619,47 @@ export function sar(prices: { open?: ArrayLike<number> | undefined; high: ArrayL
     requireSeries('SAR', 'prices.high', prices.high);
     requireSeries('SAR', 'prices.low', prices.low);
   }
-  const optInAcceleration = orDefault(o.acceleration, Core.REAL_DEFAULT);
-  const optInMaximum = orDefault(o.maximum, Core.REAL_DEFAULT);
+  let optInAcceleration = orDefault(o.acceleration, Core.REAL_DEFAULT);
+  let optInMaximum = orDefault(o.maximum, Core.REAL_DEFAULT);
   const core = coreOf('SAR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, sarLookbackPositional(optInAcceleration, optInMaximum, core), prices.high, prices.low);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = sarPositional(startIdx, endIdx, prices.high, prices.low, optInAcceleration, optInMaximum, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('SAR', 'startIdx', startIdx);
+  endIdx = requireInt32('SAR', 'endIdx', endIdx);
+  optInAcceleration = requireReal('SAR', 'acceleration', optInAcceleration);
+  optInMaximum = requireReal('SAR', 'maximum', optInMaximum);
+  requireIndexRange('SAR', startIdx, endIdx);
+  const guardLookback = sarLookbackPositional(optInAcceleration, optInMaximum, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SAR', PARAM_RANGES, optInAcceleration, optInMaximum);
+  }
+  const guardStart = clampedStart('SAR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SAR', 'prices.high', inHigh, guardInLen);
+  requireLength('SAR', 'prices.low', inLow, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('SAR', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('SAR', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('SAR', 'outReal', 'prices.low');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = sarImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInAcceleration, optInMaximum, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SAR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1615,5 +1647,5 @@ export function sarOpenAndFill(prices: { open?: ArrayLike<number> | undefined; h
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = sarOpenAndFillPositional(prices.high, prices.low, optInAcceleration, optInMaximum, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

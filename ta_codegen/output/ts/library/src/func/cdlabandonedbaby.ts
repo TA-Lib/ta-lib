@@ -50,7 +50,7 @@
  *  111126 MF,CC  Test the shadow gaps and colors first, as an else-if chain of pre-checks
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { CandleSettingType, Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -458,14 +458,57 @@ export function cdlabandonedbaby(prices: { open: ArrayLike<number>; high: ArrayL
     requireSeries('CDLABANDONEDBABY', 'prices.low', prices.low);
     requireSeries('CDLABANDONEDBABY', 'prices.close', prices.close);
   }
-  const optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
+  let optInPenetration = orDefault(o.penetration, Core.REAL_DEFAULT);
   const core = coreOf('CDLABANDONEDBABY', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, cdlabandonedbabyLookbackPositional(optInPenetration, core), prices.open, prices.high, prices.low, prices.close);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = cdlabandonedbabyPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, optInPenetration, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CDLABANDONEDBABY', 'startIdx', startIdx);
+  endIdx = requireInt32('CDLABANDONEDBABY', 'endIdx', endIdx);
+  optInPenetration = requireReal('CDLABANDONEDBABY', 'penetration', optInPenetration);
+  requireIndexRange('CDLABANDONEDBABY', startIdx, endIdx);
+  const guardLookback = cdlabandonedbabyLookbackPositional(optInPenetration, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CDLABANDONEDBABY', PARAM_RANGES, optInPenetration);
+  }
+  const guardStart = clampedStart('CDLABANDONEDBABY', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDLABANDONEDBABY', 'prices.open', inOpen, guardInLen);
+  requireLength('CDLABANDONEDBABY', 'prices.high', inHigh, guardInLen);
+  requireLength('CDLABANDONEDBABY', 'prices.low', inLow, guardInLen);
+  requireLength('CDLABANDONEDBABY', 'prices.close', inClose, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('CDLABANDONEDBABY', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDLABANDONEDBABY', 'outInteger', 'prices.open');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDLABANDONEDBABY', 'outInteger', 'prices.high');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDLABANDONEDBABY', 'outInteger', 'prices.low');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDLABANDONEDBABY', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdlabandonedbabyImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInPenetration, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDLABANDONEDBABY', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1467,5 +1510,5 @@ export function cdlabandonedbabyOpenAndFill(prices: { open: ArrayLike<number>; h
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = cdlabandonedbabyOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, optInPenetration, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

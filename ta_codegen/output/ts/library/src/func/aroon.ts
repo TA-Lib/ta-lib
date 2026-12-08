@@ -48,7 +48,7 @@
  *  050703 MF   Fix algorithm base on Adrian Michel bug report #748163
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -421,15 +421,58 @@ export function aroon(prices: { open?: ArrayLike<number> | undefined; high: Arra
     requireSeries('AROON', 'prices.high', prices.high);
     requireSeries('AROON', 'prices.low', prices.low);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('AROON', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, aroonLookbackPositional(optInTimePeriod, core), prices.high, prices.low);
-  const outAroonDown = o.outAroonDown === undefined ? new Float64Array(capacity) : o.outAroonDown;
-  const outAroonUp = o.outAroonUp === undefined ? new Float64Array(capacity) : o.outAroonUp;
-  const range = aroonPositional(startIdx, endIdx, prices.high, prices.low, optInTimePeriod, outAroonDown, outAroonUp, core);
-  return { begIdx: range.begIdx, outAroonDown: outAroonDown.subarray(0, range.count), outAroonUp: outAroonUp.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('AROON', 'startIdx', startIdx);
+  endIdx = requireInt32('AROON', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('AROON', 'timePeriod', optInTimePeriod);
+  requireIndexRange('AROON', startIdx, endIdx);
+  const guardLookback = aroonLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('AROON', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('AROON', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('AROON', 'prices.high', inHigh, guardInLen);
+  requireLength('AROON', 'prices.low', inLow, guardInLen);
+  if (o.outAroonDown !== undefined) {
+    requireOutput('AROON', 'outAroonDown', o.outAroonDown, guardOutLen, Float64Array);
+  }
+  if (o.outAroonUp !== undefined) {
+    requireOutput('AROON', 'outAroonUp', o.outAroonUp, guardOutLen, Float64Array);
+  }
+  const outAroonDown = o.outAroonDown === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outAroonDown;
+  const outAroonUp = o.outAroonUp === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outAroonUp;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outAroonDown !== undefined && overlapsPartly(outAroonDown, inHighF64)) {
+    throw sharedMemory('AROON', 'outAroonDown', 'prices.high');
+  }
+  if (o.outAroonDown !== undefined && overlapsPartly(outAroonDown, inLowF64)) {
+    throw sharedMemory('AROON', 'outAroonDown', 'prices.low');
+  }
+  if (o.outAroonUp !== undefined && overlapsPartly(outAroonUp, inHighF64)) {
+    throw sharedMemory('AROON', 'outAroonUp', 'prices.high');
+  }
+  if (o.outAroonUp !== undefined && overlapsPartly(outAroonUp, inLowF64)) {
+    throw sharedMemory('AROON', 'outAroonUp', 'prices.low');
+  }
+  if (o.outAroonDown !== undefined && o.outAroonUp !== undefined && overlaps(outAroonDown, outAroonUp)) {
+    throw sharedMemory('AROON', 'outAroonDown', 'outAroonUp');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = aroonImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInTimePeriod, outBegIdx, outNBElement, outAroonDown, outAroonUp);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('AROON', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outAroonDown: count === outAroonDown.length ? outAroonDown : outAroonDown.subarray(0, count), outAroonUp: count === outAroonUp.length ? outAroonUp : outAroonUp.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1095,5 +1138,5 @@ export function aroonOpenAndFill(prices: { open?: ArrayLike<number> | undefined;
   const outAroonUp = o.outAroonUp === undefined ? new Float64Array(capacity) : o.outAroonUp;
   const stream = aroonOpenAndFillPositional(prices.high, prices.low, optInTimePeriod, outAroonDown, outAroonUp, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outAroonDown: outAroonDown.subarray(0, range.count), outAroonUp: outAroonUp.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outAroonDown: range.count === outAroonDown.length ? outAroonDown : outAroonDown.subarray(0, range.count), outAroonUp: range.count === outAroonUp.length ? outAroonUp : outAroonUp.subarray(0, range.count) };
 }

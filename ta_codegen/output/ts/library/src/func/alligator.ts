@@ -46,7 +46,7 @@
  *  110726 MF,CC  First version (issue #584).
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -602,21 +602,84 @@ export function alligator(prices: { open?: ArrayLike<number> | undefined; high: 
     requireSeries('ALLIGATOR', 'prices.high', prices.high);
     requireSeries('ALLIGATOR', 'prices.low', prices.low);
   }
-  const optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
-  const optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
-  const optInTeethPeriod = orDefault(o.teethPeriod, Core.INTEGER_DEFAULT);
-  const optInTeethShift = orDefault(o.teethShift, Core.INTEGER_DEFAULT);
-  const optInLipsPeriod = orDefault(o.lipsPeriod, Core.INTEGER_DEFAULT);
-  const optInLipsShift = orDefault(o.lipsShift, Core.INTEGER_DEFAULT);
+  let optInJawPeriod = orDefault(o.jawPeriod, Core.INTEGER_DEFAULT);
+  let optInJawShift = orDefault(o.jawShift, Core.INTEGER_DEFAULT);
+  let optInTeethPeriod = orDefault(o.teethPeriod, Core.INTEGER_DEFAULT);
+  let optInTeethShift = orDefault(o.teethShift, Core.INTEGER_DEFAULT);
+  let optInLipsPeriod = orDefault(o.lipsPeriod, Core.INTEGER_DEFAULT);
+  let optInLipsShift = orDefault(o.lipsShift, Core.INTEGER_DEFAULT);
   const core = coreOf('ALLIGATOR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core), prices.high, prices.low);
-  const outJaw = o.outJaw === undefined ? new Float64Array(capacity) : o.outJaw;
-  const outTeeth = o.outTeeth === undefined ? new Float64Array(capacity) : o.outTeeth;
-  const outLips = o.outLips === undefined ? new Float64Array(capacity) : o.outLips;
-  const range = alligatorPositional(startIdx, endIdx, prices.high, prices.low, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outJaw, outTeeth, outLips, core);
-  return { begIdx: range.begIdx, outJaw: outJaw.subarray(0, range.count), outTeeth: outTeeth.subarray(0, range.count), outLips: outLips.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  startIdx = requireInt32('ALLIGATOR', 'startIdx', startIdx);
+  endIdx = requireInt32('ALLIGATOR', 'endIdx', endIdx);
+  optInJawPeriod = requireInt32('ALLIGATOR', 'jawPeriod', optInJawPeriod);
+  optInJawShift = requireInt32('ALLIGATOR', 'jawShift', optInJawShift);
+  optInTeethPeriod = requireInt32('ALLIGATOR', 'teethPeriod', optInTeethPeriod);
+  optInTeethShift = requireInt32('ALLIGATOR', 'teethShift', optInTeethShift);
+  optInLipsPeriod = requireInt32('ALLIGATOR', 'lipsPeriod', optInLipsPeriod);
+  optInLipsShift = requireInt32('ALLIGATOR', 'lipsShift', optInLipsShift);
+  requireIndexRange('ALLIGATOR', startIdx, endIdx);
+  const guardLookback = alligatorLookbackPositional(optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ALLIGATOR', PARAM_RANGES, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift);
+  }
+  const guardStart = clampedStart('ALLIGATOR', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ALLIGATOR', 'prices.high', inHigh, guardInLen);
+  requireLength('ALLIGATOR', 'prices.low', inLow, guardInLen);
+  if (o.outJaw !== undefined) {
+    requireOutput('ALLIGATOR', 'outJaw', o.outJaw, guardOutLen, Float64Array);
+  }
+  if (o.outTeeth !== undefined) {
+    requireOutput('ALLIGATOR', 'outTeeth', o.outTeeth, guardOutLen, Float64Array);
+  }
+  if (o.outLips !== undefined) {
+    requireOutput('ALLIGATOR', 'outLips', o.outLips, guardOutLen, Float64Array);
+  }
+  const outJaw = o.outJaw === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outJaw;
+  const outTeeth = o.outTeeth === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outTeeth;
+  const outLips = o.outLips === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLips;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  if (o.outJaw !== undefined && overlapsPartly(outJaw, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.high');
+  }
+  if (o.outJaw !== undefined && overlapsPartly(outJaw, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'prices.low');
+  }
+  if (o.outTeeth !== undefined && overlapsPartly(outTeeth, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.high');
+  }
+  if (o.outTeeth !== undefined && overlapsPartly(outTeeth, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'prices.low');
+  }
+  if (o.outLips !== undefined && overlapsPartly(outLips, inHighF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.high');
+  }
+  if (o.outLips !== undefined && overlapsPartly(outLips, inLowF64)) {
+    throw sharedMemory('ALLIGATOR', 'outLips', 'prices.low');
+  }
+  if (o.outJaw !== undefined && o.outTeeth !== undefined && overlaps(outJaw, outTeeth)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outTeeth');
+  }
+  if (o.outJaw !== undefined && o.outLips !== undefined && overlaps(outJaw, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outJaw', 'outLips');
+  }
+  if (o.outTeeth !== undefined && o.outLips !== undefined && overlaps(outTeeth, outLips)) {
+    throw sharedMemory('ALLIGATOR', 'outTeeth', 'outLips');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = alligatorImpl(core, startIdx, endIdx, inHighF64, inLowF64, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outBegIdx, outNBElement, outJaw, outTeeth, outLips);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ALLIGATOR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outJaw: count === outJaw.length ? outJaw : outJaw.subarray(0, count), outTeeth: count === outTeeth.length ? outTeeth : outTeeth.subarray(0, count), outLips: count === outLips.length ? outLips : outLips.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1287,5 +1350,5 @@ export function alligatorOpenAndFill(prices: { open?: ArrayLike<number> | undefi
   const outLips = o.outLips === undefined ? new Float64Array(capacity) : o.outLips;
   const stream = alligatorOpenAndFillPositional(prices.high, prices.low, optInJawPeriod, optInJawShift, optInTeethPeriod, optInTeethShift, optInLipsPeriod, optInLipsShift, outJaw, outTeeth, outLips, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outJaw: outJaw.subarray(0, range.count), outTeeth: outTeeth.subarray(0, range.count), outLips: outLips.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outJaw: range.count === outJaw.length ? outJaw : outJaw.subarray(0, range.count), outTeeth: range.count === outTeeth.length ? outTeeth : outTeeth.subarray(0, range.count), outLips: range.count === outLips.length ? outLips : outLips.subarray(0, range.count) };
 }

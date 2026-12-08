@@ -50,7 +50,7 @@
  *  103126 MF,CC  Pre-check the cheap tests in an outer if, the candle averages inside
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { CandleSettingType, Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -374,12 +374,50 @@ export function cdl2crows(prices: { open: ArrayLike<number>; high: ArrayLike<num
     requireSeries('CDL2CROWS', 'prices.close', prices.close);
   }
   const core = coreOf('CDL2CROWS', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, cdl2crowsLookbackPositional(core), prices.open, prices.high, prices.low, prices.close);
-  const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
-  const range = cdl2crowsPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, outInteger, core);
-  return { begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CDL2CROWS', 'startIdx', startIdx);
+  endIdx = requireInt32('CDL2CROWS', 'endIdx', endIdx);
+  requireIndexRange('CDL2CROWS', startIdx, endIdx);
+  const guardStart = clampedStart('CDL2CROWS', startIdx, cdl2crowsLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CDL2CROWS', 'prices.open', inOpen, guardInLen);
+  requireLength('CDL2CROWS', 'prices.high', inHigh, guardInLen);
+  requireLength('CDL2CROWS', 'prices.low', inLow, guardInLen);
+  requireLength('CDL2CROWS', 'prices.close', inClose, guardInLen);
+  if (o.outInteger !== undefined) {
+    requireOutput('CDL2CROWS', 'outInteger', o.outInteger, guardOutLen, Int32Array);
+  }
+  const outInteger = o.outInteger === undefined ? new Int32Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInteger;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outInteger !== undefined && overlaps(outInteger, inOpenF64)) {
+    throw sharedMemory('CDL2CROWS', 'outInteger', 'prices.open');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inHighF64)) {
+    throw sharedMemory('CDL2CROWS', 'outInteger', 'prices.high');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inLowF64)) {
+    throw sharedMemory('CDL2CROWS', 'outInteger', 'prices.low');
+  }
+  if (o.outInteger !== undefined && overlaps(outInteger, inCloseF64)) {
+    throw sharedMemory('CDL2CROWS', 'outInteger', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = cdl2crowsImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, outBegIdx, outNBElement, outInteger);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CDL2CROWS', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outInteger.length ? outInteger : outInteger.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1061,5 +1099,5 @@ export function cdl2crowsOpenAndFill(prices: { open: ArrayLike<number>; high: Ar
   const outInteger = o.outInteger === undefined ? new Int32Array(capacity) : o.outInteger;
   const stream = cdl2crowsOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, outInteger, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outInteger.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outInteger.length ? outInteger : outInteger.subarray(0, range.count) };
 }

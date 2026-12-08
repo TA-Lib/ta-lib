@@ -51,7 +51,7 @@
  */
 
 import { MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -465,18 +465,55 @@ export function stochrsi(real: ArrayLike<number>, options?: StochrsiOptions): St
   if (o.endIdx === undefined) {
     requireSeries('STOCHRSI', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
-  const optInFastD_Period = orDefault(o.fastDPeriod, Core.INTEGER_DEFAULT);
-  const optInFastD_MAType = orDefault(o.fastDMaType, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
+  let optInFastD_Period = orDefault(o.fastDPeriod, Core.INTEGER_DEFAULT);
+  let optInFastD_MAType = orDefault(o.fastDMaType, Core.INTEGER_DEFAULT);
   const core = coreOf('STOCHRSI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, core), real);
-  const outFastK = o.outFastK === undefined ? new Float64Array(capacity) : o.outFastK;
-  const outFastD = o.outFastD === undefined ? new Float64Array(capacity) : o.outFastD;
-  const range = stochrsiPositional(startIdx, endIdx, real, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, core);
-  return { begIdx: range.begIdx, outFastK: outFastK.subarray(0, range.count), outFastD: outFastD.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('STOCHRSI', 'startIdx', startIdx);
+  endIdx = requireInt32('STOCHRSI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('STOCHRSI', 'timePeriod', optInTimePeriod);
+  optInFastK_Period = requireInt32('STOCHRSI', 'fastKPeriod', optInFastK_Period);
+  optInFastD_Period = requireInt32('STOCHRSI', 'fastDPeriod', optInFastD_Period);
+  optInFastD_MAType = requireInt32('STOCHRSI', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('STOCHRSI', startIdx, endIdx);
+  const guardLookback = stochrsiLookbackPositional(optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('STOCHRSI', PARAM_RANGES, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+  }
+  const guardStart = clampedStart('STOCHRSI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('STOCHRSI', 'real', inReal, guardInLen);
+  if (o.outFastK !== undefined) {
+    requireOutput('STOCHRSI', 'outFastK', o.outFastK, guardOutLen, Float64Array);
+  }
+  if (o.outFastD !== undefined) {
+    requireOutput('STOCHRSI', 'outFastD', o.outFastD, guardOutLen, Float64Array);
+  }
+  const outFastK = o.outFastK === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastK;
+  const outFastD = o.outFastD === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastD;
+  const inRealF64 = float64(inReal);
+  if (o.outFastK !== undefined && overlapsPartly(outFastK, inRealF64)) {
+    throw sharedMemory('STOCHRSI', 'outFastK', 'real');
+  }
+  if (o.outFastD !== undefined && overlapsPartly(outFastD, inRealF64)) {
+    throw sharedMemory('STOCHRSI', 'outFastD', 'real');
+  }
+  if (o.outFastK !== undefined && o.outFastD !== undefined && overlaps(outFastK, outFastD)) {
+    throw sharedMemory('STOCHRSI', 'outFastK', 'outFastD');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = stochrsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('STOCHRSI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outFastK: count === outFastK.length ? outFastK : outFastK.subarray(0, count), outFastD: count === outFastD.length ? outFastD : outFastD.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1021,7 +1058,7 @@ export function stochrsiOpenAndFill(real: ArrayLike<number>, options?: StochrsiO
   const outFastD = o.outFastD === undefined ? new Float64Array(capacity) : o.outFastD;
   const stream = stochrsiOpenAndFillPositional(real, optInTimePeriod, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outFastK: outFastK.subarray(0, range.count), outFastD: outFastD.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outFastK: range.count === outFastK.length ? outFastK : outFastK.subarray(0, range.count), outFastD: range.count === outFastD.length ? outFastD : outFastD.subarray(0, range.count) };
 }
 
 let scratchStochfOut: StochfOut | null = null;

@@ -49,7 +49,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -522,15 +522,59 @@ export function adosc(prices: { open?: ArrayLike<number> | undefined; high: Arra
     requireSeries('ADOSC', 'prices.close', prices.close);
     requireSeries('ADOSC', 'prices.volume', prices.volume);
   }
-  const optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('ADOSC', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core), prices.high, prices.low, prices.close, prices.volume);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = adoscPositional(startIdx, endIdx, prices.high, prices.low, prices.close, prices.volume, optInFastPeriod, optInSlowPeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  const inVolume = prices.volume;
+  startIdx = requireInt32('ADOSC', 'startIdx', startIdx);
+  endIdx = requireInt32('ADOSC', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('ADOSC', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('ADOSC', 'slowPeriod', optInSlowPeriod);
+  requireIndexRange('ADOSC', startIdx, endIdx);
+  const guardLookback = adoscLookbackPositional(optInFastPeriod, optInSlowPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ADOSC', PARAM_RANGES, optInFastPeriod, optInSlowPeriod);
+  }
+  const guardStart = clampedStart('ADOSC', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ADOSC', 'prices.high', inHigh, guardInLen);
+  requireLength('ADOSC', 'prices.low', inLow, guardInLen);
+  requireLength('ADOSC', 'prices.close', inClose, guardInLen);
+  requireLength('ADOSC', 'prices.volume', inVolume, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ADOSC', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  const inVolumeF64 = float64(inVolume);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ADOSC', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ADOSC', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('ADOSC', 'outReal', 'prices.close');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('ADOSC', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = adoscImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, inVolumeF64, optInFastPeriod, optInSlowPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ADOSC', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1230,5 +1274,5 @@ export function adoscOpenAndFill(prices: { open?: ArrayLike<number> | undefined;
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = adoscOpenAndFillPositional(prices.high, prices.low, prices.close, prices.volume, optInFastPeriod, optInSlowPeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

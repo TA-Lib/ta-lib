@@ -52,7 +52,7 @@
  *  111126 MF,CC  #588 test after the outputs; rebuild from the trailing bars.
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -578,15 +578,67 @@ export function vortex(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireSeries('VORTEX', 'prices.low', prices.low);
     requireSeries('VORTEX', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('VORTEX', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, vortexLookbackPositional(optInTimePeriod, core), prices.high, prices.low, prices.close);
-  const outPlusVI = o.outPlusVi === undefined ? new Float64Array(capacity) : o.outPlusVi;
-  const outMinusVI = o.outMinusVi === undefined ? new Float64Array(capacity) : o.outMinusVi;
-  const range = vortexPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, outPlusVI, outMinusVI, core);
-  return { begIdx: range.begIdx, outPlusVi: outPlusVI.subarray(0, range.count), outMinusVi: outMinusVI.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('VORTEX', 'startIdx', startIdx);
+  endIdx = requireInt32('VORTEX', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('VORTEX', 'timePeriod', optInTimePeriod);
+  requireIndexRange('VORTEX', startIdx, endIdx);
+  const guardLookback = vortexLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('VORTEX', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('VORTEX', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('VORTEX', 'prices.high', inHigh, guardInLen);
+  requireLength('VORTEX', 'prices.low', inLow, guardInLen);
+  requireLength('VORTEX', 'prices.close', inClose, guardInLen);
+  if (o.outPlusVi !== undefined) {
+    requireOutput('VORTEX', 'outPlusVi', o.outPlusVi, guardOutLen, Float64Array);
+  }
+  if (o.outMinusVi !== undefined) {
+    requireOutput('VORTEX', 'outMinusVi', o.outMinusVi, guardOutLen, Float64Array);
+  }
+  const outPlusVI = o.outPlusVi === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outPlusVi;
+  const outMinusVI = o.outMinusVi === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMinusVi;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outPlusVi !== undefined && overlapsPartly(outPlusVI, inHighF64)) {
+    throw sharedMemory('VORTEX', 'outPlusVi', 'prices.high');
+  }
+  if (o.outPlusVi !== undefined && overlapsPartly(outPlusVI, inLowF64)) {
+    throw sharedMemory('VORTEX', 'outPlusVi', 'prices.low');
+  }
+  if (o.outPlusVi !== undefined && overlapsPartly(outPlusVI, inCloseF64)) {
+    throw sharedMemory('VORTEX', 'outPlusVi', 'prices.close');
+  }
+  if (o.outMinusVi !== undefined && overlapsPartly(outMinusVI, inHighF64)) {
+    throw sharedMemory('VORTEX', 'outMinusVi', 'prices.high');
+  }
+  if (o.outMinusVi !== undefined && overlapsPartly(outMinusVI, inLowF64)) {
+    throw sharedMemory('VORTEX', 'outMinusVi', 'prices.low');
+  }
+  if (o.outMinusVi !== undefined && overlapsPartly(outMinusVI, inCloseF64)) {
+    throw sharedMemory('VORTEX', 'outMinusVi', 'prices.close');
+  }
+  if (o.outPlusVi !== undefined && o.outMinusVi !== undefined && overlaps(outPlusVI, outMinusVI)) {
+    throw sharedMemory('VORTEX', 'outPlusVi', 'outMinusVi');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = vortexImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outPlusVI, outMinusVI);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('VORTEX', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outPlusVi: count === outPlusVI.length ? outPlusVI : outPlusVI.subarray(0, count), outMinusVi: count === outMinusVI.length ? outMinusVI : outMinusVI.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1586,5 +1638,5 @@ export function vortexOpenAndFill(prices: { open?: ArrayLike<number> | undefined
   const outMinusVI = o.outMinusVi === undefined ? new Float64Array(capacity) : o.outMinusVi;
   const stream = vortexOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, outPlusVI, outMinusVI, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outPlusVi: outPlusVI.subarray(0, range.count), outMinusVi: outMinusVI.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outPlusVi: range.count === outPlusVI.length ? outPlusVI : outPlusVI.subarray(0, range.count), outMinusVi: range.count === outMinusVI.length ? outMinusVI : outMinusVI.subarray(0, range.count) };
 }

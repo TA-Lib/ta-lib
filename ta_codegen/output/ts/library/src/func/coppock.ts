@@ -45,7 +45,7 @@
  *  090526 KL     First version (issue #362).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -530,16 +530,43 @@ export function coppock(real: ArrayLike<number>, options?: CoppockOptions): Copp
   if (o.endIdx === undefined) {
     requireSeries('COPPOCK', 'real', real);
   }
-  const optInWMAPeriod = orDefault(o.wmaPeriod, Core.INTEGER_DEFAULT);
-  const optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
-  const optInROC2Period = orDefault(o.roc2Period, Core.INTEGER_DEFAULT);
+  let optInWMAPeriod = orDefault(o.wmaPeriod, Core.INTEGER_DEFAULT);
+  let optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
+  let optInROC2Period = orDefault(o.roc2Period, Core.INTEGER_DEFAULT);
   const core = coreOf('COPPOCK', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, coppockLookbackPositional(optInWMAPeriod, optInROC1Period, optInROC2Period, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = coppockPositional(startIdx, endIdx, real, optInWMAPeriod, optInROC1Period, optInROC2Period, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('COPPOCK', 'startIdx', startIdx);
+  endIdx = requireInt32('COPPOCK', 'endIdx', endIdx);
+  optInWMAPeriod = requireInt32('COPPOCK', 'wmaPeriod', optInWMAPeriod);
+  optInROC1Period = requireInt32('COPPOCK', 'roc1Period', optInROC1Period);
+  optInROC2Period = requireInt32('COPPOCK', 'roc2Period', optInROC2Period);
+  requireIndexRange('COPPOCK', startIdx, endIdx);
+  const guardLookback = coppockLookbackPositional(optInWMAPeriod, optInROC1Period, optInROC2Period, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('COPPOCK', PARAM_RANGES, optInWMAPeriod, optInROC1Period, optInROC2Period);
+  }
+  const guardStart = clampedStart('COPPOCK', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('COPPOCK', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('COPPOCK', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('COPPOCK', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = coppockImpl(core, startIdx, endIdx, inRealF64, optInWMAPeriod, optInROC1Period, optInROC2Period, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('COPPOCK', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1294,5 +1321,5 @@ export function coppockOpenAndFill(real: ArrayLike<number>, options?: CoppockOpt
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = coppockOpenAndFillPositional(real, optInWMAPeriod, optInROC1Period, optInROC2Period, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

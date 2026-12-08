@@ -48,7 +48,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
@@ -748,13 +748,42 @@ export function htPhasor(real: ArrayLike<number>, options?: HtPhasorOptions): Ht
     requireSeries('HT_PHASOR', 'real', real);
   }
   const core = coreOf('HT_PHASOR', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, htPhasorLookbackPositional(core), real);
-  const outInPhase = o.outInPhase === undefined ? new Float64Array(capacity) : o.outInPhase;
-  const outQuadrature = o.outQuadrature === undefined ? new Float64Array(capacity) : o.outQuadrature;
-  const range = htPhasorPositional(startIdx, endIdx, real, outInPhase, outQuadrature, core);
-  return { begIdx: range.begIdx, outInPhase: outInPhase.subarray(0, range.count), outQuadrature: outQuadrature.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('HT_PHASOR', 'startIdx', startIdx);
+  endIdx = requireInt32('HT_PHASOR', 'endIdx', endIdx);
+  requireIndexRange('HT_PHASOR', startIdx, endIdx);
+  const guardStart = clampedStart('HT_PHASOR', startIdx, htPhasorLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HT_PHASOR', 'real', inReal, guardInLen);
+  if (o.outInPhase !== undefined) {
+    requireOutput('HT_PHASOR', 'outInPhase', o.outInPhase, guardOutLen, Float64Array);
+  }
+  if (o.outQuadrature !== undefined) {
+    requireOutput('HT_PHASOR', 'outQuadrature', o.outQuadrature, guardOutLen, Float64Array);
+  }
+  const outInPhase = o.outInPhase === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outInPhase;
+  const outQuadrature = o.outQuadrature === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outQuadrature;
+  const inRealF64 = float64(inReal);
+  if (o.outInPhase !== undefined && overlapsPartly(outInPhase, inRealF64)) {
+    throw sharedMemory('HT_PHASOR', 'outInPhase', 'real');
+  }
+  if (o.outQuadrature !== undefined && overlapsPartly(outQuadrature, inRealF64)) {
+    throw sharedMemory('HT_PHASOR', 'outQuadrature', 'real');
+  }
+  if (o.outInPhase !== undefined && o.outQuadrature !== undefined && overlaps(outInPhase, outQuadrature)) {
+    throw sharedMemory('HT_PHASOR', 'outInPhase', 'outQuadrature');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = htPhasorImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outInPhase, outQuadrature);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HT_PHASOR', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outInPhase: count === outInPhase.length ? outInPhase : outInPhase.subarray(0, count), outQuadrature: count === outQuadrature.length ? outQuadrature : outQuadrature.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2112,5 +2141,5 @@ export function htPhasorOpenAndFill(real: ArrayLike<number>, options?: HtPhasorO
   const outQuadrature = o.outQuadrature === undefined ? new Float64Array(capacity) : o.outQuadrature;
   const stream = htPhasorOpenAndFillPositional(real, outInPhase, outQuadrature, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outInPhase: outInPhase.subarray(0, range.count), outQuadrature: outQuadrature.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outInPhase: range.count === outInPhase.length ? outInPhase : outInPhase.subarray(0, range.count), outQuadrature: range.count === outQuadrature.length ? outQuadrature : outQuadrature.subarray(0, range.count) };
 }

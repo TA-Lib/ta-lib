@@ -440,7 +440,6 @@ const RUNTIME_IMPORTS: &[(&str, &str)] = &[
     ("notPlainOptions", "../runtime/checks.ts"),
     ("unknownOption", "../runtime/checks.ts"),
     ("orDefault", "../runtime/checks.ts"),
-    ("batchCapacity", "../runtime/checks.ts"),
     ("fillCapacity", "../runtime/checks.ts"),
     ("MAType", "../enums.ts"),
     ("MATypes", "../enums.ts"),
@@ -1430,13 +1429,28 @@ pub(crate) fn positional_params(func: &FuncDef) -> Vec<String> {
     params
 }
 
-/// The public batch tier: argument checks in Java's order with the type tests
-/// first (D13), each non-`Float64Array` input copied once (D5), the body, and
-/// a throw for a rejection.
-fn gen_public(func: &FuncDef) -> String {
+/// Who supplies the output buffers [`positional_checks`] checks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Buffers {
+    /// `<n>Positional`: every buffer is an argument.
+    Given,
+    /// The public batch call: each output is the caller's `o.<key>` or, when that is
+    /// `undefined`, a new array of the length the call writes. A new array cannot be
+    /// wrong or overlap anything, so only the caller's are checked.
+    Optional,
+}
+
+/// The positional tier's argument checks, in Java's order with the type tests
+/// first (D13), then each non-`Float64Array` input copied once (D5). The public
+/// call runs the same sequence, so both tiers throw the same error for the
+/// same arguments.
+fn positional_checks(func: &FuncDef, buffers: Buffers) -> String {
     let names = ts_names(&func.name);
     let canonical = &func.name;
-    let params = positional_params(func);
+    let caller_buffer = |name: &str| -> Option<String> {
+        let out = func.outputs.iter().find(|o| o.name == name)?;
+        (buffers == Buffers::Optional).then(|| format!("o.{}", buffer_key(func, out)))
+    };
 
     let mut b = String::new();
     for n in ["startIdx", "endIdx"] {
@@ -1465,16 +1479,45 @@ fn gen_public(func: &FuncDef) -> String {
             let _ = writeln!(b, "  requireLength('{canonical}', '{}', {}, guardInLen);", input_label(func, &i.name), i.name);
         }
         for o in &func.outputs {
-            let _ = writeln!(b, "  requireOutput('{canonical}', '{}', {}, guardOutLen, {});", output_label(func, &o.name), o.name, array_ts_type(&o.param_type));
+            let ty = array_ts_type(&o.param_type);
+            let label = output_label(func, &o.name);
+            match caller_buffer(&o.name) {
+                None => {
+                    let _ = writeln!(b, "  requireOutput('{canonical}', '{label}', {}, guardOutLen, {ty});", o.name);
+                }
+                Some(given) => {
+                    let _ = writeln!(b, "  if ({given} !== undefined) {{\n    requireOutput('{canonical}', '{label}', {given}, guardOutLen, {ty});\n  }}");
+                }
+            }
+        }
+        if buffers == Buffers::Optional {
+            // Never empty: the body only ever sees buffers the positional tier accepts.
+            for o in &func.outputs {
+                let given = caller_buffer(&o.name).expect("an output");
+                let _ = writeln!(
+                    b,
+                    "  const {} = {given} === undefined ? new {}(guardOutLen === 0 ? 1 : guardOutLen) : {given};",
+                    o.name,
+                    array_ts_type(&o.param_type)
+                );
+            }
         }
     }
     for i in &func.inputs {
         let _ = writeln!(b, "  const {0}F64 = float64({0});", i.name);
     }
     for (test, a, b_arr, a_label, b_label) in batch_overlap_pairs(func) {
-        let _ = writeln!(b, "  if ({test}({a}, {b_arr})) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}");
+        let mut cond: Vec<String> = [&a, &b_arr].iter().filter_map(|n| caller_buffer(n)).map(|g| format!("{g} !== undefined")).collect();
+        cond.push(format!("{test}({a}, {b_arr})"));
+        let _ = writeln!(b, "  if ({}) {{\n    throw sharedMemory('{canonical}', '{a_label}', '{b_label}');\n  }}", cond.join(" && "));
     }
-    b.push_str("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
+    b
+}
+
+/// The body call after [`positional_checks`], and a throw for its rejection.
+fn checked_body_call(func: &FuncDef) -> String {
+    let names = ts_names(&func.name);
+    let mut b = String::from("  const outBegIdx = new MInteger();\n  const outNBElement = new MInteger();\n");
     let mut args = vec!["core".to_string(), "startIdx".to_string(), "endIdx".to_string()];
     for i in &func.inputs {
         args.push(format!("{}F64", i.name));
@@ -1484,7 +1527,16 @@ fn gen_public(func: &FuncDef) -> String {
     args.push("outNBElement".to_string());
     args.extend(func.outputs.iter().map(|o| o.name.clone()));
     let _ = writeln!(b, "  const retCode = {}({});", names.body, args.join(", "));
-    let _ = writeln!(b, "  if (retCode !== RetCode.SUCCESS) {{\n    throw failure('{canonical}', retCode);\n  }}");
+    let _ = writeln!(b, "  if (retCode !== RetCode.SUCCESS) {{\n    throw failure('{}', retCode);\n  }}", func.name);
+    b
+}
+
+/// The positional batch tier: the checks, the body, and a throw for a rejection.
+fn gen_public(func: &FuncDef) -> String {
+    let names = ts_names(&func.name);
+    let params = positional_params(func);
+    let mut b = positional_checks(func, Buffers::Given);
+    b.push_str(&checked_body_call(func));
     b.push_str("  return new OutRange(outBegIdx.value, outNBElement.value);\n");
     format!("\n/** @internal */\nexport function {}(\n  {},\n): OutRange {{\n{b}}}\n", names.positional, params.join(",\n  "))
 }
@@ -1543,8 +1595,9 @@ pub(crate) fn api_prologue(func: &FuncDef, entry: &str, batch: bool) -> String {
         }
         s.push_str("  }\n");
     }
+    let decl = if batch { "let" } else { "const" };
     for opt in &func.optional_inputs {
-        let _ = writeln!(s, "  const {} = orDefault(o.{}, {});", opt.name, param_key(&opt.name), sentinel(opt));
+        let _ = writeln!(s, "  {decl} {} = orDefault(o.{}, {});", opt.name, param_key(&opt.name), sentinel(opt));
     }
     let _ = writeln!(s, "  const core = coreOf('{entry}', o.core);");
     s
@@ -1572,9 +1625,13 @@ pub(crate) fn api_buffers(func: &FuncDef) -> String {
     s
 }
 
-/// The result's output keys, each a view of its buffer trimmed to `count`.
+/// The result's output keys, each its buffer trimmed to `count`: the buffer
+/// itself when `count` fills it.
 pub(crate) fn api_result_fields(func: &FuncDef, count: &str) -> Vec<String> {
-    func.outputs.iter().map(|out| format!("{}: {}.subarray(0, {count})", result_key(func, out), out.name)).collect()
+    func.outputs
+        .iter()
+        .map(|out| format!("{}: {count} === {o}.length ? {o} : {o}.subarray(0, {count})", result_key(func, out), o = out.name))
+        .collect()
 }
 
 fn gen_api_types(func: &FuncDef, svc: &Services) -> String {
@@ -1669,35 +1726,35 @@ fn gen_api_display_shift(func: &FuncDef) -> String {
 }
 
 /// The public batch function: options resolved to the positional tier's
-/// arguments, each missing buffer allocated, and views of the values written.
+/// arguments, the positional tier's checks, each missing buffer allocated, and
+/// the values written. It calls the body itself rather than `<n>Positional`:
+/// at short lengths a second lookback, a second check pass and the `OutRange`
+/// cost as much as a short body.
 fn gen_api_batch(func: &FuncDef, svc: &Services) -> String {
     let names = ts_names(&func.name);
-    let canonical = &func.name;
     let in_names: Vec<String> = func.inputs.iter().map(|i| i.name.clone()).collect();
     let legs = api_leg_args(func, &in_names);
     let mut sig = api_input_sig(func);
     sig.push(format!("options?: {}", names.options_type));
 
-    let mut b = api_prologue(func, canonical, true);
-    b.push_str("  const startIdx = orDefault(o.startIdx, 0);\n");
+    let mut b = api_prologue(func, &func.name, true);
+    b.push_str("  let startIdx = orDefault(o.startIdx, 0);\n");
     match legs.first() {
         Some(first) => {
-            let _ = writeln!(b, "  const endIdx = o.endIdx === undefined ? {first}.length - 1 : o.endIdx;");
+            let _ = writeln!(b, "  let endIdx = o.endIdx === undefined ? {first}.length - 1 : o.endIdx;");
         }
-        None => b.push_str("  const endIdx = orDefault(o.endIdx, 0);\n"),
+        None => b.push_str("  let endIdx = orDefault(o.endIdx, 0);\n"),
     }
-    let mut cap_args = vec!["startIdx".to_string(), "endIdx".to_string(), api_lookback_call(func)];
-    cap_args.extend(legs.iter().cloned());
-    let _ = writeln!(b, "  const capacity = batchCapacity({});", cap_args.join(", "));
-    b.push_str(&api_buffers(func));
-    let mut args = vec!["startIdx".to_string(), "endIdx".to_string()];
-    args.extend(legs);
-    args.extend(opt_args(func));
-    args.extend(func.outputs.iter().map(|o| o.name.clone()));
-    args.push("core".to_string());
-    let _ = writeln!(b, "  const range = {}({});", names.positional, args.join(", "));
-    let mut fields = vec!["begIdx: range.begIdx".to_string()];
-    fields.extend(api_result_fields(func, "range.count"));
+    for (i, leg) in func.inputs.iter().zip(&legs) {
+        if leg != &i.name {
+            let _ = writeln!(b, "  const {} = {leg};", i.name);
+        }
+    }
+    b.push_str(&positional_checks(func, Buffers::Optional));
+    b.push_str(&checked_body_call(func));
+    b.push_str("  const count = outNBElement.value;\n");
+    let mut fields = vec!["begIdx: outBegIdx.value".to_string()];
+    fields.extend(api_result_fields(func, "count"));
     let _ = writeln!(b, "  return {{ {} }};", fields.join(", "));
     format!(
         "\n{}export function {}({}): {} {{\n{b}}}\n",

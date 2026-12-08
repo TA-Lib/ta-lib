@@ -45,7 +45,7 @@
  *  120906 AC   Creation
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -468,15 +468,49 @@ export function minmax(real: ArrayLike<number>, options?: MinmaxOptions): Minmax
   if (o.endIdx === undefined) {
     requireSeries('MINMAX', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MINMAX', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, minmaxLookbackPositional(optInTimePeriod, core), real);
-  const outMin = o.outMin === undefined ? new Float64Array(capacity) : o.outMin;
-  const outMax = o.outMax === undefined ? new Float64Array(capacity) : o.outMax;
-  const range = minmaxPositional(startIdx, endIdx, real, optInTimePeriod, outMin, outMax, core);
-  return { begIdx: range.begIdx, outMin: outMin.subarray(0, range.count), outMax: outMax.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('MINMAX', 'startIdx', startIdx);
+  endIdx = requireInt32('MINMAX', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('MINMAX', 'timePeriod', optInTimePeriod);
+  requireIndexRange('MINMAX', startIdx, endIdx);
+  const guardLookback = minmaxLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MINMAX', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('MINMAX', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MINMAX', 'real', inReal, guardInLen);
+  if (o.outMin !== undefined) {
+    requireOutput('MINMAX', 'outMin', o.outMin, guardOutLen, Float64Array);
+  }
+  if (o.outMax !== undefined) {
+    requireOutput('MINMAX', 'outMax', o.outMax, guardOutLen, Float64Array);
+  }
+  const outMin = o.outMin === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMin;
+  const outMax = o.outMax === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMax;
+  const inRealF64 = float64(inReal);
+  if (o.outMin !== undefined && overlapsPartly(outMin, inRealF64)) {
+    throw sharedMemory('MINMAX', 'outMin', 'real');
+  }
+  if (o.outMax !== undefined && overlapsPartly(outMax, inRealF64)) {
+    throw sharedMemory('MINMAX', 'outMax', 'real');
+  }
+  if (o.outMin !== undefined && o.outMax !== undefined && overlaps(outMin, outMax)) {
+    throw sharedMemory('MINMAX', 'outMin', 'outMax');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = minmaxImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, outBegIdx, outNBElement, outMin, outMax);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MINMAX', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outMin: count === outMin.length ? outMin : outMin.subarray(0, count), outMax: count === outMax.length ? outMax : outMax.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1092,5 +1126,5 @@ export function minmaxOpenAndFill(real: ArrayLike<number>, options?: MinmaxOptio
   const outMax = o.outMax === undefined ? new Float64Array(capacity) : o.outMax;
   const stream = minmaxOpenAndFillPositional(real, optInTimePeriod, outMin, outMax, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outMin: outMin.subarray(0, range.count), outMax: outMax.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outMin: range.count === outMin.length ? outMin : outMin.subarray(0, range.count), outMax: range.count === outMax.length ? outMax : outMax.subarray(0, range.count) };
 }

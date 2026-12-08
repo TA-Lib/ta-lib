@@ -59,7 +59,7 @@
  */
 
 import { MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -589,16 +589,49 @@ export function mavp(real: ArrayLike<number>, periods: ArrayLike<number>, option
     requireSeries('MAVP', 'real', real);
     requireSeries('MAVP', 'periods', periods);
   }
-  const optInMinPeriod = orDefault(o.minPeriod, Core.INTEGER_DEFAULT);
-  const optInMaxPeriod = orDefault(o.maxPeriod, Core.INTEGER_DEFAULT);
-  const optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
+  let optInMinPeriod = orDefault(o.minPeriod, Core.INTEGER_DEFAULT);
+  let optInMaxPeriod = orDefault(o.maxPeriod, Core.INTEGER_DEFAULT);
+  let optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
   const core = coreOf('MAVP', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, mavpLookbackPositional(optInMinPeriod, optInMaxPeriod, optInMAType, core), real, periods);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = mavpPositional(startIdx, endIdx, real, periods, optInMinPeriod, optInMaxPeriod, optInMAType, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  const inPeriods = periods;
+  startIdx = requireInt32('MAVP', 'startIdx', startIdx);
+  endIdx = requireInt32('MAVP', 'endIdx', endIdx);
+  optInMinPeriod = requireInt32('MAVP', 'minPeriod', optInMinPeriod);
+  optInMaxPeriod = requireInt32('MAVP', 'maxPeriod', optInMaxPeriod);
+  optInMAType = requireInt32('MAVP', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('MAVP', startIdx, endIdx);
+  const guardLookback = mavpLookbackPositional(optInMinPeriod, optInMaxPeriod, optInMAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MAVP', PARAM_RANGES, optInMinPeriod, optInMaxPeriod, optInMAType);
+  }
+  const guardStart = clampedStart('MAVP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MAVP', 'real', inReal, guardInLen);
+  requireLength('MAVP', 'periods', inPeriods, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('MAVP', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  const inPeriodsF64 = float64(inPeriods);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('MAVP', 'outReal', 'real');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inPeriodsF64)) {
+    throw sharedMemory('MAVP', 'outReal', 'periods');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = mavpImpl(core, startIdx, endIdx, inRealF64, inPeriodsF64, optInMinPeriod, optInMaxPeriod, optInMAType, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MAVP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1233,5 +1266,5 @@ export function mavpOpenAndFill(real: ArrayLike<number>, periods: ArrayLike<numb
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = mavpOpenAndFillPositional(real, periods, optInMinPeriod, optInMaxPeriod, optInMAType, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

@@ -49,7 +49,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
@@ -481,15 +481,41 @@ export function swakBp(real: ArrayLike<number>, options?: SwakBpOptions): SwakBp
   if (o.endIdx === undefined) {
     requireSeries('SWAK_BP', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInDelta = orDefault(o.delta, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInDelta = orDefault(o.delta, Core.REAL_DEFAULT);
   const core = coreOf('SWAK_BP', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, swakBpLookbackPositional(optInTimePeriod, optInDelta, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = swakBpPositional(startIdx, endIdx, real, optInTimePeriod, optInDelta, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('SWAK_BP', 'startIdx', startIdx);
+  endIdx = requireInt32('SWAK_BP', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('SWAK_BP', 'timePeriod', optInTimePeriod);
+  optInDelta = requireReal('SWAK_BP', 'delta', optInDelta);
+  requireIndexRange('SWAK_BP', startIdx, endIdx);
+  const guardLookback = swakBpLookbackPositional(optInTimePeriod, optInDelta, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SWAK_BP', PARAM_RANGES, optInTimePeriod, optInDelta);
+  }
+  const guardStart = clampedStart('SWAK_BP', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SWAK_BP', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('SWAK_BP', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('SWAK_BP', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = swakBpImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInDelta, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SWAK_BP', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1030,5 +1056,5 @@ export function swakBpOpenAndFill(real: ArrayLike<number>, options?: SwakBpOptio
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = swakBpOpenAndFillPositional(real, optInTimePeriod, optInDelta, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

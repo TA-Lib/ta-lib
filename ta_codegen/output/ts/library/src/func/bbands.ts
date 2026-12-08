@@ -73,7 +73,7 @@
  */
 
 import { MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma, fmaSlow } from '../runtime/fma.ts';
@@ -815,19 +815,68 @@ export function bbands(real: ArrayLike<number>, options?: BbandsOptions): Bbands
   if (o.endIdx === undefined) {
     requireSeries('BBANDS', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
-  const optInNbDevDn = orDefault(o.nbDevDn, Core.REAL_DEFAULT);
-  const optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInNbDevUp = orDefault(o.nbDevUp, Core.REAL_DEFAULT);
+  let optInNbDevDn = orDefault(o.nbDevDn, Core.REAL_DEFAULT);
+  let optInMAType = orDefault(o.maType, Core.INTEGER_DEFAULT);
   const core = coreOf('BBANDS', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core), real);
-  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(capacity) : o.outUpperBand;
-  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(capacity) : o.outMiddleBand;
-  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
-  const range = bbandsPositional(startIdx, endIdx, real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-  return { begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('BBANDS', 'startIdx', startIdx);
+  endIdx = requireInt32('BBANDS', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('BBANDS', 'timePeriod', optInTimePeriod);
+  optInNbDevUp = requireReal('BBANDS', 'nbDevUp', optInNbDevUp);
+  optInNbDevDn = requireReal('BBANDS', 'nbDevDn', optInNbDevDn);
+  optInMAType = requireInt32('BBANDS', 'maType', optInMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('BBANDS', startIdx, endIdx);
+  const guardLookback = bbandsLookbackPositional(optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('BBANDS', PARAM_RANGES, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType);
+  }
+  const guardStart = clampedStart('BBANDS', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('BBANDS', 'real', inReal, guardInLen);
+  if (o.outUpperBand !== undefined) {
+    requireOutput('BBANDS', 'outUpperBand', o.outUpperBand, guardOutLen, Float64Array);
+  }
+  if (o.outMiddleBand !== undefined) {
+    requireOutput('BBANDS', 'outMiddleBand', o.outMiddleBand, guardOutLen, Float64Array);
+  }
+  if (o.outLowerBand !== undefined) {
+    requireOutput('BBANDS', 'outLowerBand', o.outLowerBand, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpperBand;
+  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMiddleBand;
+  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowerBand;
+  const inRealF64 = float64(inReal);
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inRealF64)) {
+    throw sharedMemory('BBANDS', 'outUpperBand', 'real');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inRealF64)) {
+    throw sharedMemory('BBANDS', 'outMiddleBand', 'real');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inRealF64)) {
+    throw sharedMemory('BBANDS', 'outLowerBand', 'real');
+  }
+  if (o.outUpperBand !== undefined && o.outMiddleBand !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('BBANDS', 'outUpperBand', 'outMiddleBand');
+  }
+  if (o.outUpperBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('BBANDS', 'outUpperBand', 'outLowerBand');
+  }
+  if (o.outMiddleBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('BBANDS', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = bbandsImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('BBANDS', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1459,5 +1508,5 @@ export function bbandsOpenAndFill(real: ArrayLike<number>, options?: BbandsOptio
   const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
   const stream = bbandsOpenAndFillPositional(real, optInTimePeriod, optInNbDevUp, optInNbDevDn, optInMAType, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outUpperBand: range.count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, range.count), outMiddleBand: range.count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, range.count), outLowerBand: range.count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, range.count) };
 }

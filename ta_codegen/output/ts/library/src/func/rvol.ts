@@ -49,7 +49,7 @@
  *  102326 MF,CC  #554 rare reset, zero run as a mask, output first.
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -373,14 +373,39 @@ export function rvol(prices: { open?: ArrayLike<number> | undefined; high?: Arra
   if (o.endIdx === undefined) {
     requireSeries('RVOL', 'prices.volume', prices.volume);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('RVOL', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.volume.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, rvolLookbackPositional(optInTimePeriod, core), prices.volume);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = rvolPositional(startIdx, endIdx, prices.volume, optInTimePeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.volume.length - 1 : o.endIdx;
+  const inVolume = prices.volume;
+  startIdx = requireInt32('RVOL', 'startIdx', startIdx);
+  endIdx = requireInt32('RVOL', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('RVOL', 'timePeriod', optInTimePeriod);
+  requireIndexRange('RVOL', startIdx, endIdx);
+  const guardLookback = rvolLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('RVOL', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('RVOL', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('RVOL', 'prices.volume', inVolume, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('RVOL', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inVolumeF64 = float64(inVolume);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inVolumeF64)) {
+    throw sharedMemory('RVOL', 'outReal', 'prices.volume');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = rvolImpl(core, startIdx, endIdx, inVolumeF64, optInTimePeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('RVOL', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -835,5 +860,5 @@ export function rvolOpenAndFill(prices: { open?: ArrayLike<number> | undefined; 
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = rvolOpenAndFillPositional(prices.volume, optInTimePeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

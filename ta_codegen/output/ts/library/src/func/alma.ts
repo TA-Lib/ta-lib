@@ -50,7 +50,7 @@
  *  092926 MF,CC  First version (issue #475).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -468,16 +468,43 @@ export function alma(real: ArrayLike<number>, options?: AlmaOptions): AlmaResult
   if (o.endIdx === undefined) {
     requireSeries('ALMA', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInSigma = orDefault(o.sigma, Core.REAL_DEFAULT);
-  const optInOffset = orDefault(o.offset, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInSigma = orDefault(o.sigma, Core.REAL_DEFAULT);
+  let optInOffset = orDefault(o.offset, Core.REAL_DEFAULT);
   const core = coreOf('ALMA', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, almaLookbackPositional(optInTimePeriod, optInSigma, optInOffset, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = almaPositional(startIdx, endIdx, real, optInTimePeriod, optInSigma, optInOffset, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('ALMA', 'startIdx', startIdx);
+  endIdx = requireInt32('ALMA', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ALMA', 'timePeriod', optInTimePeriod);
+  optInSigma = requireReal('ALMA', 'sigma', optInSigma);
+  optInOffset = requireReal('ALMA', 'offset', optInOffset);
+  requireIndexRange('ALMA', startIdx, endIdx);
+  const guardLookback = almaLookbackPositional(optInTimePeriod, optInSigma, optInOffset, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ALMA', PARAM_RANGES, optInTimePeriod, optInSigma, optInOffset);
+  }
+  const guardStart = clampedStart('ALMA', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ALMA', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ALMA', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('ALMA', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = almaImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInSigma, optInOffset, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ALMA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -998,7 +1025,7 @@ export function almaOpenAndFill(real: ArrayLike<number>, options?: AlmaOptions):
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = almaOpenAndFillPositional(real, optInTimePeriod, optInSigma, optInOffset, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }
 
 /** @internal */

@@ -64,7 +64,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -602,17 +602,71 @@ export function stochf(prices: { open?: ArrayLike<number> | undefined; high: Arr
     requireSeries('STOCHF', 'prices.low', prices.low);
     requireSeries('STOCHF', 'prices.close', prices.close);
   }
-  const optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
-  const optInFastD_Period = orDefault(o.fastDPeriod, Core.INTEGER_DEFAULT);
-  const optInFastD_MAType = orDefault(o.fastDMaType, Core.INTEGER_DEFAULT);
+  let optInFastK_Period = orDefault(o.fastKPeriod, Core.INTEGER_DEFAULT);
+  let optInFastD_Period = orDefault(o.fastDPeriod, Core.INTEGER_DEFAULT);
+  let optInFastD_MAType = orDefault(o.fastDMaType, Core.INTEGER_DEFAULT);
   const core = coreOf('STOCHF', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, stochfLookbackPositional(optInFastK_Period, optInFastD_Period, optInFastD_MAType, core), prices.high, prices.low, prices.close);
-  const outFastK = o.outFastK === undefined ? new Float64Array(capacity) : o.outFastK;
-  const outFastD = o.outFastD === undefined ? new Float64Array(capacity) : o.outFastD;
-  const range = stochfPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, core);
-  return { begIdx: range.begIdx, outFastK: outFastK.subarray(0, range.count), outFastD: outFastD.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('STOCHF', 'startIdx', startIdx);
+  endIdx = requireInt32('STOCHF', 'endIdx', endIdx);
+  optInFastK_Period = requireInt32('STOCHF', 'fastKPeriod', optInFastK_Period);
+  optInFastD_Period = requireInt32('STOCHF', 'fastDPeriod', optInFastD_Period);
+  optInFastD_MAType = requireInt32('STOCHF', 'fastDMaType', optInFastD_MAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('STOCHF', startIdx, endIdx);
+  const guardLookback = stochfLookbackPositional(optInFastK_Period, optInFastD_Period, optInFastD_MAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('STOCHF', PARAM_RANGES, optInFastK_Period, optInFastD_Period, optInFastD_MAType);
+  }
+  const guardStart = clampedStart('STOCHF', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('STOCHF', 'prices.high', inHigh, guardInLen);
+  requireLength('STOCHF', 'prices.low', inLow, guardInLen);
+  requireLength('STOCHF', 'prices.close', inClose, guardInLen);
+  if (o.outFastK !== undefined) {
+    requireOutput('STOCHF', 'outFastK', o.outFastK, guardOutLen, Float64Array);
+  }
+  if (o.outFastD !== undefined) {
+    requireOutput('STOCHF', 'outFastD', o.outFastD, guardOutLen, Float64Array);
+  }
+  const outFastK = o.outFastK === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastK;
+  const outFastD = o.outFastD === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFastD;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outFastK !== undefined && overlapsPartly(outFastK, inHighF64)) {
+    throw sharedMemory('STOCHF', 'outFastK', 'prices.high');
+  }
+  if (o.outFastK !== undefined && overlapsPartly(outFastK, inLowF64)) {
+    throw sharedMemory('STOCHF', 'outFastK', 'prices.low');
+  }
+  if (o.outFastK !== undefined && overlapsPartly(outFastK, inCloseF64)) {
+    throw sharedMemory('STOCHF', 'outFastK', 'prices.close');
+  }
+  if (o.outFastD !== undefined && overlapsPartly(outFastD, inHighF64)) {
+    throw sharedMemory('STOCHF', 'outFastD', 'prices.high');
+  }
+  if (o.outFastD !== undefined && overlapsPartly(outFastD, inLowF64)) {
+    throw sharedMemory('STOCHF', 'outFastD', 'prices.low');
+  }
+  if (o.outFastD !== undefined && overlapsPartly(outFastD, inCloseF64)) {
+    throw sharedMemory('STOCHF', 'outFastD', 'prices.close');
+  }
+  if (o.outFastK !== undefined && o.outFastD !== undefined && overlaps(outFastK, outFastD)) {
+    throw sharedMemory('STOCHF', 'outFastK', 'outFastD');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = stochfImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outBegIdx, outNBElement, outFastK, outFastD);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('STOCHF', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outFastK: count === outFastK.length ? outFastK : outFastK.subarray(0, count), outFastD: count === outFastD.length ? outFastD : outFastD.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1492,5 +1546,5 @@ export function stochfOpenAndFill(prices: { open?: ArrayLike<number> | undefined
   const outFastD = o.outFastD === undefined ? new Float64Array(capacity) : o.outFastD;
   const stream = stochfOpenAndFillPositional(prices.high, prices.low, prices.close, optInFastK_Period, optInFastD_Period, optInFastD_MAType, outFastK, outFastD, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outFastK: outFastK.subarray(0, range.count), outFastD: outFastD.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outFastK: range.count === outFastK.length ? outFastK : outFastK.subarray(0, range.count), outFastD: range.count === outFastD.length ? outFastD : outFastD.subarray(0, range.count) };
 }

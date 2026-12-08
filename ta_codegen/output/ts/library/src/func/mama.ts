@@ -49,7 +49,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -884,16 +884,51 @@ export function mama(real: ArrayLike<number>, options?: MamaOptions): MamaResult
   if (o.endIdx === undefined) {
     requireSeries('MAMA', 'real', real);
   }
-  const optInFastLimit = orDefault(o.fastLimit, Core.REAL_DEFAULT);
-  const optInSlowLimit = orDefault(o.slowLimit, Core.REAL_DEFAULT);
+  let optInFastLimit = orDefault(o.fastLimit, Core.REAL_DEFAULT);
+  let optInSlowLimit = orDefault(o.slowLimit, Core.REAL_DEFAULT);
   const core = coreOf('MAMA', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, mamaLookbackPositional(optInFastLimit, optInSlowLimit, core), real);
-  const outMAMA = o.outMama === undefined ? new Float64Array(capacity) : o.outMama;
-  const outFAMA = o.outFama === undefined ? new Float64Array(capacity) : o.outFama;
-  const range = mamaPositional(startIdx, endIdx, real, optInFastLimit, optInSlowLimit, outMAMA, outFAMA, core);
-  return { begIdx: range.begIdx, outMama: outMAMA.subarray(0, range.count), outFama: outFAMA.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('MAMA', 'startIdx', startIdx);
+  endIdx = requireInt32('MAMA', 'endIdx', endIdx);
+  optInFastLimit = requireReal('MAMA', 'fastLimit', optInFastLimit);
+  optInSlowLimit = requireReal('MAMA', 'slowLimit', optInSlowLimit);
+  requireIndexRange('MAMA', startIdx, endIdx);
+  const guardLookback = mamaLookbackPositional(optInFastLimit, optInSlowLimit, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MAMA', PARAM_RANGES, optInFastLimit, optInSlowLimit);
+  }
+  const guardStart = clampedStart('MAMA', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MAMA', 'real', inReal, guardInLen);
+  if (o.outMama !== undefined) {
+    requireOutput('MAMA', 'outMama', o.outMama, guardOutLen, Float64Array);
+  }
+  if (o.outFama !== undefined) {
+    requireOutput('MAMA', 'outFama', o.outFama, guardOutLen, Float64Array);
+  }
+  const outMAMA = o.outMama === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMama;
+  const outFAMA = o.outFama === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outFama;
+  const inRealF64 = float64(inReal);
+  if (o.outMama !== undefined && overlapsPartly(outMAMA, inRealF64)) {
+    throw sharedMemory('MAMA', 'outMama', 'real');
+  }
+  if (o.outFama !== undefined && overlapsPartly(outFAMA, inRealF64)) {
+    throw sharedMemory('MAMA', 'outFama', 'real');
+  }
+  if (o.outMama !== undefined && o.outFama !== undefined && overlaps(outMAMA, outFAMA)) {
+    throw sharedMemory('MAMA', 'outMama', 'outFama');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = mamaImpl(core, startIdx, endIdx, inRealF64, optInFastLimit, optInSlowLimit, outBegIdx, outNBElement, outMAMA, outFAMA);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MAMA', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outMama: count === outMAMA.length ? outMAMA : outMAMA.subarray(0, count), outFama: count === outFAMA.length ? outFAMA : outFAMA.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2502,7 +2537,7 @@ export function mamaOpenAndFill(real: ArrayLike<number>, options?: MamaOptions):
   const outFAMA = o.outFama === undefined ? new Float64Array(capacity) : o.outFama;
   const stream = mamaOpenAndFillPositional(real, optInFastLimit, optInSlowLimit, outMAMA, outFAMA, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outMama: outMAMA.subarray(0, range.count), outFama: outFAMA.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outMama: range.count === outMAMA.length ? outMAMA : outMAMA.subarray(0, range.count), outFama: range.count === outFAMA.length ? outFAMA : outFAMA.subarray(0, range.count) };
 }
 
 /** @internal */

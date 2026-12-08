@@ -58,7 +58,7 @@
  *                under it.
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -502,16 +502,86 @@ export function accbands(prices: { open?: ArrayLike<number> | undefined; high: A
     requireSeries('ACCBANDS', 'prices.low', prices.low);
     requireSeries('ACCBANDS', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('ACCBANDS', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, accbandsLookbackPositional(optInTimePeriod, core), prices.high, prices.low, prices.close);
-  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(capacity) : o.outUpperBand;
-  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(capacity) : o.outMiddleBand;
-  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
-  const range = accbandsPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
-  return { begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('ACCBANDS', 'startIdx', startIdx);
+  endIdx = requireInt32('ACCBANDS', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('ACCBANDS', 'timePeriod', optInTimePeriod);
+  requireIndexRange('ACCBANDS', startIdx, endIdx);
+  const guardLookback = accbandsLookbackPositional(optInTimePeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ACCBANDS', PARAM_RANGES, optInTimePeriod);
+  }
+  const guardStart = clampedStart('ACCBANDS', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ACCBANDS', 'prices.high', inHigh, guardInLen);
+  requireLength('ACCBANDS', 'prices.low', inLow, guardInLen);
+  requireLength('ACCBANDS', 'prices.close', inClose, guardInLen);
+  if (o.outUpperBand !== undefined) {
+    requireOutput('ACCBANDS', 'outUpperBand', o.outUpperBand, guardOutLen, Float64Array);
+  }
+  if (o.outMiddleBand !== undefined) {
+    requireOutput('ACCBANDS', 'outMiddleBand', o.outMiddleBand, guardOutLen, Float64Array);
+  }
+  if (o.outLowerBand !== undefined) {
+    requireOutput('ACCBANDS', 'outLowerBand', o.outLowerBand, guardOutLen, Float64Array);
+  }
+  const outRealUpperBand = o.outUpperBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outUpperBand;
+  const outRealMiddleBand = o.outMiddleBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMiddleBand;
+  const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLowerBand;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.high');
+  }
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.low');
+  }
+  if (o.outUpperBand !== undefined && overlapsPartly(outRealUpperBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'prices.close');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.high');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.low');
+  }
+  if (o.outMiddleBand !== undefined && overlapsPartly(outRealMiddleBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'prices.close');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inHighF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.high');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inLowF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.low');
+  }
+  if (o.outLowerBand !== undefined && overlapsPartly(outRealLowerBand, inCloseF64)) {
+    throw sharedMemory('ACCBANDS', 'outLowerBand', 'prices.close');
+  }
+  if (o.outUpperBand !== undefined && o.outMiddleBand !== undefined && overlaps(outRealUpperBand, outRealMiddleBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outMiddleBand');
+  }
+  if (o.outUpperBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealUpperBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outUpperBand', 'outLowerBand');
+  }
+  if (o.outMiddleBand !== undefined && o.outLowerBand !== undefined && overlaps(outRealMiddleBand, outRealLowerBand)) {
+    throw sharedMemory('ACCBANDS', 'outMiddleBand', 'outLowerBand');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = accbandsImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, outBegIdx, outNBElement, outRealUpperBand, outRealMiddleBand, outRealLowerBand);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ACCBANDS', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outUpperBand: count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, count), outMiddleBand: count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, count), outLowerBand: count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1251,5 +1321,5 @@ export function accbandsOpenAndFill(prices: { open?: ArrayLike<number> | undefin
   const outRealLowerBand = o.outLowerBand === undefined ? new Float64Array(capacity) : o.outLowerBand;
   const stream = accbandsOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, outRealUpperBand, outRealMiddleBand, outRealLowerBand, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outUpperBand: outRealUpperBand.subarray(0, range.count), outMiddleBand: outRealMiddleBand.subarray(0, range.count), outLowerBand: outRealLowerBand.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outUpperBand: range.count === outRealUpperBand.length ? outRealUpperBand : outRealUpperBand.subarray(0, range.count), outMiddleBand: range.count === outRealMiddleBand.length ? outRealMiddleBand : outRealMiddleBand.subarray(0, range.count), outLowerBand: range.count === outRealLowerBand.length ? outRealLowerBand : outRealLowerBand.subarray(0, range.count) };
 }

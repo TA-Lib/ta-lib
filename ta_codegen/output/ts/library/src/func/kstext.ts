@@ -49,7 +49,7 @@
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -717,25 +717,69 @@ export function kstext(real: ArrayLike<number>, options?: KstextOptions): Kstext
   if (o.endIdx === undefined) {
     requireSeries('KSTEXT', 'real', real);
   }
-  const optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
-  const optInROC2Period = orDefault(o.roc2Period, Core.INTEGER_DEFAULT);
-  const optInROC3Period = orDefault(o.roc3Period, Core.INTEGER_DEFAULT);
-  const optInROC4Period = orDefault(o.roc4Period, Core.INTEGER_DEFAULT);
-  const optInMA1Period = orDefault(o.ma1Period, Core.INTEGER_DEFAULT);
-  const optInMA2Period = orDefault(o.ma2Period, Core.INTEGER_DEFAULT);
-  const optInMA3Period = orDefault(o.ma3Period, Core.INTEGER_DEFAULT);
-  const optInMA4Period = orDefault(o.ma4Period, Core.INTEGER_DEFAULT);
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
-  const optInROCMAType = orDefault(o.rocMaType, Core.INTEGER_DEFAULT);
-  const optInSignalMAType = orDefault(o.signalMaType, Core.INTEGER_DEFAULT);
+  let optInROC1Period = orDefault(o.roc1Period, Core.INTEGER_DEFAULT);
+  let optInROC2Period = orDefault(o.roc2Period, Core.INTEGER_DEFAULT);
+  let optInROC3Period = orDefault(o.roc3Period, Core.INTEGER_DEFAULT);
+  let optInROC4Period = orDefault(o.roc4Period, Core.INTEGER_DEFAULT);
+  let optInMA1Period = orDefault(o.ma1Period, Core.INTEGER_DEFAULT);
+  let optInMA2Period = orDefault(o.ma2Period, Core.INTEGER_DEFAULT);
+  let optInMA3Period = orDefault(o.ma3Period, Core.INTEGER_DEFAULT);
+  let optInMA4Period = orDefault(o.ma4Period, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInROCMAType = orDefault(o.rocMaType, Core.INTEGER_DEFAULT);
+  let optInSignalMAType = orDefault(o.signalMaType, Core.INTEGER_DEFAULT);
   const core = coreOf('KSTEXT', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core), real);
-  const outKST = o.outKst === undefined ? new Float64Array(capacity) : o.outKst;
-  const outKSTSignal = o.outKstSignal === undefined ? new Float64Array(capacity) : o.outKstSignal;
-  const range = kstextPositional(startIdx, endIdx, real, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal, core);
-  return { begIdx: range.begIdx, outKst: outKST.subarray(0, range.count), outKstSignal: outKSTSignal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('KSTEXT', 'startIdx', startIdx);
+  endIdx = requireInt32('KSTEXT', 'endIdx', endIdx);
+  optInROC1Period = requireInt32('KSTEXT', 'roc1Period', optInROC1Period);
+  optInROC2Period = requireInt32('KSTEXT', 'roc2Period', optInROC2Period);
+  optInROC3Period = requireInt32('KSTEXT', 'roc3Period', optInROC3Period);
+  optInROC4Period = requireInt32('KSTEXT', 'roc4Period', optInROC4Period);
+  optInMA1Period = requireInt32('KSTEXT', 'ma1Period', optInMA1Period);
+  optInMA2Period = requireInt32('KSTEXT', 'ma2Period', optInMA2Period);
+  optInMA3Period = requireInt32('KSTEXT', 'ma3Period', optInMA3Period);
+  optInMA4Period = requireInt32('KSTEXT', 'ma4Period', optInMA4Period);
+  optInSignalPeriod = requireInt32('KSTEXT', 'signalPeriod', optInSignalPeriod);
+  optInROCMAType = requireInt32('KSTEXT', 'rocMaType', optInROCMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  optInSignalMAType = requireInt32('KSTEXT', 'signalMaType', optInSignalMAType) as MAType | typeof Core.INTEGER_DEFAULT;
+  requireIndexRange('KSTEXT', startIdx, endIdx);
+  const guardLookback = kstextLookbackPositional(optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('KSTEXT', PARAM_RANGES, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType);
+  }
+  const guardStart = clampedStart('KSTEXT', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('KSTEXT', 'real', inReal, guardInLen);
+  if (o.outKst !== undefined) {
+    requireOutput('KSTEXT', 'outKst', o.outKst, guardOutLen, Float64Array);
+  }
+  if (o.outKstSignal !== undefined) {
+    requireOutput('KSTEXT', 'outKstSignal', o.outKstSignal, guardOutLen, Float64Array);
+  }
+  const outKST = o.outKst === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKst;
+  const outKSTSignal = o.outKstSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outKstSignal;
+  const inRealF64 = float64(inReal);
+  if (o.outKst !== undefined && overlapsPartly(outKST, inRealF64)) {
+    throw sharedMemory('KSTEXT', 'outKst', 'real');
+  }
+  if (o.outKstSignal !== undefined && overlapsPartly(outKSTSignal, inRealF64)) {
+    throw sharedMemory('KSTEXT', 'outKstSignal', 'real');
+  }
+  if (o.outKst !== undefined && o.outKstSignal !== undefined && overlaps(outKST, outKSTSignal)) {
+    throw sharedMemory('KSTEXT', 'outKst', 'outKstSignal');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = kstextImpl(core, startIdx, endIdx, inRealF64, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outBegIdx, outNBElement, outKST, outKSTSignal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('KSTEXT', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outKst: count === outKST.length ? outKST : outKST.subarray(0, count), outKstSignal: count === outKSTSignal.length ? outKSTSignal : outKSTSignal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1603,5 +1647,5 @@ export function kstextOpenAndFill(real: ArrayLike<number>, options?: KstextOptio
   const outKSTSignal = o.outKstSignal === undefined ? new Float64Array(capacity) : o.outKstSignal;
   const stream = kstextOpenAndFillPositional(real, optInROC1Period, optInROC2Period, optInROC3Period, optInROC4Period, optInMA1Period, optInMA2Period, optInMA3Period, optInMA4Period, optInSignalPeriod, optInROCMAType, optInSignalMAType, outKST, outKSTSignal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outKst: outKST.subarray(0, range.count), outKstSignal: outKSTSignal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outKst: range.count === outKST.length ? outKST : outKST.subarray(0, range.count), outKstSignal: range.count === outKSTSignal.length ? outKSTSignal : outKSTSignal.subarray(0, range.count) };
 }

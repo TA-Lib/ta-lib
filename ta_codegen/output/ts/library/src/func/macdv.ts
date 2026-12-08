@@ -48,7 +48,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -1039,18 +1039,90 @@ export function macdv(prices: { open?: ArrayLike<number> | undefined; high: Arra
     requireSeries('MACDV', 'prices.low', prices.low);
     requireSeries('MACDV', 'prices.close', prices.close);
   }
-  const optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
-  const optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInFastPeriod = orDefault(o.fastPeriod, Core.INTEGER_DEFAULT);
+  let optInSlowPeriod = orDefault(o.slowPeriod, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('MACDV', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, macdvLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core), prices.high, prices.low, prices.close);
-  const outMACDV = o.outMacdv === undefined ? new Float64Array(capacity) : o.outMacdv;
-  const outMACDVSignal = o.outMacdvSignal === undefined ? new Float64Array(capacity) : o.outMacdvSignal;
-  const outMACDVHist = o.outMacdvHist === undefined ? new Float64Array(capacity) : o.outMacdvHist;
-  const range = macdvPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACDV, outMACDVSignal, outMACDVHist, core);
-  return { begIdx: range.begIdx, outMacdv: outMACDV.subarray(0, range.count), outMacdvSignal: outMACDVSignal.subarray(0, range.count), outMacdvHist: outMACDVHist.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('MACDV', 'startIdx', startIdx);
+  endIdx = requireInt32('MACDV', 'endIdx', endIdx);
+  optInFastPeriod = requireInt32('MACDV', 'fastPeriod', optInFastPeriod);
+  optInSlowPeriod = requireInt32('MACDV', 'slowPeriod', optInSlowPeriod);
+  optInSignalPeriod = requireInt32('MACDV', 'signalPeriod', optInSignalPeriod);
+  requireIndexRange('MACDV', startIdx, endIdx);
+  const guardLookback = macdvLookbackPositional(optInFastPeriod, optInSlowPeriod, optInSignalPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('MACDV', PARAM_RANGES, optInFastPeriod, optInSlowPeriod, optInSignalPeriod);
+  }
+  const guardStart = clampedStart('MACDV', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('MACDV', 'prices.high', inHigh, guardInLen);
+  requireLength('MACDV', 'prices.low', inLow, guardInLen);
+  requireLength('MACDV', 'prices.close', inClose, guardInLen);
+  if (o.outMacdv !== undefined) {
+    requireOutput('MACDV', 'outMacdv', o.outMacdv, guardOutLen, Float64Array);
+  }
+  if (o.outMacdvSignal !== undefined) {
+    requireOutput('MACDV', 'outMacdvSignal', o.outMacdvSignal, guardOutLen, Float64Array);
+  }
+  if (o.outMacdvHist !== undefined) {
+    requireOutput('MACDV', 'outMacdvHist', o.outMacdvHist, guardOutLen, Float64Array);
+  }
+  const outMACDV = o.outMacdv === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdv;
+  const outMACDVSignal = o.outMacdvSignal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdvSignal;
+  const outMACDVHist = o.outMacdvHist === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outMacdvHist;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outMacdv !== undefined && overlapsPartly(outMACDV, inHighF64)) {
+    throw sharedMemory('MACDV', 'outMacdv', 'prices.high');
+  }
+  if (o.outMacdv !== undefined && overlapsPartly(outMACDV, inLowF64)) {
+    throw sharedMemory('MACDV', 'outMacdv', 'prices.low');
+  }
+  if (o.outMacdv !== undefined && overlapsPartly(outMACDV, inCloseF64)) {
+    throw sharedMemory('MACDV', 'outMacdv', 'prices.close');
+  }
+  if (o.outMacdvSignal !== undefined && overlapsPartly(outMACDVSignal, inHighF64)) {
+    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.high');
+  }
+  if (o.outMacdvSignal !== undefined && overlapsPartly(outMACDVSignal, inLowF64)) {
+    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.low');
+  }
+  if (o.outMacdvSignal !== undefined && overlapsPartly(outMACDVSignal, inCloseF64)) {
+    throw sharedMemory('MACDV', 'outMacdvSignal', 'prices.close');
+  }
+  if (o.outMacdvHist !== undefined && overlapsPartly(outMACDVHist, inHighF64)) {
+    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.high');
+  }
+  if (o.outMacdvHist !== undefined && overlapsPartly(outMACDVHist, inLowF64)) {
+    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.low');
+  }
+  if (o.outMacdvHist !== undefined && overlapsPartly(outMACDVHist, inCloseF64)) {
+    throw sharedMemory('MACDV', 'outMacdvHist', 'prices.close');
+  }
+  if (o.outMacdv !== undefined && o.outMacdvSignal !== undefined && overlaps(outMACDV, outMACDVSignal)) {
+    throw sharedMemory('MACDV', 'outMacdv', 'outMacdvSignal');
+  }
+  if (o.outMacdv !== undefined && o.outMacdvHist !== undefined && overlaps(outMACDV, outMACDVHist)) {
+    throw sharedMemory('MACDV', 'outMacdv', 'outMacdvHist');
+  }
+  if (o.outMacdvSignal !== undefined && o.outMacdvHist !== undefined && overlaps(outMACDVSignal, outMACDVHist)) {
+    throw sharedMemory('MACDV', 'outMacdvSignal', 'outMacdvHist');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = macdvImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outBegIdx, outNBElement, outMACDV, outMACDVSignal, outMACDVHist);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('MACDV', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outMacdv: count === outMACDV.length ? outMACDV : outMACDV.subarray(0, count), outMacdvSignal: count === outMACDVSignal.length ? outMACDVSignal : outMACDVSignal.subarray(0, count), outMacdvHist: count === outMACDVHist.length ? outMACDVHist : outMACDVHist.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2428,5 +2500,5 @@ export function macdvOpenAndFill(prices: { open?: ArrayLike<number> | undefined;
   const outMACDVHist = o.outMacdvHist === undefined ? new Float64Array(capacity) : o.outMacdvHist;
   const stream = macdvOpenAndFillPositional(prices.high, prices.low, prices.close, optInFastPeriod, optInSlowPeriod, optInSignalPeriod, outMACDV, outMACDVSignal, outMACDVHist, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outMacdv: outMACDV.subarray(0, range.count), outMacdvSignal: outMACDVSignal.subarray(0, range.count), outMacdvHist: outMACDVHist.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outMacdv: range.count === outMACDV.length ? outMACDV : outMACDV.subarray(0, range.count), outMacdvSignal: range.count === outMACDVSignal.length ? outMACDVSignal : outMACDVSignal.subarray(0, range.count), outMacdvHist: range.count === outMACDVHist.length ? outMACDVHist : outMACDVHist.subarray(0, range.count) };
 }

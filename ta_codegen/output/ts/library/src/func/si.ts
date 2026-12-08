@@ -46,7 +46,7 @@
  *  092726 MF,CC  Initial version (#451).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -387,14 +387,57 @@ export function si(prices: { open: ArrayLike<number>; high: ArrayLike<number>; l
     requireSeries('SI', 'prices.low', prices.low);
     requireSeries('SI', 'prices.close', prices.close);
   }
-  const optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
+  let optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
   const core = coreOf('SI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, siLookbackPositional(optInLimitMove, core), prices.open, prices.high, prices.low, prices.close);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = siPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, optInLimitMove, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('SI', 'startIdx', startIdx);
+  endIdx = requireInt32('SI', 'endIdx', endIdx);
+  optInLimitMove = requireReal('SI', 'limitMove', optInLimitMove);
+  requireIndexRange('SI', startIdx, endIdx);
+  const guardLookback = siLookbackPositional(optInLimitMove, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('SI', PARAM_RANGES, optInLimitMove);
+  }
+  const guardStart = clampedStart('SI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('SI', 'prices.open', inOpen, guardInLen);
+  requireLength('SI', 'prices.high', inHigh, guardInLen);
+  requireLength('SI', 'prices.low', inLow, guardInLen);
+  requireLength('SI', 'prices.close', inClose, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('SI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.open');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('SI', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = siImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInLimitMove, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('SI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -934,5 +977,5 @@ export function siOpenAndFill(prices: { open: ArrayLike<number>; high: ArrayLike
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = siOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, optInLimitMove, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

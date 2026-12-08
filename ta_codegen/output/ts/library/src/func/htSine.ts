@@ -48,7 +48,7 @@
  */
 
 import { FuncUnstId } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -841,13 +841,42 @@ export function htSine(real: ArrayLike<number>, options?: HtSineOptions): HtSine
     requireSeries('HT_SINE', 'real', real);
   }
   const core = coreOf('HT_SINE', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, htSineLookbackPositional(core), real);
-  const outSine = o.outSine === undefined ? new Float64Array(capacity) : o.outSine;
-  const outLeadSine = o.outLeadSine === undefined ? new Float64Array(capacity) : o.outLeadSine;
-  const range = htSinePositional(startIdx, endIdx, real, outSine, outLeadSine, core);
-  return { begIdx: range.begIdx, outSine: outSine.subarray(0, range.count), outLeadSine: outLeadSine.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('HT_SINE', 'startIdx', startIdx);
+  endIdx = requireInt32('HT_SINE', 'endIdx', endIdx);
+  requireIndexRange('HT_SINE', startIdx, endIdx);
+  const guardStart = clampedStart('HT_SINE', startIdx, htSineLookbackPositional(core));
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('HT_SINE', 'real', inReal, guardInLen);
+  if (o.outSine !== undefined) {
+    requireOutput('HT_SINE', 'outSine', o.outSine, guardOutLen, Float64Array);
+  }
+  if (o.outLeadSine !== undefined) {
+    requireOutput('HT_SINE', 'outLeadSine', o.outLeadSine, guardOutLen, Float64Array);
+  }
+  const outSine = o.outSine === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outSine;
+  const outLeadSine = o.outLeadSine === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLeadSine;
+  const inRealF64 = float64(inReal);
+  if (o.outSine !== undefined && overlapsPartly(outSine, inRealF64)) {
+    throw sharedMemory('HT_SINE', 'outSine', 'real');
+  }
+  if (o.outLeadSine !== undefined && overlapsPartly(outLeadSine, inRealF64)) {
+    throw sharedMemory('HT_SINE', 'outLeadSine', 'real');
+  }
+  if (o.outSine !== undefined && o.outLeadSine !== undefined && overlaps(outSine, outLeadSine)) {
+    throw sharedMemory('HT_SINE', 'outSine', 'outLeadSine');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = htSineImpl(core, startIdx, endIdx, inRealF64, outBegIdx, outNBElement, outSine, outLeadSine);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('HT_SINE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outSine: count === outSine.length ? outSine : outSine.subarray(0, count), outLeadSine: count === outLeadSine.length ? outLeadSine : outLeadSine.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -2669,5 +2698,5 @@ export function htSineOpenAndFill(real: ArrayLike<number>, options?: HtSineOptio
   const outLeadSine = o.outLeadSine === undefined ? new Float64Array(capacity) : o.outLeadSine;
   const stream = htSineOpenAndFillPositional(real, outSine, outLeadSine, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outSine: outSine.subarray(0, range.count), outLeadSine: outLeadSine.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outSine: range.count === outSine.length ? outSine : outSine.subarray(0, range.count), outLeadSine: range.count === outLeadSine.length ? outLeadSine : outLeadSine.subarray(0, range.count) };
 }

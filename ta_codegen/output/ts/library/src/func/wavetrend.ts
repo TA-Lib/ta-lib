@@ -52,7 +52,7 @@
  */
 
 import { EMAVariation } from '../enums.ts';
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fmaSlow } from '../runtime/fma.ts';
@@ -835,17 +835,71 @@ export function wavetrend(prices: { open?: ArrayLike<number> | undefined; high: 
     requireSeries('WAVETREND', 'prices.low', prices.low);
     requireSeries('WAVETREND', 'prices.close', prices.close);
   }
-  const optInChannelPeriod = orDefault(o.channelPeriod, Core.INTEGER_DEFAULT);
-  const optInAveragePeriod = orDefault(o.averagePeriod, Core.INTEGER_DEFAULT);
-  const optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
+  let optInChannelPeriod = orDefault(o.channelPeriod, Core.INTEGER_DEFAULT);
+  let optInAveragePeriod = orDefault(o.averagePeriod, Core.INTEGER_DEFAULT);
+  let optInSignalPeriod = orDefault(o.signalPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('WAVETREND', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core), prices.high, prices.low, prices.close);
-  const outWT1 = o.outWt1 === undefined ? new Float64Array(capacity) : o.outWt1;
-  const outWT2 = o.outWt2 === undefined ? new Float64Array(capacity) : o.outWt2;
-  const range = wavetrendPositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outWT1, outWT2, core);
-  return { begIdx: range.begIdx, outWt1: outWT1.subarray(0, range.count), outWt2: outWT2.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('WAVETREND', 'startIdx', startIdx);
+  endIdx = requireInt32('WAVETREND', 'endIdx', endIdx);
+  optInChannelPeriod = requireInt32('WAVETREND', 'channelPeriod', optInChannelPeriod);
+  optInAveragePeriod = requireInt32('WAVETREND', 'averagePeriod', optInAveragePeriod);
+  optInSignalPeriod = requireInt32('WAVETREND', 'signalPeriod', optInSignalPeriod);
+  requireIndexRange('WAVETREND', startIdx, endIdx);
+  const guardLookback = wavetrendLookbackPositional(optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('WAVETREND', PARAM_RANGES, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod);
+  }
+  const guardStart = clampedStart('WAVETREND', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('WAVETREND', 'prices.high', inHigh, guardInLen);
+  requireLength('WAVETREND', 'prices.low', inLow, guardInLen);
+  requireLength('WAVETREND', 'prices.close', inClose, guardInLen);
+  if (o.outWt1 !== undefined) {
+    requireOutput('WAVETREND', 'outWt1', o.outWt1, guardOutLen, Float64Array);
+  }
+  if (o.outWt2 !== undefined) {
+    requireOutput('WAVETREND', 'outWt2', o.outWt2, guardOutLen, Float64Array);
+  }
+  const outWT1 = o.outWt1 === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outWt1;
+  const outWT2 = o.outWt2 === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outWt2;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inHighF64)) {
+    throw sharedMemory('WAVETREND', 'outWt1', 'prices.high');
+  }
+  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inLowF64)) {
+    throw sharedMemory('WAVETREND', 'outWt1', 'prices.low');
+  }
+  if (o.outWt1 !== undefined && overlapsPartly(outWT1, inCloseF64)) {
+    throw sharedMemory('WAVETREND', 'outWt1', 'prices.close');
+  }
+  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inHighF64)) {
+    throw sharedMemory('WAVETREND', 'outWt2', 'prices.high');
+  }
+  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inLowF64)) {
+    throw sharedMemory('WAVETREND', 'outWt2', 'prices.low');
+  }
+  if (o.outWt2 !== undefined && overlapsPartly(outWT2, inCloseF64)) {
+    throw sharedMemory('WAVETREND', 'outWt2', 'prices.close');
+  }
+  if (o.outWt1 !== undefined && o.outWt2 !== undefined && overlaps(outWT1, outWT2)) {
+    throw sharedMemory('WAVETREND', 'outWt1', 'outWt2');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = wavetrendImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outBegIdx, outNBElement, outWT1, outWT2);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('WAVETREND', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outWt1: count === outWT1.length ? outWT1 : outWT1.subarray(0, count), outWt2: count === outWT2.length ? outWT2 : outWT2.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1948,5 +2002,5 @@ export function wavetrendOpenAndFill(prices: { open?: ArrayLike<number> | undefi
   const outWT2 = o.outWt2 === undefined ? new Float64Array(capacity) : o.outWt2;
   const stream = wavetrendOpenAndFillPositional(prices.high, prices.low, prices.close, optInChannelPeriod, optInAveragePeriod, optInSignalPeriod, outWT1, outWT2, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outWt1: outWT1.subarray(0, range.count), outWt2: outWT2.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outWt1: range.count === outWT1.length ? outWT1 : outWT1.subarray(0, range.count), outWt2: range.count === outWT2.length ? outWT2 : outWT2.subarray(0, range.count) };
 }

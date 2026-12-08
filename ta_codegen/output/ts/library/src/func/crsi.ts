@@ -46,7 +46,7 @@
  *  092226 MF,CC  Initial version (#431).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -424,16 +424,43 @@ export function crsi(real: ArrayLike<number>, options?: CrsiOptions): CrsiResult
   if (o.endIdx === undefined) {
     requireSeries('CRSI', 'real', real);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInStreakPeriod = orDefault(o.streakPeriod, Core.INTEGER_DEFAULT);
-  const optInRankPeriod = orDefault(o.rankPeriod, Core.INTEGER_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInStreakPeriod = orDefault(o.streakPeriod, Core.INTEGER_DEFAULT);
+  let optInRankPeriod = orDefault(o.rankPeriod, Core.INTEGER_DEFAULT);
   const core = coreOf('CRSI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, crsiLookbackPositional(optInTimePeriod, optInStreakPeriod, optInRankPeriod, core), real);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = crsiPositional(startIdx, endIdx, real, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? real.length - 1 : o.endIdx;
+  const inReal = real;
+  startIdx = requireInt32('CRSI', 'startIdx', startIdx);
+  endIdx = requireInt32('CRSI', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CRSI', 'timePeriod', optInTimePeriod);
+  optInStreakPeriod = requireInt32('CRSI', 'streakPeriod', optInStreakPeriod);
+  optInRankPeriod = requireInt32('CRSI', 'rankPeriod', optInRankPeriod);
+  requireIndexRange('CRSI', startIdx, endIdx);
+  const guardLookback = crsiLookbackPositional(optInTimePeriod, optInStreakPeriod, optInRankPeriod, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CRSI', PARAM_RANGES, optInTimePeriod, optInStreakPeriod, optInRankPeriod);
+  }
+  const guardStart = clampedStart('CRSI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CRSI', 'real', inReal, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('CRSI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inRealF64 = float64(inReal);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inRealF64)) {
+    throw sharedMemory('CRSI', 'outReal', 'real');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = crsiImpl(core, startIdx, endIdx, inRealF64, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CRSI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -920,5 +947,5 @@ export function crsiOpenAndFill(real: ArrayLike<number>, options?: CrsiOptions):
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = crsiOpenAndFillPositional(real, optInTimePeriod, optInStreakPeriod, optInRankPeriod, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

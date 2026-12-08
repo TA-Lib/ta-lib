@@ -46,7 +46,7 @@
  *  092726 MF,CC  Initial version (#451).
  */
 
-import { NO_OPTIONS, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
@@ -376,14 +376,57 @@ export function asi(prices: { open: ArrayLike<number>; high: ArrayLike<number>; 
     requireSeries('ASI', 'prices.low', prices.low);
     requireSeries('ASI', 'prices.close', prices.close);
   }
-  const optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
+  let optInLimitMove = orDefault(o.limitMove, Core.REAL_DEFAULT);
   const core = coreOf('ASI', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, asiLookbackPositional(optInLimitMove, core), prices.open, prices.high, prices.low, prices.close);
-  const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
-  const range = asiPositional(startIdx, endIdx, prices.open, prices.high, prices.low, prices.close, optInLimitMove, outReal, core);
-  return { begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.open.length - 1 : o.endIdx;
+  const inOpen = prices.open;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('ASI', 'startIdx', startIdx);
+  endIdx = requireInt32('ASI', 'endIdx', endIdx);
+  optInLimitMove = requireReal('ASI', 'limitMove', optInLimitMove);
+  requireIndexRange('ASI', startIdx, endIdx);
+  const guardLookback = asiLookbackPositional(optInLimitMove, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('ASI', PARAM_RANGES, optInLimitMove);
+  }
+  const guardStart = clampedStart('ASI', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('ASI', 'prices.open', inOpen, guardInLen);
+  requireLength('ASI', 'prices.high', inHigh, guardInLen);
+  requireLength('ASI', 'prices.low', inLow, guardInLen);
+  requireLength('ASI', 'prices.close', inClose, guardInLen);
+  if (o.outReal !== undefined) {
+    requireOutput('ASI', 'outReal', o.outReal, guardOutLen, Float64Array);
+  }
+  const outReal = o.outReal === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outReal;
+  const inOpenF64 = float64(inOpen);
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outReal !== undefined && overlapsPartly(outReal, inOpenF64)) {
+    throw sharedMemory('ASI', 'outReal', 'prices.open');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inHighF64)) {
+    throw sharedMemory('ASI', 'outReal', 'prices.high');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inLowF64)) {
+    throw sharedMemory('ASI', 'outReal', 'prices.low');
+  }
+  if (o.outReal !== undefined && overlapsPartly(outReal, inCloseF64)) {
+    throw sharedMemory('ASI', 'outReal', 'prices.close');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = asiImpl(core, startIdx, endIdx, inOpenF64, inHighF64, inLowF64, inCloseF64, optInLimitMove, outBegIdx, outNBElement, outReal);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('ASI', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, values: count === outReal.length ? outReal : outReal.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -912,5 +955,5 @@ export function asiOpenAndFill(prices: { open: ArrayLike<number>; high: ArrayLik
   const outReal = o.outReal === undefined ? new Float64Array(capacity) : o.outReal;
   const stream = asiOpenAndFillPositional(prices.open, prices.high, prices.low, prices.close, optInLimitMove, outReal, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, values: outReal.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, values: range.count === outReal.length ? outReal : outReal.subarray(0, range.count) };
 }

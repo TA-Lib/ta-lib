@@ -46,7 +46,7 @@
  *  103126 MF,CC  Creation (#568).
  */
 
-import { NO_OPTIONS, badSink, batchCapacity, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
+import { NO_OPTIONS, badSink, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireReal, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
 import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { fma } from '../runtime/fma.ts';
@@ -625,16 +625,69 @@ export function ce(prices: { open?: ArrayLike<number> | undefined; high: ArrayLi
     requireSeries('CE', 'prices.low', prices.low);
     requireSeries('CE', 'prices.close', prices.close);
   }
-  const optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
-  const optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
+  let optInTimePeriod = orDefault(o.timePeriod, Core.INTEGER_DEFAULT);
+  let optInMultiplier = orDefault(o.multiplier, Core.REAL_DEFAULT);
   const core = coreOf('CE', o.core);
-  const startIdx = orDefault(o.startIdx, 0);
-  const endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
-  const capacity = batchCapacity(startIdx, endIdx, ceLookbackPositional(optInTimePeriod, optInMultiplier, core), prices.high, prices.low, prices.close);
-  const outRealLong = o.outLong === undefined ? new Float64Array(capacity) : o.outLong;
-  const outRealShort = o.outShort === undefined ? new Float64Array(capacity) : o.outShort;
-  const range = cePositional(startIdx, endIdx, prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, outRealLong, outRealShort, core);
-  return { begIdx: range.begIdx, outLong: outRealLong.subarray(0, range.count), outShort: outRealShort.subarray(0, range.count) };
+  let startIdx = orDefault(o.startIdx, 0);
+  let endIdx = o.endIdx === undefined ? prices.high.length - 1 : o.endIdx;
+  const inHigh = prices.high;
+  const inLow = prices.low;
+  const inClose = prices.close;
+  startIdx = requireInt32('CE', 'startIdx', startIdx);
+  endIdx = requireInt32('CE', 'endIdx', endIdx);
+  optInTimePeriod = requireInt32('CE', 'timePeriod', optInTimePeriod);
+  optInMultiplier = requireReal('CE', 'multiplier', optInMultiplier);
+  requireIndexRange('CE', startIdx, endIdx);
+  const guardLookback = ceLookbackPositional(optInTimePeriod, optInMultiplier, core);
+  if (guardLookback < 0) {
+    throw rejectedParams('CE', PARAM_RANGES, optInTimePeriod, optInMultiplier);
+  }
+  const guardStart = clampedStart('CE', startIdx, guardLookback);
+  const guardInLen = endIdx + 1;
+  const guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+  requireLength('CE', 'prices.high', inHigh, guardInLen);
+  requireLength('CE', 'prices.low', inLow, guardInLen);
+  requireLength('CE', 'prices.close', inClose, guardInLen);
+  if (o.outLong !== undefined) {
+    requireOutput('CE', 'outLong', o.outLong, guardOutLen, Float64Array);
+  }
+  if (o.outShort !== undefined) {
+    requireOutput('CE', 'outShort', o.outShort, guardOutLen, Float64Array);
+  }
+  const outRealLong = o.outLong === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outLong;
+  const outRealShort = o.outShort === undefined ? new Float64Array(guardOutLen === 0 ? 1 : guardOutLen) : o.outShort;
+  const inHighF64 = float64(inHigh);
+  const inLowF64 = float64(inLow);
+  const inCloseF64 = float64(inClose);
+  if (o.outLong !== undefined && overlapsPartly(outRealLong, inHighF64)) {
+    throw sharedMemory('CE', 'outLong', 'prices.high');
+  }
+  if (o.outLong !== undefined && overlapsPartly(outRealLong, inLowF64)) {
+    throw sharedMemory('CE', 'outLong', 'prices.low');
+  }
+  if (o.outLong !== undefined && overlapsPartly(outRealLong, inCloseF64)) {
+    throw sharedMemory('CE', 'outLong', 'prices.close');
+  }
+  if (o.outShort !== undefined && overlapsPartly(outRealShort, inHighF64)) {
+    throw sharedMemory('CE', 'outShort', 'prices.high');
+  }
+  if (o.outShort !== undefined && overlapsPartly(outRealShort, inLowF64)) {
+    throw sharedMemory('CE', 'outShort', 'prices.low');
+  }
+  if (o.outShort !== undefined && overlapsPartly(outRealShort, inCloseF64)) {
+    throw sharedMemory('CE', 'outShort', 'prices.close');
+  }
+  if (o.outLong !== undefined && o.outShort !== undefined && overlaps(outRealLong, outRealShort)) {
+    throw sharedMemory('CE', 'outLong', 'outShort');
+  }
+  const outBegIdx = new MInteger();
+  const outNBElement = new MInteger();
+  const retCode = ceImpl(core, startIdx, endIdx, inHighF64, inLowF64, inCloseF64, optInTimePeriod, optInMultiplier, outBegIdx, outNBElement, outRealLong, outRealShort);
+  if (retCode !== RetCode.SUCCESS) {
+    throw failure('CE', retCode);
+  }
+  const count = outNBElement.value;
+  return { begIdx: outBegIdx.value, outLong: count === outRealLong.length ? outRealLong : outRealLong.subarray(0, count), outShort: count === outRealShort.length ? outRealShort : outRealShort.subarray(0, count) };
 }
 
 /**** Streaming API *****/
@@ -1555,5 +1608,5 @@ export function ceOpenAndFill(prices: { open?: ArrayLike<number> | undefined; hi
   const outRealShort = o.outShort === undefined ? new Float64Array(capacity) : o.outShort;
   const stream = ceOpenAndFillPositional(prices.high, prices.low, prices.close, optInTimePeriod, optInMultiplier, outRealLong, outRealShort, core);
   const range = stream.outRange();
-  return { stream, begIdx: range.begIdx, outLong: outRealLong.subarray(0, range.count), outShort: outRealShort.subarray(0, range.count) };
+  return { stream, begIdx: range.begIdx, outLong: range.count === outRealLong.length ? outRealLong : outRealLong.subarray(0, range.count), outShort: range.count === outRealShort.length ? outRealShort : outRealShort.subarray(0, range.count) };
 }
