@@ -482,6 +482,10 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#roc
+    * @see Core#wma
+    * @see Core#kst
     */
    public OutRange coppock( int startIdx,
                             int endIdx,
@@ -552,6 +556,10 @@
     *        patterns take an OHLC series they never index, and it is required all the
     *        same. Checked before anything is written, so a rejected call leaves every
     *        buffer untouched.
+    *
+    * @see Core#roc
+    * @see Core#wma
+    * @see Core#kst
     */
    public OutRange coppock( int startIdx,
                             int endIdx,

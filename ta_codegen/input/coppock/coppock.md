@@ -35,3 +35,17 @@ The classic defaults are 11/14/10 on monthly data. Wikipedia's daily-scale varia
 - **The input is assumed positive.** The price each rate of change looks back to is its divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.
 - The single fused pass is bit-identical to running `ROC + ROC` into [`WMA`](/functions/wma).
 - First output at `max(optInROC1Period, optInROC2Period) + optInWMAPeriod - 1`. Not start-dependent: each output depends only on its finite trailing window.
+
+## Aliases
+
+Coppock Curve, Coppock Indicator
+
+## See Also
+
+ROC · WMA · KST
+
+## References
+
+- E. S. C. Coppock, "The Madness of Crowds", *Barron's*, 15 October 1962, p. 5.
+- Donald J. Dunham Jr., [*An Analysis of Stock Market Indicators*](https://hdl.handle.net/10945/11637), M.S. thesis, U.S. Naval Postgraduate School, 1964: describes the Trendex Model and lists the *Barron's* article in its bibliography.
+- StockCharts ChartSchool, [Coppock Curve](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/coppock-curve)

@@ -471,6 +471,10 @@ export function donchianDisplayShift(outputIdx: number, options?: DonchianOption
  * console.log('outMiddleBand = [' + outMiddleBand[0]?.toFixed(4) + ', ..., ' + outMiddleBand[outMiddleBand.length - 1]?.toFixed(4) + ']');
  * console.log('outLowerBand = [' + outLowerBand[0]?.toFixed(4) + ', ..., ' + outLowerBand[outLowerBand.length - 1]?.toFixed(4) + ']');
  * ```
+ * @see [`max`](https://ta-lib.org/functions/max)
+ * @see [`min`](https://ta-lib.org/functions/min)
+ * @see [`midprice`](https://ta-lib.org/functions/midprice)
+ * @see [`kc`](https://ta-lib.org/functions/kc)
  */
 export function donchian(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close?: ArrayLike<number> | undefined; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: DonchianOptions): DonchianResult {
   requireArgument('DONCHIAN', 'prices', prices);

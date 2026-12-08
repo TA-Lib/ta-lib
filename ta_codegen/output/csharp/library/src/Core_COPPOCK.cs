@@ -554,6 +554,9 @@ public partial class Core
    /// that IS an input) is allowed.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Roc(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Wma(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Kst(int, int, ReadOnlySpan{double}, int, int, int, int, int, int, int, int, int, Span{double}, Span{double})"/>
    public OutRange Coppock( int startIdx,
                             int endIdx,
                             ReadOnlySpan<double> inReal,
@@ -646,6 +649,9 @@ public partial class Core
    /// is rejected.</description></item>
    /// </list>
    /// </exception>
+   /// <seealso cref="Core.Roc(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Wma(int, int, ReadOnlySpan{double}, int, Span{double})"/>
+   /// <seealso cref="Core.Kst(int, int, ReadOnlySpan{double}, int, int, int, int, int, int, int, int, int, Span{double}, Span{double})"/>
    public OutRange Coppock( int startIdx,
                             int endIdx,
                             ReadOnlySpan<float> inReal,

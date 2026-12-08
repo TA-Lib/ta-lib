@@ -311,7 +311,18 @@ impl Core {
     /// # assert!(upper_band[..range.count].iter().all(|v| v.is_finite()));
     /// # Ok::<(), ta_lib::RetCode>(())
     /// ```
+    ///
+    /// # See also
+    ///
+    /// [`MAX`](Core::max) · [`MIN`](Core::min) · [`MIDPRICE`](Core::midprice) · [`KC`](Core::kc)
+    ///
+    /// # References
+    ///
+    /// * StockCharts ChartSchool, [Price
+    ///   Channels](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels)
     #[doc(alias = "TA_DONCHIAN")]
+    #[doc(alias = "DonchianChannels")]
+    #[doc(alias = "PriceChannel")]
     pub fn donchian(
         &self,
         startIdx: usize,
