@@ -45,6 +45,7 @@
  *  -------------------------------------------------------------------
  *  120826 KM     First version (issue #687).
  *  120826 MF,CC  Legs on SHARPE's plan; frozen oracle rows.
+ *  120926 MF,CC  Hull's Example 12.5.
  *
  */
 
@@ -53,6 +54,7 @@
  *     log returns.
  *
  *     Legs:
+ *       hull         the worked example of the formula's textbook source
  *       oracle       frozen pandas-ta-classic and R TTR rows, and the exact
  *                    value, on the 252-bar close series
  *       shapes       every window of hand-built series against a two-pass
@@ -67,10 +69,10 @@
  *     WHAT EACH LEG CAN SEE, measured by mutating the generator input and
  *     regenerating; every leg named goes red first.
  *
- *       population divisor                         shapes
- *       A for sqrt(A)                              shapes
+ *       population divisor                         hull, shapes
+ *       A for sqrt(A)                              hull, shapes
  *       sqrt(A) inside the root                    identity
- *       simple returns for log returns             shapes
+ *       simple returns for log returns             hull, shapes
  *       guard x != 0 for x > 0                     shapes (negative price)
  *       no guard                                   shapes (zero price)
  *       no spread trigger, no re-anchor            shapes (equal returns)
@@ -138,6 +140,7 @@
 #define HV_COV_COMP   1573
 #define HV_COV_ALIAS  9568
 #define HV_COV_ORACLE 59
+#define HV_COV_HULL   2
 
 static int g_hvRefCmp;
 static int g_hvEqualCmp;
@@ -148,7 +151,9 @@ static int g_hvAnnCmp;
 static int g_hvCompCmp;
 static int g_hvAliasCmp;
 static int g_hvOracleCmp;
+static int g_hvHullCmp;
 
+static ErrorNumber test_hv_hull( void );
 static ErrorNumber test_hv_shapes( const TA_History *history );
 static ErrorNumber test_hv_identity( const TA_History *history );
 static ErrorNumber test_hv_composition( const TA_History *history );
@@ -162,9 +167,10 @@ ErrorNumber test_func_hv( TA_History *history )
    ErrorNumber err;
 
    g_hvRefCmp = g_hvEqualCmp = g_hvZeroCmp = g_hvNegCmp = g_hvAnn0Cmp = 0;
-   g_hvAnnCmp = g_hvCompCmp = g_hvAliasCmp = g_hvOracleCmp = 0;
+   g_hvAnnCmp = g_hvCompCmp = g_hvAliasCmp = g_hvOracleCmp = g_hvHullCmp = 0;
 
 #define HV_RUN(call) do { err = (call); if( err != TA_TEST_PASS ) return err; } while(0)
+   HV_RUN( test_hv_hull() );
    HV_RUN( test_hv_shapes( history ) );
    HV_RUN( test_hv_identity( history ) );
    HV_RUN( test_hv_composition( history ) );
@@ -186,6 +192,7 @@ ErrorNumber test_func_hv( TA_History *history )
          { "composition",         HV_COV_COMP,   &g_hvCompCmp   },
          { "alias",               HV_COV_ALIAS,  &g_hvAliasCmp  },
          { "oracle",              HV_COV_ORACLE, &g_hvOracleCmp },
+         { "Hull",                HV_COV_HULL,   &g_hvHullCmp   },
       };
       unsigned int c;
       int bad = 0;
@@ -835,6 +842,48 @@ static ErrorNumber test_hv_oracle( const TA_History *history )
          printf( "HV oracle Fail [N=%d A=%g] at bar %d: got %.17g, pandas %.17g, "
                  "TTR %.17g, exact %.17g (over %.0e)\n", g->period, g->ann, g->bar,
                  got, g->pandas, g->ttr, g->exact, HV_ORACLE_TOL );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   return TA_TEST_PASS;
+}
+
+/* J. C. Hull, Options, Futures, and Other Derivatives, 5th ed., Prentice
+ * Hall, 2003, section 12.4, Table 12.1 and Example 12.5, pp. 239-240: 21
+ * daily closes, so 20 returns. The book prints the daily standard deviation
+ * 0.01216 and, at 252 trading days, the annual 0.193; the bound is half a
+ * unit of the last printed digit. Log returns with the n divisor give 0.1881,
+ * simple returns with n-1 give 0.1947, so each misses it. */
+static ErrorNumber test_hv_hull( void )
+{
+   static const TA_Real hull[21] = {
+      20.00, 20.10, 19.90, 20.00, 20.50, 20.25, 20.90, 20.90, 20.90, 20.75, 20.75,
+      21.00, 21.10, 20.90, 20.90, 21.25, 21.40, 21.40, 21.25, 21.75, 22.00 };
+   static const struct { double ann; double printed; double tol; } cases[] = {
+      {   1.0, 0.01216, 5e-6 },
+      { 252.0, 0.193,   5e-4 },
+   };
+   TA_Real out[21];
+   TA_Integer begIdx, nbElement;
+   TA_RetCode retCode;
+   unsigned int c;
+
+   for( c = 0; c < sizeof(cases)/sizeof(cases[0]); c++ )
+   {
+      retCode = TA_HV( 0, 20, hull, 20, cases[c].ann, &begIdx, &nbElement, out );
+      HV_SERVER_VERIFY( 0, 20, 21, retCode, begIdx, nbElement, hull, 20, cases[c].ann, out );
+      if( retCode != TA_SUCCESS || begIdx != 20 || nbElement != 1 )
+      {
+         printf( "HV Hull Fail [A=%g]: rc=%d (%d,%d)\n", cases[c].ann,
+                 (int)retCode, begIdx, nbElement );
+         return TA_TESTUTIL_TFRR_BAD_BEGIDX;
+      }
+      g_hvHullCmp++;
+      if( !(fabs( out[0] - cases[c].printed ) <= cases[c].tol) )
+      {
+         printf( "HV Hull Fail [A=%g]: got %.17g, the book prints %g (over %g)\n",
+                 cases[c].ann, out[0], cases[c].printed, cases[c].tol );
          return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
    }
