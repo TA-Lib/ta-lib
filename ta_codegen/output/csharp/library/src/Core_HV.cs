@@ -463,8 +463,7 @@ public partial class Core
    }
    /// <summary>
    /// Historical Volatility: the annualised sample standard deviation of guarded
-   /// one-bar log returns over a trailing window. Read the result as a fraction
-   /// in log-return units; multiply by 100 for a percentage.
+   /// one-bar log returns over a trailing window.
    /// </summary>
    /// <remarks>
    /// <para>
@@ -546,8 +545,7 @@ public partial class Core
    }
    /// <summary>
    /// Historical Volatility: the annualised sample standard deviation of guarded
-   /// one-bar log returns over a trailing window. Read the result as a fraction
-   /// in log-return units; multiply by 100 for a percentage.
+   /// one-bar log returns over a trailing window.
    /// </summary>
    /// <remarks>
    /// <para>

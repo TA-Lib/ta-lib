@@ -136799,8 +136799,7 @@ class Core {
        }
        /**
         * Historical Volatility: the annualised sample standard deviation of guarded
-        * one-bar log returns over a trailing window. Read the result as a fraction
-        * in log-return units; multiply by 100 for a percentage.
+        * one-bar log returns over a trailing window.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/hv">ta-lib.org/functions/hv</a>.
         * <p><b>Notes</b>
@@ -136866,8 +136865,7 @@ class Core {
        }
        /**
         * Historical Volatility: the annualised sample standard deviation of guarded
-        * one-bar log returns over a trailing window. Read the result as a fraction
-        * in log-return units; multiply by 100 for a percentage.
+        * one-bar log returns over a trailing window.
         * <p>Formula and more info at <a
         * href="https://ta-lib.org/functions/hv">ta-lib.org/functions/hv</a>.
         * <p><b>Notes</b>
@@ -259500,7 +259498,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "7b7d668ac1175011";
+    static final String SPLICED_GENCODE_DIGEST = "0972be95244a1a0d";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

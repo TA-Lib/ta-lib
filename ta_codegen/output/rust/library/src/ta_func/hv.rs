@@ -300,8 +300,7 @@ impl Core {
         return RetCode::Success;
     }
     /// Historical Volatility: the annualised sample standard deviation of guarded one-bar log
-    /// returns over a trailing window. Read the result as a fraction in log-return units; multiply
-    /// by 100 for a percentage.
+    /// returns over a trailing window.
     ///
     /// Formula and more info at [ta-lib.org/functions/hv](https://ta-lib.org/functions/hv).
     ///
@@ -365,8 +364,10 @@ impl Core {
     ///
     /// * J. C. Hull, *Options, Futures, and Other Derivatives*, 5th ed., section 12.4,
     ///   “Estimating Volatility from Historical Data”, pp. 239–240.
-    /// * R. L. McDonald, [Derivatives Markets, “Historical Volatility”, equation
-    ///   (25.63)](https://www.kellogg.northwestern.edu/faculty/mcdonald/ftp/d67/vol_chapter.pdf).
+    /// * R. L. McDonald, *Derivatives Markets*, [draft chapter “Volatility”
+    ///   (2005)](https://www.kellogg.northwestern.edu/faculty/mcdonald/ftp/d67/vol_chapter.pdf),
+    ///   section “Historical Volatility”, equation (25.63), which takes the mean return as
+    ///   zero.
     #[doc(alias = "TA_HV")]
     #[doc(alias = "HistoricalVolatility")]
     #[doc(alias = "HVOL")]

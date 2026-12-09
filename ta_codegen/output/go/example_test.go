@@ -3251,6 +3251,7 @@ func ExampleCore_HV() {
 		log.Fatal(err)
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 232 values from bar 20: [0.0869, ..., 0.2403]
 }
 
 func ExampleCore_IBS() {

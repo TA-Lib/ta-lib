@@ -5,7 +5,7 @@ description: "Historical Volatility: the annualised sample standard deviation of
 
 ## Summary
 
-Historical Volatility: the annualised sample standard deviation of guarded one-bar log returns over a trailing window. Read the result as a fraction in log-return units; multiply by 100 for a percentage.
+Historical Volatility: the annualised sample standard deviation of guarded one-bar log returns over a trailing window.
 
 ## Chart
 
@@ -217,4 +217,4 @@ Historical Volatility, HVOL, Close-to-Close Volatility
 ## References
 
 - J. C. Hull, *Options, Futures, and Other Derivatives*, 5th ed., section 12.4, “Estimating Volatility from Historical Data”, pp. 239–240.
-- R. L. McDonald, [Derivatives Markets, “Historical Volatility”, equation (25.63)](https://www.kellogg.northwestern.edu/faculty/mcdonald/ftp/d67/vol_chapter.pdf).
+- R. L. McDonald, *Derivatives Markets*, [draft chapter “Volatility” (2005)](https://www.kellogg.northwestern.edu/faculty/mcdonald/ftp/d67/vol_chapter.pdf), section “Historical Volatility”, equation (25.63), which takes the mean return as zero.
