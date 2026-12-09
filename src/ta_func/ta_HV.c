@@ -811,7 +811,7 @@ static TA_OPEN_INLINE TA_RetCode TA_HV_OpenBody( struct TA_HV_Stream **stream, c
       sp->windowStart = windowStart;
       sp->i = i;
       sp->xCap = (int)(i - trailingIdx) + 1;
-      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_HV_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(565); }
+      if( sp->xCap < 1 || sp->xCap > historyLen ) { TA_HV_ReleaseImpl( sp ); return TA_INTERNAL_ERROR(566); }
       sp->xPhys = 1;
       while( sp->xPhys < sp->xCap ) sp->xPhys <<= 1;
       sp->xMask = sp->xPhys - 1;
