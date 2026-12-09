@@ -277,6 +277,7 @@
 #include "ta_WMA.c"
 #include "ta_ZIGZAG.c"
 #include "ta_ZLEMA.c"
+#include "ta_ZSCORE.c"
 #include "ta_MA.c"
 
 
@@ -4464,6 +4465,22 @@ static void bench_all(const char *filter, int iters) {
             g_sink += g_outBuf0[0];
         }
         printf("ZLEMA %lld\n", best / iters);
+        fflush(stdout);
+    }
+    if( func_matches(filter, "ZSCORE") ) {
+        long long best = 0;
+        for( int pass = 0; pass < 3; pass++ ) {
+            int outBegIdx, outNBElement;
+            long long t0 = get_nanotime();
+            for( int it = 0; it < iters; it++ ) {
+                TA_ZSCORE(0, g_nPoints - 1, g_close, 20, &outBegIdx, &outNBElement, g_outBuf0);
+            }
+            long long elapsed = get_nanotime() - t0;
+            if( !best || elapsed < best ) best = elapsed;
+            g_sink += outNBElement;
+            g_sink += g_outBuf0[0];
+        }
+        printf("ZSCORE %lld\n", best / iters);
         fflush(stdout);
     }
 }

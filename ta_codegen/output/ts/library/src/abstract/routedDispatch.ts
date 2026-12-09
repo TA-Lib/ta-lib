@@ -288,6 +288,7 @@ import * as WILLR from '../engine/func/willr.ts';
 import * as WMA from '../engine/func/wma.ts';
 import * as ZIGZAG from '../engine/func/zigzag.ts';
 import * as ZLEMA from '../engine/func/zlema.ts';
+import * as ZSCORE from '../engine/func/zscore.ts';
 
 /** @internal */
 export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
@@ -1550,5 +1551,10 @@ export const DISPATCH: ReadonlyMap<string, Thunks> = new Map<string, Thunks>([
     lookback: (h) => ZLEMA.zlemaLookbackPositional(h.opts[0], h.core),
     displayShift: (h, o) => ZLEMA.zlemaDisplayShiftPositional(h.opts[0], o, h.core),
     call: (h, s, e) => ZLEMA.zlemaPositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
+  }],
+  ['ZSCORE', {
+    lookback: (h) => ZSCORE.zscoreLookbackPositional(h.opts[0], h.core),
+    displayShift: (h, o) => ZSCORE.zscoreDisplayShiftPositional(h.opts[0], o, h.core),
+    call: (h, s, e) => ZSCORE.zscorePositional(s, e, h.inputs[0]!, h.opts[0], h.outputs[0] as Float64Array, h.core),
   }],
 ]);

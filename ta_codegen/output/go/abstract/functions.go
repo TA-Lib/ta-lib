@@ -2855,6 +2855,17 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackZLEMA, displayShiftZLEMA, callZLEMA},
+	{"ZSCORE", GroupStatisticFunctions, "Z-Score", 0x02000000, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000700},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 100000, 20, 4, 200, 1}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}", lookbackZSCORE, displayShiftZSCORE, callZSCORE},
 }
 
 func lookbackAC(c *talib.Core, h *ParamHolder) (int, error) {
@@ -5879,4 +5890,16 @@ func displayShiftZLEMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error
 
 func callZLEMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.ZLEMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
+}
+
+func lookbackZSCORE(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.ZSCORELookback(h.intOpts[0])
+}
+
+func displayShiftZSCORE(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.ZSCOREDisplayShift(h.intOpts[0], outputIdx)
+}
+
+func callZSCORE(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.ZSCORE(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
 }

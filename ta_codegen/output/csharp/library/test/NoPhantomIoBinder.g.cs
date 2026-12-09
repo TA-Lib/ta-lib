@@ -1631,6 +1631,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ZSCORE"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ZscoreImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
     };
 
     /// <summary>The same call sites on the <c>float</c> overload, a separately transcribed body.</summary>
@@ -3148,6 +3154,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["ZSCORE"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.ZscoreImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
     };
 
     /// <summary>Each streaming function's public opener, by name.</summary>
@@ -3405,5 +3417,6 @@ internal static class NoPhantomIoBinder
         ["WMA"] = static (core, c) => core.WmaOpen(c.Series(0), c.IntOpt(0)),
         ["ZIGZAG"] = static (core, c) => core.ZigzagOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.RealOpt(0), c.IntOpt(1)),
         ["ZLEMA"] = static (core, c) => core.ZlemaOpen(c.Series(0), c.IntOpt(0)),
+        ["ZSCORE"] = static (core, c) => core.ZscoreOpen(c.Series(0), c.IntOpt(0)),
     };
 }

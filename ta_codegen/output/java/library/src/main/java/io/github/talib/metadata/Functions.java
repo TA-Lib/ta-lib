@@ -92,7 +92,8 @@ public final class Functions {
       Map.entry("STOCHRSI", "{\"outputs\":{\"outFastK\":{\"levels\":[20,80]}}}"),
       Map.entry("ULTOSC", "{\"outputs\":{\"outReal\":{\"levels\":[30,70]}}}"),
       Map.entry("WAVETREND", "{\"outputs\":{\"outWT1\":{\"levels\":[-60,-53,53,60]}}}"),
-      Map.entry("WILLR", "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}")
+      Map.entry("WILLR", "{\"outputs\":{\"outReal\":{\"levels\":[-80,-20]}}}"),
+      Map.entry("ZSCORE", "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}")
    );
 
    private static final Map<String, FuncUnstId> UNSTABLE = Map.ofEntries(
@@ -448,6 +449,7 @@ public final class Functions {
       put(m, f_WMA());
       put(m, f_ZIGZAG());
       put(m, f_ZLEMA());
+      put(m, f_ZSCORE());
       return Collections.unmodifiableMap(m);
    }
 
@@ -4867,6 +4869,23 @@ public final class Functions {
          ),
          List.of(
             new OutputInfo(OutputType.REAL, "outReal", 0x00000001)
+         ));
+   }
+
+   private static FuncInfo f_ZSCORE() {
+      return new FuncInfo(
+         "ZSCORE", "Statistic Functions", "Z-Score", 0x02000000,
+         List.of(
+            new InputInfo(InputType.REAL, "inReal", 0x00000700)
+         ),
+         List.of(
+            new OptInputInfo(
+               OptInputType.INTEGER_RANGE, "optInTimePeriod", 0x00000000,
+               "Time Period", "Time period", 20.0,
+               new OptInputDomain.IntegerRange(2, 100000, 4, 200, 1))
+         ),
+         List.of(
+            new OutputInfo(OutputType.REAL, "outReal", 0x00000701)
          ));
    }
 

@@ -3851,6 +3851,18 @@ public class ExamplesTest {
         check("ZLEMA", allFinite(out, r.count()));
     }
 
+    static void zscore() {
+        double[] series = new double[252]; // your data, oldest first
+        for (int i = 0; i < 252; i++) series[i] = 90 + (i % 40 - 20) * (i % 40 - 20) / 20.0;
+        double[] out = new double[252];
+
+        Core core = Core.DEFAULT;
+        OutRange r = core.zscore(0, series.length - 1, series, 20, out);
+        if (!check("ZSCORE", r.count() > 2)) return;
+        System.out.printf(Locale.ROOT, "%d values from bar %d: [%.4f, ..., %.4f]%n", r.count(), r.begIdx(), out[0], out[r.count() - 1]);
+        check("ZSCORE", allFinite(out, r.count()));
+    }
+
     public static void main(String[] args) {
         ac();
         accbands();
@@ -4104,6 +4116,7 @@ public class ExamplesTest {
         wma();
         zigzag();
         zlema();
+        zscore();
         System.out.println("ExamplesTest: " + checks + " checks, " + failures + " failures");
         System.exit(failures == 0 ? 0 : 1);
     }

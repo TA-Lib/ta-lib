@@ -545,3 +545,5 @@ export { zigzag, zigzagLookback, zigzagDisplayShift, zigzagOpen, zigzagOpenAndFi
 export type { ZigzagOptions, ZigzagResult } from '../func/zigzag.ts';
 export { zlema, zlemaLookback, zlemaDisplayShift, zlemaOpen, zlemaOpenAndFill, ZlemaStream } from '../func/zlema.ts';
 export type { ZlemaOptions, ZlemaResult } from '../func/zlema.ts';
+export { zscore, zscoreLookback, zscoreDisplayShift, zscoreOpen, zscoreOpenAndFill, ZscoreStream } from '../func/zscore.ts';
+export type { ZscoreOptions, ZscoreResult } from '../func/zscore.ts';

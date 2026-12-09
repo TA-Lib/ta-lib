@@ -5662,3 +5662,19 @@ func ExampleCore_ZLEMA() {
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
 	// Output: 209 values from bar 43: [97.8583, ..., 101.5795]
 }
+
+func ExampleCore_ZSCORE() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.ZSCORE(0, len(series)-1, series, 20, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 233 values from bar 19: [-1.1431, ..., -1.6583]
+}

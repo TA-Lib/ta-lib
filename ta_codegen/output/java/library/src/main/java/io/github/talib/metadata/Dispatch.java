@@ -87,7 +87,7 @@ final class Dispatch {
       "SWAK_GAUSS", "SWAK_HP", "T3", "TAN", "TANH", "TEMA", "TRANGE", "TRIMA",
       "TRIX", "TSF", "TSI", "TYPPRICE", "ULCER", "ULCER_ROLL", "ULTOSC", "VAR",
       "VHF", "VIDYA", "VORTEX", "VWAP", "VWMA", "WAD", "WAVETREND", "WCLPRICE",
-      "WILLR", "WMA", "ZIGZAG", "ZLEMA",
+      "WILLR", "WMA", "ZIGZAG", "ZLEMA", "ZSCORE",
    };
 
    /* A function's arm in every entry below is its index in NAMES. ParamHolder
@@ -923,6 +923,9 @@ final class Dispatch {
          case 251: // ZLEMA
             return core.zlema(
                startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
+         case 252: // ZSCORE
+            return core.zscore(
+               startIdx, endIdx, h.realInput(0), h.intOpt(0), h.realOutput(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -1477,6 +1480,8 @@ final class Dispatch {
             return core.zigzagLookback(h.realOpt(0), h.intOpt(1));
          case 251: // ZLEMA
             return core.zlemaLookback(h.intOpt(0));
+         case 252: // ZSCORE
+            return core.zscoreLookback(h.intOpt(0));
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }
@@ -2028,6 +2033,8 @@ final class Dispatch {
             return core.zigzagDisplayShift(h.realOpt(0), h.intOpt(1), outputIdx);
          case 251: // ZLEMA
             return core.zlemaDisplayShift(h.intOpt(0), outputIdx);
+         case 252: // ZSCORE
+            return core.zscoreDisplayShift(h.intOpt(0), outputIdx);
          default:
             throw new TALibArgumentException("no such function: " + h.info().name(), RetCode.INVALID_HANDLE);
       }

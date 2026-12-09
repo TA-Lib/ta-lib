@@ -2819,5 +2819,16 @@ unsigned int TA_ZLEMA_FramePPLB( const TA_ParamHolderPriv *params )
 int TA_ZLEMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 ;
 
+TA_RetCode TA_ZSCORE_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+;
+unsigned int TA_ZSCORE_FramePPLB( const TA_ParamHolderPriv *params )
+;
+int TA_ZSCORE_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+;
+
 
 #endif

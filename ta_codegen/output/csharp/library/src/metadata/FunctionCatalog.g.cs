@@ -368,6 +368,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeWma(),
             MakeZigzag(),
             MakeZlema(),
+            MakeZscore(),
         ];
         _byName = _all.ToFrozenDictionary(f => f.Name, StringComparer.OrdinalIgnoreCase);
     }
@@ -6619,6 +6620,31 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         displayShift: static (core, c, outputIdx) => core.ZlemaDisplayShift(c.IntOpt(0), outputIdx),
         invoke: static (core, c, startIdx, endIdx) =>
             core.Zlema(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeZscore() => new(
+        name: "ZSCORE",
+        group: FunctionGroup.StatisticFunctions,
+        hint: "Z-Score",
+        flags: FuncFlags.Stream,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive | InputFlags.Negative | InputFlags.Zero),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 100000, 20, 4, 200, 1)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{\"outputs\":{\"outReal\":{\"levels\":[-2,2]}}}",
+        lookback: static (core, c) => core.ZscoreLookback(c.IntOpt(0)),
+        displayShift: static (core, c, outputIdx) => core.ZscoreDisplayShift(c.IntOpt(0), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Zscore(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
 
 }

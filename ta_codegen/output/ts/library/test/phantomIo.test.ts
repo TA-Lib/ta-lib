@@ -292,6 +292,7 @@ import * as m_willr from '../src/func/willr.ts';
 import * as m_wma from '../src/func/wma.ts';
 import * as m_zigzag from '../src/func/zigzag.ts';
 import * as m_zlema from '../src/func/zlema.ts';
+import * as m_zscore from '../src/func/zscore.ts';
 
 type Fn = (...args: any[]) => any;
 type Leg = 'open' | 'high' | 'low' | 'close' | 'volume' | 'inPeriods' | 'real';
@@ -4604,9 +4605,23 @@ const PROBES: Probe[] = [
       ['minimums', 1],
     ],
   },
+  {
+    name: 'ZSCORE',
+    batch: m_zscore.zscorePositional,
+    body: m_zscore.zscoreImpl,
+    lookback: m_zscore.zscoreLookbackPositional,
+    open: m_zscore.zscoreOpenPositional,
+    fill: m_zscore.zscoreOpenAndFillPositional,
+    ins: ['real'],
+    outs: ['f'],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
 ];
 
-const CORPUS = 252;
+const CORPUS = 253;
 
 test('the sweep covers every function module', () => {
   const modules = readdirSync(new URL('../src/func/', import.meta.url)).filter((f) => f.endsWith('.ts')).length;

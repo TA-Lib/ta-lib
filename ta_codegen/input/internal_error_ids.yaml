@@ -389,3 +389,4 @@ sites:
   WMA.ringcap.trailingIdx: 402
   WMA.wincap.j: 401
   ZLEMA.ringcap.trailingIdx: 404
+  ZSCORE.extrema: 565

@@ -2907,6 +2907,17 @@ const ROWS: Row[] = [
       ['minimums', 1],
     ],
   },
+  {
+    name: 'ZSCORE', fn: 'zscore', pos: 'zscorePositional', lookback: 'zscoreLookback', stem: 'zscore', args: (d) => [d.close], legs: (d) => [d.close], outs: ['f'],
+    bufs: ['outReal'], frame: [8, 8],
+    params: [
+      { key: 'timePeriod', kind: 'int', dflt: 20.0, min: 2.0, max: 100000.0, members: [] },
+    ],
+    vectors: [
+      ['defaults', Core.INTEGER_DEFAULT],
+      ['minimums', 2],
+    ],
+  },
 ];
 
 function rng(seed: number): () => number {

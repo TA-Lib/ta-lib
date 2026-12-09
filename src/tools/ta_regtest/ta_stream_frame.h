@@ -10189,6 +10189,42 @@ static TA_RetCode TA_ZLEMA_SFrameClose( void *stream )
    return TA_ZLEMA_Close( (TA_ZLEMA_Stream *)stream );
 }
 
+static TA_RetCode TA_ZSCORE_SFrameOpen( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ZSCORE_Open(
+               (TA_ZSCORE_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ZSCORE_SFrameFill( void **stream,
+                  const double *const in[], int historyLen,
+                  const double optIn[],
+                  int *outBegIdx, int *outNBElement,
+                  double *const outReal[], int *const outInteger[] )
+{
+   (void)outInteger;
+   return TA_ZSCORE_OpenAndFill(
+               (TA_ZSCORE_Stream **)stream,
+               in[0] /* inReal */,
+               historyLen,
+               (int)optIn[0] /* optInTimePeriod */,
+               outBegIdx,
+               outNBElement,
+               outReal[0] /* outReal */
+               );
+}
+static TA_RetCode TA_ZSCORE_SFrameClose( void *stream )
+{
+   return TA_ZSCORE_Close( (TA_ZSCORE_Stream *)stream );
+}
+
 static const TA_StreamEntry TA_StreamTable[] = {
    { "AC", TA_AC_SFrameOpen, TA_AC_SFrameFill, TA_AC_SFrameClose,
      2, TA_VIn_AC, 3, TA_VOpt_AC, 1, TA_VOutIsInt_AC, 0, { -1, -1, -1 } },
@@ -10694,8 +10730,10 @@ static const TA_StreamEntry TA_StreamTable[] = {
      2, TA_VIn_ZIGZAG, 2, TA_VOpt_ZIGZAG, 3, TA_VOutIsInt_ZIGZAG, 0, { -1, -1, -1 } },
    { "ZLEMA", TA_ZLEMA_SFrameOpen, TA_ZLEMA_SFrameFill, TA_ZLEMA_SFrameClose,
      1, TA_VIn_ZLEMA, 1, TA_VOpt_ZLEMA, 1, TA_VOutIsInt_ZLEMA, 0, { -1, -1, -1 } },
+   { "ZSCORE", TA_ZSCORE_SFrameOpen, TA_ZSCORE_SFrameFill, TA_ZSCORE_SFrameClose,
+     1, TA_VIn_ZSCORE, 1, TA_VOpt_ZSCORE, 1, TA_VOutIsInt_ZSCORE, 0, { -1, -1, -1 } },
 };
 
-#define TA_STREAM_TABLE_SIZE 252
+#define TA_STREAM_TABLE_SIZE 253
 
 #endif /* TA_STREAM_FRAME_H */

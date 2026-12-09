@@ -251,6 +251,7 @@ All technical-analysis functions, grouped by category. Each page documents the f
 - [STDDEV](/functions/stddev.md) — Standard Deviation
 - [TSF](/functions/tsf.md) — Time Series Forecast
 - [VAR](/functions/var.md) — Variance
+- [ZSCORE](/functions/zscore.md) — Z-Score
 
 ## Volatility Indicators
 

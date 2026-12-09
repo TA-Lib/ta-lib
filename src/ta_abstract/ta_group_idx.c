@@ -292,6 +292,7 @@ extern const TA_FuncDef TA_DEF_WILLR;
 extern const TA_FuncDef TA_DEF_WMA;
 extern const TA_FuncDef TA_DEF_ZIGZAG;
 extern const TA_FuncDef TA_DEF_ZLEMA;
+extern const TA_FuncDef TA_DEF_ZSCORE;
 
 const TA_FuncDef *TA_PerGroupFunc_0[] = {
 &TA_DEF_ADD,
@@ -572,6 +573,7 @@ const TA_FuncDef *TA_PerGroupFunc_8[] = {
 &TA_DEF_STDDEV,
 &TA_DEF_TSF,
 &TA_DEF_VAR,
+&TA_DEF_ZSCORE,
 NULL };
 #define SIZE_GROUP_8 ((sizeof(TA_PerGroupFunc_8)/sizeof(const TA_FuncDef *))-1)
 

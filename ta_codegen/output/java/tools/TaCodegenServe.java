@@ -258358,11 +258358,1149 @@ class Core {
           }
           return reach;
        }
+    /* List of contributors:
+     *
+     *  Initial  Name/description
+     *  -------------------------------------------------------------------
+     *  JS       jseiden12
+     *  CC       Claude Code (AI assistant)
+     *
+     * Change history:
+     *
+     *  MMDDYY BY     Description
+     *  -------------------------------------------------------------------
+     *  120826 JS,CC  First version (#685).
+     */
+
+       /**
+        * Number of leading input bars {@link Core#zscore} consumes before it can
+        * produce its first value.
+        * <p>Equivalently, the index of the first bar with a value when the whole
+        * series is requested. Feed at least {@code lookback + 1} bars to get any
+        * output.
+        *
+        * @param optInTimePeriod Number of trailing values in the window, the
+        *        current one included (default 20; range 2..100000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @return The lookback, or {@code -1} if a parameter is out of range.
+        */
+       public int zscoreLookback( int optInTimePeriod )
+       {
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return -1;
+          }
+          return optInTimePeriod - 1 ;
+
+       }
+       /**
+        * How many bars ahead (positive) or behind (negative) of the bar that
+        * computed it a chart draws one output of {@link Core#zscore}.
+        * <p>Every output of this function is drawn at its own bar, so the answer is
+        * 0.
+        *
+        * @param optInTimePeriod Number of trailing values in the window, the
+        *        current one included (default 20; range 2..100000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outputIdx Position of the output in the batch signature, from 0.
+        * @return The display shift, or {@code Integer.MIN_VALUE} if a parameter is
+        *        out of range or the index names no output.
+        */
+       public int zscoreDisplayShift( int optInTimePeriod, int outputIdx )
+       {
+          if( zscoreLookback( optInTimePeriod ) < 0 ) {
+             return Integer.MIN_VALUE;
+          }
+          if( outputIdx < 0 || outputIdx >= 1 ) {
+             return Integer.MIN_VALUE;
+          }
+          return 0;
+       }
+       RetCode zscoreImpl( int startIdx,
+                           int endIdx,
+                           double inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double x;
+          double numer;
+          double tempReal;
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double peakTotal2;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          /* Identify the minimum number of price bar needed to calculate
+           * at least one output.
+           */
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          /* Move up the start index if there is not enough initial data. */
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          /* Measure deviations against a shift near the window: the running sums
+           * periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
+           * stay at variance scale, so variance = periodTotal2/period - mean^2 no longer
+           * subtracts two ~mean^2 quantities. Anchor the shift to the first window value.
+           */
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             tempReal = inReal[j] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+          }
+          /* inReal and outReal may be the same buffer: each trailing value is consumed
+           * before its slot is overwritten by the output.
+           */
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          do {
+             /* Add the incoming value, measured against the shift. */
+             x = inReal[i];
+             tempReal = x - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* Form the numerator from the shifted value, as the sums are: x minus
+              * a rounded mean loses the digits a low-spread series has, and dividing
+              * by a small deviation turns that loss into the result's relative error.
+              */
+             numer = x - shift - meanValue1;
+             /* Remove the trailing value (prepares the next window). */
+             tempReal = inReal[trailingIdx] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+              * of the LARGEST mean squared deviation held since the last rebuild, or at
+              * least every 32 windows. Measure against that peak, not the current sum:
+              * the rounding the running sums carry scales with the peak, so once a
+              * series settles back near the shift, or an outlier leaves the window,
+              * the current sum holds nothing but that rounding. The collapse is seen
+              * on the first bar whose sums carry it, and the rebuild recomputes that
+              * bar.
+              */
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                /* A window flat to within the rounding of its own mean leaves the
+                 * variance at that rounding, which would fire the trigger again on
+                 * every bar. Anchored on one of its own values it cannot: the variance
+                 * is then at least 1/(2n) of the mean square it is extracted from.
+                 */
+                if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * invPeriod;
+                   variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                /* Before the re-remove below: the peak must hold the whole window. */
+                peakTotal2 = periodTotal2;
+                /* After the re-anchor a window with any spread sits orders above this
+                 * floor, so it catches only a variance that rounding left at or below
+                 * 0. That keeps the variance non-negative, so the square root below
+                 * needs no guard (#243). A negative variance always gets here: the
+                 * peak is never negative, so the trigger fires on it.
+                 */
+                if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                numer = x - shift - meanValue1;
+                /* Re-remove the trailing value under the new shift so the carried state
+                 * matches the non-reseed path.
+                 */
+                tempReal = inReal[windowStart] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             /* Test the computed variance exactly, never against an epsilon band: an
+              * absolute band zeroes the windows of a low-priced or low-spread series
+              * that fall below it.
+              */
+             outReal[outIdx++] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+             i += 1;
+          } while( i <= endIdx );
+          /* All done. Indicate the output limits and return. */
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       RetCode zscoreImpl( int startIdx,
+                           int endIdx,
+                           float inReal[],
+                           int optInTimePeriod,
+                           MInteger outBegIdx,
+                           MInteger outNBElement,
+                           double outReal[] )
+       {
+          double x;
+          double numer;
+          double tempReal;
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double meanValue1;
+          double variance;
+          double invPeriod;
+          double peakTotal2;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
+             return RetCode.OUT_OF_RANGE_START_INDEX ;
+          }
+          if( (endIdx < 0) || (endIdx > INDEX_MAX) || (endIdx < startIdx)) {
+             return RetCode.OUT_OF_RANGE_END_INDEX ;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.SUCCESS ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = (double)inReal[trailingIdx];
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             tempReal = (double)inReal[j] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+          }
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          do {
+             x = (double)inReal[i];
+             tempReal = x - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             numer = x - shift - meanValue1;
+             tempReal = (double)inReal[trailingIdx] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += (double)inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = (double)inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                   shift = (double)inReal[i];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = (double)inReal[j] - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * invPeriod;
+                   variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                peakTotal2 = periodTotal2;
+                if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                numer = x - shift - meanValue1;
+                tempReal = (double)inReal[windowStart] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             outReal[outIdx++] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+             i += 1;
+          } while( i <= endIdx );
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          return RetCode.SUCCESS ;
+       }
+       /**
+        * How many standard deviations the value sits above or below the mean of its
+        * own trailing window: the rolling standard score. Above 0 the value is
+        * above its mean, below 0 under it. With the population deviation, +2, 0 and
+        * -2 fall on the upper 2-deviation Bollinger Band, its middle band and the
+        * lower band.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/zscore">ta-lib.org/functions/zscore</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>The deviation is the population one (divides by the period). The z-score built on the sample deviation is this value times sqrt((n-1)/n).</li>
+        * <li>Same z as {@code (x - SMA) / STDDEV}, computed from each value's deviation from the window mean rather than by subtracting a separately rounded moving average, so it agrees to rounding on ordinary prices and stays accurate when the spread is tiny relative to the price level.</li>
+        * <li>Applied to volume it is the volume z-score some scanners call relative volume. {@code RVOL} is a different statistic: a ratio to the trailing mean volume, with no deviation.</li>
+        * </ul>
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#zscoreLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input data series.
+        * @param optInTimePeriod Number of trailing values in the window, the
+        *        current one included (default 20; range 2..100000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Standard score of the value in its trailing window, or 0
+        *        where the window has no spread. Must hold at least
+        *        {@code endIdx - max(startIdx, zscoreLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#stddev
+        * @see Core#var
+        * @see Core#percentb
+        * @see Core#bbands
+        * @see Core#rvol
+        */
+       public OutRange zscore( int startIdx,
+                               int endIdx,
+                               double inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("ZSCORE", startIdx, endIdx);
+          int guardStart = clampedStart("ZSCORE", startIdx, zscoreLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ZSCORE", "inReal", inReal, guardInLen);
+          requireLength("ZSCORE", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = zscoreImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ZSCORE", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+       /**
+        * How many standard deviations the value sits above or below the mean of its
+        * own trailing window: the rolling standard score. Above 0 the value is
+        * above its mean, below 0 under it. With the population deviation, +2, 0 and
+        * -2 fall on the upper 2-deviation Bollinger Band, its middle band and the
+        * lower band.
+        * <p>Formula and more info at <a
+        * href="https://ta-lib.org/functions/zscore">ta-lib.org/functions/zscore</a>.
+        * <p><b>Notes</b>
+        * <ul>
+        * <li>The deviation is the population one (divides by the period). The z-score built on the sample deviation is this value times sqrt((n-1)/n).</li>
+        * <li>Same z as {@code (x - SMA) / STDDEV}, computed from each value's deviation from the window mean rather than by subtracting a separately rounded moving average, so it agrees to rounding on ordinary prices and stays accurate when the spread is tiny relative to the price level.</li>
+        * <li>Applied to volume it is the volume z-score some scanners call relative volume. {@code RVOL} is a different statistic: a ratio to the trailing mean volume, with no deviation.</li>
+        * </ul>
+        * <p>This is the {@code float[]} overload. The arithmetic is performed in
+        * {@code double} before being written to the {@code double[]} output, so a
+        * result beyond {@code float} range is still representable.
+        * <p>Values are written only where the indicator is defined. The returned
+        * {@link OutRange} says where they start and how many there are, and the
+        * library never pads with NaN. A valid range that ends before
+        * {@link Core#zscoreLookback} is a <b>success with no values</b>
+        * ({@code count() == 0}), not an error.
+        *
+        * @param startIdx First bar of the requested range (inclusive).
+        * @param endIdx Last bar of the requested range (inclusive).
+        * @param inReal Input data series.
+        * @param optInTimePeriod Number of trailing values in the window, the
+        *        current one included (default 20; range 2..100000;
+        *        {@code Integer.MIN_VALUE} selects the default).
+        * @param outReal Standard score of the value in its trailing window, or 0
+        *        where the window has no spread. Must hold at least
+        *        {@code endIdx - max(startIdx, zscoreLookback(...)) + 1} values, and never
+        *        be empty: an empty array is an absent output.
+        * @return The range written: {@code begIdx} is the first bar with a value,
+        *        {@code count} how many were written.
+        * @throws IndexOutOfBoundsException if {@code startIdx} or {@code endIdx} is
+        *        negative or above {@link Core#INDEX_MAX}, or {@code endIdx < startIdx}.
+        * @throws IllegalArgumentException if an optional parameter is outside its
+        *        documented range, two outputs share one array, or an array is absent or
+        *        too short for the range requested — any input this function
+        *        <i>declares</i> that does not reach {@code endIdx}, or an output that
+        *        cannot hold the values produced. Declared, not read: a few candlestick
+        *        patterns take an OHLC series they never index, and it is required all the
+        *        same. Checked before anything is written, so a rejected call leaves every
+        *        buffer untouched.
+        *
+        * @see Core#stddev
+        * @see Core#var
+        * @see Core#percentb
+        * @see Core#bbands
+        * @see Core#rvol
+        */
+       public OutRange zscore( int startIdx,
+                               int endIdx,
+                               float inReal[],
+                               int optInTimePeriod,
+                               double outReal[] )
+       {
+          requireIndexRange("ZSCORE", startIdx, endIdx);
+          int guardStart = clampedStart("ZSCORE", startIdx, zscoreLookback(optInTimePeriod));
+          int guardInLen = endIdx + 1;
+          int guardOutLen = guardStart > endIdx ? 0 : endIdx - guardStart + 1;
+          requireLength("ZSCORE", "inReal", inReal, guardInLen);
+          requireLength("ZSCORE", "outReal", outReal, guardOutLen);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          RetCode retCode = zscoreImpl(startIdx, endIdx, inReal, optInTimePeriod, outBegIdx, outNBElement, outReal);
+          if( retCode != RetCode.SUCCESS ) {
+             throw failure("ZSCORE", retCode);
+          }
+          return new OutRange(outBegIdx.value, outNBElement.value);
+       }
+    /**** Streaming API *****/
+
+       /**
+        * A live ZSCORE stream (unrelated to {@code java.util.stream}): one value per
+        * closed bar, bit-identical to {@link Core#zscore} over the same series.
+        * Open with {@link Core#zscoreOpen}; there is no close — the handle is
+        * ordinary heap state, unreferenced handles are simply garbage-collected.
+        * <p>Concurrency: a handle is single-writer — {@code update}, {@code peek},
+        * {@code value} and {@code clone} must not race with an {@code update} on
+        * the same handle. With no concurrent {@code update}, {@code peek}/
+        * {@code value}/{@code clone} never write the stream and may be called
+        * concurrently after safe publication. Independent streams (a
+        * {@code clone()} result included) are fully independent.
+        * <p>Not serializable by design: to checkpoint, retain the history and
+        * re-open — the result is bit-identical by contract.
+        */
+       public static final class ZscoreStream {
+          private Core core;
+          private int optInTimePeriod;
+          private double shift;
+          private double periodTotal1;
+          private double periodTotal2;
+          private double invPeriod;
+          private double peakTotal2;
+          private int trailingIdx;
+          private int nbInitialElementNeeded;
+          private int barsSinceReseed;
+          private int j;
+          private int windowStart;
+          private int i;
+          private int xMask;
+          private double[] x_inReal;
+          private double cur_outReal;
+          private int outRangeBegIdx;
+          private int outRangeCount;
+
+          private ZscoreStream( Core core ) { this.core = core; }
+
+          /**
+           * The bars this stream has an output for, in the input series'
+           * coordinates: {@code [begIdx, begIdx + count)}.
+           * <p>It is what {@link Core#zscore} reports over the same bars: the
+           * opener sets it to {@code (lookback, historyLen - lookback)}, every
+           * accepted {@code update} adds one to the count — a rejected one
+           * changes nothing, and neither does {@code peek} — and
+           * {@code clone()} carries it verbatim. A plain
+           * {@code open} hands back only the last value, a subset of this range,
+           * because the caller chose not to take the fill.
+           * <p>The last bar it can reach is {@link Core#INDEX_MAX}; past that
+           * {@code update} and {@code advance} throw
+           * {@link IndexOutOfBoundsException}.
+           */
+          public OutRange outRange() { return new OutRange(outRangeBegIdx, outRangeCount); }
+
+          /**
+           * Count one bar this stream was not fed: {@link #outRange()} advances
+           * by one and nothing else moves — {@link #value()} keeps answering the previous
+           * output, which is this bar's output too.
+           * <p>For a bar the caller leaves out: one an {@code update} rejected
+           * and that will not be re-fed, or a session with no print. Without it
+           * two handles on one feed drift a bar apart when only one of them skips.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, the last one the batch tier
+           * can address and the last this handle will count. {@code update}
+           * throws the same there.
+           */
+          public void advance() {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ZSCORE advance", RetCode.OUT_OF_RANGE_END_INDEX);
+             this.outRangeCount++;
+          }
+
+          private ZscoreStream( ZscoreStream other ) {
+             this.core = other.core;
+             this.optInTimePeriod = other.optInTimePeriod;
+             this.shift = other.shift;
+             this.periodTotal1 = other.periodTotal1;
+             this.periodTotal2 = other.periodTotal2;
+             this.invPeriod = other.invPeriod;
+             this.peakTotal2 = other.peakTotal2;
+             this.trailingIdx = other.trailingIdx;
+             this.nbInitialElementNeeded = other.nbInitialElementNeeded;
+             this.barsSinceReseed = other.barsSinceReseed;
+             this.j = other.j;
+             this.windowStart = other.windowStart;
+             this.i = other.i;
+             this.xMask = other.xMask;
+             this.x_inReal = other.x_inReal.clone();
+             this.cur_outReal = other.cur_outReal;
+             this.outRangeBegIdx = other.outRangeBegIdx;
+             this.outRangeCount = other.outRangeCount;
+          }
+
+          /**
+           * Commit one closed bar, returning the new current value.
+           * <p>Throws {@link IllegalArgumentException} if any bar value is not
+           * finite (NaN or an infinity). That check runs before anything is
+           * written, so nothing moves — {@link #outRange()} included — and
+           * {@link #value()} still answers the previous value. Re-feed the bar when a
+           * corrected value arrives, or call {@link #advance()} to count it and
+           * carry on; two handles on one feed drift a bar apart if neither
+           * happens.
+           * This is the one place the streaming tier is stricter than
+           * the batch API, which computes on whatever it is given: a handle
+           * retains its state, so a single non-finite bar would poison every
+           * later value it produces.
+           * <p>Throws {@link IndexOutOfBoundsException} once {@link #outRange()}
+           * has reached bar {@link Core#INDEX_MAX}, which no re-feed clears: the
+           * handle has run out of index domain and only a shorter history can
+           * start a new one.
+           */
+          public double update( double inReal ) {
+             if( this.outRangeBegIdx + this.outRangeCount > INDEX_MAX )
+                throw failure("ZSCORE update", RetCode.OUT_OF_RANGE_END_INDEX);
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ZSCORE update", "inReal");
+             core.zscoreStepImpl(this, inReal);
+             this.outRangeCount++;
+             return this.cur_outReal;
+          }
+
+          /**
+           * Evaluate a forming bar without committing — bit-identical to what the
+           * next {@code update} with the same bar would return — the same
+           * transition, with every store it would make carried in a local instead.
+           * Never writes this handle, so peeks may run concurrently with each other.
+           * <p>It counts no bar, so it keeps answering past the
+           * {@link Core#INDEX_MAX} ceiling {@code update} stops at.
+           */
+          public double peek( double inReal ) {
+             if( !Double.isFinite(inReal) )
+                throw nonFiniteBar("ZSCORE peek", "inReal");
+             ZscoreStream sp = this;
+             double x;
+             double numer;
+             double tempReal;
+             double meanValue1;
+             double variance;
+             int barsSinceReseed = sp.barsSinceReseed;
+             double cur_outReal;
+             int j;
+             double peakTotal2 = sp.peakTotal2;
+             double periodTotal1 = sp.periodTotal1;
+             double periodTotal2 = sp.periodTotal2;
+             double shift = sp.shift;
+             int trailingIdx = sp.trailingIdx;
+             int windowStart;
+             int pkSlot0;
+             double pkVal0;
+             pkSlot0 = sp.i & sp.xMask;
+             pkVal0 = inReal;
+             /* Add the incoming value, measured against the shift. */
+             x = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+             tempReal = x - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * sp.invPeriod;
+             variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             /* Form the numerator from the shifted value, as the sums are: x minus
+              * a rounded mean loses the digits a low-spread series has, and dividing
+              * by a small deviation turns that loss into the result's relative error.
+              */
+             numer = x - shift - meanValue1;
+             /* Remove the trailing value (prepares the next window). */
+             tempReal = (((trailingIdx & sp.xMask) != pkSlot0) ? sp.x_inReal[trailingIdx & sp.xMask] : pkVal0) - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+              * of the LARGEST mean squared deviation held since the last rebuild, or at
+              * least every 32 windows. Measure against that peak, not the current sum:
+              * the rounding the running sums carry scales with the peak, so once a
+              * series settles back near the shift, or an outlier leaves the window,
+              * the current sum holds nothing but that rounding. The collapse is seen
+              * on the first bar whose sums carry it, and the rebuild recomputes that
+              * bar.
+              */
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * sp.invPeriod) || barsSinceReseed <= 0 ) {
+                windowStart = sp.i - sp.nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal += ((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0;
+                }
+                shift = tempReal * sp.invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= sp.i; j += 1 ) {
+                   tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * sp.invPeriod;
+                variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                /* A window flat to within the rounding of its own mean leaves the
+                 * variance at that rounding, which would fire the trigger again on
+                 * every bar. Anchored on one of its own values it cannot: the variance
+                 * is then at least 1/(2n) of the mean square it is extracted from.
+                 */
+                if( variance < 0.000001 * (periodTotal2 * sp.invPeriod) ) {
+                   shift = ((sp.i & sp.xMask) != pkSlot0) ? sp.x_inReal[sp.i & sp.xMask] : pkVal0;
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= sp.i; j += 1 ) {
+                      tempReal = (((j & sp.xMask) != pkSlot0) ? sp.x_inReal[j & sp.xMask] : pkVal0) - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * sp.invPeriod;
+                   variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+                }
+                /* Before the re-remove below: the peak must hold the whole window. */
+                /* After the re-anchor a window with any spread sits orders above this
+                 * floor, so it catches only a variance that rounding left at or below
+                 * 0. That keeps the variance non-negative, so the square root below
+                 * needs no guard (#243). A negative variance always gets here: the
+                 * peak is never negative, so the trigger fires on it.
+                 */
+                if( variance < 0.000000000001 * (periodTotal2 * sp.invPeriod) ) {
+                   variance = 0.0;
+                }
+                numer = x - shift - meanValue1;
+                /* Re-remove the trailing value under the new shift so the carried state
+                 * matches the non-reseed path.
+                 */
+                tempReal = (((windowStart & sp.xMask) != pkSlot0) ? sp.x_inReal[windowStart & sp.xMask] : pkVal0) - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             /* Test the computed variance exactly, never against an epsilon band: an
+              * absolute band zeroes the windows of a low-priced or low-spread series
+              * that fall below it.
+              */
+             cur_outReal = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+             return cur_outReal;
+          }
+
+          /**
+           * The value at the last bar this stream counted — the bar
+           * {@link #outRange()} ends on. The last history bar right after open,
+           * then whatever the latest accepted {@code update} returned.
+           * A pure field read; {@code peek} does not change it.
+           */
+          public double value() {
+             return this.cur_outReal;
+          }
+
+          /**
+           * An independent fork of this stream: both evolve separately from here
+           * on. Buffers are copied and sub-streams cloned recursively; the
+           * {@link Core} reference is shared, since a {@code Core} is immutable
+           * for a stream's lifetime.
+           *
+           * <p>Not the {@code Cloneable} protocol: this calls a copy constructor,
+           * never {@code super.clone()}, so it throws nothing.
+           *
+           * @return an independent stream at the same bar
+           */
+          @Override
+          public ZscoreStream clone() {
+             return new ZscoreStream(this);
+          }
+       }
+       private void zscoreStepImpl( ZscoreStream sp, double inReal )
+       {
+          double x;
+          double numer;
+          double tempReal;
+          double meanValue1;
+          double variance;
+          sp.x_inReal[sp.i & sp.xMask] = inReal;
+          /* Add the incoming value, measured against the shift. */
+          x = sp.x_inReal[sp.i & sp.xMask];
+          tempReal = x - sp.shift;
+          sp.periodTotal1 += tempReal;
+          tempReal *= tempReal;
+          sp.periodTotal2 += tempReal;
+          sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
+          meanValue1 = sp.periodTotal1 * sp.invPeriod;
+          variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+          /* Form the numerator from the shifted value, as the sums are: x minus
+           * a rounded mean loses the digits a low-spread series has, and dividing
+           * by a small deviation turns that loss into the result's relative error.
+           */
+          numer = x - sp.shift - meanValue1;
+          /* Remove the trailing value (prepares the next window). */
+          tempReal = sp.x_inReal[sp.trailingIdx & sp.xMask] - sp.shift;
+          sp.periodTotal1 -= tempReal;
+          tempReal *= tempReal;
+          sp.periodTotal2 -= tempReal;
+          sp.trailingIdx += 1;
+          /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+           * of the LARGEST mean squared deviation held since the last rebuild, or at
+           * least every 32 windows. Measure against that peak, not the current sum:
+           * the rounding the running sums carry scales with the peak, so once a
+           * series settles back near the shift, or an outlier leaves the window,
+           * the current sum holds nothing but that rounding. The collapse is seen
+           * on the first bar whose sums carry it, and the rebuild recomputes that
+           * bar.
+           */
+          sp.barsSinceReseed -= 1;
+          if( variance < 0.000001 * (sp.peakTotal2 * sp.invPeriod) || sp.barsSinceReseed <= 0 ) {
+             sp.barsSinceReseed = 32 * sp.optInTimePeriod;
+             sp.windowStart = sp.i - sp.nbInitialElementNeeded;
+             tempReal = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal += sp.x_inReal[sp.j & sp.xMask];
+             }
+             sp.shift = tempReal * sp.invPeriod;
+             sp.periodTotal1 = 0.0;
+             sp.periodTotal2 = 0.0;
+             for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                sp.periodTotal1 += tempReal;
+                tempReal *= tempReal;
+                sp.periodTotal2 += tempReal;
+             }
+             meanValue1 = sp.periodTotal1 * sp.invPeriod;
+             variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             /* A window flat to within the rounding of its own mean leaves the
+              * variance at that rounding, which would fire the trigger again on
+              * every bar. Anchored on one of its own values it cannot: the variance
+              * is then at least 1/(2n) of the mean square it is extracted from.
+              */
+             if( variance < 0.000001 * (sp.periodTotal2 * sp.invPeriod) ) {
+                sp.shift = sp.x_inReal[sp.i & sp.xMask];
+                sp.periodTotal1 = 0.0;
+                sp.periodTotal2 = 0.0;
+                for( sp.j = sp.windowStart; sp.j <= sp.i; sp.j += 1 ) {
+                   tempReal = sp.x_inReal[sp.j & sp.xMask] - sp.shift;
+                   sp.periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   sp.periodTotal2 += tempReal;
+                }
+                meanValue1 = sp.periodTotal1 * sp.invPeriod;
+                variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
+             }
+             /* Before the re-remove below: the peak must hold the whole window. */
+             sp.peakTotal2 = sp.periodTotal2;
+             /* After the re-anchor a window with any spread sits orders above this
+              * floor, so it catches only a variance that rounding left at or below
+              * 0. That keeps the variance non-negative, so the square root below
+              * needs no guard (#243). A negative variance always gets here: the
+              * peak is never negative, so the trigger fires on it.
+              */
+             if( variance < 0.000000000001 * (sp.periodTotal2 * sp.invPeriod) ) {
+                variance = 0.0;
+             }
+             numer = x - sp.shift - meanValue1;
+             /* Re-remove the trailing value under the new shift so the carried state
+              * matches the non-reseed path.
+              */
+             tempReal = sp.x_inReal[sp.windowStart & sp.xMask] - sp.shift;
+             sp.periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             sp.periodTotal2 -= tempReal;
+          }
+          /* Test the computed variance exactly, never against an epsilon band: an
+           * absolute band zeroes the windows of a low-priced or low-spread series
+           * that fall below it.
+           */
+          sp.cur_outReal = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+          sp.i += 1;
+       }
+       private RetCode zscoreOpenImpl( ZscoreStream sp, double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[], int outStride )
+       {
+          double x = 0;
+          double numer = 0;
+          double tempReal = 0;
+          double shift;
+          double periodTotal1;
+          double periodTotal2;
+          double meanValue1 = 0;
+          double variance = 0;
+          double invPeriod;
+          double peakTotal2;
+          int i;
+          int j;
+          int outIdx;
+          int trailingIdx;
+          int windowStart = 0;
+          int nbInitialElementNeeded;
+          int barsSinceReseed;
+          int historyLen = inReal.length;
+          int endIdx = historyLen - 1;
+          if( historyLen > INDEX_MAX + 1 ) {
+             return RetCode.OUT_OF_RANGE_END_INDEX;
+          }
+          if( optInTimePeriod == Integer.MIN_VALUE ) {
+             optInTimePeriod = 20;
+          } else if( optInTimePeriod < 2 || optInTimePeriod > 100000 ) {
+             return RetCode.BAD_PARAM;
+          }
+          if( startIdx >= historyLen ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY;
+          }
+          /* Identify the minimum number of price bar needed to calculate
+           * at least one output.
+           */
+          nbInitialElementNeeded = optInTimePeriod - 1;
+          /* Move up the start index if there is not enough initial data. */
+          if( startIdx < nbInitialElementNeeded ) {
+             startIdx = nbInitialElementNeeded;
+          }
+          /* Make sure there is still something to evaluate. */
+          if( startIdx > endIdx ) {
+             outBegIdx.value = 0;
+             outNBElement.value = 0;
+             return RetCode.INSUFFICIENT_HISTORY ;
+          }
+          invPeriod = 1.0 / (double)optInTimePeriod;
+          /* Measure deviations against a shift near the window: the running sums
+           * periodTotal1 = sum(inReal-shift) and periodTotal2 = sum((inReal-shift)^2)
+           * stay at variance scale, so variance = periodTotal2/period - mean^2 no longer
+           * subtracts two ~mean^2 quantities. Anchor the shift to the first window value.
+           */
+          trailingIdx = startIdx - nbInitialElementNeeded;
+          shift = inReal[trailingIdx];
+          periodTotal1 = 0.0;
+          periodTotal2 = 0.0;
+          for( j = trailingIdx; j < startIdx; j += 1 ) {
+             tempReal = inReal[j] - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+          }
+          /* inReal and outReal may be the same buffer: each trailing value is consumed
+           * before its slot is overwritten by the output.
+           */
+          i = startIdx;
+          outIdx = 0;
+          barsSinceReseed = 32 * optInTimePeriod;
+          peakTotal2 = periodTotal2;
+          do {
+             /* Add the incoming value, measured against the shift. */
+             x = inReal[i];
+             tempReal = x - shift;
+             periodTotal1 += tempReal;
+             tempReal *= tempReal;
+             periodTotal2 += tempReal;
+             peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+             meanValue1 = periodTotal1 * invPeriod;
+             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+             /* Form the numerator from the shifted value, as the sums are: x minus
+              * a rounded mean loses the digits a low-spread series has, and dividing
+              * by a small deviation turns that loss into the result's relative error.
+              */
+             numer = x - shift - meanValue1;
+             /* Remove the trailing value (prepares the next window). */
+             tempReal = inReal[trailingIdx] - shift;
+             periodTotal1 -= tempReal;
+             tempReal *= tempReal;
+             periodTotal2 -= tempReal;
+             trailingIdx += 1;
+             /* Rebuild with a fresh two-pass when the variance has shrunk below 1e-6
+              * of the LARGEST mean squared deviation held since the last rebuild, or at
+              * least every 32 windows. Measure against that peak, not the current sum:
+              * the rounding the running sums carry scales with the peak, so once a
+              * series settles back near the shift, or an outlier leaves the window,
+              * the current sum holds nothing but that rounding. The collapse is seen
+              * on the first bar whose sums carry it, and the rebuild recomputes that
+              * bar.
+              */
+             barsSinceReseed -= 1;
+             if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 ) {
+                barsSinceReseed = 32 * optInTimePeriod;
+                windowStart = i - nbInitialElementNeeded;
+                tempReal = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal += inReal[j];
+                }
+                shift = tempReal * invPeriod;
+                periodTotal1 = 0.0;
+                periodTotal2 = 0.0;
+                for( j = windowStart; j <= i; j += 1 ) {
+                   tempReal = inReal[j] - shift;
+                   periodTotal1 += tempReal;
+                   tempReal *= tempReal;
+                   periodTotal2 += tempReal;
+                }
+                meanValue1 = periodTotal1 * invPeriod;
+                variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                /* A window flat to within the rounding of its own mean leaves the
+                 * variance at that rounding, which would fire the trigger again on
+                 * every bar. Anchored on one of its own values it cannot: the variance
+                 * is then at least 1/(2n) of the mean square it is extracted from.
+                 */
+                if( variance < 0.000001 * (periodTotal2 * invPeriod) ) {
+                   shift = inReal[i];
+                   periodTotal1 = 0.0;
+                   periodTotal2 = 0.0;
+                   for( j = windowStart; j <= i; j += 1 ) {
+                      tempReal = inReal[j] - shift;
+                      periodTotal1 += tempReal;
+                      tempReal *= tempReal;
+                      periodTotal2 += tempReal;
+                   }
+                   meanValue1 = periodTotal1 * invPeriod;
+                   variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+                }
+                /* Before the re-remove below: the peak must hold the whole window. */
+                peakTotal2 = periodTotal2;
+                /* After the re-anchor a window with any spread sits orders above this
+                 * floor, so it catches only a variance that rounding left at or below
+                 * 0. That keeps the variance non-negative, so the square root below
+                 * needs no guard (#243). A negative variance always gets here: the
+                 * peak is never negative, so the trigger fires on it.
+                 */
+                if( variance < 0.000000000001 * (periodTotal2 * invPeriod) ) {
+                   variance = 0.0;
+                }
+                numer = x - shift - meanValue1;
+                /* Re-remove the trailing value under the new shift so the carried state
+                 * matches the non-reseed path.
+                 */
+                tempReal = inReal[windowStart] - shift;
+                periodTotal1 -= tempReal;
+                tempReal *= tempReal;
+                periodTotal2 -= tempReal;
+             }
+             /* Test the computed variance exactly, never against an epsilon band: an
+              * absolute band zeroes the windows of a low-priced or low-spread series
+              * that fall below it.
+              */
+             outReal[outIdx++ * outStride] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
+             i += 1;
+          } while( i <= endIdx );
+          /* All done. Indicate the output limits and return. */
+          outNBElement.value = outIdx;
+          outBegIdx.value = startIdx;
+          /* Capture the live batch state into the handle. */
+          int capX = i - trailingIdx + 1;
+          if( capX < 1 || capX > historyLen ) {
+             return RetCode.INTERNAL_ERROR;
+          }
+          int physX = 1;
+          while( physX < capX ) {
+             physX <<= 1;
+          }
+          double[] capX_inReal = new double[physX];
+          for( int fillJ = historyLen - capX; fillJ < historyLen; fillJ++ ) {
+             capX_inReal[fillJ & (physX - 1)] = inReal[fillJ];
+          }
+          sp.optInTimePeriod = optInTimePeriod;
+          sp.shift = shift;
+          sp.periodTotal1 = periodTotal1;
+          sp.periodTotal2 = periodTotal2;
+          sp.invPeriod = invPeriod;
+          sp.peakTotal2 = peakTotal2;
+          sp.trailingIdx = trailingIdx;
+          sp.nbInitialElementNeeded = nbInitialElementNeeded;
+          sp.barsSinceReseed = barsSinceReseed;
+          sp.j = j;
+          sp.windowStart = windowStart;
+          sp.i = i;
+          sp.xMask = physX - 1;
+          sp.x_inReal = capX_inReal;
+          sp.cur_outReal = outReal[(outNBElement.value - 1) * outStride];
+          return RetCode.SUCCESS;
+       }
+       /* zscoreOpenAndFill anchored at startIdx — the composed-open fusion seam. */
+       ZscoreStream zscoreOpenAndFillInternal( double inReal[], int startIdx, int optInTimePeriod, MInteger outBegIdx, MInteger outNBElement, double outReal[] )
+       {
+          ZscoreStream sp = new ZscoreStream(this);
+          RetCode retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, outReal, 1);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ZSCORE openAndFill", inReal.length, startIdx, zscoreLookback(optInTimePeriod));
+          }
+          throw streamFailure("ZSCORE openAndFill", retCode);
+       }
+       /* Internal startIdx-anchored open behind zscoreOpen (composition seam). */
+       ZscoreStream zscoreOpenInternal( double inReal[], int startIdx, int optInTimePeriod )
+       {
+          ZscoreStream sp = new ZscoreStream(this);
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          double[] sink_outReal = new double[1];
+          RetCode retCode = zscoreOpenImpl(sp, inReal, startIdx, optInTimePeriod, outBegIdx, outNBElement, sink_outReal, 0);
+          sp.outRangeBegIdx = outBegIdx.value;
+          sp.outRangeCount = outNBElement.value;
+          if( retCode == RetCode.SUCCESS ) {
+             return sp;
+          }
+          if( retCode == RetCode.INSUFFICIENT_HISTORY ) {
+             throw insufficientHistory("ZSCORE open", inReal.length, startIdx, zscoreLookback(optInTimePeriod));
+          }
+          throw streamFailure("ZSCORE open", retCode);
+       }
+       /**
+        * Open a live ZSCORE stream over the warm-up history; the handle's
+        * {@code value()} starts at the last history bar's value — bit-identical
+        * to {@link Core#zscore} at that bar.
+        * <p>The history must hold at least {@code zscoreLookback(...) + 1} bars
+        * (unstable-period aware), or {@link InsufficientHistoryException} is
+        * thrown, an empty history included. Out-of-range parameters throw {@link IllegalArgumentException}
+        * ({@link Integer#MIN_VALUE} selects a parameter's documented default,
+        * as in the batch API). A null argument throws
+        * {@link IllegalArgumentException}, ahead of everything above.
+        */
+       public ZscoreStream zscoreOpen( double inReal[], int optInTimePeriod )
+       {
+          requireArgument("ZSCORE open", "inReal", inReal);
+          requireHistory("ZSCORE open", inReal.length);
+          return zscoreOpenInternal(inReal, 0, optInTimePeriod);
+       }
+       /**
+        * {@link Core#zscoreOpen} that also fills the output array(s) bit-identically
+        * to {@link Core#zscore} over the whole history in the same single pass
+        * (no separate batch call needed for the warm-up plot). Output arrays must
+        * not alias the inputs or each other, and must hold
+        * {@code historyLen - lookback} values — both checked before anything is
+        * written, so an undersized array is an {@link IllegalArgumentException}
+        * naming it rather than a fault from inside the fill.
+        * <p>The range written is on the returned handle:
+        * {@link ZscoreStream#outRange()}.
+        */
+       public ZscoreStream zscoreOpenAndFill( double inReal[], int optInTimePeriod, double outReal[] )
+       {
+          requireArgument("ZSCORE openAndFill", "inReal", inReal);
+          requireHistory("ZSCORE openAndFill", inReal.length);
+          int guardOutLen = openFillCount("ZSCORE openAndFill", inReal.length, zscoreLookback(optInTimePeriod));
+          requireLength("ZSCORE openAndFill", "outReal", outReal, guardOutLen);
+          if( outReal == inReal ) {
+             throw streamFailure("ZSCORE openAndFill", RetCode.BAD_PARAM);
+          }
+          MInteger outBegIdx = new MInteger();
+          MInteger outNBElement = new MInteger();
+          return zscoreOpenAndFillInternal(inReal, 0, optInTimePeriod, outBegIdx, outNBElement, outReal);
+       }
 }
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "c82b44a05da5ba93";
+    static final String SPLICED_GENCODE_DIGEST = "7b7d668ac1175011";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");
@@ -258893,6 +260031,7 @@ public class TaCodegenServe {
         "TA_WMA",
         "TA_ZIGZAG",
         "TA_ZLEMA",
+        "TA_ZSCORE",
     };
     static final java.util.HashMap<String, Integer> FUNC_INDEX = new java.util.HashMap<>();
     static { for (int i = 0; i < FUNC_NAMES.length; i++) FUNC_INDEX.put(FUNC_NAMES[i], i); }
@@ -259151,6 +260290,7 @@ public class TaCodegenServe {
             case 249: return handle_WMA(json);
             case 250: return handle_ZIGZAG(json);
             case 251: return handle_ZLEMA(json);
+            case 252: return handle_ZSCORE(json);
             default: return null;
         }
     }
@@ -294409,6 +295549,135 @@ public class TaCodegenServe {
         sb.append(",\"used_float\":").append(usedFloat);
         sb.append(",\"timing_ns\":").append(elapsedNs);
         rideZlema(core, json, endIdx, inReal, optInTimePeriod, sb);
+        sb.append("}");
+        return sb.toString();
+    }
+
+    static String handle_ZSCORE(String json) {
+        int startIdx = jsonInt(json, "startIdx");
+        int endIdx = jsonInt(json, "endIdx");
+        int use_preloaded = jsonInt(json, "use_preloaded");
+        int bench_iters = jsonInt(json, "iters");
+        if (bench_iters < 1) bench_iters = 1;
+        double[] inReal;
+        if (use_preloaded != 0 && refN > 0) {
+            inReal = new double[MAX_ARRAY_SIZE];
+            System.arraycopy(refClose, 0, inReal, 0, refN);
+        } else {
+            inReal = jsonDoubleArray(json, "inReal");
+        }
+        boolean _optRejected = false;
+        int optInTimePeriod = jsonInt(json, "optInTimePeriod");
+        // The output buffers are sized to the count the call actually PRODUCES --
+        // endIdx - max(startIdx, lookback) + 1 -- plus `out_pad` from the request, and
+        // never below one. Not to the width of the requested range: that is the bound the
+        // managed backends check and the Rust asserts state, and at the range width it was
+        // slack by exactly the lookback, so no call could ever approach it.
+        // The pad is there because a bound is a MINIMUM, never an equality. A caller
+        // re-using a pre-allocated buffer passes a larger one, and that is not an error --
+        // the reported OutRange is what says which part was written. So the harness sends
+        // both: the startIdx axis sends no pad (the bound is reachable) while the
+        // full-range value comparison sends one (slack is legal). Sizing every call one way
+        // would silently drop the other property.
+        // FLOORED AT ONE, deliberately. Zero is what the formula gives for a rejected call
+        // (the lookback is -1, or usize::MAX in Rust, for an out-of-range parameter) and
+        // for a range shorter than the lookback, where the output bound switches off.
+        // An empty output is an absent one, so sizing to zero here would turn the second
+        // into a rejection of the buffer.
+        // The C server keeps its MAX_ARRAY_SIZE statics: C is handed bare pointers, has no
+        // sizes and cannot make the check, so an exact buffer would test nothing there.
+        int _lb = core.zscoreLookback(optInTimePeriod);
+        int _cs = startIdx > _lb ? startIdx : _lb;
+        int _outLen = ((_lb < 0 || _cs > endIdx) ? 1 : endIdx - _cs + 1) + jsonInt(json, "out_pad");
+        double[] outArr0 = new double[_outLen];
+        java.util.Arrays.fill(outArr0, Double.longBitsToDouble(TAIL_F64_BITS));
+        MInteger outBegIdx = new MInteger();
+        MInteger outNBElement = new MInteger();
+        RetCode rc = RetCode.SUCCESS;
+        int bench_mode = jsonInt(json, "bench_mode");
+        double[] _warm_inReal = bench_mode == 0 ? null : java.util.Arrays.copyOfRange(inReal, 0, endIdx + 1);
+        long startNs = 0;
+        for (int _bi = 0; _bi <= bench_iters; _bi++) {
+        if (_bi == 1) startNs = System.nanoTime();
+        if (bench_mode == 0) {
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _pr = core.zscore(startIdx, endIdx, inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _pr.begIdx();
+                outNBElement.value = _pr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+        }
+        else if (_optRejected) { rc = RetCode.BAD_PARAM; }
+        else { try {
+            if (bench_mode == 1) {
+                core.zscoreOpen(_warm_inReal, optInTimePeriod);
+            } else {
+                Core.ZscoreStream _wh = core.zscoreOpenAndFill(_warm_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _wh.outRange().begIdx();
+                outNBElement.value = _wh.outRange().count();
+            }
+            rc = RetCode.SUCCESS;
+        } catch (RuntimeException _e) { rc = _e instanceof TALibFailure ? ((TALibFailure)_e).retCode() : RetCode.BAD_PARAM; } }
+        }
+        long elapsedNs = (System.nanoTime() - startNs) / bench_iters;
+        int usedFloat = 0;
+        if (jsonInt(json, "use_float") != 0) {
+            float[] f_inReal = new float[inReal.length];
+            for (int _fi = 0; _fi < inReal.length; _fi++) f_inReal[_fi] = (float)inReal[_fi];
+            if (_optRejected) {
+                rc = RetCode.BAD_PARAM;
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            } else {
+            try {
+                OutRange _fr = core.zscore(startIdx, endIdx, f_inReal, optInTimePeriod, outArr0);
+                outBegIdx.value = _fr.begIdx();
+                outNBElement.value = _fr.count();
+                rc = RetCode.SUCCESS;
+            } catch (RuntimeException _e) {
+                if (!(_e instanceof TALibFailure)) throw _e;
+                rc = ((TALibFailure) _e).retCode();
+                outBegIdx.value = 0;
+                outNBElement.value = 0;
+            }
+            }
+            usedFloat = 1;
+        }
+        String tailField = rc == RetCode.SUCCESS ? ",\"out_tail_dirty\":" + (tailDirty(outArr0, outNBElement.value)) : "";
+        if (jsonInt(json, "want_hash") != 0 && jsonInt(json, "full_output") == 0) {
+            long _h = svHashInit();
+            if (rc == RetCode.SUCCESS && outNBElement.value > 0) {
+                _h = svHashF64(_h, outArr0, outNBElement.value);
+            }
+            _h = svHashFin(_h);
+            StringBuilder hb = new StringBuilder();
+            hb.append("{\"retCode\":").append(rc.toInt()).append(",\"outBegIdx\":").append(outBegIdx.value).append(",\"outNBElement\":").append(outNBElement.value).append(",\"out_hash\":\"").append(String.format("%016x", _h)).append("\"");
+            hb.append(tailField);
+            rideZscore(core, json, endIdx, inReal, optInTimePeriod, hb);
+            hb.append("}");
+            return hb.toString();
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("{\"retCode\":").append(rc.toInt());
+        sb.append(",\"outBegIdx\":").append(outBegIdx.value);
+        sb.append(",\"outNBElement\":").append(outNBElement.value);
+        sb.append(",\"out_len\":").append(_outLen);
+        sb.append(tailField);
+        sb.append(",\"outReal\":").append(doubleArrayToJson(outArr0, outNBElement.value));
+        sb.append(",\"used_float\":").append(usedFloat);
+        sb.append(",\"timing_ns\":").append(elapsedNs);
+        rideZscore(core, json, endIdx, inReal, optInTimePeriod, sb);
         sb.append("}");
         return sb.toString();
     }
@@ -340542,6 +341811,184 @@ public class TaCodegenServe {
         return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
     }
 
+    static String sv_ZSCORE(String json) {
+        int svShape = jsonInt(json, "gen_shape");
+        int svSeed = jsonInt(json, "gen_seed");
+        int svN = jsonInt(json, "gen_n");
+        if (svN < 2) svN = 2;
+        if (svN > 256) svN = 256;
+        int svK = jsonInt(json, "unstablePeriod");
+        int optInTimePeriod = json.contains("\"optInTimePeriod\"") ? jsonInt(json, "optInTimePeriod") : 20;
+        double[] fz_o = new double[svN];
+        double[] fz_h = new double[svN];
+        double[] fz_l = new double[svN];
+        double[] fz_c = new double[svN];
+        double[] fz_v = new double[svN];
+        double[] fz_oi = new double[svN];
+        FuzzData.fuzzGen(svShape, svSeed, svN, fz_o, fz_h, fz_l, fz_c, fz_v, fz_oi);
+        double[] b0 = new double[svN];
+        long legs = 0;
+        int roundMask = 0;
+        boolean allOk = true;
+        boolean peekAll = true;
+        long peekReps = 0;
+        long peekRejects = 0;
+        boolean peekRepAll = true;
+        int fillChecked = 0;
+        boolean fillOk = true;
+        MInteger beg = new MInteger();
+        MInteger nb = new MInteger();
+        String diag = "";
+        int rangeChecked = 0;
+        boolean rangeOk = true;
+        long rangeLegs = 0;
+        int rangeSites = 0;
+        long[] zsign = { 0 };
+        int rounds = 1;
+        int svEv = -1;
+        long svHash = 0L;
+        for (int rd = 0; rd < rounds; rd++) {
+            Core c2 = new Core();
+            c2.emaVariation = core.emaVariation;
+            RetCode rc;
+            try { OutRange _svr = c2.zscore(0, svN - 1, fz_c, optInTimePeriod, b0); beg.value = _svr.begIdx(); nb.value = _svr.count(); rc = RetCode.SUCCESS; }
+            catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rc = ((TALibFailure) _sve).retCode(); beg.value = 0; nb.value = 0; }
+            int lb = c2.zscoreLookback(optInTimePeriod);
+            if (rc != RetCode.SUCCESS || nb.value == 0) {
+                boolean openRejects;
+                try { c2.zscoreOpen(fz_c, optInTimePeriod); openRejects = false; } catch (IllegalArgumentException _e) { openRejects = true; }
+                return "{\"retCode\":" + rc.toInt() + ",\"legs\":0,\"nb\":" + nb.value + ",\"openRejects\":" + (openRejects ? 1 : 0) + ",\"ok\":" + (openRejects ? 1 : 0) + ",\"peek_ok\":1}";
+            }
+            svEv = c2.emaVariation.ordinal();
+            svHash = svHashInit();
+            svHash = svHashF64(svHash, b0, nb.value);
+            svHash = svHashFin(svHash);
+            fillChecked = 1;
+            try {
+                double[] f0 = new double[svN];
+                java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                Core.ZscoreStream _fh = c2.zscoreOpenAndFill(fz_c, optInTimePeriod, f0);
+                OutRange _fr = _fh.outRange();
+                rangeChecked = 1; rangeLegs++; rangeSites |= 1;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) rangeOk = false;
+                if (_fr.begIdx() != beg.value || _fr.count() != nb.value) fillOk = false;
+                else {
+                    for (int i = 0; i < nb.value; i++) if (svXtierNe(f0[i], b0[i], zsign)) fillOk = false;
+                    for (int i = nb.value; i < svN; i++) if (f0[i] != (double)-1.2345678901234e300) fillOk = false;
+                }
+                try { c2.zscoreOpenAndFill(fz_c, optInTimePeriod, fz_c); fillOk = false; } catch (IllegalArgumentException _e) { /* expected: output aliases input */ }
+            } catch (IllegalArgumentException _e) { fillOk = false; }
+            int[] pcs = { lb + 1, lb + 13, svN / 2, svN - 1 };
+            java.util.Arrays.sort(pcs);
+            int prevP = -1;
+            for (int pi = 0; pi < pcs.length; pi++) {
+                int p = pcs[pi];
+                if (p < lb + 1 || p > svN - 1 || p == prevP) continue;
+                prevP = p;
+                Core.ZscoreStream st;
+                try { st = c2.zscoreOpen(java.util.Arrays.copyOf(fz_c, p), optInTimePeriod); }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"openRejectP\":" + p; continue; }
+                legs++; roundMask |= 1 << rd;
+                if (svXtierNe(st.value(), b0[p - 1 - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + (p - 1) + ",\"badOut\":0,\"where\":\"open\""; }
+                for (int t = p; t < svN; t++) {
+                    boolean pkTook = true;
+                    double pk = 0;
+                    try { pk = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { pkTook = false; peekRejects++; }
+                    if (t % 7 == 0) {
+                        boolean rpTook = pkTook;
+                        try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                        double rp = 0;
+                        try { rp = st.peek(fz_c[t]); } catch (IllegalArgumentException _e) { rpTook = false; }
+                        if (rpTook) {
+                            peekReps++;
+                            if (svBne(rp, pk)) peekRepAll = false;
+                        } else { peekRejects++; }
+                    }
+                    double up = st.update(fz_c[t]);
+                    if (pkTook && svBne(pk, up)) peekAll = false;
+                    try { st.peek(fz_c[t - 1]); } catch (IllegalArgumentException _e) { peekRejects++; }
+                    if (svBne(st.value(), up)) allOk = false;
+                    if (svXtierNe(up, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"badBar\":" + t + ",\"badOut\":0,\"batchv\":\"" + String.format("%016x", Double.doubleToRawLongBits(b0[t - beg.value])) + "\",\"streamv\":\"" + String.format("%016x", Double.doubleToRawLongBits(up)) + "\""; }
+                }
+                if (allOk) {
+                    rangeChecked = 1; rangeLegs++; rangeSites |= 2;
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value) rangeOk = false;
+                    rangeLegs++; rangeSites |= 16;
+                    st.advance();
+                    if (st.outRange().begIdx() != beg.value || st.outRange().count() != nb.value + 1) rangeOk = false;
+                }
+            }
+            {
+                int p0 = lb + 1;
+                if (p0 <= svN - 1) {
+                    try {
+                        double[] f0 = new double[svN];
+                        java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                        Core.ZscoreStream sA = c2.zscoreOpenAndFill(java.util.Arrays.copyOf(fz_c, p0), optInTimePeriod, f0);
+                        int mid = (p0 + svN) / 2;
+                        for (int t = p0; t < mid; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        Core.ZscoreStream sB = sA.clone();
+                        sB.advance();
+                        sB.advance();
+                        double[] fk0 = new double[svN];
+                        for (int t = mid; t < svN; t++) {
+                            double uB = sB.update(fz_c[t]);
+                            fk0[t] = uB;
+                            if (svXtierNe(uB, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        for (int t = mid; t < svN; t++) {
+                            double uA = sA.update(fz_c[t]);
+                            if (svBne(uA, fk0[t]) || svXtierNe(uA, b0[t - beg.value], zsign)) { allOk = false; if (diag.isEmpty()) diag = ",\"copyDiverged\":" + t; }
+                        }
+                        if (allOk) {
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 8;
+                            if (sA.outRange().begIdx() != beg.value || sA.outRange().count() != nb.value) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRangeSrc\":1"; }
+                            if (sB.outRange().begIdx() != beg.value || sB.outRange().count() != nb.value + 2) { rangeOk = false; if (diag.isEmpty()) diag = ",\"copyRange\":1"; }
+                        }
+                    } catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"copyOpenReject\":1"; }
+                }
+            }
+            if (lb >= 1 && lb < svN) {
+                try { c2.zscoreOpen(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryAccepted\":1"; }
+                catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryWrongType\":1"; }
+                {
+                    double[] f0 = new double[svN];
+                    java.util.Arrays.fill(f0, (double)-1.2345678901234e300);
+                    try { c2.zscoreOpenAndFill(java.util.Arrays.copyOf(fz_c, lb), optInTimePeriod, f0); allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillAccepted\":1"; }
+                    catch (InsufficientHistoryException _e) { /* expected, typed */ }
+                    catch (IllegalArgumentException _e) { allOk = false; if (diag.isEmpty()) diag = ",\"shortHistoryFillWrongType\":1"; }
+                }
+            }
+            try {
+                Core.ZscoreStream sD = c2.zscoreOpen(fz_c, Integer.MIN_VALUE);
+                Core.ZscoreStream sE = c2.zscoreOpen(fz_c, 20);
+                if (svBne(sD.value(), sE.value())) { allOk = false; if (diag.isEmpty()) diag = ",\"minValueDefault\":1"; }
+            } catch (IllegalArgumentException _e) { /* defaults need more history than svN — skip */ }
+            {
+                int Sidx = lb + (svN - lb) / 3;
+                if (Sidx > lb && Sidx < svN - 1) {
+                    MInteger begS = new MInteger();
+                    MInteger nbS = new MInteger();
+                    RetCode rcS;
+                    try { OutRange _svr = c2.zscore(Sidx, svN - 1, fz_c, optInTimePeriod, b0); begS.value = _svr.begIdx(); nbS.value = _svr.count(); rcS = RetCode.SUCCESS; }
+                    catch (RuntimeException _sve) { if (!(_sve instanceof TALibFailure)) throw _sve; rcS = ((TALibFailure) _sve).retCode(); }
+                    if (rcS == RetCode.SUCCESS && nbS.value > 0) {
+                        try {
+                            Core.ZscoreStream stA = c2.zscoreOpenInternal(java.util.Arrays.copyOf(fz_c, svN), Sidx, optInTimePeriod);
+                            rangeChecked = 1; rangeLegs++; rangeSites |= 4;
+                            if (stA.outRange().begIdx() != begS.value || stA.outRange().count() != nbS.value) rangeOk = false;
+                        } catch (IllegalArgumentException _e) { rangeOk = false; if (diag.isEmpty()) diag = ",\"anchoredOpenRejected\":1"; }
+                    }
+                }
+            }
+        }
+        return "{\"retCode\":0,\"beg\":" + beg.value + ",\"nb\":" + nb.value + ",\"legs\":" + legs + ",\"fill_checked\":" + fillChecked + ",\"fill_ok\":" + (fillOk ? 1 : 0) + ",\"range_checked\":" + rangeChecked + ",\"range_legs\":" + rangeLegs + ",\"range_sites\":" + rangeSites + ",\"range_sites_all\":31,\"range_ok\":" + (rangeOk ? 1 : 0) + ",\"step_ok\":" + (allOk ? 1 : 0) + ",\"ok\":" + ((allOk && fillOk && rangeOk) ? 1 : 0) + ",\"peek_ok\":" + (peekAll ? 1 : 0) + ",\"peek_reps\":" + peekReps + ",\"peek_rep_ok\":" + (peekRepAll ? 1 : 0) + ",\"peek_rejects\":" + peekRejects + ",\"benign\":" + zsign[0] + ",\"round_mask\":" + roundMask + diag + svDigest(svEv, beg.value, nb.value, svHash) + "}";
+    }
+
     static String handle_fuzz_in_hash(String json) {
         int shape = jsonInt(json, "gen_shape");
         int seed = jsonInt(json, "gen_seed");
@@ -340817,6 +342264,7 @@ public class TaCodegenServe {
         case "TA_WMA": return sv_WMA(json);
         case "TA_ZIGZAG": return sv_ZIGZAG(json);
         case "TA_ZLEMA": return sv_ZLEMA(json);
+        case "TA_ZSCORE": return sv_ZSCORE(json);
         default: return "{\"error\":\"not_streamable\"}";
         }
     }
@@ -366317,6 +367765,103 @@ public class TaCodegenServe {
             double[] fb0 = new double[m];
             try {
                 Core.ZlemaStream st2 = core.zlemaOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0);
+                if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
+                if (r.ok) {
+                    for (int k = 0; k < nb; k++) {
+                        boolean cmp = true;
+                        if (cmp && svXtierNe(rb0[k], fb0[k], r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[k]); r.stream = Double.doubleToRawLongBits(fb0[k]); }
+                        if (cmp) r.fillBars++;
+                        if (!cmp) { r.ok = false; r.leg = 2; r.bar = beg + k; break; }
+                    }
+                }
+            } catch (RuntimeException _e) { r.ok = false; r.leg = 2; }
+        }
+
+        if (r.ok) {
+            rideSeenUsed[slot] = true; rideSeenHash[slot] = hash;
+            rideSeenOpen[slot] = r.openBars; rideSeenFill[slot] = r.fillBars;
+        }
+    }
+
+    static void rideZscore(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, StringBuilder sb) {
+        if (!rideGate(json)) return;
+        RideResult r = new RideResult();
+        rideBodyZscore(core, json, endIdx, inReal, optInTimePeriod, r);
+        r.emit(sb);
+    }
+
+    @SuppressWarnings("unused")
+    static void rideBodyZscore(Core core, String json, int endIdx, double[] inReal, int optInTimePeriod, RideResult r) {
+        try { r.lb = core.zscoreLookback(optInTimePeriod); } catch (RuntimeException _e) { r.lb = -1; }
+        int lb = r.lb;
+        int navail = endIdx + 1;
+        if (inReal.length < navail) navail = inReal.length;
+        int m = lb >= 0 ? 2 * lb + 10 : navail;
+        if (m > navail) m = navail;
+        r.m = m;
+        if (m > RIDE_MAX_BARS) { r.skip = 1; return; }
+        if (m < 1) { r.skip = 2; return; }
+        if (lb >= 0 && m < lb + 2) { r.skip = 3; return; }
+        if (!rideFinite(inReal, m) || false) { r.skip = 4; return; }
+
+        long hash = 0xcbf29ce484222325L;
+        hash = rideMixStr(hash, "TA_ZSCORE");
+        hash = rideMix(hash, m);
+        hash = rideMix(hash, rideGen);
+        hash = rideMix(hash, jsonInt(json, "unstablePeriod"));
+        hash = rideMix(hash, optInTimePeriod);
+        hash = rideMixArr(hash, inReal, m);
+        int slot = (int) Math.floorMod(hash, (long) RIDE_SEEN_N);
+        if (rideSeenUsed[slot] && rideSeenHash[slot] == hash) {
+            r.dedup = 1; r.openBars = rideSeenOpen[slot]; r.fillBars = rideSeenFill[slot]; return;
+        }
+
+        double[] rb0 = new double[m];
+        int beg = 0;
+        int nb = 0;
+        String clsB = "";
+        boolean rejected = false;
+        try { OutRange _rr = core.zscore(0, m - 1, java.util.Arrays.copyOf(inReal, m), optInTimePeriod, rb0); beg = _rr.begIdx(); nb = _rr.count(); }
+        catch (RuntimeException _e) { r.rcBatch = rideCode(_e); clsB = _e.getClass().getName(); rejected = true; }
+        if (rejected) {
+            String clsO = "", clsF = "";
+            try { core.zscoreOpen(java.util.Arrays.copyOf(inReal, m), optInTimePeriod); } catch (RuntimeException _e) { r.rcOpen = rideCode(_e); clsO = _e.getClass().getName(); }
+            double[] fb0 = new double[m];
+            try { core.zscoreOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0); } catch (RuntimeException _e) { r.rcFill = rideCode(_e); clsF = _e.getClass().getName(); }
+            boolean cmpO = r.rcOpen == r.rcBatch && clsO.equals(clsB);
+            if (cmpO) r.rej++;
+            if (!cmpO) { r.ok = false; r.leg = r.rcOpen == r.rcBatch ? 4 : 3; }
+            boolean cmpF = r.rcFill == r.rcBatch && clsF.equals(clsB);
+            if (cmpF) r.rej++;
+            if (!cmpF) { r.ok = false; r.leg = r.rcFill == r.rcBatch ? 4 : 3; }
+            return;
+        }
+        if (lb < 0) { r.skip = 7; return; }
+        if (nb == 0) { r.skip = 5; return; }
+        if (beg != lb) { r.skip = 6; return; }
+
+        try {
+            boolean cmp;
+            Core.ZscoreStream st = core.zscoreOpen(java.util.Arrays.copyOf(inReal, lb + 1), optInTimePeriod);
+            double uv = st.value();
+            cmp = true;
+            if (cmp && svXtierNe(rb0[lb - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[lb - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+            if (cmp) r.openBars++;
+            if (!cmp) { r.ok = false; r.leg = 1; r.bar = lb; }
+            for (int t = lb + 1; r.ok && t < m; t++) {
+                double uv2 = st.update(inReal[t]);
+                uv = uv2;
+                cmp = true;
+                if (cmp && svXtierNe(rb0[t - beg], uv, r.benign)) { cmp = false; r.out = 0; r.batch = Double.doubleToRawLongBits(rb0[t - beg]); r.stream = Double.doubleToRawLongBits(uv); }
+                if (cmp) r.openBars++;
+                if (!cmp) { r.ok = false; r.leg = 1; r.bar = t; }
+            }
+        } catch (RuntimeException _e) { r.ok = false; r.leg = 1; }
+
+        if (r.ok) {
+            double[] fb0 = new double[m];
+            try {
+                Core.ZscoreStream st2 = core.zscoreOpenAndFill(java.util.Arrays.copyOf(inReal, m), optInTimePeriod, fb0);
                 if (st2.outRange().begIdx() != beg || st2.outRange().count() != nb) { r.ok = false; r.leg = 2; }
                 if (r.ok) {
                     for (int k = 0; k < nb; k++) {
