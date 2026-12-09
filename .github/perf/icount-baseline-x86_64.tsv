@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	4d0b77054bbec49d621b94f7632d95f0cd40607b
-#generated	2026-12-09T14:27:32Z
+#commit	acbaf7966f0930620591fff911789fea25d53567
+#generated	2026-12-09T18:36:43Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -663,6 +663,11 @@ HT_TRENDMODE	open	0	80347720
 HT_TRENDMODE	openfill	0	80306141
 HT_TRENDMODE	peek	0	5356060
 HT_TRENDMODE	update	0	4565323
+HV	batch	0	3288697
+HV	open	0	3289372
+HV	openfill	0	3229447
+HV	peek	0	139302
+HV	update	0	239394
 IBS	batch	0	60132
 IBS	open	0	159
 IBS	openfill	0	60178
@@ -1267,4 +1272,4 @@ ZSCORE	batch	0	685341
 ZSCORE	open	0	685693
 ZSCORE	openfill	0	685802
 ZSCORE	peek	0	55311
-ZSCORE	update	0	99786
+ZSCORE	update	0	99783
