@@ -657,6 +657,9 @@ typedef enum
   TA_SIGN_PROBE                = 1743,
   TA_SIGN_PROBE_VACUOUS        = 1744,
 
+  /* (#687) HV legs that ran while comparing nothing. */
+  TA_HV_VACUOUS                = 1745,
+
   /* Error code related to bug fix documentented on SourceForge. */
   TA_TEST_FAIL_BUG1359452_1  = 2000,
   TA_TEST_FAIL_BUG1359452_2  = 2001,
