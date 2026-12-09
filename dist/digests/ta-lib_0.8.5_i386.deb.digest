@@ -1,9 +1,9 @@
 {
     "asset_file_name": "ta-lib_0.8.5_i386.deb",
-    "sources_digest": "dd37f4b2a6dddd9690fec8aac35a8aaa",
+    "sources_digest": "c803839ec9e7a5d7029dcffc63a2fffd",
     "builder_id": "github-actions[bot]",
     "built_success": "True",
-    "package_sha256": "0309036601aa8e4874fb4fc394228f050d65f787668ca7e7a2de5d7b220235ac",
+    "package_sha256": "b822b24e5c92aaf2f20c1d987c070d656c9bd7a5457aa5c8d80bac0f96841b21",
     "ta_regtest_pass": "Disabled",
     "dist_test_pass": "True"
 }
