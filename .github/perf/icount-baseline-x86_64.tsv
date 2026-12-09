@@ -6,8 +6,8 @@
 #policy	monotone
 #toolchain	x86_64/x86_64-linux-gnu/15.2.0
 #corpus	points=20000 regime_period=14 seed=42 shape=randwalk stream_iters=1024 trend_strength=0.500000
-#commit	33486c957cca56b0383ea52d18547662833b1ea2
-#generated	2026-12-06T21:00:08Z
+#commit	4d0b77054bbec49d621b94f7632d95f0cd40607b
+#generated	2026-12-09T14:27:32Z
 AC	batch	0	647497
 AC	open	0	564093
 AC	openfill	0	604575
@@ -1254,8 +1254,8 @@ WMA	openfill	0	356287
 WMA	peek	0	37902
 WMA	update	0	89727
 ZIGZAG	batch	0	448099
-ZIGZAG	open	0	357058
-ZIGZAG	openfill	0	473412
+ZIGZAG	open	0	357056
+ZIGZAG	openfill	0	473410
 ZIGZAG	peek	0	60694
 ZIGZAG	update	0	80581
 ZLEMA	batch	0	199858
@@ -1263,3 +1263,8 @@ ZLEMA	open	0	160134
 ZLEMA	openfill	0	200057
 ZLEMA	peek	0	48143
 ZLEMA	update	0	60429
+ZSCORE	batch	0	685341
+ZSCORE	open	0	685693
+ZSCORE	openfill	0	685802
+ZSCORE	peek	0	55311
+ZSCORE	update	0	99786
