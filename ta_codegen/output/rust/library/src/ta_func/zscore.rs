@@ -198,9 +198,9 @@ impl Core {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanValue1 = periodTotal1 * invPeriod;
             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-            // Taking the deviation against the shift, rather than as x minus a
-            // separately rounded mean, reduces the rounding error when the spread
-            // is small relative to the level.
+            // Form the numerator from the shifted value, as the sums are: x minus
+            // a rounded mean loses the digits a low-spread series has, and dividing
+            // by a small deviation turns that loss into the result's relative error.
             numer = x - shift - meanValue1;
             // Remove the trailing value (prepares the next window).
             tempReal = inReal[trailingIdx] - shift;
@@ -270,9 +270,9 @@ impl Core {
                 tempReal *= tempReal;
                 periodTotal2 -= tempReal;
             }
-            // Test the computed variance exactly, never against an epsilon band and
-            // never on the numerator: a floored window's numerator can be a rounding
-            // residue, which would then be divided by zero.
+            // Test the computed variance exactly, never against an epsilon band: an
+            // absolute band zeroes the windows of a low-priced or low-spread series
+            // that fall below it.
             outReal[outIdx] = if variance == 0.0 { 0.0 } else { numer / variance.sqrt() };
             outIdx += 1;
             i += 1;
@@ -446,9 +446,9 @@ impl Core {
         sp.peakTotal2 = if sp.periodTotal2 > sp.peakTotal2 { sp.periodTotal2 } else { sp.peakTotal2 };
         meanValue1 = sp.periodTotal1 * sp.invPeriod;
         variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-        // Taking the deviation against the shift, rather than as x minus a
-        // separately rounded mean, reduces the rounding error when the spread
-        // is small relative to the level.
+        // Form the numerator from the shifted value, as the sums are: x minus
+        // a rounded mean loses the digits a low-spread series has, and dividing
+        // by a small deviation turns that loss into the result's relative error.
         numer = x - sp.shift - meanValue1;
         // Remove the trailing value (prepares the next window).
         tempReal = sp.x_inReal[(sp.trailingIdx & sp.xMask) as usize] - sp.shift;
@@ -527,9 +527,9 @@ impl Core {
             tempReal *= tempReal;
             sp.periodTotal2 -= tempReal;
         }
-        // Test the computed variance exactly, never against an epsilon band and
-        // never on the numerator: a floored window's numerator can be a rounding
-        // residue, which would then be divided by zero.
+        // Test the computed variance exactly, never against an epsilon band: an
+        // absolute band zeroes the windows of a low-priced or low-spread series
+        // that fall below it.
         *outReal = if variance == 0.0 { 0.0 } else { numer / variance.sqrt() };
         sp.i += 1;
         sp.cur_outReal = *outReal;
@@ -620,9 +620,9 @@ impl Core {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanValue1 = periodTotal1 * invPeriod;
             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-            // Taking the deviation against the shift, rather than as x minus a
-            // separately rounded mean, reduces the rounding error when the spread
-            // is small relative to the level.
+            // Form the numerator from the shifted value, as the sums are: x minus
+            // a rounded mean loses the digits a low-spread series has, and dividing
+            // by a small deviation turns that loss into the result's relative error.
             numer = x - shift - meanValue1;
             // Remove the trailing value (prepares the next window).
             tempReal = inReal[trailingIdx] - shift;
@@ -694,9 +694,9 @@ impl Core {
                 tempReal *= tempReal;
                 periodTotal2 -= tempReal;
             }
-            // Test the computed variance exactly, never against an epsilon band and
-            // never on the numerator: a floored window's numerator can be a rounding
-            // residue, which would then be divided by zero.
+            // Test the computed variance exactly, never against an epsilon band: an
+            // absolute band zeroes the windows of a low-priced or low-spread series
+            // that fall below it.
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = if variance == 0.0 { 0.0 } else { numer / variance.sqrt() };
             i += 1;
             if !(i <= endIdx) { break; }
@@ -924,9 +924,9 @@ impl ZscoreStream {
             peakTotal2 = if periodTotal2 > peakTotal2 { periodTotal2 } else { peakTotal2 };
             meanValue1 = periodTotal1 * sp.invPeriod;
             variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-            // Taking the deviation against the shift, rather than as x minus a
-            // separately rounded mean, reduces the rounding error when the spread
-            // is small relative to the level.
+            // Form the numerator from the shifted value, as the sums are: x minus
+            // a rounded mean loses the digits a low-spread series has, and dividing
+            // by a small deviation turns that loss into the result's relative error.
             numer = x - shift - meanValue1;
             // Remove the trailing value (prepares the next window).
             tempReal = (if ((trailingIdx & sp.xMask) as usize) != pkSlot0 { sp.x_inReal[(trailingIdx & sp.xMask) as usize] } else { pkVal0 }) - shift;
@@ -998,9 +998,9 @@ impl ZscoreStream {
                 // Re-remove the trailing value under the new shift so the carried state
                 // matches the non-reseed path.
             }
-            // Test the computed variance exactly, never against an epsilon band and
-            // never on the numerator: a floored window's numerator can be a rounding
-            // residue, which would then be divided by zero.
+            // Test the computed variance exactly, never against an epsilon band: an
+            // absolute band zeroes the windows of a low-priced or low-spread series
+            // that fall below it.
             *outReal = if variance == 0.0 { 0.0 } else { numer / variance.sqrt() };
         }
         Ok(outReal)

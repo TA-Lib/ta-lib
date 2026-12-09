@@ -140,9 +140,9 @@
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanValue1 = periodTotal1 * invPeriod;
          variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-         /* Taking the deviation against the shift, rather than as x minus a
-          * separately rounded mean, reduces the rounding error when the spread
-          * is small relative to the level.
+         /* Form the numerator from the shifted value, as the sums are: x minus
+          * a rounded mean loses the digits a low-spread series has, and dividing
+          * by a small deviation turns that loss into the result's relative error.
           */
          numer = x - shift - meanValue1;
          /* Remove the trailing value (prepares the next window). */
@@ -217,9 +217,9 @@
             tempReal *= tempReal;
             periodTotal2 -= tempReal;
          }
-         /* Test the computed variance exactly, never against an epsilon band and
-          * never on the numerator: a floored window's numerator can be a rounding
-          * residue, which would then be divided by zero.
+         /* Test the computed variance exactly, never against an epsilon band: an
+          * absolute band zeroes the windows of a low-priced or low-spread series
+          * that fall below it.
           */
          outReal[outIdx++] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
          i += 1;
@@ -654,9 +654,9 @@
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanValue1 = periodTotal1 * sp.invPeriod;
          variance = periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-         /* Taking the deviation against the shift, rather than as x minus a
-          * separately rounded mean, reduces the rounding error when the spread
-          * is small relative to the level.
+         /* Form the numerator from the shifted value, as the sums are: x minus
+          * a rounded mean loses the digits a low-spread series has, and dividing
+          * by a small deviation turns that loss into the result's relative error.
           */
          numer = x - shift - meanValue1;
          /* Remove the trailing value (prepares the next window). */
@@ -729,9 +729,9 @@
             tempReal *= tempReal;
             periodTotal2 -= tempReal;
          }
-         /* Test the computed variance exactly, never against an epsilon band and
-          * never on the numerator: a floored window's numerator can be a rounding
-          * residue, which would then be divided by zero.
+         /* Test the computed variance exactly, never against an epsilon band: an
+          * absolute band zeroes the windows of a low-priced or low-spread series
+          * that fall below it.
           */
          cur_outReal = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
          return cur_outReal;
@@ -780,9 +780,9 @@
       sp.peakTotal2 = (sp.periodTotal2 > sp.peakTotal2) ? sp.periodTotal2 : sp.peakTotal2;
       meanValue1 = sp.periodTotal1 * sp.invPeriod;
       variance = sp.periodTotal2 * sp.invPeriod - meanValue1 * meanValue1;
-      /* Taking the deviation against the shift, rather than as x minus a
-       * separately rounded mean, reduces the rounding error when the spread
-       * is small relative to the level.
+      /* Form the numerator from the shifted value, as the sums are: x minus
+       * a rounded mean loses the digits a low-spread series has, and dividing
+       * by a small deviation turns that loss into the result's relative error.
        */
       numer = x - sp.shift - meanValue1;
       /* Remove the trailing value (prepares the next window). */
@@ -857,9 +857,9 @@
          tempReal *= tempReal;
          sp.periodTotal2 -= tempReal;
       }
-      /* Test the computed variance exactly, never against an epsilon band and
-       * never on the numerator: a floored window's numerator can be a rounding
-       * residue, which would then be divided by zero.
+      /* Test the computed variance exactly, never against an epsilon band: an
+       * absolute band zeroes the windows of a low-priced or low-spread series
+       * that fall below it.
        */
       sp.cur_outReal = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
       sp.i += 1;
@@ -945,9 +945,9 @@
          peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
          meanValue1 = periodTotal1 * invPeriod;
          variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
-         /* Taking the deviation against the shift, rather than as x minus a
-          * separately rounded mean, reduces the rounding error when the spread
-          * is small relative to the level.
+         /* Form the numerator from the shifted value, as the sums are: x minus
+          * a rounded mean loses the digits a low-spread series has, and dividing
+          * by a small deviation turns that loss into the result's relative error.
           */
          numer = x - shift - meanValue1;
          /* Remove the trailing value (prepares the next window). */
@@ -1022,9 +1022,9 @@
             tempReal *= tempReal;
             periodTotal2 -= tempReal;
          }
-         /* Test the computed variance exactly, never against an epsilon band and
-          * never on the numerator: a floored window's numerator can be a rounding
-          * residue, which would then be divided by zero.
+         /* Test the computed variance exactly, never against an epsilon band: an
+          * absolute band zeroes the windows of a low-priced or low-spread series
+          * that fall below it.
           */
          outReal[outIdx++ * outStride] = (variance == 0.0) ? 0.0 : numer / Math.sqrt(variance);
          i += 1;

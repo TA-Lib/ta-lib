@@ -83,9 +83,9 @@ TA_RetCode zscore(int startIdx, int endIdx,
       meanValue1 = periodTotal1 * invPeriod;
       variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
 
-      /* Taking the deviation against the shift, rather than as x minus a
-       * separately rounded mean, reduces the rounding error when the spread
-       * is small relative to the level.
+      /* Form the numerator from the shifted value, as the sums are: x minus
+       * a rounded mean loses the digits a low-spread series has, and dividing
+       * by a small deviation turns that loss into the result's relative error.
        */
       numer = ( x - shift ) - meanValue1;
 
@@ -174,9 +174,9 @@ TA_RetCode zscore(int startIdx, int endIdx,
          periodTotal2 -= tempReal;
       }
 
-      /* Test the computed variance exactly, never against an epsilon band and
-       * never on the numerator: a floored window's numerator can be a rounding
-       * residue, which would then be divided by zero.
+      /* Test the computed variance exactly, never against an epsilon band: an
+       * absolute band zeroes the windows of a low-priced or low-spread series
+       * that fall below it.
        */
       outReal[outIdx++] = ( variance == 0.0 ) ? 0.0 : numer / sqrt( variance );
       i++;

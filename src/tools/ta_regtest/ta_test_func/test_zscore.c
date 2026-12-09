@@ -37,12 +37,14 @@
  *  -------------------------------------------------------------------
  *  JS       jseiden12
  *  CC       Claude Code (AI assistant)
+ *  MF       Mario Fortier
  *
  * Change history:
  *
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  120826 JS,CC  First version (#685).
+ *  120826 MF,CC  Scale leg: x * 2^k keeps every output's bits.
  */
 
 /* Description:
@@ -59,12 +61,14 @@
  *        startIdx sweep, flat windows excluded.
  *     D. A constant series reads exactly +0.0 on every bar.
  *     E. Contract: period 1 rejected, lookback, outBegIdx.
- *     F. In place, bitwise, over ranges that cross several rebuilds.
+ *     F. In place, bitwise, over ranges that cross the every-32N rebuild.
  *     G. The startIdx/endIdx range sweep.
  *     H. Cross-language: the hand case and the constant series, routed
  *        through server_verify().
+ *     I. x * 2^k keeps every output's bits, so an absolute threshold down
+ *        to about 1e-244 cannot stand in for the exact zero-variance test.
  *
- *   Legs A, C, D and F assert the exact number of values they compared.
+ *   Legs A, C, D, F and I assert the exact number of values they compared.
  */
 
 /**** Headers ****/
@@ -167,6 +171,7 @@ static int g_zsComposeCmp;
 static int g_zsComposeFlat;
 static int g_zsFlatCmp;
 static int g_zsAliasCmp;
+static int g_zsScaleCmp;
 
 /**** Local functions declarations. ****/
 static ErrorNumber test_zs_oracle( const TA_History *history );
@@ -177,6 +182,7 @@ static ErrorNumber test_zs_contract( const TA_History *history );
 static ErrorNumber test_zs_alias( const TA_History *history );
 static ErrorNumber test_zs_range( const TA_History *history );
 static ErrorNumber test_zs_route( void );
+static ErrorNumber test_zs_scale( const TA_History *history );
 
 /**** Global functions definitions. ****/
 ErrorNumber test_func_zscore( TA_History *history )
@@ -186,7 +192,7 @@ ErrorNumber test_func_zscore( TA_History *history )
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
 
    g_zsOracleCmp = g_zsComposeCmp = g_zsComposeFlat = 0;
-   g_zsFlatCmp = g_zsAliasCmp = 0;
+   g_zsFlatCmp = g_zsAliasCmp = g_zsScaleCmp = 0;
 
 #define ZS_RUN(call) do { err = (call); if( err != TA_TEST_PASS ) return err; } while(0)
    ZS_RUN( test_zs_oracle( history ) );
@@ -197,6 +203,7 @@ ErrorNumber test_func_zscore( TA_History *history )
    ZS_RUN( test_zs_alias( history ) );
    ZS_RUN( test_zs_range( history ) );
    ZS_RUN( test_zs_route() );
+   ZS_RUN( test_zs_scale( history ) );
 #undef ZS_RUN
 
    /* Literal counts: every leg above is decided from the inputs alone. */
@@ -208,6 +215,7 @@ ErrorNumber test_func_zscore( TA_History *history )
          { "composition flat",     102, &g_zsComposeFlat  },
          { "flat",               14740, &g_zsFlatCmp      },
          { "alias",               2509, &g_zsAliasCmp     },
+         { "scale",               1870, &g_zsScaleCmp     },
       };
       unsigned int c;
 
@@ -303,8 +311,7 @@ static ErrorNumber zs_composed( const double *in, int startIdx, int endIdx, int 
               "(%d,%d)\n", period, (int)rc1, b1, n1, (int)rc2, b2, n2 );
       return TA_TESTUTIL_TFRR_BAD_RETCODE;
    }
-   /* A zero deviation is left at 0.0 here, never divided by: callers skip
-    * those bars. */
+   /* Callers skip the bars where the deviation is zero. */
    for( i = 0; i < n1; i++ )
       out[i] = ( sd[i] == 0.0 ) ? 0.0 : ( in[b1+i] - sma[i] ) / sd[i];
    *begIdx = b1;
@@ -341,7 +348,7 @@ static ErrorNumber test_zs_hand( void )
       printf( "ZSCORE hand Fail: rc=%d (%d,%d)\n", (int)retCode, begIdx, nbElement );
       return TA_TESTUTIL_TFRR_BAD_BEGIDX;
    }
-   /* 1e-12 relative, the spec issue's bound: the body is about 1e-15 from it. */
+   /* 1e-12 relative, the spec issue's bound. */
    rel = fabs( out[0] - ZS_HAND_WANT ) / ZS_HAND_WANT;
    if( !( rel <= 1e-12 ) )
    {
@@ -539,8 +546,8 @@ static ErrorNumber test_zs_contract( const TA_History *history )
    return TA_TEST_PASS;
 }
 
-/* (F) The body rebuilds its sums every 32N bars: N = 2 and 3 cross several on
- * the corpus, and each startIdx moves where they fall. */
+/* (F) The body rebuilds its sums every 32N bars: N = 2 and 3 cross it on the
+ * corpus, and each startIdx moves where they fall. */
 static ErrorNumber test_zs_alias( const TA_History *history )
 {
    static double clean[ZS_CAP], alias[ZS_CAP];
@@ -682,4 +689,59 @@ static ErrorNumber test_zs_route( void )
    e = zs_route_one( flat, ZS_FLAT_NB, 2 );
    if( e != TA_TEST_PASS ) return e;
    return zs_route_one( flat, ZS_FLAT_NB, 20 );
+}
+
+/* (I) x * 2^k must keep every output's bits. At 2^-400 the smallest corpus
+ * variance falls near 1e-244, so a guard written as an absolute band instead
+ * of variance == 0.0 zeroes it. Keep k inside +-400: beyond it an
+ * intermediate of the rebuild goes subnormal on this corpus. */
+static ErrorNumber test_zs_scale( const TA_History *history )
+{
+   static const int periods[] = { 2, 5, 20, 50 };
+   static const int pow2[] = { -400, 400 };
+   static double base[ZS_CAP], scaled[ZS_CAP], in[ZS_CAP];
+   TA_Integer begIdx, nbElement, begIdx2, nbElement2;
+   TA_RetCode retCode;
+   int nbBars = (int)history->nbBars;
+   unsigned int p, k;
+   int i;
+
+   if( nbBars > ZS_CAP )
+      nbBars = ZS_CAP;
+
+   for( p = 0; p < sizeof(periods)/sizeof(periods[0]); p++ )
+   {
+      int n = periods[p];
+
+      retCode = TA_ZSCORE( 0, nbBars-1, history->close, n, &begIdx, &nbElement, base );
+      if( retCode != TA_SUCCESS )
+      {
+         printf( "ZSCORE scale Fail [N=%d]: rc=%d\n", n, (int)retCode );
+         return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+      for( k = 0; k < sizeof(pow2)/sizeof(pow2[0]); k++ )
+      {
+         for( i = 0; i < nbBars; i++ )
+            in[i] = ldexp( history->close[i], pow2[k] );
+         retCode = TA_ZSCORE( 0, nbBars-1, in, n, &begIdx2, &nbElement2, scaled );
+         if( retCode != TA_SUCCESS || begIdx2 != begIdx || nbElement2 != nbElement )
+         {
+            printf( "ZSCORE scale Fail [N=%d x 2^%d]: rc=%d (%d,%d) vs (%d,%d)\n",
+                    n, pow2[k], (int)retCode, begIdx2, nbElement2, begIdx, nbElement );
+            return TA_TESTUTIL_TFRR_BAD_BEGIDX;
+         }
+         for( i = 0; i < nbElement; i++ )
+         {
+            if( memcmp( &scaled[i], &base[i], sizeof(double) ) != 0 )
+            {
+               printf( "ZSCORE scale Fail [N=%d x 2^%d] bar %d: %.17g, unscaled "
+                       "%.17g\n", n, pow2[k], begIdx+i, scaled[i], base[i] );
+               return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+            }
+            g_zsScaleCmp++;
+         }
+      }
+   }
+
+   return TA_TEST_PASS;
 }
