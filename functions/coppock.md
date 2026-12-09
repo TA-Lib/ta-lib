@@ -214,3 +214,17 @@ TA-Lib Definition: [`coppock.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_c
 Python: `talib.COPPOCK`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
+
+## Aliases
+
+Coppock Curve, Coppock Indicator
+
+## See Also
+
+[ROC](/functions/roc.md) · [WMA](/functions/wma.md) · [KST](/functions/kst.md)
+
+## References
+
+* E. S. C. Coppock, "The Madness of Crowds", *Barron's*, 15 October 1962, p. 5.
+* Donald J. Dunham Jr., [*An Analysis of Stock Market Indicators*](https://hdl.handle.net/10945/11637), M.S. thesis, U.S. Naval Postgraduate School, 1964: describes the Trendex Model and lists the *Barron's* article in its bibliography.
+* StockCharts ChartSchool, [Coppock Curve](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-indicators/coppock-curve)

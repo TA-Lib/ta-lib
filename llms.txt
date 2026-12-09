@@ -322,6 +322,7 @@ This documentation is built from the main branch and can be ahead of the newest 
 - [Weighted Moving Average (WMA)](https://ta-lib.org/functions/wma.md): Linearly weighted moving average: each of the last N prices is weighted by its position, oldest getting weight 1 and newest weight N.
 - [Zig Zag (ZIGZAG)](https://ta-lib.org/functions/zigzag.md): The percent-filter swing line.
 - [Zero-Lag Exponential Moving Average (ZLEMA)](https://ta-lib.org/functions/zlema.md): Zero-Lag Exponential Moving Average: an EMA applied not to price but to a de-lagged series that extrapolates price forward by the EMA's own lag…
+- [Z-Score (ZSCORE)](https://ta-lib.org/functions/zscore.md): How many standard deviations the value sits above or below the mean of its own trailing window: the rolling standard score.
 
 ### Migrating from other libraries
 

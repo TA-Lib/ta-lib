@@ -247,3 +247,15 @@ TA-Lib Definition: [`donchian.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_
 Python: `talib.DONCHIAN`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
 
 TA-Lib is also available for R and more using a [wrapper](/install/#wrappers).
+
+## Aliases
+
+Donchian Channels, Price Channel
+
+## See Also
+
+[MAX](/functions/max.md) · [MIN](/functions/min.md) · [MIDPRICE](/functions/midprice.md) · [KC](/functions/kc.md)
+
+## References
+
+* StockCharts ChartSchool, [Price Channels](https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/price-channels)
