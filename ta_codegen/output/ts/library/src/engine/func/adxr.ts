@@ -42,8 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/adxr.ts';
 
-const WASM_FROM_BARS = 60;
-const WASM_TO_BARS = 125;
+const WASM_FROM_BARS = 10000;
 
 /** @internal */
 export function adxr(prices: { open?: ArrayLike<number> | undefined; high: ArrayLike<number>; low: ArrayLike<number>; close: ArrayLike<number>; volume?: ArrayLike<number> | undefined; openInterest?: ArrayLike<number> | undefined }, options?: AdxrOptions): AdxrResult {
@@ -135,7 +134,7 @@ function adxrWasm(prices: { open?: ArrayLike<number> | undefined; high: ArrayLik
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
-  if (engineRoute.mode === 0 && (last - lo + 1 < WASM_FROM_BARS || last - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   if (outReal !== undefined) {
@@ -230,7 +229,7 @@ function adxrPositionalWasm(startIdx: number, endIdx: number, inHigh: ArrayLike<
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
-  if (engineRoute.mode === 0 && (endIdx - lo + 1 < WASM_FROM_BARS || endIdx - lo + 1 > WASM_TO_BARS)) {
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
     return null;
   }
   const room = outputRoom(startIdx, endIdx, lookback, [inHigh, inLow, inClose], [outReal], [Float64Array]);

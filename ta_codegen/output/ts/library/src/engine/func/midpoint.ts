@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/midpoint.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 250;
 
 /** @internal */
 export function midpoint(real: ArrayLike<number>, options?: MidpointOptions): MidpointResult {

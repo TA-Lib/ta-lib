@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/hma.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 5000;
 
 /** @internal */
 export function hma(real: ArrayLike<number>, options?: HmaOptions): HmaResult {

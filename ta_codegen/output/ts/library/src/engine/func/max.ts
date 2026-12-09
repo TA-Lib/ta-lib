@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/max.ts';
 
-const WASM_FROM_BARS = 60;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function max(real: ArrayLike<number>, options?: MaxOptions): MaxResult {

@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/coppock.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 1000;
 
 /** @internal */
 export function coppock(real: ArrayLike<number>, options?: CoppockOptions): CoppockResult {

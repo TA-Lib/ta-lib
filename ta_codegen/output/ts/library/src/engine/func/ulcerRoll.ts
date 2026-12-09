@@ -42,7 +42,7 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/ulcerRoll.ts';
 
-const WASM_FROM_BARS = 30;
+const WASM_FROM_BARS = 500;
 
 /** @internal */
 export function ulcerRoll(real: ArrayLike<number>, options?: UlcerRollOptions): UlcerRollResult {

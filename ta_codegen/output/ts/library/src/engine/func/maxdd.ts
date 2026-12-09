@@ -42,21 +42,21 @@ import { engineDown, engineFor, engineRoute, fellThrough, isInt32, optionalInt32
 
 export * from '../../func/maxdd.ts';
 
+const WASM_FROM_BARS = 500;
+
 /** @internal */
 export function maxdd(real: ArrayLike<number>, options?: MaxddOptions): MaxddResult {
-  if (engineRoute.mode !== 0) {
-    let routed: MaxddResult | null;
-    try {
-      routed = maxddWasm(real, options);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MAXDD', maxddJs(real, options));
-    }
+  let routed: MaxddResult | null;
+  try {
+    routed = maxddWasm(real, options);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MAXDD', maxddJs(real, options));
   }
   return maxddJs(real, options);
 }
@@ -70,19 +70,17 @@ export function maxddPositional(
   outReal: Float64Array,
   core: Core = Core.DEFAULT,
 ): OutRange {
-  if (engineRoute.mode !== 0) {
-    let routed: OutRange | null;
-    try {
-      routed = maxddPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
-    } catch {
-      routed = fellThrough('threw');
-    }
-    if (routed !== null) {
-      return routed;
-    }
-    if (engineRoute.mode === 2) {
-      return strictFallThrough('MAXDD', maxddPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
-    }
+  let routed: OutRange | null;
+  try {
+    routed = maxddPositionalWasm(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
+  } catch {
+    routed = fellThrough('threw');
+  }
+  if (routed !== null) {
+    return routed;
+  }
+  if (engineRoute.mode === 2) {
+    return strictFallThrough('MAXDD', maxddPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core));
   }
   return maxddPositionalJs(startIdx, endIdx, inReal, optInTimePeriod, outReal, core);
 }
@@ -91,6 +89,9 @@ function maxddWasm(real: ArrayLike<number>, options: MaxddOptions | undefined): 
   const n = seriesLength(real);
   if (n < 1) {
     return fellThrough('input');
+  }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
   }
   if (engineDown()) {
     return null;
@@ -122,6 +123,9 @@ function maxddWasm(real: ArrayLike<number>, options: MaxddOptions | undefined): 
     return fellThrough('parameter');
   }
   const lo = (first > lookback ? first : lookback) - lookback;
+  if (engineRoute.mode === 0 && last - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   if (outReal !== undefined) {
     return maxddBuffered(first, last, lo, lookback, n, real, optInTimePeriod, outReal);
   }
@@ -178,6 +182,9 @@ function maxddPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
   if (n < 1) {
     return fellThrough('input');
   }
+  if (engineRoute.mode === 0 && n < WASM_FROM_BARS) {
+    return null;
+  }
   if (engineDown()) {
     return null;
   }
@@ -198,6 +205,9 @@ function maxddPositionalWasm(startIdx: number, endIdx: number, inReal: ArrayLike
     return fellThrough('parameter');
   }
   const lo = (startIdx > lookback ? startIdx : lookback) - lookback;
+  if (engineRoute.mode === 0 && endIdx - lo + 1 < WASM_FROM_BARS) {
+    return null;
+  }
   const room = outputRoom(startIdx, endIdx, lookback, [inReal], [outReal], [Float64Array]);
   if (room < 0) {
     return fellThrough(room === -1 ? 'parameter' : 'buffer');
