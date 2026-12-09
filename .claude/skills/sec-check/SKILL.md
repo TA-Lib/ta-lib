@@ -43,6 +43,15 @@ log open questions; here, stopping IS the correct output.
 
 1. **Resolve the target.** Parse `<PR>` to a bare number.
 
+   **Automated verdict first.** Where `~/sets/ta-ops/bin/pr-verdict` exists,
+   an automated reviewer applies this skill to each new head commit of every
+   PR not opened by the owner; run `~/sets/ta-ops/bin/pr-verdict <PR>`. Exit 0 or 1: it
+   printed the verdict for the PR's current head commit; report that as this
+   skill's verdict (step 4) and stop. Exit 2: there is none for the current
+   head; say what it printed and ask the user whether to wait for it (it
+   runs every 15 minutes) or to run the steps below now. A verdict for an
+   older commit never counts.
+
 2. **Gather context** — don't skip this, a diff without context is easy to
    misjudge:
    ```bash
