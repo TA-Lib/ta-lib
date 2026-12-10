@@ -59,6 +59,9 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
+ *               Gil-Werman); the stream, and the Go and TS batch, keep the
+ *               rescan as stoch_ALT1.
  */
 
 import { EMAVariation, MAType, MATypes } from '../enums.ts';
@@ -68,6 +71,8 @@ import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
 import { MaStream, maLookbackPositional, maOpenAndFillInternal, maOpenInternal, maPositional } from './ma.ts';
+
+/* Using stoch_ALT1 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function stochLookbackPositional(optInFastK_Period: number, optInSlowK_Period: number, optInSlowK_MAType: MAType | typeof Core.INTEGER_DEFAULT, optInSlowD_Period: number, optInSlowD_MAType: MAType | typeof Core.INTEGER_DEFAULT, core: Core = Core.DEFAULT): number {
@@ -201,36 +206,6 @@ export function stochImpl(
     return RetCode.BAD_PARAM;
   }
   i = 0;
-  /* With stochastic, there is a total of 4 different lines that
-   * are defined: FASTK, FASTD, SLOWK and SLOWD.
-   *
-   * The D is the signal line usually drawn over its
-   * corresponding K function.
-   *
-   *                    (Today's Close - LowestLow)
-   *  FASTK(Kperiod) =  --------------------------- * 100
-   *                     (HighestHigh - LowestLow)
-   *
-   *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-   *
-   *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-   *
-   *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-   *
-   * The HighestHigh and LowestLow are the extreme values among the
-   * last 'Kperiod'.
-   *
-   * SLOWK and FASTD are equivalent when using the same period.
-   *
-   * The following shows how these four lines are made available in TA-LIB:
-   *
-   *  TA_STOCH  : Returns the SLOWK and SLOWD
-   *  TA_STOCHF : Returns the FASTK and FASTD
-   *
-   * The TA_STOCH function correspond to the more widely implemented version
-   * found in many software/charting package. The TA_STOCHF is more rarely
-   * used because its higher volatility cause often whipsaws.
-   */
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackKSlow = maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
@@ -297,7 +272,9 @@ export function stochImpl(
   } else {
     tempBuffer = new Float64Array(endIdx - today + 1);
   }
-  /* Do the K calculation */
+  /* Do the K calculation. The window is rescanned only when a cached
+   * extremum drops out of it.
+   */
   while (today <= endIdx) {
     /* Set the lowest low */
     tmp = inLow[today];
@@ -738,6 +715,8 @@ export function stoch(prices: { open?: ArrayLike<number> | undefined; high: Arra
 
 /**** Streaming API *****/
 
+/* Using stoch_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
+
 /**
  * A live STOCH stream: one value per closed bar, bit-identical to {@link stoch}
  * over the same series. Open it with {@link stochOpen} or
@@ -1167,36 +1146,6 @@ function stochOpenImpl(
   const sc_outSlowK = outStride === 1 ? outSlowK : new Float64Array(historyLen);
   const sc_outSlowD = outStride === 1 ? outSlowD : new Float64Array(historyLen);
   i = 0;
-  /* With stochastic, there is a total of 4 different lines that
-   * are defined: FASTK, FASTD, SLOWK and SLOWD.
-   *
-   * The D is the signal line usually drawn over its
-   * corresponding K function.
-   *
-   *                    (Today's Close - LowestLow)
-   *  FASTK(Kperiod) =  --------------------------- * 100
-   *                     (HighestHigh - LowestLow)
-   *
-   *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-   *
-   *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-   *
-   *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-   *
-   * The HighestHigh and LowestLow are the extreme values among the
-   * last 'Kperiod'.
-   *
-   * SLOWK and FASTD are equivalent when using the same period.
-   *
-   * The following shows how these four lines are made available in TA-LIB:
-   *
-   *  TA_STOCH  : Returns the SLOWK and SLOWD
-   *  TA_STOCHF : Returns the FASTK and FASTD
-   *
-   * The TA_STOCH function correspond to the more widely implemented version
-   * found in many software/charting package. The TA_STOCHF is more rarely
-   * used because its higher volatility cause often whipsaws.
-   */
   /* Identify the lookback needed. */
   lookbackK = optInFastK_Period - 1;
   lookbackKSlow = maLookbackPositional(optInSlowK_Period, (optInSlowK_MAType as MAType), core);
@@ -1263,7 +1212,9 @@ function stochOpenImpl(
   } else {
     tempBuffer = new Float64Array(endIdx - today + 1);
   }
-  /* Do the K calculation */
+  /* Do the K calculation. The window is rescanned only when a cached
+   * extremum drops out of it.
+   */
   while (today <= endIdx) {
     /* Set the lowest low */
     tmp = inLow[today];

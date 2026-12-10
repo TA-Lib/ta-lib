@@ -69,6 +69,9 @@
  *               `(highest-lowest)/100.0` underflowed to 0.0 on a denormal
  *               range that the guard still called "not flat".
  *  112726 MF,CC Seed on the first bar under TA_EMAVariation_FIRST_BAR_SEED (#622).
+ *  120926 MF,CC #691. Block-scan the batch Fast-K window extremes (Van Herk /
+ *               Gil-Werman); the stream, and the Go and TS batch, keep the
+ *               rescan as stoch_ALT1.
  */
 
 TA_LIB_API int TA_STOCH_Lookback( int optInFastK_Period, int optInSlowK_Period, TA_MAType optInSlowK_MAType, int optInSlowD_Period, TA_MAType optInSlowD_MAType )
@@ -127,14 +130,20 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
                                 double        outSlowK[],
                                 double        outSlowD[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    TA_RetCode retCode;
    double lowest;
    double highest;
    double tmp;
    double *tempBuffer;
    int outIdx;
-   int lowestIdx;
-   int highestIdx;
    int lookbackTotal;
    int lookbackK;
    int lookbackKSlow;
@@ -144,6 +153,10 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    int i;
    int slowKIdx;
    int bufferIsAllocated;
+   int blockStart;
+   int nAvail;
+   int m;
+   int blockNext;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -185,7 +198,6 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
    if( outSlowK == outSlowD )
       return TA_BAD_PARAM;
 
-   i = 0;
    /* With stochastic, there is a total of 4 different lines that
     * are defined: FASTK, FASTD, SLOWK and SLOWD.
     *
@@ -268,16 +280,73 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
       slowKIdx = 0;
    }
    today = trailingIdx + lookbackK;
-   highestIdx = -1;
-   lowestIdx = highestIdx;
-   lowest = 0.0;
-   highest = lowest;
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(567);
+   if( (int)optInFastK_Period > (int)(sizeof(local_sufHighest)/sizeof(double)) )
+   {
+      sufHighest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !sufHighest )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighest = &local_sufHighest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(568);
+   if( (int)optInFastK_Period > (int)(sizeof(local_preHighest)/sizeof(double)) )
+   {
+      preHighest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !preHighest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preHighest = &local_preHighest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(569);
+   if( (int)optInFastK_Period > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+   {
+      sufLowest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !sufLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowest = &local_sufLowest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(570);
+   if( (int)optInFastK_Period > (int)(sizeof(local_preLowest)/sizeof(double)) )
+   {
+      preLowest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !preLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preLowest = &local_preLowest[0];
+   }
    /* Allocate a temporary buffer large enough to
     * store the K.
     *
     * When outSlowK aliases a price input the caller buffer doubles as the
-    * scratch, saving one allocation: the K writes trail the min/max window
-    * reads, and the final memmove is overlap-safe. outSlowD must NOT be
+    * scratch, saving one allocation. That is safe because the K of bar b is
+    * stored at an index no higher than b-lookbackK, below every bar the block
+    * scan reads afterwards: a round's prefix pass copies its bars into
+    * scratch before any of them is written, and the next round starts at the
+    * next block. The final memmove is overlap-safe. outSlowD must NOT be
     * elected: the %D ma() below would then run in place over the smoothed K
     * that the memmove into outSlowK still needs (issue #130).
     */
@@ -291,56 +360,54 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
       tempBuffer = malloc((endIdx - today + 1) * sizeof(double));
       if( !tempBuffer )
       {
+         if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+         if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+         if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+         if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_ALLOC_ERR;
       }
    }
-   /* Do the K calculation */
+   /* Van Herk / Gil-Werman block scan: one backward pass builds the older
+    * block's suffix extrema, one forward pass the newer block's prefix
+    * extrema, and a third combines them into the K of every bar whose window
+    * spans the boundary. The extremes take no data-dependent branch, and the
+    * work per bar does not grow with the period.
+    *
+    * A whole block at a time cannot be a per-bar automaton, so the streaming
+    * tier runs stoch_ALT1 below.
+    */
+   blockStart = trailingIdx;
    while( today <= endIdx )
    {
-      /* Set the lowest low */
-      tmp = inLow[today];
-      if( lowestIdx < trailingIdx )
+      /* Keep the incumbent on a tie, in all three passes: that is what lets
+       * each select compile to a single min/max instruction.
+       */
+      i = blockStart + optInFastK_Period - 1;
+      highest = inHigh[i];
+      lowest = inLow[i];
+      sufHighest[optInFastK_Period - 1] = highest;
+      sufLowest[optInFastK_Period - 1] = lowest;
+      TA_UNROLL(4)
+      while( i > blockStart )
       {
-         lowestIdx = trailingIdx;
-         lowest = inLow[lowestIdx];
-         i = lowestIdx;
-         while( ++i <= today )
+         i -= 1;
+         tmp = inHigh[i];
+         if( tmp > highest )
          {
-            tmp = inLow[i];
-            if( tmp < lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
+            highest = tmp;
          }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
-      }
-      /* Set the highest high */
-      tmp = inHigh[today];
-      if( highestIdx < trailingIdx )
-      {
-         highestIdx = trailingIdx;
-         highest = inHigh[highestIdx];
-         i = highestIdx;
-         while( ++i <= today )
+         tmp = inLow[i];
+         if( tmp < lowest )
          {
-            tmp = inHigh[i];
-            if( tmp > highest )
-            {
-               highestIdx = i;
-               highest = tmp;
-            }
+            lowest = tmp;
          }
-      } else if( tmp >= highest )
-      {
-         highestIdx = today;
-         highest = tmp;
+         sufHighest[i - blockStart] = highest;
+         sufLowest[i - blockStart] = lowest;
       }
+      highest = sufHighest[0];
+      lowest = sufLowest[0];
       /* Divide by the range itself and scale after: the guard has to test the
        * very expression the division uses, or a scaling step can carry a
        * guarded-non-zero into a zero divisor.
@@ -358,9 +425,69 @@ TA_LIB_API TA_RetCode TA_STOCH( int    startIdx,
       {
          tempBuffer[outIdx++] = 0.0;
       }
-      trailingIdx += 1;
       today += 1;
+      if( today <= endIdx )
+      {
+         /* Prefix extrema of the next block, clamped to what remains. */
+         blockNext = blockStart + optInFastK_Period;
+         nAvail = endIdx - blockNext + 1;
+         if( nAvail > optInFastK_Period - 1 )
+         {
+            nAvail = optInFastK_Period - 1;
+         }
+         highest = inHigh[blockNext];
+         lowest = inLow[blockNext];
+         preHighest[0] = highest;
+         preLowest[0] = lowest;
+         i = 1;
+         TA_UNROLL(4)
+         while( i < nAvail )
+         {
+            tmp = inHigh[blockNext + i];
+            if( tmp > highest )
+            {
+               highest = tmp;
+            }
+            tmp = inLow[blockNext + i];
+            if( tmp < lowest )
+            {
+               lowest = tmp;
+            }
+            preHighest[i] = highest;
+            preLowest[i] = lowest;
+            i += 1;
+         }
+         /* The bar emitted for offset m is today+m-1. */
+         m = 1;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m - 1] > highest )
+            {
+               highest = preHighest[m - 1];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m - 1] < lowest )
+            {
+               lowest = preLowest[m - 1];
+            }
+            if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
+            {
+               tempBuffer[outIdx++] = (inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+            } else 
+            {
+               tempBuffer[outIdx++] = 0.0;
+            }
+            m += 1;
+         }
+         today = today + nAvail;
+      }
+      blockStart = blockStart + optInFastK_Period;
    }
+   if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+   if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+   if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+   if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    /* Un-smoothed K calculation completed. This K calculation is not returned
     * to the caller. It is always smoothed and then return.
     * Some documentation will refer to the smoothed version as being
@@ -428,14 +555,20 @@ TA_RetCode TA_S_STOCH( int    startIdx,
                        double        outSlowK[],
                        double        outSlowD[] )
 {
+   double local_sufHighest[30];
+   double *sufHighest = &local_sufHighest[0];
+   double local_preHighest[30];
+   double *preHighest = &local_preHighest[0];
+   double local_sufLowest[30];
+   double *sufLowest = &local_sufLowest[0];
+   double local_preLowest[30];
+   double *preLowest = &local_preLowest[0];
    TA_RetCode retCode;
    double lowest;
    double highest;
    double tmp;
    double *tempBuffer;
    int outIdx;
-   int lowestIdx;
-   int highestIdx;
    int lookbackTotal;
    int lookbackK;
    int lookbackKSlow;
@@ -445,6 +578,10 @@ TA_RetCode TA_S_STOCH( int    startIdx,
    int i;
    int slowKIdx;
    int bufferIsAllocated;
+   int blockStart;
+   int nAvail;
+   int m;
+   int blockNext;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -486,7 +623,6 @@ TA_RetCode TA_S_STOCH( int    startIdx,
    if( outSlowK == outSlowD )
       return TA_BAD_PARAM;
 
-   i = 0;
    lookbackK = optInFastK_Period - 1;
    lookbackKSlow = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
    lookbackDSlow = TA_MA_Lookback(optInSlowD_Period,optInSlowD_MAType);
@@ -512,10 +648,64 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       slowKIdx = 0;
    }
    today = trailingIdx + lookbackK;
-   highestIdx = -1;
-   lowestIdx = highestIdx;
-   lowest = 0.0;
-   highest = lowest;
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(567);
+   if( (int)optInFastK_Period > (int)(sizeof(local_sufHighest)/sizeof(double)) )
+   {
+      sufHighest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !sufHighest )
+      {
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufHighest = &local_sufHighest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(568);
+   if( (int)optInFastK_Period > (int)(sizeof(local_preHighest)/sizeof(double)) )
+   {
+      preHighest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !preHighest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preHighest = &local_preHighest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(569);
+   if( (int)optInFastK_Period > (int)(sizeof(local_sufLowest)/sizeof(double)) )
+   {
+      sufLowest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !sufLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      sufLowest = &local_sufLowest[0];
+   }
+   if( optInFastK_Period < 1 ) return TA_INTERNAL_ERROR(570);
+   if( (int)optInFastK_Period > (int)(sizeof(local_preLowest)/sizeof(double)) )
+   {
+      preLowest = TA_Malloc( sizeof(double)*optInFastK_Period );
+      if( !preLowest )
+      {
+         if( sufHighest != &local_sufHighest[0] ) TA_Free( sufHighest );
+         if( preHighest != &local_preHighest[0] ) TA_Free( preHighest );
+         if( sufLowest != &local_sufLowest[0] ) TA_Free( sufLowest );
+         return TA_ALLOC_ERR;
+      }
+   }
+   else
+   {
+      preLowest = &local_preLowest[0];
+   }
    bufferIsAllocated = 0;
    if( 0 || 0 || 0 )
    {
@@ -526,53 +716,42 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       tempBuffer = malloc((endIdx - today + 1) * sizeof(double));
       if( !tempBuffer )
       {
+         if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+         if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+         if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+         if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_ALLOC_ERR;
       }
    }
+   blockStart = trailingIdx;
    while( today <= endIdx )
    {
-      tmp = (double)inLow[today];
-      if( lowestIdx < trailingIdx )
+      i = blockStart + optInFastK_Period - 1;
+      highest = (double)inHigh[i];
+      lowest = (double)inLow[i];
+      sufHighest[optInFastK_Period - 1] = highest;
+      sufLowest[optInFastK_Period - 1] = lowest;
+      TA_UNROLL(4)
+      while( i > blockStart )
       {
-         lowestIdx = trailingIdx;
-         lowest = (double)inLow[lowestIdx];
-         i = lowestIdx;
-         while( ++i <= today )
+         i -= 1;
+         tmp = (double)inHigh[i];
+         if( tmp > highest )
          {
-            tmp = (double)inLow[i];
-            if( tmp < lowest )
-            {
-               lowestIdx = i;
-               lowest = tmp;
-            }
+            highest = tmp;
          }
-      } else if( tmp <= lowest )
-      {
-         lowestIdx = today;
-         lowest = tmp;
-      }
-      tmp = (double)inHigh[today];
-      if( highestIdx < trailingIdx )
-      {
-         highestIdx = trailingIdx;
-         highest = (double)inHigh[highestIdx];
-         i = highestIdx;
-         while( ++i <= today )
+         tmp = (double)inLow[i];
+         if( tmp < lowest )
          {
-            tmp = (double)inHigh[i];
-            if( tmp > highest )
-            {
-               highestIdx = i;
-               highest = tmp;
-            }
+            lowest = tmp;
          }
-      } else if( tmp >= highest )
-      {
-         highestIdx = today;
-         highest = tmp;
+         sufHighest[i - blockStart] = highest;
+         sufLowest[i - blockStart] = lowest;
       }
+      highest = sufHighest[0];
+      lowest = sufLowest[0];
       if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
       {
          tempBuffer[outIdx++] = ((double)inClose[today] - lowest) / (highest - lowest) * 100.0;
@@ -580,9 +759,67 @@ TA_RetCode TA_S_STOCH( int    startIdx,
       {
          tempBuffer[outIdx++] = 0.0;
       }
-      trailingIdx += 1;
       today += 1;
+      if( today <= endIdx )
+      {
+         blockNext = blockStart + optInFastK_Period;
+         nAvail = endIdx - blockNext + 1;
+         if( nAvail > optInFastK_Period - 1 )
+         {
+            nAvail = optInFastK_Period - 1;
+         }
+         highest = (double)inHigh[blockNext];
+         lowest = (double)inLow[blockNext];
+         preHighest[0] = highest;
+         preLowest[0] = lowest;
+         i = 1;
+         TA_UNROLL(4)
+         while( i < nAvail )
+         {
+            tmp = (double)inHigh[blockNext + i];
+            if( tmp > highest )
+            {
+               highest = tmp;
+            }
+            tmp = (double)inLow[blockNext + i];
+            if( tmp < lowest )
+            {
+               lowest = tmp;
+            }
+            preHighest[i] = highest;
+            preLowest[i] = lowest;
+            i += 1;
+         }
+         m = 1;
+         while( m <= nAvail )
+         {
+            highest = sufHighest[m];
+            if( preHighest[m - 1] > highest )
+            {
+               highest = preHighest[m - 1];
+            }
+            lowest = sufLowest[m];
+            if( preLowest[m - 1] < lowest )
+            {
+               lowest = preLowest[m - 1];
+            }
+            if( !TA_IS_ZERO_SCALED(highest - lowest, fabs(highest) + fabs(lowest)) )
+            {
+               tempBuffer[outIdx++] = ((double)inClose[today + m - 1] - lowest) / (highest - lowest) * 100.0;
+            } else 
+            {
+               tempBuffer[outIdx++] = 0.0;
+            }
+            m += 1;
+         }
+         today = today + nAvail;
+      }
+      blockStart = blockStart + optInFastK_Period;
    }
+   if( sufHighest != &local_sufHighest[0] ) { TA_Free( sufHighest ); sufHighest = &local_sufHighest[0]; }
+   if( preHighest != &local_preHighest[0] ) { TA_Free( preHighest ); preHighest = &local_preHighest[0]; }
+   if( sufLowest != &local_sufLowest[0] ) { TA_Free( sufLowest ); sufLowest = &local_sufLowest[0]; }
+   if( preLowest != &local_preLowest[0] ) { TA_Free( preLowest ); preLowest = &local_preLowest[0]; }
    retCode = TA_MA(slowKIdx,outIdx - 1,tempBuffer,optInSlowK_Period,optInSlowK_MAType,outBegIdx,outNBElement,tempBuffer);
    if( retCode != TA_SUCCESS || *outNBElement == 0 )
    {
@@ -615,6 +852,8 @@ TA_RetCode TA_S_STOCH( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using stoch_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES} */
 
 struct TA_STOCH_Stream {
    /* The bars this handle has an output for (see TA_STOCH_OutRange). */
@@ -792,36 +1031,6 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
       int i = 0;
       int slowKIdx;
       int bufferIsAllocated;
-      /* With stochastic, there is a total of 4 different lines that
-       * are defined: FASTK, FASTD, SLOWK and SLOWD.
-       *
-       * The D is the signal line usually drawn over its
-       * corresponding K function.
-       *
-       *                    (Today's Close - LowestLow)
-       *  FASTK(Kperiod) =  --------------------------- * 100
-       *                     (HighestHigh - LowestLow)
-       *
-       *  FASTD(FastDperiod, MA type) = MA Smoothed FASTK over FastDperiod
-       *
-       *  SLOWK(SlowKperiod, MA type) = MA Smoothed FASTK over SlowKperiod
-       *
-       *  SLOWD(SlowDperiod, MA Type) = MA Smoothed SLOWK over SlowDperiod
-       *
-       * The HighestHigh and LowestLow are the extreme values among the
-       * last 'Kperiod'.
-       *
-       * SLOWK and FASTD are equivalent when using the same period.
-       *
-       * The following shows how these four lines are made available in TA-LIB:
-       *
-       *  TA_STOCH  : Returns the SLOWK and SLOWD
-       *  TA_STOCHF : Returns the FASTK and FASTD
-       *
-       * The TA_STOCH function correspond to the more widely implemented version
-       * found in many software/charting package. The TA_STOCHF is more rarely
-       * used because its higher volatility cause often whipsaws.
-       */
       /* Identify the lookback needed. */
       lookbackK = optInFastK_Period - 1;
       lookbackKSlow = TA_MA_Lookback(optInSlowK_Period,optInSlowK_MAType);
@@ -903,7 +1112,9 @@ static TA_OPEN_INLINE TA_RetCode TA_STOCH_OpenBody( struct TA_STOCH_Stream **str
             return TA_ALLOC_ERR;
          }
       }
-      /* Do the K calculation */
+      /* Do the K calculation. The window is rescanned only when a cached
+       * extremum drops out of it.
+       */
       while( today <= endIdx )
       {
          /* Set the lowest low */

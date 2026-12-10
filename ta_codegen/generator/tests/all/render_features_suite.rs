@@ -2634,13 +2634,20 @@ fn java_renders_the_block_scan_with_a_keyed_twin() {
     let registry = common::make_registry();
     let helpers = common::make_helpers();
     // (name, selects per twin, key arrays per twin, the guard's scanned inputs, the lookback's arguments)
-    let scans: [(&str, usize, usize, &[&str], &str); 7] = [
+    let scans: [(&str, usize, usize, &[&str], &str); 8] = [
         ("max", 3, 2, &["inReal"], "optInTimePeriod"),
         ("midpoint", 6, 4, &["inReal"], "optInTimePeriod"),
         ("midprice", 6, 4, &["inHigh", "inLow"], "optInTimePeriod"),
         ("min", 3, 2, &["inReal"], "optInTimePeriod"),
         ("minmax", 6, 4, &["inReal"], "optInTimePeriod"),
         ("pso", 8, 4, &["inHigh", "inLow"], "optInFastK_Period, optInEMAPeriod"),
+        (
+            "stoch",
+            6,
+            4,
+            &["inHigh", "inLow"],
+            "optInFastK_Period, optInSlowK_Period, optInSlowK_MAType, optInSlowD_Period, optInSlowD_MAType",
+        ),
         ("willr", 6, 4, &["inHigh", "inLow"], "optInTimePeriod"),
     ];
 
@@ -2684,7 +2691,7 @@ fn java_renders_the_block_scan_with_a_keyed_twin() {
         assert_eq!((guarded.len(), twins.len()), (2, 2), "{name}: one twin per precision");
 
         // The first-bar seed's warm-up scans from bar 0.
-        let first_bar = if name == "pso" { "this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : " } else { "" };
+        let first_bar = if matches!(name, "pso" | "stoch") { "this.emaVariation == EMAVariation.FIRST_BAR_SEED ? 0 : " } else { "" };
         let from = format!("{first_bar}startIdx - {name}Lookback({args}), endIdx)");
         let guard = format!(
             "      if( {} ) {{\n         return {name}KeyedImpl(startIdx, endIdx, ",
@@ -2711,9 +2718,12 @@ fn java_renders_the_block_scan_with_a_keyed_twin() {
             );
             assert_eq!(twin.matches("new long[").count(), arrays, "{name}: key arrays: {twin}");
             assert!(twin.contains(read), "{name}: the twin must read `{read}`: {twin}");
-            // PSO smooths what it scans: its twin keeps the EMA's fma.
+            // PSO smooths what it scans: its twin keeps the EMA's fma. STOCH's
+            // K series is a double array its MA sub-calls read.
             let banned: &[&str] = if name == "pso" {
                 &["new double[", "Math.min(", "Math.max(", "keyable("]
+            } else if name == "stoch" {
+                &["Math.min(", "Math.max(", "Math.fma(", "keyable("]
             } else {
                 &["new double[", "Math.min(", "Math.max(", "Math.fma(", "keyable("]
             };

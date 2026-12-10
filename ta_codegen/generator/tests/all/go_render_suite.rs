@@ -609,7 +609,7 @@ fn go_index_tracking_scans_use_native_cursors() {
         assert_eq!(body.lines().filter(|l| l.trim() == format!("{}++", o[0])).count(), 1, "{name}: the output counter is not stepped once a pass:\n{body}");
         assert!(body.contains(&format!("outIdx += int32(len({first}))")), "{name}: outIdx does not move by the lanes' length:\n{body}");
     }
-    assert!(common::sweep_filtered() || (scans >= 9 && rescans >= scans && laned >= 7), "only {scans} index-tracking scans, {rescans} rescans, {laned} with output lanes");
+    assert!(common::sweep_filtered() || (scans >= 8 && rescans >= scans && laned >= 7), "only {scans} index-tracking scans, {rescans} rescans, {laned} with output lanes");
 }
 
 /// A loop that calls a math function gc keeps a call stores the

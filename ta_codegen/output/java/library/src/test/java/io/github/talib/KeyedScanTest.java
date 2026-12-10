@@ -45,6 +45,7 @@
  *  -------------------------------------------------------------------
  *  100526 MF,CC  First version. The keyed block scan against the body it
  *                stands in for (issue #415).
+ *  120926 MF,CC  STOCH's rows, one under the first-bar seed (issue #691).
  */
 
 package io.github.talib;
@@ -63,6 +64,9 @@ import java.util.Random;
  */
 public final class KeyedScanTest {
     private static final Core CORE = new Core();
+    private static final Core SEEDED = Core.builder().emaVariation(EMAVariation.FIRST_BAR_SEED).build();
+    /** The two EMA stages' lookback; Fast-K's window adds {@code p - 1}. */
+    private static final int SEEDED_EXTRA = SEEDED.stochLookback(1, 3, MAType.EMA, 3, MAType.EMA);
     private static final double NAN_SIGNED = Double.longBitsToDouble(0xfff8000000000001L);
     private static final double[] KEYABLE = { 0.0, Double.MIN_VALUE, 1.0, 3e37, Double.MAX_VALUE,
         Double.POSITIVE_INFINITY };
@@ -89,6 +93,8 @@ public final class KeyedScanTest {
         final int inputs, scanned, outputs;
         /** Bars of lookback beyond the scanned window's {@code p - 1}. */
         final int extra;
+        /** The call reads from bar 0 whatever its start: an EMA under the first-bar seed. */
+        final boolean fromBarZero;
         final Call dbl, flt;
         long keyedTrials, plantedTrials, aliasedTrials, values;
         final long[] edgeTrials = new long[2], bites = new long[2];
@@ -98,8 +104,16 @@ public final class KeyedScanTest {
         }
 
         Fn(String name, int inputs, int scanned, int outputs, int extra, Call dbl, Call flt) {
+            this(name, inputs, scanned, outputs, extra, false, dbl, flt);
+        }
+
+        Fn(String name, int inputs, int scanned, int outputs, int extra, boolean fromBarZero, Call dbl, Call flt) {
             this.name = name; this.inputs = inputs; this.scanned = scanned; this.outputs = outputs;
-            this.extra = extra; this.dbl = dbl; this.flt = flt;
+            this.extra = extra; this.fromBarZero = fromBarZero; this.dbl = dbl; this.flt = flt;
+        }
+
+        int from(int s, int lb) {
+            return fromBarZero ? 0 : Math.max(s, lb) - lb;
         }
     }
 
@@ -146,6 +160,30 @@ public final class KeyedScanTest {
             (k, s, e, in, p, b, n, o) -> k
                 ? CORE.psoKeyedImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, b, n, o[0])
                 : CORE.psoImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, b, n, o[0])),
+        // Slow-K and %D are SMAs of 3 after the scan: 2 * (3 - 1) more bars of lookback.
+        new Fn("STOCH", 3, 2, 2, 4,
+            (k, s, e, in, p, b, n, o) -> k
+                ? CORE.stochKeyedImpl(s, e, (double[]) in[0], (double[]) in[1], (double[]) in[2], p, 3, MAType.SMA, 3,
+                                      MAType.SMA, b, n, o[0], o[1])
+                : CORE.stochImpl(s, e, (double[]) in[0], (double[]) in[1], (double[]) in[2], p, 3, MAType.SMA, 3,
+                                 MAType.SMA, b, n, o[0], o[1]),
+            (k, s, e, in, p, b, n, o) -> k
+                ? CORE.stochKeyedImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, MAType.SMA, 3,
+                                      MAType.SMA, b, n, o[0], o[1])
+                : CORE.stochImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, MAType.SMA, 3,
+                                 MAType.SMA, b, n, o[0], o[1])),
+        // Under the first-bar seed the guard starts at bar 0, whatever the call's start.
+        new Fn("STOCH", 3, 2, 2, SEEDED_EXTRA, true,
+            (k, s, e, in, p, b, n, o) -> k
+                ? SEEDED.stochKeyedImpl(s, e, (double[]) in[0], (double[]) in[1], (double[]) in[2], p, 3, MAType.EMA,
+                                        3, MAType.EMA, b, n, o[0], o[1])
+                : SEEDED.stochImpl(s, e, (double[]) in[0], (double[]) in[1], (double[]) in[2], p, 3, MAType.EMA, 3,
+                                   MAType.EMA, b, n, o[0], o[1]),
+            (k, s, e, in, p, b, n, o) -> k
+                ? SEEDED.stochKeyedImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, MAType.EMA,
+                                        3, MAType.EMA, b, n, o[0], o[1])
+                : SEEDED.stochImpl(s, e, (float[]) in[0], (float[]) in[1], (float[]) in[2], p, 3, MAType.EMA, 3,
+                                   MAType.EMA, b, n, o[0], o[1])),
     };
 
     private static void helpers() {
@@ -286,7 +324,7 @@ public final class KeyedScanTest {
         Object[] in = typed(cut, wantFloat);
         plant(in, 0, e + 1, -1.25);
         int lb = p - 1 + fn.extra;
-        check(!keyable(fn, in, Math.max(s, lb) - lb, e + 1), fn.name + ": the plant left the range keyable");
+        check(!keyable(fn, in, fn.from(s, lb), e + 1), fn.name + ": the plant left the range keyable");
         double[][] out = run(fn, wantFloat, false, s, e + 1, in, p, e + 2 - Math.max(s, lb), meta, -1, 0);
         meta[2] -= 1;
         return out;
@@ -301,9 +339,10 @@ public final class KeyedScanTest {
             if (e < lb) {
                 continue;
             }
-            int from = Math.max(s, lb) - lb;
+            int from = fn.from(s, lb);
             double[][] data = data(r, fn, n, r.nextInt(3));
-            String where = fn.name + (wantFloat ? " float" : " double") + " trial " + trial;
+            String where = fn.name + (fn.fromBarZero ? " first-bar seed" : "") + (wantFloat ? " float" : " double")
+                + " trial " + trial;
             double[][] f = fallback(fn, wantFloat, s, e, data, p, mf);
             fn.plantedTrials++;
 
@@ -406,7 +445,7 @@ public final class KeyedScanTest {
                 fn.keyedTrials = fn.plantedTrials = fn.aliasedTrials = fn.values = 0;
                 fn.edgeTrials[0] = fn.edgeTrials[1] = fn.bites[0] = fn.bites[1] = 0;
                 sweep(fn, wantFloat, r);
-                String tier = fn.name + (wantFloat ? " float[]" : " double[]");
+                String tier = fn.name + (fn.fromBarZero ? " first-bar seed" : "") + (wantFloat ? " float[]" : " double[]");
                 check(fn.keyedTrials >= 2000 && fn.plantedTrials >= 2000 && fn.values >= 50000,
                       tier + ": the sweep is vacuous (" + fn.keyedTrials + " trials, " + fn.values + " values)");
                 check(wantFloat || fn.aliasedTrials >= 4000L * fn.outputs, tier + ": no aliased trials");

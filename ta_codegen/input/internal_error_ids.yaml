@@ -18,7 +18,7 @@
 # Written by `ta_codegen generate`. Do not renumber by hand -- the number is
 # the only thing a bug report carries, and it has to mean the same guard in the
 # next release as it did in the last.
-next: 567
+next: 571
 sites:
   AC.cbsize.oscBuffer: 184
   AC.circbuf.oscBuffer: 181
@@ -360,6 +360,10 @@ sites:
   STC.circbuf.pfRing: 465
   STC.circbuf.pfSufHi: 466
   STC.circbuf.pfSufLo: 467
+  STOCH.circbuf.preHighest: 568
+  STOCH.circbuf.preLowest: 570
+  STOCH.circbuf.sufHighest: 567
+  STOCH.circbuf.sufLowest: 569
   STOCH.extrema: 385
   STOCHF.extrema: 386
   SUM.ringcap.trailingIdx: 387

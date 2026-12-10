@@ -37,6 +37,8 @@ package talib
 
 import "math"
 
+// Using stoch_ALT1 for TA_ALT={BATCH,GO}
+
 // float64(x*y) and float64(<literal>) round where C rounds: without the
 // conversion Go may fuse a product into a multiply-add, or fold a constant
 // expression exactly, and the last bit then differs from C's.
@@ -369,6 +371,8 @@ func (c *Core) STOCH(startIdx, endIdx int, inHigh, inLow, inClose []float64, opt
 	}
 	return OutRange{BegIdx: int(outBegIdx), NBElement: int(outNBElement)}, nil
 }
+
+// Using stoch_ALT1 for TA_ALT={STREAM,ALL_LANGUAGES}
 
 // STOCHStream is a live STOCH over a growing series: [STOCHStream.Update] takes
 // each new closed bar and returns the values [Core.STOCH] computes at that bar
