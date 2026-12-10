@@ -22,10 +22,9 @@
      ("./package.json") ships; every target ships; "main" is the "." default
      and "react-native" the "." react-native one.
      No name tagged @internal in src/ appears in a packed .d.ts, as a member of
-     its class's declaration, or among any subpath's runtime exports. When
-     ta_codegen/output/ts/PublicAPI.Shipped.txt exists, every declaration line
-     it records must still be packed; until the first publish it is absent and
-     that diff is skipped.
+     its class's declaration, or among any subpath's runtime exports. Every
+     declaration line ta_codegen/output/ts/PublicAPI.Shipped.txt records must
+     still be packed.
 
   3. Consumer. scripts/ts_consumer_check/ installs the tarball into a throwaway
      project, type-checks a TypeScript caller against the packed declarations
@@ -254,9 +253,8 @@ def write_snapshot(entries):
 
 def snapshot_failures(entries):
     if not os.path.exists(SNAPSHOT):
-        print("--- API snapshot: %s is absent (nothing published yet); diff skipped"
-              % os.path.relpath(SNAPSHOT, ROOT))
-        return []
+        return ["API snapshot: %s is missing; restore it from git"
+                % os.path.relpath(SNAPSHOT, ROOT)]
     shipped, section = {}, None
     with open(SNAPSHOT, encoding="utf-8") as f:
         for line in f.read().splitlines():
@@ -281,6 +279,9 @@ def snapshot_failures(entries):
         if missing:
             failures.append("%s no longer declares what shipped: %s"
                             % (name, "; ".join(missing[:10])))
+    if failures:
+        failures.append("Restore what shipped, or, if the break is intended, delete its lines from %s"
+                        ", with VERSION a MINOR above the last publish" % os.path.relpath(SNAPSHOT, ROOT))
     return failures
 
 

@@ -1,6 +1,6 @@
 # TypeScript API design
 
-**Status:** the public API of the `ta-lib` npm package, unreleased. Values and validation are the C library's; the call shape is TypeScript's. Rows marked Ruled are the owner's (2026-11-04); Adopted rows stand unless he reopens them. Where TypeScript departs from a rule, the [spec](../website/src/spec/README.md#typescript) states it as a TypeScript Caveat (`rJ`); section 9 records what would avoid each.
+**Status:** the public API of the `ta-lib` npm package. Values and validation are the C library's; the call shape is TypeScript's. Rows marked Ruled are the owner's (2026-11-04); Adopted rows stand unless he reopens them. Where TypeScript departs from a rule, the [spec](../website/src/spec/README.md#typescript) states it as a TypeScript Caveat (`rJ`); section 9 records what would avoid each.
 
 ## 1. Decisions
 

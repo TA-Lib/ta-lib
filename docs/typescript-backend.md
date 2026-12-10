@@ -1,6 +1,6 @@
 # TypeScript backend
 
-**Status:** the design of `ta_codegen`'s TypeScript backend, which generates the `ta-lib` npm package, unreleased. The public API is [typescript-api-design.md](typescript-api-design.md). Rows marked Ruled are the owner's; Adopted rows stand unless he reopens them.
+**Status:** the design of `ta_codegen`'s TypeScript backend, which generates the `ta-lib` npm package. The public API is [typescript-api-design.md](typescript-api-design.md). Rows marked Ruled are the owner's; Adopted rows stand unless he reopens them.
 
 ## 1. Scope
 
