@@ -79,6 +79,7 @@ public static class AllTests
         ["DivZeroTest"] = 91,
         ["ExamplesTest"] = 420,
         ["FpSelectTest"] = 3_635_004,
+        ["WideLoopTest"] = 264_384,
         ["MetadataTest"] = 4_282,
         ["NoPhantomIoTest"] = 868,
         ["PooledScratchTest"] = 129,

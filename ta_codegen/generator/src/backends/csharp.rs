@@ -131,6 +131,10 @@ pub(crate) struct CsWindows {
     ints: HashSet<String>,
     /// The spans a window may be cut from: inputs, outputs, pointer locals.
     spans: HashSet<String>,
+    /// The real input and output parameters: what a [`wide_loop`] may read
+    /// and store.
+    real_inputs: HashSet<String>,
+    real_outputs: HashSet<String>,
     /// Loops around the statement being rendered. Only a loop at depth 0 is
     /// windowed: its slices are cut once per call, and none stays live across
     /// the passes of an enclosing loop.
@@ -387,6 +391,9 @@ fn generate_unpruned(
         out.push_str(&super::csharp_stream::generate(func, enums, registry, helpers));
     }
     out.push_str("}\n");
+    if out.contains("Vector256.") {
+        out = out.replacen("using System;\n", "using System;\nusing System.Runtime.Intrinsics;\n", 1);
+    }
     out
 }
 
@@ -1744,6 +1751,103 @@ impl CsStmt<'_> {
         Some(out)
     }
 
+    fn plain_for_c(
+        &self,
+        init: Option<&Statement>,
+        condition: &Expr,
+        update: &Statement,
+        body: &[Statement],
+        indent: usize,
+    ) -> String {
+        let pad = " ".repeat(indent);
+        let init_str =
+            init.map(|i| render_forc_part(i, self.ctx, self.enums, self.registry, self.helpers)).unwrap_or_default();
+        let update_str = render_forc_part(update, self.ctx, self.enums, self.registry, self.helpers);
+        let mut hoisted = Vec::new();
+        let mut cnt = self.ctx.inline_counter.get();
+        let new_condition =
+            hoist_block_helpers(condition, self.helpers, &mut hoisted, &mut cnt, CANDLE_FNS);
+        self.ctx.inline_counter.set(cnt);
+        let mut out = render_hoisted_blocks(
+            &hoisted, indent, self.ctx, self.enums, self.registry, self.helpers,
+        );
+        out.push_str(&format!(
+            "{}for( {}; {}; {} ) {{\n",
+            pad,
+            init_str.trim(),
+            render_expr(&new_condition, self.ctx, self.registry, self.helpers),
+            update_str.trim()
+        ));
+        out.push_str(&self.in_loop(body, || body.iter().map(|s| self.walk_stmt(s, indent + 3)).collect()));
+        out.push_str(&format!("{pad}}}\n"));
+        out
+    }
+
+    /// The vector passes of a [`wide_loop`], ahead of the loop as it renders
+    /// without them, which runs the passes left, and all of them where
+    /// `Vector256` is not accelerated. With locals, the last pass is always left
+    /// to it, so they end as the loop leaves them. A store that would land on
+    /// an element a later pass reads leaves every pass to it.
+    fn wide_run(&self, condition: &Expr, body: &[Statement], update: Option<&Statement>, indent: usize) -> Option<String> {
+        let win = self.ctx.windows.filter(|w| w.depth.get() == 0)?;
+        if !self.ctx.batch || self.ctx.single_precision {
+            return None;
+        }
+        let fs = self.ctx.fma?.view();
+        let input = |a: &str| win.real_inputs.contains(a) && !self.ctx.float_input_params.contains(a);
+        let output = |a: &str| win.real_outputs.contains(a);
+        let real = |n: &str| {
+            let v = Expr::Var(n.to_string());
+            fma::expr_is_float_typed(&v, Some(&fs)) && !fma::is_definitely_integer(&v, &fs)
+        };
+        let int = |n: &str| win.ints.contains(n);
+        let fuses = |l: &Expr, r: &Expr| fma::EMIT_FMA && fma::fuse_operands(l, &BinOp::Add, r, &fs).is_some();
+        let kinds = WideKinds { input: &input, output: &output, real: &real, int: &int, fuses: &fuses };
+        let run = wide_loop(condition, body, update, &kinds)?;
+        let mut ours = false;
+        let mut check = |e: &Expr| {
+            streaming::walk_expr(e, &mut |x| {
+                if let Expr::Var(n) | Expr::ArrayAccess(n, _) = x {
+                    ours |= n.starts_with("_v");
+                }
+            });
+        };
+        check(condition);
+        for st in body.iter().chain(update) {
+            streaming::walk_stmt_exprs(st, &mut check);
+        }
+        if ours {
+            return None;
+        }
+
+        let scalar = |e: &Expr| render_expr(e, self.ctx, self.registry, self.helpers);
+        let name = |n: &str| scalar(&Expr::Var(n.to_string()));
+        let pad = " ".repeat(indent);
+        let slot = run.reads.len();
+        let keep_last = !run.locals.is_empty();
+        let mut out = String::new();
+        let _ = writeln!(out, "{pad}if( Vector256.IsHardwareAccelerated ) {{");
+        let _ = writeln!(out, "{pad}   int _vn = {};", scalar(&run.trip));
+        let _ = writeln!(out, "{pad}   if( _vn {} 4 ) {{", if keep_last { ">" } else { ">=" });
+        for (j, (array, at)) in run.reads.iter().enumerate() {
+            let _ = writeln!(out, "{pad}      var _v{j} = {array}.Slice({}, _vn);", name(at));
+        }
+        let _ = writeln!(out, "{pad}      var _v{slot} = {}.Slice({}, _vn);", run.out, name(run.at));
+        let _ = writeln!(out, "{pad}      int _vk = 0;");
+        let apart: Vec<String> = (0..slot).map(|j| format!("!StoresAhead(_v{j}, _v{slot})")).collect();
+        let _ = writeln!(out, "{pad}      if( {} ) {{", apart.join(" && "));
+        let _ = writeln!(out, "{pad}         for( ; _vk {} _vn - 4; _vk += 4 ) {{", if keep_last { "<" } else { "<=" });
+        out.push_str(&wide_pass(&run, &scalar, slot, &format!("{pad}            ")));
+        let _ = writeln!(out, "{pad}         }}");
+        let _ = writeln!(out, "{pad}      }}");
+        for (v, step) in &run.steps {
+            let _ = writeln!(out, "{pad}      {} {} _vk;", name(v), if *step > 0 { "+=" } else { "-=" });
+        }
+        let _ = writeln!(out, "{pad}   }}");
+        let _ = writeln!(out, "{pad}}}");
+        Some(out)
+    }
+
     fn plain_while(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
         let pad = " ".repeat(indent);
         let mut hoisted = Vec::new();
@@ -1938,6 +2042,10 @@ impl StatementEmitter for CsStmt<'_> {
 
     fn while_loop(&self, condition: &Expr, body: &[Statement], indent: usize) -> String {
         let Some((helper, j, bound)) = shift_run(condition, body).filter(|_| self.ctx.batch) else {
+            if let Some(lanes) = self.wide_run(condition, body, None, indent) {
+                let rest = self.windowed(None, condition, body, None, indent);
+                return lanes + &rest.unwrap_or_else(|| self.plain_while(condition, body, indent));
+            }
             if let Some(out) = self.windowed(None, condition, body, None, indent) {
                 return out;
             }
@@ -2181,30 +2289,20 @@ impl StatementEmitter for CsStmt<'_> {
         if let Some(out) = self.for_as_sqrt_run(init, condition, update, body, indent) {
             return out;
         }
+        if let Some(lanes) = self.wide_run(condition, body, Some(update), indent) {
+            let mut out: String = match init {
+                Statement::Block { body } => body.iter().map(|s| self.walk_stmt(s, indent)).collect(),
+                one => self.walk_stmt(one, indent),
+            };
+            out.push_str(&lanes);
+            let rest = self.windowed(None, condition, body, Some(update), indent);
+            out.push_str(&rest.unwrap_or_else(|| self.plain_for_c(None, condition, update, body, indent)));
+            return out;
+        }
         if let Some(out) = self.windowed(Some(init), condition, body, Some(update), indent) {
             return out;
         }
-        let pad = " ".repeat(indent);
-        let init_str = render_forc_part(init, self.ctx, self.enums, self.registry, self.helpers);
-        let update_str = render_forc_part(update, self.ctx, self.enums, self.registry, self.helpers);
-        let mut hoisted = Vec::new();
-        let mut cnt = self.ctx.inline_counter.get();
-        let new_condition =
-            hoist_block_helpers(condition, self.helpers, &mut hoisted, &mut cnt, CANDLE_FNS);
-        self.ctx.inline_counter.set(cnt);
-        let mut out = render_hoisted_blocks(
-            &hoisted, indent, self.ctx, self.enums, self.registry, self.helpers,
-        );
-        out.push_str(&format!(
-            "{}for( {}; {}; {} ) {{\n",
-            pad,
-            init_str.trim(),
-            render_expr(&new_condition, self.ctx, self.registry, self.helpers),
-            update_str.trim()
-        ));
-        out.push_str(&self.in_loop(body, || body.iter().map(|s| self.walk_stmt(s, indent + 3)).collect()));
-        out.push_str(&format!("{pad}}}\n"));
-        out
+        self.plain_for_c(Some(init), condition, update, body, indent)
     }
 
     fn switch(
@@ -2396,7 +2494,10 @@ fn batch_windows(func: &FuncDef, body: &[Statement], matype_vars: &HashSet<Strin
             }
         }
     }
-    CsWindows { ints, spans, depth: Cell::new(0), copy: Cell::new(0) }
+    let real = |t: &ParamType| *t != ParamType::Integer;
+    let real_inputs = func.inputs.iter().filter(|p| real(&p.param_type)).map(|p| p.name.clone()).collect();
+    let real_outputs = func.outputs.iter().filter(|p| real(&p.param_type)).map(|p| p.name.clone()).collect();
+    CsWindows { ints, spans, real_inputs, real_outputs, depth: Cell::new(0), copy: Cell::new(0) }
 }
 
 /// Render a return expression, mapping known enum values to C# constants.
@@ -2902,6 +3003,383 @@ fn sqrt_run<'e>(
         inclusive: matches!(cmp, BinOp::LessEq),
         scale,
     })
+}
+
+/// The names [`wide_loop`] asks the body about.
+struct WideKinds<'a> {
+    /// A `double` input span.
+    input: &'a dyn Fn(&str) -> bool,
+    /// A `double` output span.
+    output: &'a dyn Fn(&str) -> bool,
+    /// A real scalar.
+    real: &'a dyn Fn(&str) -> bool,
+    /// An `int` scalar.
+    int: &'a dyn Fn(&str) -> bool,
+    /// The scalar body renders `l + r` as a fused multiply-add.
+    fuses: &'a dyn Fn(&Expr, &Expr) -> bool,
+}
+
+enum WideStore<'e> {
+    /// `out[at] = value`; behind a guard, `0.0` where the guard is `.1`.
+    Map { value: &'e Expr, guard: Option<(&'e Expr, bool)> },
+    /// `sum += value` where the guard holds, if there is one, then `out[at] =
+    /// sum`. A compound add with the sum on the left renders `sum += t`;
+    /// anything else `sum = l + r` in the source's operand order.
+    Sum { sum: &'e str, value: &'e Expr, guard: Option<&'e Expr>, compound: bool, sum_first: bool },
+}
+
+struct WideLoop<'e> {
+    /// Passes at loop entry; none when at most zero.
+    trip: Expr,
+    /// Each index the loop moves, by one per pass.
+    steps: Vec<(&'e str, i64)>,
+    /// Real scalars set from lanes once per pass, each before any read.
+    locals: Vec<(&'e str, &'e Expr)>,
+    /// `(array, index)` of each input read.
+    reads: Vec<(&'e str, &'e str)>,
+    out: &'e str,
+    at: &'e str,
+    store: WideStore<'e>,
+}
+
+/// A bar loop whose passes share nothing but a running sum, which RyuJIT runs
+/// one bar at a time where four fit a `Vector256`: per pass, real locals set
+/// from lanes, then `out[o] = e` or `s += e; out[o] = s`, the store or the add
+/// possibly behind an ordered compare of lanes, then the index steps. A lane is
+/// an input element at an index the loop moves forward by one, a literal, a
+/// real scalar the loop leaves alone, a local set earlier in the pass, or
+/// `+ - * /` of lanes that the scalar body does not fuse. A guarded store has
+/// `0.0` on one arm.
+///
+/// Each lane does the scalar pass's operations in its order, so it holds the
+/// scalar's bits, and an ordered compare fails on NaN as the scalar test does.
+/// A vector pass cannot skip: where the guard sends the store to `0.0` it
+/// stores `+0.0`, and where it skips the add it adds `-0.0`, which leaves
+/// every sum as it was, `-0.0` and NaN included.
+fn wide_loop<'e>(
+    cond: &'e Expr,
+    body: &'e [Statement],
+    update: Option<&'e Statement>,
+    kinds: &WideKinds,
+) -> Option<WideLoop<'e>> {
+    let mut pass = wide_code(body);
+    if let Some(u) = update {
+        pass.extend(match u {
+            Statement::Block { body } => wide_code(body),
+            one => vec![one],
+        });
+    }
+    let mut steps: Vec<(&str, i64)> = Vec::new();
+    while let Some(step) = pass.last().and_then(|s| wide_step(s)) {
+        steps.push(step);
+        pass.pop();
+    }
+    let (out, at, store) = wide_store(&mut pass, kinds)?;
+    let (at, bumped) = match at {
+        Expr::PostIncrement(v) => (v.as_ref(), true),
+        other => (other, false),
+    };
+    let Expr::Var(at) = at else { return None };
+    if bumped {
+        steps.push((at.as_str(), 1));
+    }
+    let mut locals: Vec<(&str, &Expr)> = Vec::new();
+    for s in &pass {
+        let Statement::Assign { target: Expr::Var(t), value, compound: false } = s else { return None };
+        locals.push((t.as_str(), value));
+    }
+
+    let step_of = |v: &str| steps.iter().find(|(n, _)| *n == v).map(|(_, d)| *d);
+    let sum = match &store {
+        WideStore::Sum { sum, .. } => Some(*sum),
+        WideStore::Map { .. } => None,
+    };
+    let names: Vec<&str> =
+        locals.iter().map(|(t, _)| *t).chain(sum).chain(steps.iter().map(|(v, _)| *v)).chain([out]).collect();
+    let mut unique = names.clone();
+    unique.sort_unstable();
+    unique.dedup();
+    if unique.len() != names.len()
+        || step_of(at) != Some(1)
+        || steps.iter().any(|(v, _)| !(kinds.int)(v))
+        || locals.iter().any(|(t, _)| !(kinds.real)(t))
+        || !(kinds.output)(out)
+    {
+        return None;
+    }
+    let assigned = |n: &str| names.contains(&n);
+
+    // `out[o++] = in[o]` would read the stepped `o`.
+    let ok_read = |a: &str, v: &str| (kinds.input)(a) && step_of(v) == Some(1) && !(bumped && v == at);
+    let mut reads: Vec<(&str, &str)> = Vec::new();
+    let mut set_before: Vec<&str> = Vec::new();
+    for (t, value) in &locals {
+        let ok_var = |n: &str| set_before.contains(&n) || (!assigned(n) && (kinds.real)(n));
+        if !wide_expr(value, &ok_var, &ok_read, kinds.fuses, &mut reads) {
+            return None;
+        }
+        set_before.push(t);
+    }
+    let ok_var = |n: &str| set_before.contains(&n) || (!assigned(n) && (kinds.real)(n));
+    let (value, guard) = match &store {
+        WideStore::Map { value, guard } => (*value, guard.map(|(g, _)| g)),
+        WideStore::Sum { value, guard, .. } => (*value, *guard),
+    };
+    let guard_ok = match guard {
+        Some(Expr::BinOp(l, _, r)) => wide_operands(l, r, &ok_var, &ok_read, kinds.fuses, &mut reads),
+        Some(_) => false,
+        None => true,
+    };
+    // Only a pass with a true divide gains at every length: a cheaper pass
+    // runs out of memory bandwidth once its arrays leave the cache, and there
+    // the scalar loop is faster. A divide by a power of two the JIT already
+    // turns into a multiply.
+    let mut divides = false;
+    for e in locals.iter().map(|(_, v)| *v).chain([value]) {
+        streaming::walk_expr(e, &mut |x| {
+            divides |= matches!(x, Expr::BinOp(_, BinOp::Div, r) if !power_of_two(r));
+        });
+    }
+    if !wide_expr(value, &ok_var, &ok_read, kinds.fuses, &mut reads) || !guard_ok || reads.is_empty() || !divides {
+        return None;
+    }
+    let trip = wide_trip(cond, &step_of, &assigned)?;
+    Some(WideLoop { trip, steps, locals, reads, out, at, store })
+}
+
+fn wide_code(list: &[Statement]) -> Vec<&Statement> {
+    list.iter().filter(|s| !matches!(s, Statement::Comment(_))).collect()
+}
+
+/// `v += 1`, `v++` and the like: `v` and its step.
+fn wide_step(s: &Statement) -> Option<(&str, i64)> {
+    if let Some(step) = super::lockstep::as_step(s) {
+        return Some(step);
+    }
+    let (e, d) = match s {
+        Statement::Expr(Expr::PostIncrement(e) | Expr::PreIncrement(e)) => (e, 1),
+        Statement::Expr(Expr::PostDecrement(e) | Expr::PreDecrement(e)) => (e, -1),
+        _ => return None,
+    };
+    match e.as_ref() {
+        Expr::Var(n) => Some((n.as_str(), d)),
+        _ => None,
+    }
+}
+
+/// `out[at] = value`.
+fn wide_store_of(s: &Statement) -> Option<(&str, &Expr, &Expr)> {
+    let Statement::Assign { target: Expr::ArrayAccess(out, at), value, compound: false } = s else { return None };
+    Some((out.as_str(), at.as_ref(), value))
+}
+
+/// Takes the store of a [`wide_loop`] pass, and the add before it, off the end
+/// of `pass`: the output, its index as written, and what is stored.
+fn wide_store<'e>(pass: &mut Vec<&'e Statement>, kinds: &WideKinds) -> Option<(&'e str, &'e Expr, WideStore<'e>)> {
+    let is_zero = |e: &Expr| matches!(e, Expr::Literal(v) if v.to_bits() == 0) || matches!(e, Expr::IntLiteral(0));
+    let ordered = |e: &Expr| matches!(e, Expr::BinOp(_, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, _));
+    let last = pass.pop()?;
+    let summed = match (wide_store_of(last), pass.last()) {
+        (Some((out, at, Expr::Var(sum))), Some(prev)) => wide_add(prev, sum).map(|a| (out, at, sum.as_str(), a)),
+        _ => None,
+    };
+    if let Some((out, at, sum, (value, whole, guard, compound))) = summed {
+        pass.pop();
+        let Expr::BinOp(l, _, r) = whole else { return None };
+        let sum_first = matches!(l.as_ref(), Expr::Var(n) if n == sum);
+        if !(kinds.real)(sum) || guard.is_some_and(|g| !ordered(g)) || (!(compound && sum_first) && (kinds.fuses)(l, r)) {
+            return None;
+        }
+        return Some((out, at, WideStore::Sum { sum, value, guard, compound, sum_first }));
+    }
+    if let Some((out, at, value)) = wide_store_of(last) {
+        return Some((out, at, WideStore::Map { value, guard: None }));
+    }
+    let Statement::If { condition, then_body, else_body, .. } = last else { return None };
+    let ([then_s], [else_s]) = (&wide_code(then_body)[..], &wide_code(else_body)[..]) else { return None };
+    let ((out, at, x), (out2, at2, y)) = (wide_store_of(then_s)?, wide_store_of(else_s)?);
+    if out != out2 || at != at2 || !ordered(condition) {
+        return None;
+    }
+    let (value, zero_when) = if is_zero(x) { (y, true) } else if is_zero(y) { (x, false) } else { return None };
+    Some((out, at, WideStore::Map { value, guard: Some((condition, zero_when)) }))
+}
+
+/// `sum += e`, `sum = sum + e` or `sum = e + sum`, possibly behind a guard:
+/// `e`, the whole sum, the guard, and whether the add is compound.
+fn wide_add<'e>(s: &'e Statement, sum: &str) -> Option<(&'e Expr, &'e Expr, Option<&'e Expr>, bool)> {
+    let (add, guard) = match s {
+        Statement::If { condition, then_body, else_body, .. } if wide_code(else_body).is_empty() => {
+            let [add] = wide_code(then_body)[..] else { return None };
+            (add, Some(condition))
+        }
+        add => (add, None),
+    };
+    let Statement::Assign { target: Expr::Var(t), value: whole @ Expr::BinOp(l, BinOp::Add, r), compound } = add else {
+        return None;
+    };
+    let e = match (l.as_ref(), r.as_ref()) {
+        (Expr::Var(n), e) | (e, Expr::Var(n)) if n == sum => e,
+        _ => return None,
+    };
+    (t == sum).then_some((e, whole, guard, *compound))
+}
+
+/// Whether `d` is a literal power of two.
+fn power_of_two(d: &Expr) -> bool {
+    #[allow(clippy::cast_precision_loss)]
+    let d = match d {
+        Expr::Literal(v) => v.abs(),
+        Expr::IntLiteral(k) => k.unsigned_abs() as f64,
+        _ => return false,
+    };
+    d.is_normal() && d.to_bits() & ((1u64 << 52) - 1) == 0
+}
+
+/// The passes a [`wide_loop`] condition allows at loop entry, over a counter
+/// stepped once a pass and a bound the loop leaves alone.
+fn wide_trip(cond: &Expr, step_of: &dyn Fn(&str) -> Option<i64>, assigned: &dyn Fn(&str) -> bool) -> Option<Expr> {
+    let Expr::BinOp(tested, cmp, bound) = cond else { return None };
+    let Expr::Var(counter) = tested.as_ref() else { return None };
+    let mut fixed = is_pure_operand(bound);
+    streaming::walk_expr(bound, &mut |x| {
+        fixed &= match x {
+            Expr::Var(n) => !assigned(n),
+            Expr::ArrayAccess(..) | Expr::PointerDeref(_) => false,
+            _ => true,
+        };
+    });
+    let bin = |l: Expr, op: BinOp, r: Expr| Expr::BinOp(Box::new(l), op, Box::new(r));
+    let left = || bin(bound.as_ref().clone(), BinOp::Sub, Expr::Var(counter.clone()));
+    match (cmp, step_of(counter)?, bound.as_ref()) {
+        (BinOp::Less, 1, _) if fixed => Some(left()),
+        (BinOp::LessEq, 1, _) if fixed => Some(bin(left(), BinOp::Add, Expr::IntLiteral(1))),
+        (BinOp::NotEq | BinOp::Greater, -1, Expr::IntLiteral(0)) => Some(Expr::Var(counter.clone())),
+        _ => None,
+    }
+}
+
+/// Whether `e` is a lane of [`wide_loop`], recording each input it reads.
+fn wide_expr<'e>(
+    e: &'e Expr,
+    ok_var: &dyn Fn(&str) -> bool,
+    ok_read: &dyn Fn(&str, &str) -> bool,
+    fuses: &dyn Fn(&Expr, &Expr) -> bool,
+    reads: &mut Vec<(&'e str, &'e str)>,
+) -> bool {
+    match e {
+        Expr::Literal(_) => true,
+        Expr::Var(n) => ok_var(n),
+        Expr::ArrayAccess(a, i) => {
+            let Expr::Var(v) = i.as_ref() else { return false };
+            if !ok_read(a, v) {
+                return false;
+            }
+            if !reads.contains(&(a.as_str(), v.as_str())) {
+                reads.push((a.as_str(), v.as_str()));
+            }
+            true
+        }
+        Expr::Cast(VarType::Real, x) => wide_expr(x, ok_var, ok_read, fuses, reads),
+        Expr::BinOp(l, op @ (BinOp::Add | BinOp::Sub | BinOp::Mul | BinOp::Div), r) => {
+            wide_operands(l, r, ok_var, ok_read, fuses, reads) && !(*op == BinOp::Add && fuses(l, r))
+        }
+        _ => false,
+    }
+}
+
+/// Both operands of a binary lane: lanes, or one an integer literal, which
+/// the other being real makes a double.
+fn wide_operands<'e>(
+    l: &'e Expr,
+    r: &'e Expr,
+    ok_var: &dyn Fn(&str) -> bool,
+    ok_read: &dyn Fn(&str, &str) -> bool,
+    fuses: &dyn Fn(&Expr, &Expr) -> bool,
+    reads: &mut Vec<(&'e str, &'e str)>,
+) -> bool {
+    let mut side = |x: &'e Expr| matches!(x, Expr::IntLiteral(_)) || wide_expr(x, ok_var, ok_read, fuses, reads);
+    !matches!((l, r), (Expr::IntLiteral(_), Expr::IntLiteral(_))) && side(l) && side(r)
+}
+
+/// `e`, a lane of `run`, four bars wide at `_vk`.
+fn wide_text(e: &Expr, run: &WideLoop, scalar: &dyn Fn(&Expr) -> String) -> String {
+    match e {
+        Expr::Var(n) if run.locals.iter().any(|(t, _)| t == n) => format!("_v_{n}"),
+        Expr::Literal(_) | Expr::Var(_) => format!("Vector256.Create({})", scalar(e)),
+        Expr::IntLiteral(k) => format!("Vector256.Create((double){k})"),
+        Expr::ArrayAccess(a, i) => {
+            let j = run.reads.iter().position(|(ra, rv)| ra == a && matches!(i.as_ref(), Expr::Var(v) if v == rv));
+            format!("Vector256.Create(_v{}.Slice(_vk, 4))", j.expect("wide_loop records every read"))
+        }
+        Expr::Cast(_, x) => wide_text(x, run, scalar),
+        Expr::BinOp(l, op, r) => {
+            let side = |x: &Expr| {
+                let t = wide_text(x, run, scalar);
+                if matches!(x, Expr::BinOp(..)) { format!("({t})") } else { t }
+            };
+            let op = match op {
+                BinOp::Add => "+",
+                BinOp::Sub => "-",
+                BinOp::Mul => "*",
+                _ => "/",
+            };
+            format!("{} {op} {}", side(l), side(r))
+        }
+        _ => unreachable!("wide_loop admits no other lane"),
+    }
+}
+
+/// One vector pass of `run`, four bars at `_vk`: its locals, then its store
+/// into `_v<slot>`.
+fn wide_pass(run: &WideLoop, scalar: &dyn Fn(&Expr) -> String, slot: usize, pad: &str) -> String {
+    let wide = |e: &Expr| wide_text(e, run, scalar);
+    let mask = |g: &Expr| {
+        let Expr::BinOp(l, op, r) = g else { unreachable!("wide_loop guards are compares") };
+        let compare = match op {
+            BinOp::Less => "LessThan",
+            BinOp::LessEq => "LessThanOrEqual",
+            BinOp::Greater => "GreaterThan",
+            _ => "GreaterThanOrEqual",
+        };
+        format!("Vector256.{compare}({}, {})", wide(l), wide(r))
+    };
+    let mut out = String::new();
+    for (local, value) in &run.locals {
+        let _ = writeln!(out, "{pad}var _v_{local} = {};", wide(value));
+    }
+    match &run.store {
+        WideStore::Map { value, guard } => {
+            let lanes = wide(value);
+            let stored = match guard {
+                None => lanes,
+                Some((g, true)) => format!("Vector256.AndNot({lanes}, {})", mask(g)),
+                Some((g, false)) => format!("Vector256.BitwiseAnd({lanes}, {})", mask(g)),
+            };
+            let _ = writeln!(out, "{pad}Vector256.CopyTo({stored}, _v{slot}.Slice(_vk, 4));");
+        }
+        WideStore::Sum { sum, value, guard, compound, sum_first } => {
+            let lanes = wide(value);
+            let term = match guard {
+                None => lanes,
+                Some(g) => format!("Vector256.ConditionalSelect({}, {lanes}, Vector256.Create(-0.0))", mask(g)),
+            };
+            let _ = writeln!(out, "{pad}var _vt = {term};");
+            let total = scalar(&Expr::Var((*sum).to_string()));
+            for lane in 0..4 {
+                let part = format!("_vt.GetElement({lane})");
+                let add = match (compound, sum_first) {
+                    (true, true) => format!("{total} += {part}"),
+                    (_, true) => format!("{total} = {total} + {part}"),
+                    (_, false) => format!("{total} = {part} + {total}"),
+                };
+                let at = if lane == 0 { "_vk".to_string() } else { format!("_vk + {lane}") };
+                let _ = writeln!(out, "{pad}{add};");
+                let _ = writeln!(out, "{pad}_v{slot}[{at}] = {total};");
+            }
+        }
+    }
+    out
 }
 
 /// Replaces the array-element operand of each `sqrt`, `floor` and `ceil` in

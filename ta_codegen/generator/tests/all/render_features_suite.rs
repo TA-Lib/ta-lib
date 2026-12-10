@@ -1477,6 +1477,143 @@ TA_RetCode max( int    startIdx,
     }
 }
 
+/// C# runs a bar loop that waits on a divide four bars per `Vector256` in the
+/// batch body, and leaves as written each loop with no true divide or whose
+/// shape the rule does not prove keeps every bit.
+#[test]
+fn csharp_runs_a_wide_loop_four_bars_at_a_time() {
+    let source = r#"
+int add_lookback( void )
+{
+   return 0;
+}
+
+TA_RetCode add( int    startIdx,
+                int    endIdx,
+                const double inReal0[],
+                const double inReal1[],
+                int   *outBegIdx,
+                int   *outNBElement,
+                double outReal[] )
+{
+   int outIdx, i;
+   double s, k, prev, x;
+
+   k = 3.0;
+   for( i=startIdx, outIdx=0; i <= endIdx; i++, outIdx++ )
+      outReal[outIdx] = inReal0[i] / k - inReal1[i];
+   for( i=startIdx+1, outIdx=0; i <= endIdx; i++, outIdx++ )
+      outReal[outIdx] = inReal0[i-1] / k - inReal1[i];
+   s = 0.0;
+   for( i=startIdx, outIdx=0; i <= endIdx; i++ )
+   {
+      x = inReal0[i] / k;
+      s = s + x*inReal1[i];
+      outReal[outIdx++] = s;
+   }
+   for( i=startIdx, outIdx=0; i <= endIdx; i++ )
+   {
+      x = inReal0[i] / inReal1[i];
+      if( x <= 0.0 )
+         outReal[outIdx++] = 1.0;
+      else
+         outReal[outIdx++] = x;
+   }
+   prev = 0.0;
+   for( i=startIdx, outIdx=0; i <= endIdx; i++ )
+   {
+      outReal[outIdx++] = inReal0[i] / k - prev;
+      prev = inReal1[i];
+   }
+   for( i=startIdx, outIdx=0; i <= endIdx; i++ )
+   {
+      x = inReal0[i] / inReal1[i];
+      if( x != 0.0 )
+         outReal[outIdx++] = x;
+      else
+         outReal[outIdx++] = 0.0;
+   }
+   for( i=startIdx, outIdx=0; i <= endIdx; i++, outIdx++ )
+      outReal[outIdx] = inReal0[i] / 2.0 - inReal1[i];
+   s = 0.0;
+   for( i=startIdx, outIdx=0; i <= endIdx; i++ )
+   {
+      x = inReal0[i] - inReal1[i];
+      if( x > 0.0 )
+         s += x / inReal0[i];
+      outReal[outIdx++] = s;
+   }
+
+   *outBegIdx = startIdx;
+   *outNBElement = outIdx;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("add", source);
+    let cs = backends::csharp::generate(&func, &enums, make_registry(), make_helpers());
+    let flat: String = cs.split_whitespace().collect::<Vec<_>>().join(" ");
+    assert_eq!(cs.matches("Vector256.IsHardwareAccelerated").count(), 2, "{cs}");
+    for needle in [
+        "Vector256.CopyTo((Vector256.Create(_v0.Slice(_vk, 4)) / Vector256.Create(k)) - Vector256.Create(_v1.Slice(_vk, 4)), _v2.Slice(_vk, 4));",
+        "for( ; _vk <= _vn - 4; _vk += 4 )",
+        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_x, Vector256.Create(0.0)), _v_x / Vector256.Create(_v0.Slice(_vk, 4)), Vector256.Create(-0.0)); s += _vt.GetElement(0); _v2[_vk] = s; s += _vt.GetElement(1); _v2[_vk + 1] = s;",
+        "if( _vn > 4 )",
+        "for( ; _vk < _vn - 4; _vk += 4 )",
+    ] {
+        assert!(flat.contains(needle), "C# output missing `{needle}`:\n{cs}");
+    }
+}
+
+/// The emitted vector passes of BOP (a guarded map) and AD (a guarded running
+/// sum), the loop DIV runs after them, and the whole corpus's wide loops: the
+/// rule fires on exactly these.
+#[test]
+fn csharp_wide_loops_fire_on_exactly_these_functions() {
+    let registry = make_registry();
+    let helpers = make_helpers();
+    let flat = |name: &str| {
+        let (func, enums) = load_indicator(name);
+        backends::csharp::generate(&func, &enums, registry, helpers).split_whitespace().collect::<Vec<_>>().join(" ")
+    };
+    let bop = flat("bop");
+    for needle in [
+        "outIdx = 0; i = startIdx; if( Vector256.IsHardwareAccelerated ) { int _vn = endIdx - i + 1; if( _vn > 4 ) {",
+        "var _v0 = inHigh.Slice(i, _vn); var _v1 = inLow.Slice(i, _vn); var _v2 = inClose.Slice(i, _vn); var _v3 = inOpen.Slice(i, _vn); var _v4 = outReal.Slice(outIdx, _vn); int _vk = 0;",
+        "if( !StoresAhead(_v0, _v4) && !StoresAhead(_v1, _v4) && !StoresAhead(_v2, _v4) && !StoresAhead(_v3, _v4) ) { for( ; _vk < _vn - 4; _vk += 4 ) {",
+        "var _v_tempReal = Vector256.Create(_v0.Slice(_vk, 4)) - Vector256.Create(_v1.Slice(_vk, 4)); Vector256.CopyTo(Vector256.AndNot((Vector256.Create(_v2.Slice(_vk, 4)) - Vector256.Create(_v3.Slice(_vk, 4))) / _v_tempReal, Vector256.LessThanOrEqual(_v_tempReal, Vector256.Create(0.0))), _v4.Slice(_vk, 4)); } } i += _vk; outIdx += _vk; } } for( ; i <= endIdx; i += 1 ) {",
+    ] {
+        assert!(bop.contains(needle), "BOP's C# missing `{needle}`:\n{bop}");
+    }
+    let ad = flat("ad");
+    for needle in [
+        "ad = 0.0; if( Vector256.IsHardwareAccelerated ) { int _vn = nbBar; if( _vn > 4 ) {",
+        "var _v_high = Vector256.Create(_v0.Slice(_vk, 4)); var _v_low = Vector256.Create(_v1.Slice(_vk, 4)); var _v_tmp = _v_high - _v_low; var _v_close = Vector256.Create(_v2.Slice(_vk, 4));",
+        "var _vt = Vector256.ConditionalSelect(Vector256.GreaterThan(_v_tmp, Vector256.Create(0.0)), (((_v_close - _v_low) - (_v_high - _v_close)) / _v_tmp) * Vector256.Create(_v3.Slice(_vk, 4)), Vector256.Create(-0.0));",
+        "ad += _vt.GetElement(3); _v4[_vk + 3] = ad; } } nbBar -= _vk; currentBar += _vk; outIdx += _vk; } } while( nbBar != 0 ) {",
+    ] {
+        assert!(ad.contains(needle), "AD's C# missing `{needle}`:\n{ad}");
+    }
+    // Where `Vector256` is not accelerated, the loop after the passes is the
+    // whole loop: DIV keeps its windowed form there.
+    let div = flat("div");
+    let needle = "i += _vk; } } if( i <= endIdx ) { int _wn = endIdx - i + 1; var _w2 = outReal.Slice(outIdx, _wn);";
+    assert!(div.contains(needle), "DIV's C# missing `{needle}`:\n{div}");
+
+    let mut fired = Vec::new();
+    for name in discover_indicators() {
+        let (func, enums) = load_indicator(&name);
+        if backends::csharp::generate(&func, &enums, registry, helpers).contains("Vector256.IsHardwareAccelerated") {
+            fired.push(name);
+        }
+    }
+    fired.sort();
+    // Each one needs its case in the C# suite's WideLoopTest, the only gate
+    // that computes one in place.
+    let mut want: Vec<&str> = ["ad", "bop", "div", "typprice"].into_iter().filter(|n| common::swept(n)).collect();
+    want.sort_unstable();
+    assert_eq!(fired, want);
+}
+
 /// A C# loop over windows: its body, the slices cut for it (name, array,
 /// start, length), the slice its test reads the length of, and its passes per
 /// trip: one for a rolled loop and for an unrolled loop's tail, which follows
