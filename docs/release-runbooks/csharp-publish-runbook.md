@@ -32,10 +32,9 @@ The `.snupkg` is the symbol package and is pushed separately, after the `.nupkg`
 
 ## Version policy
 
-**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
-TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
-input. `scripts/sync.py` owns the csproj
-`<Version>`; never edit it by hand.
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package, the
+TypeScript package and the Go module all carry the repo `VERSION`. `scripts/sync.py` owns
+the csproj `<Version>`; never edit it by hand.
 
 A rehearsal version is `-p:PackageVersion=...`. Not `VersionSuffix`, which is a silent no-op
 against an explicit `<Version>`, and not `-p:Version`, which changes the DLL as well.

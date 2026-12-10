@@ -87,34 +87,6 @@ if __name__ == "__main__":
                     print("       consumer's code page, so non-ASCII text warns (C4819) on CJK systems.")
                     exit(1)
 
-    # Nothing else takes this banner down, and the page is hand-written, so
-    # regen-check cannot see it. Named explicitly rather than globbed: the
-    # per-language pages carry the same banner and it is still true there.
-    stream_page = path_join(root_dir, 'website', 'src', 'api', 'stream', 'README.md')
-    with open(stream_page, 'r') as f:
-        if '::: warning Not yet released' in f.read():
-            print(f"Error: {stream_page} still says the C streaming API is unreleased.")
-            print("       Remove the banner block; this release ships it.")
-            exit(1)
-
-    # The Go module is released on its own (release-go.yml), so a C release may
-    # carry these lines or not, but all three or none.
-    go_unreleased = (
-        (path_join(root_dir, 'ta_codegen', 'output', 'go', 'README.md'), 'planned for official release'),
-        (path_join(root_dir, 'website', 'src', 'api', 'go', 'README.md'), '::: warning Not yet released'),
-        (path_join(root_dir, 'website', 'src', 'api', 'go', 'stream', 'README.md'), '::: warning Not yet released'),
-    )
-    go_marked = []
-    for page, banner in go_unreleased:
-        with open(page, 'r') as f:
-            go_marked.append(banner in f.read())
-    if any(go_marked) and not all(go_marked):
-        print("Error: the Go module's \"not yet released\" lines disagree.")
-        for (page, banner), marked in zip(go_unreleased, go_marked):
-            print(f"       {page}: {'has' if marked else 'lacks'} '{banner}'")
-        print("       Remove all three or none.")
-        exit(1)
-
     sources_digest = check_sources_digest(root_dir)
     if not sources_digest:
         print("Error: Source digest inconsistencies found. Did you forget to run scripts/sync.py?")

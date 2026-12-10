@@ -7,33 +7,6 @@ order.
 
 This is a **per-release** procedure. The package version is locked to the repo `VERSION`.
 
-## IMPORTANT: first release only
-
-After TP4 of the first publish, in this order:
-
-1. Deprecate the earlier package's three versions, each by exact version, never a bare
-   `ta-lib`. Each command asks for two-factor authentication:
-   ```bash
-   npm deprecate ta-lib@0.9.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   npm deprecate ta-lib@0.10.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   npm deprecate ta-lib@0.11.0 "An earlier package by another author. The official TA-Lib library: npm install ta-lib@latest"
-   ```
-   Then `npm view ta-lib@<v> deprecated` must print the message for each of the three, and
-   nothing for the version just published.
-2. Refuse tokens: `npm access set mfa=publish ta-lib`. The package's Settings page on npmjs.com
-   must then show Publishing access as "Require two-factor authentication and disallow tokens";
-   until it does, a token can publish.
-3. On dev, remove the `::: warning Not yet released` block from
-   `website/src/api/typescript/README.md` and `website/src/api/typescript/stream/README.md`, and
-   replace section 2.0's build-from-source text in `website/src/api/typescript/README.md`, from
-   "Until the package is on npm" through the `file:` dependency, with
-   `npm install ta-lib@<version>`. Add TypeScript to the root `README.md` ("Native in ...
-   languages" and a row of the Install table) if not there yet. `scripts/sync.py` rewrites an
-   `npm install ta-lib@X.Y.Z` line that exists and adds none. The change reaches the site with
-   PP3's merge.
-4. Add a TypeScript section to the `v<version>` GitHub release notes, thanking the previous
-   holder of the npm name.
-
 ---
 
 ## What ships
@@ -48,10 +21,9 @@ beside it. `library/README.md` is hand-written and ships frozen inside each vers
 
 ## Version policy
 
-**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
-TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
-input. Never edit the version in `library/package.json` by
-hand.
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package, the
+TypeScript package and the Go module all carry the repo `VERSION`. Never edit the version in
+`library/package.json` by hand.
 
 **Never above the Core.** No backend publishes a version the C library has not released.
 
@@ -128,9 +100,7 @@ directory is the file to publish**, not a later, separate pack.
 npm publish <dir>/ta-lib-<version>.tgz --tag latest --dry-run
 ```
 
-Check the name, the version and the file list it prints. Keep `--tag latest`: npm 11 refuses
-to publish below the current `latest` without an explicit tag, and `latest` can name the earlier
-package's 0.11.0 ([below](#versions-090-0100-and-0110)). **This is the last reversible step.**
+Check the name, the version and the file list it prints. **This is the last reversible step.**
 
 (TP3) Publish:
 

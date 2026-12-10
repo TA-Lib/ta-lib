@@ -16,8 +16,7 @@ run it.
 and waits for nothing else.
 
 About backends at rank 2: each waits for the C publish of the same version,
-none waits for another. A Go release candidate waits for nothing.
+none waits for another.
 
 **The order is load-bearing, in one direction.** Every backend takes its version
-from `VERSION`, except Go, whose version is the release workflow's input and, for a
-final version, names the published C release; the last runbook bumps `VERSION`.
+from `VERSION`; the last runbook bumps it.

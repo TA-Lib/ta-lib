@@ -33,9 +33,9 @@ them; the regen-check gate fails if you do.
 
 ## Version policy
 
-**One number, every backend.** C, the Java artifact, the Rust crate, the C# package and the
-TypeScript package all carry the repo `VERSION`, and Go's version is its release workflow's
-input: they are one generated library, not several that ship together.
+**One number, every backend.** C, the Java artifact, the Rust crate, the C# package, the
+TypeScript package and the Go module all carry the repo `VERSION`: they are one generated
+library, not several that ship together.
 
 **The obligation that buys: bump `MINOR` whenever any backend breaks its API**, even when
 the change that motivated the release was a C patch. Cargo treats the minor as the breaking

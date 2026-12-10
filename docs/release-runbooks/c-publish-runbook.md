@@ -15,7 +15,7 @@ Any dev with permission to merge to main branch can do a release.
 
 (CP2) Run "./scripts/sync.py". This ensures your dev branch is up-to-date (among other things).
 
-(CP3) Push to the dev branch. Everything meant for the release, Go's GP4 included, must be on dev before CP4: any later commit to dev, other than what the dev nightly commits back itself, needs both dev nightlies again.
+(CP3) Push to the dev branch. Everything meant for the release must be on dev before CP4: any later commit to dev, other than what the dev nightly commits back itself, needs both dev nightlies again.
 
 (CP4) Manually trig the "dev nightly tests" and "dev macOS nightly tests" Github actions. Together they regenerate and test for **all** platforms. If you do not trig them, they run anyway once per day.
 
