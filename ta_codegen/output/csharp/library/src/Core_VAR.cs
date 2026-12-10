@@ -58,6 +58,8 @@ public partial class Core
     *  071726 MF,CC  #118 cancellation-free variance (shifted sums + reseed); fixes bug 90.
     *  082326 MF,CC  #243 reseed floor is scale-relative, not `variance < 0`.
     *  092226 MF,CC  #434 rebuild against the peak sum of squares; re-anchor a flat window.
+    *  120926 MF,CC  #691 C batch carries the peak already scaled by 1/period.
+    *                Bit-identical.
     */
    /// <summary>
    /// Number of leading input bars <c>Var</c> consumes before it can produce its

@@ -17526,6 +17526,9 @@ public final class Core {
  *  120526 KM     Avoid scratch allocations when output buffers are separate.
  *  120526 MF,CC  #655 in place, the general path needs no buffer either, and
  *                the stream composes it again. Bit-identical.
+ *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
+ *                move out of the bar loop into the band pass; the peak follows
+ *                var.c. Bit-identical.
  */
 
    /**
@@ -245653,6 +245656,8 @@ public final class Core {
  *  071726 MF,CC  #118 cancellation-free variance (shifted sums + reseed); fixes bug 90.
  *  082326 MF,CC  #243 reseed floor is scale-relative, not `variance < 0`.
  *  092226 MF,CC  #434 rebuild against the peak sum of squares; re-anchor a flat window.
+ *  120926 MF,CC  #691 C batch carries the peak already scaled by 1/period.
+ *                Bit-identical.
  */
 
    /**

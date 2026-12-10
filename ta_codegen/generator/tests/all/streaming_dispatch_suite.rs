@@ -2135,8 +2135,8 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
     );
     // The SMA and the standard deviation are written into the outputs by name.
     assert!(
-        rust_out.contains("outRealMiddleBand[_outIdx] = maTotal /"),
-        "BBANDS Rust should write the SMA straight into outRealMiddleBand: {rust_out}"
+        rust_out.contains("outRealMiddleBand[_outIdx] = maTotal;"),
+        "BBANDS Rust should write the SMA's sum straight into outRealMiddleBand: {rust_out}"
     );
     // Pinned on the DESTINATION, which is the property this test exists for --
     // the deviation lands in outRealUpperBand by name, with no scratch Vec --
@@ -2153,18 +2153,17 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
         .unwrap_or_else(|| {
             panic!("BBANDS Rust should write the standard deviation into outRealUpperBand: {rust_out}")
         });
-    assert!(
-        dev_write.contains("variance.sqrt()"),
-        "the deviation written into outRealUpperBand should be the root of the variance, \
-         got `{dev_write}`: {rust_out}"
+    assert_eq!(
+        dev_write, "outRealUpperBand[_outIdx] = variance;",
+        "the variance should land in outRealUpperBand, rooted in the band pass: {rust_out}"
     );
     // The band loop may read it through a window cut from that slice.
     let lines: Vec<&str> = rust_out.lines().map(str::trim).collect();
     let read = lines
-        .iter()
-        .position(|l| l.starts_with("tempReal = ") && l.ends_with(" * optInNbDevUp;"))
-        .unwrap_or_else(|| panic!("BBANDS Rust should scale a deviation by optInNbDevUp: {rust_out}"));
-    let source = lines[read].trim_start_matches("tempReal = ").trim_end_matches(" * optInNbDevUp;");
+        .windows(2)
+        .position(|w| w[0].starts_with("tempReal = ") && w[1].contains("tempReal.sqrt()"))
+        .unwrap_or_else(|| panic!("BBANDS Rust should root a variance it reads back: {rust_out}"));
+    let source = lines[read].trim_start_matches("tempReal = ").trim_end_matches(';');
     let from_upper = source == "outRealUpperBand[i]"
         || source.split_once('[').is_some_and(|(w, _)| {
             lines[..read]

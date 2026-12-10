@@ -70,6 +70,9 @@
  *  120526 KM     Avoid scratch allocations when output buffers are separate.
  *  120526 MF,CC  #655 in place, the general path needs no buffer either, and
  *                the stream composes it again. Bit-identical.
+ *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
+ *                move out of the bar loop into the band pass; the peak follows
+ *                var.c. Bit-identical.
  */
 
 import { MAType, MATypes } from '../enums.ts';

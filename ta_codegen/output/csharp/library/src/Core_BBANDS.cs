@@ -36,6 +36,8 @@
 
 using System;
 
+/* Using bbands_ALT1 for TA_ALT={BATCH,CSHARP} */
+
 namespace TALib;
 
 public partial class Core
@@ -78,6 +80,9 @@ public partial class Core
     *  120526 KM     Avoid scratch allocations when output buffers are separate.
     *  120526 MF,CC  #655 in place, the general path needs no buffer either, and
     *                the stream composes it again. Bit-identical.
+    *  120926 MF,CC  #691 C, Rust and C# batch, SMA path: the divide and square root
+    *                move out of the bar loop into the band pass; the peak follows
+    *                var.c. Bit-identical.
     */
    /// <summary>
    /// Number of leading input bars <c>Bbands</c> consumes before it can produce
@@ -234,8 +239,7 @@ public partial class Core
           * (which the stream composes for every MA type).
           *
           * Identify TWO temporary buffers among the outputs so the calculation
-          * needs no memory allocation; whenever possible make tempBuffer1 be the
-          * middle band output, saving one copy operation.
+          * needs no memory allocation.
           */
          if( inReal == outRealUpperBand ) {
             tempBuffer1 = outRealMiddleBand;
@@ -256,9 +260,9 @@ public partial class Core
          if( tempBuffer1 == inReal || tempBuffer2 == inReal ) {
             return RetCode.BadParam ;
          }
-         /* One pass with two independent recurrences: the SMA running sum (maTotal,
-          * mean -> tempBuffer1, bit-identical to TA_MA(SMA)) and the shifted-data
-          * variance (-> tempBuffer2, bit-identical to TA_STDDEV/TA_VAR - see var.c).
+         /* One pass with two independent recurrences: the SMA running sum (maTotal
+          * -> tempBuffer1; divided as TA_MA(SMA) divides it in the band pass) and the
+          * shifted-data variance (-> tempBuffer2, bit-identical to TA_VAR - see var.c).
           * The variance carries its own shift and reseed; the SMA sum is untouched by
           * it. tempBuffer1/2 never alias inReal (checked above).
           */
@@ -267,10 +271,11 @@ public partial class Core
          double varTotal1;
          double varTotal2;
          double meanValue1;
+         double _meanValue2;
          double variance;
          double _invPeriod;
          double _tempReal;
-         double _peakTotal2;
+         double _peakMeanValue2;
          int _i;
          int _j;
          int _outIdx;
@@ -303,17 +308,18 @@ public partial class Core
          _i = startIdx;
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
-         _peakTotal2 = varTotal2;
+         _peakMeanValue2 = varTotal2 * _invPeriod;
          do {
             maTotal += inReal[_i];
             _tempReal = inReal[_i] - shift;
             varTotal1 += _tempReal;
             _tempReal *= _tempReal;
             varTotal2 += _tempReal;
-            _peakTotal2 = MaxGt(varTotal2, _peakTotal2);
+            _meanValue2 = varTotal2 * _invPeriod;
+            _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
             meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+            variance = _meanValue2 - meanValue1 * meanValue1;
+            tempBuffer1[_outIdx] = maTotal;
             maTotal -= inReal[_trailingIdx];
             _tempReal = inReal[_trailingIdx] - shift;
             varTotal1 -= _tempReal;
@@ -321,7 +327,7 @@ public partial class Core
             varTotal2 -= _tempReal;
             _trailingIdx += 1;
             _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
                _barsSinceReseed = 32 * optInTimePeriod;
                _windowStart = _i - _lookbackTotal;
                _tempReal = 0.0;
@@ -352,9 +358,9 @@ public partial class Core
                   meanValue1 = varTotal1 * _invPeriod;
                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                }
-               _peakTotal2 = varTotal2;
+               _peakMeanValue2 = varTotal2 * _invPeriod;
                /* The floor from var.c, verbatim: it owns the sign, so the
-                * square root below can be unconditional.
+                * band pass roots the variance with no sign test.
                 */
                variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
                _tempReal = inReal[_windowStart] - shift;
@@ -362,47 +368,32 @@ public partial class Core
                _tempReal *= _tempReal;
                varTotal2 -= _tempReal;
             }
-            /* The TA_EPSILON test that used to stand here compared a SQUARED
-             * quantity to a fixed 1e-14 and flattened all three bands onto each
-             * other for any finely quoted series (#243). What replaces it skips
-             * the root ONLY where the answer is already known, because the
-             * rebuild above has made it exactly 0 -- worth doing because
-             * this root, unlike stddev.c's, sits in the fused loop with a
-             * carried dependency and cannot vectorize, so running it on flat
-             * input cost 1.59x.
-             *
-             * `!= 0.0` and not `> 0.0`: the two differ only on NaN, and `> 0.0`
-             * sends it to the false arm, which would emit a zero-width band
-             * where stddev.c, BBANDS' own non-SMA paths and BBANDS_Open all
-             * return NaN. Reaching it needs a squared deviation to overflow
-             * (|x| ~ 1.3e154, far outside TA_REAL_MAX), so nothing in the
-             * declared domain can tell the two apart -- but there is no reason
-             * to buy the disagreement, and `!= 0.0` is what this is for.
-             */
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.Sqrt(variance) : 0.0;
+            tempBuffer2[_outIdx] = variance;
             _outIdx += 1;
             _i += 1;
          } while( _i <= endIdx );
          outNBElement = _outIdx;
          outBegIdx = startIdx;
-         /* Copy the MA calculation into the middle band ouput, unless
-          * the calculation was done into it already!
+         /* tempBuffer1 and tempBuffer2 may be any two of the outputs: each element
+          * is read before any output at its index is written. The select differs
+          * from a bare root only on a -0.0 variance, which it returns as +0.0.
           */
-         if( tempBuffer1 != outRealMiddleBand ) {
-            tempBuffer1.Slice(0, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
-         }
-         /* Now do a tight loop to calculate the upper/lower band at the same time. */
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement; i += 1 ) {
-               tempReal = tempBuffer2[i] * optInNbDevUp;
-               tempReal2 = outRealMiddleBand[i];
+               tempReal2 = tempBuffer1[i] / optInTimePeriod;
+               tempReal = tempBuffer2[i];
+               tempReal = (tempReal != 0.0) ? Math.Sqrt(tempReal) : 0.0;
+               tempReal = tempReal * optInNbDevUp;
+               outRealMiddleBand[i] = tempReal2;
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
             for( i = 0; i < outNBElement; i += 1 ) {
+               tempReal2 = tempBuffer1[i] / optInTimePeriod;
                tempReal = tempBuffer2[i];
-               tempReal2 = outRealMiddleBand[i];
+               tempReal = (tempReal != 0.0) ? Math.Sqrt(tempReal) : 0.0;
+               outRealMiddleBand[i] = tempReal2;
                outRealUpperBand[i] = Math.FusedMultiplyAdd(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
             }
@@ -605,10 +596,11 @@ public partial class Core
          double varTotal1;
          double varTotal2;
          double meanValue1;
+         double _meanValue2;
          double variance;
          double _invPeriod;
          double _tempReal;
-         double _peakTotal2;
+         double _peakMeanValue2;
          int _i;
          int _j;
          int _outIdx;
@@ -641,17 +633,18 @@ public partial class Core
          _i = startIdx;
          _outIdx = 0;
          _barsSinceReseed = 32 * optInTimePeriod;
-         _peakTotal2 = varTotal2;
+         _peakMeanValue2 = varTotal2 * _invPeriod;
          do {
             maTotal += (double)inReal[_i];
             _tempReal = (double)inReal[_i] - shift;
             varTotal1 += _tempReal;
             _tempReal *= _tempReal;
             varTotal2 += _tempReal;
-            _peakTotal2 = MaxGt(varTotal2, _peakTotal2);
+            _meanValue2 = varTotal2 * _invPeriod;
+            _peakMeanValue2 = MaxGt(_meanValue2, _peakMeanValue2);
             meanValue1 = varTotal1 * _invPeriod;
-            variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
-            tempBuffer1[_outIdx] = maTotal / optInTimePeriod;
+            variance = _meanValue2 - meanValue1 * meanValue1;
+            tempBuffer1[_outIdx] = maTotal;
             maTotal -= (double)inReal[_trailingIdx];
             _tempReal = (double)inReal[_trailingIdx] - shift;
             varTotal1 -= _tempReal;
@@ -659,7 +652,7 @@ public partial class Core
             varTotal2 -= _tempReal;
             _trailingIdx += 1;
             _barsSinceReseed -= 1;
-            if( variance < 0.000001 * (_peakTotal2 * _invPeriod) || _barsSinceReseed <= 0 ) {
+            if( variance < 0.000001 * _peakMeanValue2 || _barsSinceReseed <= 0 ) {
                _barsSinceReseed = 32 * optInTimePeriod;
                _windowStart = _i - _lookbackTotal;
                _tempReal = 0.0;
@@ -690,33 +683,35 @@ public partial class Core
                   meanValue1 = varTotal1 * _invPeriod;
                   variance = varTotal2 * _invPeriod - meanValue1 * meanValue1;
                }
-               _peakTotal2 = varTotal2;
+               _peakMeanValue2 = varTotal2 * _invPeriod;
                variance = ZeroIfLt(variance, 0.000000000001 * (varTotal2 * _invPeriod), variance);
                _tempReal = (double)inReal[_windowStart] - shift;
                varTotal1 -= _tempReal;
                _tempReal *= _tempReal;
                varTotal2 -= _tempReal;
             }
-            tempBuffer2[_outIdx] = (variance != 0.0) ? Math.Sqrt(variance) : 0.0;
+            tempBuffer2[_outIdx] = variance;
             _outIdx += 1;
             _i += 1;
          } while( _i <= endIdx );
          outNBElement = _outIdx;
          outBegIdx = startIdx;
-         if( tempBuffer1 != outRealMiddleBand ) {
-            tempBuffer1.Slice(0, outNBElement * 1).CopyTo(outRealMiddleBand.Slice(0));
-         }
          if( optInNbDevUp == optInNbDevDn ) {
             for( i = 0; i < outNBElement; i += 1 ) {
-               tempReal = tempBuffer2[i] * optInNbDevUp;
-               tempReal2 = outRealMiddleBand[i];
+               tempReal2 = tempBuffer1[i] / optInTimePeriod;
+               tempReal = tempBuffer2[i];
+               tempReal = (tempReal != 0.0) ? Math.Sqrt(tempReal) : 0.0;
+               tempReal = tempReal * optInNbDevUp;
+               outRealMiddleBand[i] = tempReal2;
                outRealUpperBand[i] = tempReal2 + tempReal;
                outRealLowerBand[i] = tempReal2 - tempReal;
             }
          } else {
             for( i = 0; i < outNBElement; i += 1 ) {
+               tempReal2 = tempBuffer1[i] / optInTimePeriod;
                tempReal = tempBuffer2[i];
-               tempReal2 = outRealMiddleBand[i];
+               tempReal = (tempReal != 0.0) ? Math.Sqrt(tempReal) : 0.0;
+               outRealMiddleBand[i] = tempReal2;
                outRealUpperBand[i] = Math.FusedMultiplyAdd(tempReal, optInNbDevUp, tempReal2);
                outRealLowerBand[i] = tempReal2 - tempReal * optInNbDevDn;
             }

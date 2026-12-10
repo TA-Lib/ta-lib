@@ -60,7 +60,11 @@
  *  071726 MF,CC  #118 cancellation-free variance (shifted sums + reseed); fixes bug 90.
  *  082326 MF,CC  #243 reseed floor is scale-relative, not `variance < 0`.
  *  092226 MF,CC  #434 rebuild against the peak sum of squares; re-anchor a flat window.
+ *  120926 MF,CC  #691 C batch carries the peak already scaled by 1/period.
+ *                Bit-identical.
  */
+
+/* Using var_ALT1 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_VAR_Lookback( int optInTimePeriod, double optInNbDev )
 {
@@ -98,9 +102,10 @@ TA_LIB_API TA_RetCode TA_VAR( int    startIdx,
    double periodTotal1;
    double periodTotal2;
    double meanValue1;
+   double meanValue2;
    double variance;
    double invPeriod;
-   double peakTotal2;
+   double peakMeanValue2;
    int i;
    int j;
    int outIdx;
@@ -169,7 +174,10 @@ TA_LIB_API TA_RetCode TA_VAR( int    startIdx,
    i = startIdx;
    outIdx = 0;
    barsSinceReseed = 32 * optInTimePeriod;
-   peakTotal2 = periodTotal2;
+   /* The peak is carried already scaled: x*invPeriod rounds monotonically in x,
+    * so the max of the scaled sums is the scaled max, to the bit.
+    */
+   peakMeanValue2 = periodTotal2 * invPeriod;
    do
    {
       /* Add the incoming value, measured against the shift. */
@@ -177,9 +185,10 @@ TA_LIB_API TA_RetCode TA_VAR( int    startIdx,
       periodTotal1 += tempReal;
       tempReal *= tempReal;
       periodTotal2 += tempReal;
-      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      meanValue2 = periodTotal2 * invPeriod;
+      peakMeanValue2 = (meanValue2 > peakMeanValue2) ? meanValue2 : peakMeanValue2;
       meanValue1 = periodTotal1 * invPeriod;
-      variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+      variance = meanValue2 - meanValue1 * meanValue1;
       /* Remove the trailing value (prepares the next window). */
       tempReal = inReal[trailingIdx] - shift;
       periodTotal1 -= tempReal;
@@ -196,7 +205,7 @@ TA_LIB_API TA_RetCode TA_VAR( int    startIdx,
        * bar.
        */
       barsSinceReseed -= 1;
-      if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 )
+      if( variance < 0.000001 * peakMeanValue2 || barsSinceReseed <= 0 )
       {
          barsSinceReseed = 32 * optInTimePeriod;
          windowStart = i - nbInitialElementNeeded;
@@ -238,7 +247,7 @@ TA_LIB_API TA_RetCode TA_VAR( int    startIdx,
             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
          }
          /* Before the re-remove below: the peak must hold the whole window. */
-         peakTotal2 = periodTotal2;
+         peakMeanValue2 = periodTotal2 * invPeriod;
          /* After the re-anchor a window with any spread sits orders above this
           * floor, so it catches only a variance that rounding left at or below
           * 0. That keeps the output non-negative, which lets STDDEV and BBANDS
@@ -280,9 +289,10 @@ TA_RetCode TA_S_VAR( int    startIdx,
    double periodTotal1;
    double periodTotal2;
    double meanValue1;
+   double meanValue2;
    double variance;
    double invPeriod;
-   double peakTotal2;
+   double peakMeanValue2;
    int i;
    int j;
    int outIdx;
@@ -337,23 +347,24 @@ TA_RetCode TA_S_VAR( int    startIdx,
    i = startIdx;
    outIdx = 0;
    barsSinceReseed = 32 * optInTimePeriod;
-   peakTotal2 = periodTotal2;
+   peakMeanValue2 = periodTotal2 * invPeriod;
    do
    {
       tempReal = (double)inReal[i] - shift;
       periodTotal1 += tempReal;
       tempReal *= tempReal;
       periodTotal2 += tempReal;
-      peakTotal2 = (periodTotal2 > peakTotal2) ? periodTotal2 : peakTotal2;
+      meanValue2 = periodTotal2 * invPeriod;
+      peakMeanValue2 = (meanValue2 > peakMeanValue2) ? meanValue2 : peakMeanValue2;
       meanValue1 = periodTotal1 * invPeriod;
-      variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
+      variance = meanValue2 - meanValue1 * meanValue1;
       tempReal = (double)inReal[trailingIdx] - shift;
       periodTotal1 -= tempReal;
       tempReal *= tempReal;
       periodTotal2 -= tempReal;
       trailingIdx += 1;
       barsSinceReseed -= 1;
-      if( variance < 0.000001 * (peakTotal2 * invPeriod) || barsSinceReseed <= 0 )
+      if( variance < 0.000001 * peakMeanValue2 || barsSinceReseed <= 0 )
       {
          barsSinceReseed = 32 * optInTimePeriod;
          windowStart = i - nbInitialElementNeeded;
@@ -389,7 +400,7 @@ TA_RetCode TA_S_VAR( int    startIdx,
             meanValue1 = periodTotal1 * invPeriod;
             variance = periodTotal2 * invPeriod - meanValue1 * meanValue1;
          }
-         peakTotal2 = periodTotal2;
+         peakMeanValue2 = periodTotal2 * invPeriod;
          if( variance < 0.000000000001 * (periodTotal2 * invPeriod) )
          {
             variance = 0.0;
