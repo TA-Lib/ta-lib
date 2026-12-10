@@ -38,6 +38,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  JD       jdoyle
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -46,6 +47,8 @@
  *  120802 MF     Template creation.
  *  052603 MF     Adapt code to compile with .NET Managed C++
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
+ *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
+ *                -0.0 on a flat bar. Bit-identical.
  */
 
 import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
@@ -53,6 +56,8 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+
+/* Using ad_ALT1 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function adLookbackPositional(_core: Core = Core.DEFAULT): number {
@@ -88,6 +93,7 @@ export function adImpl(
   let low = 0;
   let close = 0;
   let tmp = 0;
+  let flow = 0;
   let ad = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -121,9 +127,8 @@ export function adImpl(
     low = inLow[currentBar];
     tmp = high - low;
     close = inClose[currentBar];
-    if (tmp > 0.0) {
-      ad += (close - low - (high - close)) / tmp * inVolume[currentBar];
-    }
+    flow = (close - low - (high - close)) / tmp * inVolume[currentBar];
+    ad += (tmp > 0.0) ? flow : -0.0;
     outReal[outIdx++] = ad;
     currentBar += 1;
     nbBar -= 1;

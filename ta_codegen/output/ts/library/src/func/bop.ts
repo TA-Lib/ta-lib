@@ -47,6 +47,8 @@
  *  082326 MF,CC Fix #253. Test the bar range exactly instead of against the
  *               fixed TA_IS_ZERO_OR_NEG band, which zeroed the output for any
  *               instrument quoted small enough to fall under it.
+ *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
+ *               Bit-identical.
  */
 
 import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, requireArgument, requireHistory, requireHistoryLength, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';
@@ -54,6 +56,8 @@ import { Core } from '../runtime/core.ts';
 import { RetCode } from '../runtime/errors.ts';
 import { MInteger } from '../runtime/mInteger.ts';
 import { OutRange } from '../runtime/outRange.ts';
+
+/* Using bop_ALT1 for TA_ALT={BATCH,TS} */
 
 /** @internal */
 export function bopLookbackPositional(_core: Core = Core.DEFAULT): number {
@@ -84,6 +88,7 @@ export function bopImpl(
   let outIdx = 0;
   let i = 0;
   let tempReal = 0;
+  let ratio = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
   }
@@ -92,19 +97,47 @@ export function bopImpl(
   }
   /* BOP = (Close - Open)/(High - Low) */
   outIdx = 0;
-  for (i = startIdx; i <= endIdx; i += 1) {
-    /* BOP is a fraction of the bar's own range, so it is scale-free and the
-     * divisor only has to be positive. An exact test, not the fixed
-     * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
-     * and that band zeroed the output for any instrument quoted below it
-     * (issue #253).
-     */
-    tempReal = inHigh[i] - inLow[i];
-    if (tempReal <= 0.0) {
-      outReal[outIdx++] = 0.0;
-    } else {
-      outReal[outIdx++] = (inClose[i] - inOpen[i]) / tempReal;
+  i = startIdx;
+  if (i <= endIdx) {
+    const _wn = endIdx - i + 1;
+    const _w1_0 = i;
+    const _w2_0 = i;
+    const _w0_0 = i;
+    const _w3_0 = i;
+    const _w4_0 = outIdx;
+    for (let _wk = 0; _wk < (_wn & ~3); _wk = (_wk + 4) | 0) {
+      /* BOP is a fraction of the bar's own range, so it is scale-free and the
+       * divisor only has to be positive. An exact test, not the fixed
+       * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
+       * and that band zeroed the output for any instrument quoted below it
+       * (issue #253).
+       */
+      tempReal = inHigh[(_w1_0 + _wk) | 0] - inLow[(_w2_0 + _wk) | 0];
+      ratio = (inClose[(_w0_0 + _wk) | 0] - inOpen[(_w3_0 + _wk) | 0]) / tempReal;
+      outReal[(_w4_0 + _wk) | 0] = (tempReal <= 0.0) ? 0.0 : ratio;
+      tempReal = inHigh[(_w1_0 + _wk + 1) | 0] - inLow[(_w2_0 + _wk + 1) | 0];
+      ratio = (inClose[(_w0_0 + _wk + 1) | 0] - inOpen[(_w3_0 + _wk + 1) | 0]) / tempReal;
+      outReal[(_w4_0 + _wk + 1) | 0] = (tempReal <= 0.0) ? 0.0 : ratio;
+      tempReal = inHigh[(_w1_0 + _wk + 2) | 0] - inLow[(_w2_0 + _wk + 2) | 0];
+      ratio = (inClose[(_w0_0 + _wk + 2) | 0] - inOpen[(_w3_0 + _wk + 2) | 0]) / tempReal;
+      outReal[(_w4_0 + _wk + 2) | 0] = (tempReal <= 0.0) ? 0.0 : ratio;
+      tempReal = inHigh[(_w1_0 + _wk + 3) | 0] - inLow[(_w2_0 + _wk + 3) | 0];
+      ratio = (inClose[(_w0_0 + _wk + 3) | 0] - inOpen[(_w3_0 + _wk + 3) | 0]) / tempReal;
+      outReal[(_w4_0 + _wk + 3) | 0] = (tempReal <= 0.0) ? 0.0 : ratio;
     }
+    for (let _wk = _wn & ~3; _wk < _wn; _wk = (_wk + 1) | 0) {
+      /* BOP is a fraction of the bar's own range, so it is scale-free and the
+       * divisor only has to be positive. An exact test, not the fixed
+       * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
+       * and that band zeroed the output for any instrument quoted below it
+       * (issue #253).
+       */
+      tempReal = inHigh[(_w1_0 + _wk) | 0] - inLow[(_w2_0 + _wk) | 0];
+      ratio = (inClose[(_w0_0 + _wk) | 0] - inOpen[(_w3_0 + _wk) | 0]) / tempReal;
+      outReal[(_w4_0 + _wk) | 0] = (tempReal <= 0.0) ? 0.0 : ratio;
+    }
+    i += _wn;
+    outIdx += _wn;
   }
   outNBElement.value = outIdx;
   outBegIdx.value = startIdx;

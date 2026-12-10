@@ -4,6 +4,7 @@
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  JD       jdoyle
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -12,6 +13,8 @@
  *  120802 MF     Template creation.
  *  052603 MF     Adapt code to compile with .NET Managed C++
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
+ *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
+ *                -0.0 on a flat bar. Bit-identical.
  */
 
    /**

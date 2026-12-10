@@ -3183,6 +3183,7 @@ public final class Core {
  *  -------------------------------------------------------------------
  *  MF       Mario Fortier
  *  JD       jdoyle
+ *  CC       Claude Code (AI assistant)
  *
  * Change history:
  *
@@ -3191,6 +3192,8 @@ public final class Core {
  *  120802 MF     Template creation.
  *  052603 MF     Adapt code to compile with .NET Managed C++
  *  111705 MF,JD  Fix#1359452 for handling properly start/end range.
+ *  120926 MF,CC  #691 TS batch divides on every bar and adds the picked flow,
+ *                -0.0 on a flat bar. Bit-identical.
  */
 
    /**
@@ -21809,6 +21812,8 @@ public final class Core {
  *  082326 MF,CC Fix #253. Test the bar range exactly instead of against the
  *               fixed TA_IS_ZERO_OR_NEG band, which zeroed the output for any
  *               instrument quoted small enough to fall under it.
+ *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
+ *               Bit-identical.
  */
 
    /**
