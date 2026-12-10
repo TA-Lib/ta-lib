@@ -2288,13 +2288,12 @@ impl StatementEmitter for TsStmt<'_> {
         }
         if cond_comments.is_empty() {
             if let Some(step) = c.fma_sets().and_then(|s| super::select_rule::admitted_step(condition, then_body, else_body, s)) {
-                let target = Expr::Var(step.acc.to_string());
-                let arm = |(op, x): &(BinOp, &Expr)| c.num(&Expr::BinOp(Box::new(target.clone()), op.clone(), Box::new((*x).clone())));
-                let (acc, a, b) = (c.num(&target), c.num(step.a), c.num(step.b));
+                let [(_, below), (_, above)] = super::select_rule::signed_arms(&step);
+                let (acc, lhs, rhs) = (c.num(&Expr::Var(step.acc.to_string())), c.num(step.a), c.num(step.b));
                 return format!(
-                    "{pad}orderStepPick[0] = {acc};\n{pad}orderStepPick[1] = {};\n{pad}orderStepPick[2] = {};\n{pad}{acc} = orderStepPick[+({a} < {b}) | (+({b} < {a}) << 1)];\n",
-                    arm(&step.below),
-                    arm(&step.above),
+                    "{pad}orderStepPick[0] = -0.0;\n{pad}orderStepPick[1] = {};\n{pad}orderStepPick[2] = {};\n{pad}{acc} = {acc} + orderStepPick[+({lhs} < {rhs}) | (+({rhs} < {lhs}) << 1)];\n",
+                    c.num(&below),
+                    c.num(&above),
                 );
             }
         }

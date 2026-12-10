@@ -359,9 +359,11 @@
  * function compiled for AVX, a target_clones or target("fma") one included, as
  * long as the mask is inlined into it: an SSE instruction after 256-bit code
  * stalls until the upper halves are saved. clang rejects both, and keeps the
- * ternary. TA_ORDER_STEP is `a < b ? acc + up : (b < a ? acc - dn : acc)` from
- * the same masks. Keep `acc` the first operand of the add: of two NaNs, x86
- * returns the first.
+ * ternary. TA_ORDER_STEP is `acc + (a < b ? up : (b < a ? -dn : -0.0))` from
+ * the same masks: one add on the loop-carried chain. TA_ORDER_STEP_ONCE is
+ * `a < b ? acc + up : (b < a ? acc - dn : acc)`, its sums beside the compares:
+ * the shorter path from fresh inputs, for a step no loop carries. Keep `acc`
+ * the first operand of each add: of two NaNs, x86 returns the first.
  */
 #if defined(__GNUC__) && !defined(__clang__) && !defined(__INTEL_COMPILER) && \
     !defined(__NVCOMPILER) && defined(__SSE2_MATH__) && (defined(__x86_64__) || defined(__i386__))
@@ -382,6 +384,20 @@
    #define TA_ZERO_IF_LT(a, b, x) ta_zero_pick( (a), (b), (x), 0 )
    static __inline__ __attribute__((always_inline)) double ta_order_step( double a, double b, double acc, double up, double dn )
    {
+      double lt = a, gt = b, pick = up, sign = -0.0;
+      __asm__( "%vcmpltsd {%1, %d0|%d0, %1}" : "+x"(lt) : "x"(b) );
+      __asm__( "%vcmpltsd {%1, %d0|%d0, %1}" : "+x"(gt) : "x"(a) );
+      __asm__( "%vxorpd {%1, %d0|%d0, %1}" : "+x"(pick) : "x"(sign) );
+      __asm__( "%vandpd {%1, %d0|%d0, %1}" : "+x"(pick) : "x"(lt) );
+      __asm__( "%vandpd {%1, %d0|%d0, %1}" : "+x"(gt) : "x"(dn) );
+      __asm__( "%vorpd {%1, %d0|%d0, %1}" : "+x"(pick) : "x"(gt) );
+      __asm__( "%vxorpd {%1, %d0|%d0, %1}" : "+x"(pick) : "x"(sign) );
+      __asm__( "%vaddsd {%1, %d0|%d0, %1}" : "+x"(acc) : "x"(pick) );
+      return acc;
+   }
+   #define TA_ORDER_STEP(a, b, acc, up, dn) ta_order_step( (a), (b), (acc), (up), (dn) )
+   static __inline__ __attribute__((always_inline)) double ta_order_step_once( double a, double b, double acc, double up, double dn )
+   {
       double lt = a, gt = b, below = acc, above = acc;
       __asm__( "%vaddsd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(up) );
       __asm__( "%vsubsd {%1, %d0|%d0, %1}" : "+x"(above) : "x"(dn) );
@@ -395,13 +411,14 @@
       __asm__( "%vorpd {%1, %d0|%d0, %1}" : "+x"(below) : "x"(lt) );
       return below;
    }
-   #define TA_ORDER_STEP(a, b, acc, up, dn) ta_order_step( (a), (b), (acc), (up), (dn) )
+   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) ta_order_step_once( (a), (b), (acc), (up), (dn) )
 #else
    #define TA_KEEP_IF_GT(a, b, x) (((a) > (b)) ? (x) : 0.0)
    #define TA_KEEP_IF_LT(a, b, x) (((a) < (b)) ? (x) : 0.0)
    #define TA_ZERO_IF_GT(a, b, x) (((a) > (b)) ? 0.0 : (x))
    #define TA_ZERO_IF_LT(a, b, x) (((a) < (b)) ? 0.0 : (x))
-   #define TA_ORDER_STEP(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
+   #define TA_ORDER_STEP(a, b, acc, up, dn) ((acc) + (((a) < (b)) ? (up) : (((b) < (a)) ? -(dn) : -0.0)))
+   #define TA_ORDER_STEP_ONCE(a, b, acc, up, dn) (((a) < (b)) ? (acc) + (up) : (((b) < (a)) ? (acc) - (dn) : (acc)))
 #endif
 
 /* TA_MAX_GT_UNPREDICTABLE(a, b) is `a > b ? a : b`, MIN the same with `<`, for

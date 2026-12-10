@@ -2399,7 +2399,7 @@ static uint64_t pickBits( double d )
    return u;
 }
 
-/* The asm's `acc + up`: of two NaNs, the accumulator's, quieted. Elsewhere the
+/* The asm's add: of two NaNs, the accumulator's, quieted. Elsewhere the
  * compiler orders the add and the target picks the NaN (RISC-V returns its
  * default one), so the grid holds the fallback to the same expression. */
 static double orderStepAdd( double acc, double up )
@@ -2450,17 +2450,25 @@ static ErrorNumber zeroPickGrid( const char *form )
          for( ix = 0; ix < N; ix++ )
          {
             const double a = v[ia], b = v[ib], x = v[ix], y = v[(ix + 1) % N], z = v[(ix + 2) % N];
-            const double got[5] = { TA_KEEP_IF_GT( a, b, x ), TA_KEEP_IF_LT( a, b, x ),
+            const double step = a < b ? y : (b < a ? -z : -0.0);
+            const double got[7] = { TA_KEEP_IF_GT( a, b, x ), TA_KEEP_IF_LT( a, b, x ),
                                     TA_ZERO_IF_GT( a, b, x ), TA_ZERO_IF_LT( a, b, x ),
+                                    TA_ORDER_STEP( a, b, x, y, z ), TA_ORDER_STEP_ONCE( a, b, x, y, z ),
                                     TA_ORDER_STEP( a, b, x, y, z ) };
-            const double want[5] = { a > b ? x : 0.0, a < b ? x : 0.0,
+            const double want[7] = { a > b ? x : 0.0, a < b ? x : 0.0,
                                      a > b ? 0.0 : x, a < b ? 0.0 : x,
+                                     orderStepAdd( x, step ),
+                                     a < b ? orderStepAdd( x, y ) : (b < a ? x - z : x),
                                      a < b ? orderStepAdd( x, y ) : (b < a ? x - z : x) };
             int k;
-            for( k = 0; k < 5; k++ )
+            for( k = 0; k < 7; k++ )
             {
+               /* TA_ORDER_STEP against the two-sum ternary: only a NaN's sign and a
+                * signalling NaN's quiet bit may differ. */
+               if( k == 6 && want[k] != want[k] )
+                  continue;
 #if !defined(TA_ZERO_PICK_ASM)
-               if( k == 4 && x != x && y != y )
+               if( (k == 4 && x != x && step != step) || (k == 5 && x != x && y != y) )
                   continue;
 #endif
                if( pickBits( got[k] ) != pickBits( want[k] ) )

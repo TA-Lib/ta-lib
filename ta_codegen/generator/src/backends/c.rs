@@ -384,6 +384,8 @@ struct CRenderCtx<'a> {
     fma: Option<&'a FmaVarSets>,
     /// The assignments rendered through `TA_RELOAD`; emptied on entering a loop.
     reload: &'a [(String, Expr)],
+    /// Inside a loop body, where a carried value's chain spans the iterations.
+    looped: bool,
 }
 
 #[allow(clippy::implicit_hasher)]
@@ -1053,6 +1055,7 @@ fn gen_func_inner(
         stream_scalar_candles: false,
         fma: Some(&fma_sets),
         reload: &reload,
+        looped: false,
     };
 
     // For S_ variants with explicit _private: the extra params (e.g. EMA's k
@@ -1477,6 +1480,7 @@ pub fn render_statement(
             stream_scalar_candles: false,
             fma: fma_sets.as_ref(),
             reload: &[],
+            looped: false,
         };
         render_stmt(stmt, indent, &ctx, enums, registry, helpers)
     })
@@ -1502,6 +1506,7 @@ pub fn render_open_statement(
             stream_scalar_candles: false,
             fma: fma_sets.as_ref(),
             reload,
+            looped: false,
         };
         render_stmt(stmt, indent, &ctx, enums, registry, helpers)
     })
@@ -1526,6 +1531,7 @@ pub fn render_statement_stream(
             stream_scalar_candles: true,
             fma: fma_sets.as_ref(),
             reload: &[],
+            looped: false,
         };
         render_stmt(stmt, indent, &ctx, enums, registry, helpers)
     })
@@ -1543,10 +1549,11 @@ struct CStmt<'a> {
 }
 
 impl CStmt<'_> {
-    /// `render` on a walker with no reload list, or `None` when it has none.
+    /// `render` on a walker inside a loop with no reload list, or `None` when
+    /// it already is one.
     fn in_loop(&self, render: impl FnOnce(&CStmt) -> String) -> Option<String> {
-        (!self.ctx.reload.is_empty()).then(|| {
-            let ctx = CRenderCtx { reload: &[], ..*self.ctx };
+        (!self.ctx.reload.is_empty() || !self.ctx.looped).then(|| {
+            let ctx = CRenderCtx { reload: &[], looped: true, ..*self.ctx };
             render(&CStmt { ctx: &ctx, ..*self })
         })
     }
@@ -1904,7 +1911,8 @@ impl StatementEmitter for CStmt<'_> {
                 let target = render_assign_target(&target, self.ctx, self.registry, self.helpers);
                 let args: Vec<String> =
                     args.iter().map(|e| render_expr(e, self.ctx, self.registry, self.helpers)).collect();
-                return format!("{pad}{target}= TA_ORDER_STEP({});\n", args.join(", "));
+                let step = if self.ctx.looped { "TA_ORDER_STEP" } else { "TA_ORDER_STEP_ONCE" };
+                return format!("{pad}{target}= {step}({});\n", args.join(", "));
             }
         }
         // Split `if(A && B)` into nested `if(A) { if(B)` when either side
@@ -2670,6 +2678,7 @@ pub(crate) fn render_expression_stream_candles(
             stream_scalar_candles: true,
             fma: fma_sets.as_ref(),
             reload: &[],
+            looped: false,
         };
         render_expr(expr, &ctx, registry, helpers)
     })
@@ -2691,6 +2700,7 @@ pub(crate) fn render_expression(
             stream_scalar_candles: false,
             fma: fma_sets.as_ref(),
             reload: &[],
+            looped: false,
         };
         render_expr(expr, &ctx, registry, helpers)
     })
@@ -3107,7 +3117,7 @@ fn render_lookback_code(
     let inline_counter = Cell::new(0);
     // Lookback bodies are pure integer index arithmetic (the first-valid-output
     // count) — no float multiply-add, so fusion never applies here.
-    let ctx = &CRenderCtx { single_precision: false, inline_counter: &inline_counter, stream_scalar_candles: false, fma: None, reload: &[] };
+    let ctx = &CRenderCtx { single_precision: false, inline_counter: &inline_counter, stream_scalar_candles: false, fma: None, reload: &[], looped: false };
 
     // Declare local variables (deduplicated)
     let mut declared_vars: Vec<String> = Vec::new();

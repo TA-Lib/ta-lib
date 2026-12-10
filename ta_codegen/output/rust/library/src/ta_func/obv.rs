@@ -130,7 +130,7 @@ impl Core {
             let _w2 = &mut outReal[outIdx..][.._wn];
             for _wk in 0.._wn {
                 tempReal = _w0[_wk];
-                prevOBV = std::hint::select_unpredictable(prevReal < tempReal, prevOBV + _w1[_wk], std::hint::select_unpredictable(tempReal < prevReal, prevOBV - _w1[_wk], prevOBV));
+                prevOBV = prevOBV + std::hint::select_unpredictable(prevReal < tempReal, _w1[_wk], std::hint::select_unpredictable(tempReal < prevReal, -_w1[_wk], -0.0));
                 _w2[_wk] = prevOBV;
                 outIdx += 1;
                 prevReal = tempReal;
@@ -275,7 +275,7 @@ impl Core {
     fn obv_step_impl(sp: &mut ObvStreamState, inReal: f64, inVolume: f64, outReal: &mut f64) {
         let mut tempReal: f64 = 0.0_f64;
         tempReal = inReal;
-        sp.prevOBV = std::hint::select_unpredictable(sp.prevReal < tempReal, sp.prevOBV + inVolume, std::hint::select_unpredictable(tempReal < sp.prevReal, sp.prevOBV - inVolume, sp.prevOBV));
+        sp.prevOBV = sp.prevOBV + std::hint::select_unpredictable(sp.prevReal < tempReal, inVolume, std::hint::select_unpredictable(tempReal < sp.prevReal, -inVolume, -0.0));
         *outReal = sp.prevOBV;
         sp.prevReal = tempReal;
         sp.cur_outReal = *outReal;
@@ -308,7 +308,7 @@ impl Core {
         outIdx = 0;
         for i in startIdx..endIdx + 1 {
             tempReal = inReal[i];
-            prevOBV = std::hint::select_unpredictable(prevReal < tempReal, prevOBV + inVolume[i], std::hint::select_unpredictable(tempReal < prevReal, prevOBV - inVolume[i], prevOBV));
+            prevOBV = prevOBV + std::hint::select_unpredictable(prevReal < tempReal, inVolume[i], std::hint::select_unpredictable(tempReal < prevReal, -inVolume[i], -0.0));
             outReal[{ let _v = outIdx; outIdx += 1; _v } * outStride] = prevOBV;
             prevReal = tempReal;
         }
@@ -492,7 +492,7 @@ impl ObvStream {
             let mut tempReal: f64 = 0.0_f64;
             let mut prevOBV = sp.prevOBV;
             tempReal = inReal;
-            prevOBV = std::hint::select_unpredictable(sp.prevReal < tempReal, prevOBV + inVolume, std::hint::select_unpredictable(tempReal < sp.prevReal, prevOBV - inVolume, prevOBV));
+            prevOBV = prevOBV + std::hint::select_unpredictable(sp.prevReal < tempReal, inVolume, std::hint::select_unpredictable(tempReal < sp.prevReal, -inVolume, -0.0));
             *outReal = prevOBV;
         }
         Ok(outReal)

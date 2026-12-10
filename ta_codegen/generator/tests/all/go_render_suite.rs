@@ -142,13 +142,12 @@ fn go_batch_bodies_select_only_in_bar_loops() {
 }
 
 /// OBV's volume is added or subtracted on whether the close rose, a coin flip:
-/// batch, open, Update and Peek select the addends, the subtrahend still
-/// subtracted (an added negation flips a NaN's sign). AD's and PVT's divisor
+/// batch, open, Update and Peek select the signed addend. AD's and PVT's divisor
 /// guards keep their branch. Over the corpus no accumulation is left with a
 /// constant `-0.0`, which Go reads as +0.0.
 #[test]
 fn go_accumulates_a_coin_flip_by_selected_addends() {
-    let accrual = regex::Regex::new(r"(?m)^\s*([\w.]+) = ([\w.]+) [-+] selF\(").unwrap();
+    let accrual = regex::Regex::new(r"(?m)^\s*([\w.]+) = ([\w.]+) \+ selF\(").unwrap();
     let neg_zero = regex::Regex::new(r"(^|[^\w.])-\s*0(\.0*)?([eE][-+]?\d+)?([^\w.]|$)").unwrap();
     let (registry, helpers) = (common::make_registry(), common::make_helpers());
     let mut sites = 0usize;
@@ -161,10 +160,10 @@ fn go_accumulates_a_coin_flip_by_selected_addends() {
         sites += accrual.captures_iter(&src).filter(|c| c[1] == c[2]).count();
         let tiers = match name.as_str() {
             "obv" => [
-                ("func (c *Core) obvImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, _r3[_k1], math.Float64frombits(1<<63)) - selF(tempReal < prevReal, _r3[_k1], 0.0)"),
-                ("func (c *Core) obvOpenImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, inVolume[i], math.Float64frombits(1<<63)) - selF(tempReal < prevReal, inVolume[i], 0.0)"),
-                ("func (sp *OBVStream) Update(", "sp.prevOBV = sp.prevOBV + selF(tempReal > sp.prevReal, inVolume, math.Float64frombits(1<<63)) - selF(tempReal < sp.prevReal, inVolume, 0.0)"),
-                ("func (sp *OBVStream) Peek(", "prevOBV = prevOBV + selF(tempReal > sp.prevReal, inVolume, math.Float64frombits(1<<63)) - selF(tempReal < sp.prevReal, inVolume, 0.0)"),
+                ("func (c *Core) obvImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, _r3[_k1], selF(tempReal < prevReal, -_r3[_k1], math.Float64frombits(1<<63)))"),
+                ("func (c *Core) obvOpenImpl(", "prevOBV = prevOBV + selF(tempReal > prevReal, inVolume[i], selF(tempReal < prevReal, -inVolume[i], math.Float64frombits(1<<63)))"),
+                ("func (sp *OBVStream) Update(", "sp.prevOBV = sp.prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))"),
+                ("func (sp *OBVStream) Peek(", "prevOBV = prevOBV + selF(tempReal > sp.prevReal, inVolume, selF(tempReal < sp.prevReal, -inVolume, math.Float64frombits(1<<63)))"),
             ],
             "ad" | "pvt" => {
                 let branch = if name == "ad" { "if tmp > 0.0 {" } else { "if prevClose != 0.0 {" };

@@ -399,7 +399,7 @@ func (c *Core) htTrendmodeImpl(startIdx, endIdx int32, inReal []float64, outBegI
 		if tempReal > 0.0 {
 			DCPhase = float64(math.Atan(realPart/imagPart) * rad2Deg)
 		} else if tempReal <= 0.01 {
-			DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+			DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 		}
 		DCPhase += 90.0
 		DCPhase += 360.0 / smoothPeriod
@@ -820,7 +820,7 @@ func (sp *HT_TRENDMODEStream) Update(inReal float64) (int32, error) {
 	if tempReal > 0.0 {
 		sp.DCPhase = float64(math.Atan(realPart/imagPart) * sp.rad2Deg)
 	} else if tempReal <= 0.01 {
-		sp.DCPhase = sp.DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+		sp.DCPhase = sp.DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 	}
 	sp.DCPhase += 90.0
 	sp.DCPhase += 360.0 / sp.smoothPeriod
@@ -1100,7 +1100,7 @@ func (sp *HT_TRENDMODEStream) Peek(inReal float64) (int32, error) {
 	if tempReal > 0.0 {
 		DCPhase = float64(math.Atan(realPart/imagPart) * sp.rad2Deg)
 	} else if tempReal <= 0.01 {
-		DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+		DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 	}
 	DCPhase += 90.0
 	DCPhase += 360.0 / smoothPeriod
@@ -1547,7 +1547,7 @@ func (c *Core) htTrendmodeOpenImpl(sp *HT_TRENDMODEStream, inReal []float64, sta
 		if tempReal > 0.0 {
 			DCPhase = float64(math.Atan(realPart/imagPart) * rad2Deg)
 		} else if tempReal <= 0.01 {
-			DCPhase = DCPhase - selF(realPart < 0.0, 90.0, 0.0) + selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63))
+			DCPhase = DCPhase + selF(realPart < 0.0, -90.0, selF(realPart > 0.0, 90.0, math.Float64frombits(1<<63)))
 		}
 		DCPhase += 90.0
 		DCPhase += 360.0 / smoothPeriod

@@ -111,6 +111,7 @@ pub(crate) struct CsRenderCtx<'a> {
     /// Set while rendering the body of a loop that neither stores to an array
     /// nor holds another loop: a reduction, whose select is its critical path.
     pub(crate) in_reduction_loop: Cell<bool>,
+    pub(crate) loop_depth: Cell<u32>,
     /// The batch tier. A rewrite that read slower in a stream body on one CPU or
     /// another applies only here.
     pub(crate) batch: bool,
@@ -1123,6 +1124,7 @@ fn gen_func_inner(
         matype_map: build_matype_map(enums, crate::ir::Lang::CSharp),
         plain_selects: Cell::new(false),
         in_reduction_loop: Cell::new(false),
+        loop_depth: Cell::new(0),
         batch: true,
         pooled: Some(&pooled),
         windows: Some(&windows),
@@ -1432,7 +1434,9 @@ impl CsStmt<'_> {
         if let Some(w) = self.ctx.windows {
             w.depth.set(w.depth.get() + 1);
         }
+        self.ctx.loop_depth.set(self.ctx.loop_depth.get() + 1);
         let out = render();
+        self.ctx.loop_depth.set(self.ctx.loop_depth.get() - 1);
         if let Some(w) = self.ctx.windows {
             w.depth.set(w.depth.get() - 1);
         }
@@ -2022,7 +2026,11 @@ impl StatementEmitter for CsStmt<'_> {
         }
         if cond_comments.is_empty() {
             if let Some(step) = self.ctx.fma.and_then(|sets| super::select_rule::admitted_step(condition, then_body, else_body, sets)) {
-                let (target, value) = super::select_rule::addend_form(&step);
+                let (target, value) = if self.ctx.loop_depth.get() > 0 {
+                    super::select_rule::addend_form(&step)
+                } else {
+                    super::select_rule::parallel_form(&step)
+                };
                 return self.assign(&target, &value, false, indent);
             }
         }
@@ -2591,6 +2599,7 @@ impl ExprEmitter for CsExpr<'_> {
                     matype_map: self.ctx.matype_map.clone(),
                     plain_selects: Cell::new(self.ctx.plain_selects.get()),
                     in_reduction_loop: Cell::new(false),
+                    loop_depth: Cell::new(0),
                     batch: self.ctx.batch,
                     pooled: self.ctx.pooled,
                     windows: self.ctx.windows,
@@ -3095,10 +3104,13 @@ fn render_func_call(
 ) -> String {
     assert!(!super::eager_select::is_pseudo_call(fname), "{fname} is rendered by C and Rust only");
     if super::select_rule::is_accrual_pick(fname) {
-        let [Expr::BinOp(low, BinOp::Less, high), v] = args else { panic!("{fname} takes a `<` and a value") };
         let r = |e: &Expr| render_expr(e, ctx, registry, helpers);
-        let zero = if fname == super::select_rule::ADDEND { "-0.0" } else { "0.0" };
-        return format!("Pick(MaskLt({}, {}), {}, {zero})", r(low), r(high), r(v));
+        if let [Expr::BinOp(low, BinOp::Less, high), v] = args {
+            let zero = if fname == super::select_rule::ADDEND_ONE { "-0.0" } else { "0.0" };
+            return format!("Pick(MaskLt({}, {}), {}, {zero})", r(low), r(high), r(v));
+        }
+        let [Expr::BinOp(l1, BinOp::Less, h1), v1, Expr::BinOp(l2, BinOp::Less, h2), v2] = args else { panic!("{fname} takes `<`s, each with a value") };
+        return format!("Pick(MaskLt({}, {}), {}, Pick(MaskLt({}, {}), {}, -0.0))", r(l1), r(h1), r(v1), r(l2), r(h2), r(v2));
     }
     // Check if this is a call to a helper function that can be inlined
     if let Some(helper) = helpers.get(fname) {
@@ -3333,6 +3345,7 @@ fn render_lookback_code(
         matype_map: build_matype_map(enums, crate::ir::Lang::CSharp),
         plain_selects: Cell::new(false),
         in_reduction_loop: Cell::new(false),
+        loop_depth: Cell::new(0),
         batch: false,
         pooled: None,
         windows: None,

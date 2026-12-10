@@ -2597,16 +2597,25 @@ fn render_func_call(
 ) -> String {
     assert!(!super::eager_select::is_pseudo_call(fname), "{fname} is rendered by C and Rust only");
     if super::select_rule::is_accrual_pick(fname) {
-        let [c, v] = args else { panic!("{fname} takes a condition and a value") };
-        let (c, v) = (render_expr(c, ctx, registry, helpers), render_expr(v, ctx, registry, helpers));
-        // A mask the JIT forms with a conditional move, where it keeps a
-        // ternary over doubles a branch. The addend's sign bit is flipped in
-        // and back out, so a cleared mask leaves -0.0.
-        return if fname == super::select_rule::ADDEND {
-            format!("Double.longBitsToDouble(((Double.doubleToRawLongBits({v}) ^ Long.MIN_VALUE) & (({c}) ? -1L : 0L)) ^ Long.MIN_VALUE)")
-        } else {
-            format!("Double.longBitsToDouble(Double.doubleToRawLongBits({v}) & (({c}) ? -1L : 0L))")
+        let [c1, v1, c2, v2] = args else { panic!("{fname} takes two conditions, each with a value") };
+        let r = |e: &Expr| render_expr(e, ctx, registry, helpers);
+        // Masks the JIT forms with a conditional move, where it keeps a
+        // ternary over doubles a branch. The first arm's sign bit is flipped in
+        // and back out, so a cleared mask leaves -0.0; the second arm is
+        // subtracted, a cleared mask leaving +0.0. One side is always a signed
+        // zero, so the difference is the taken arm's value to the bit.
+        let neg = |v: &Expr| match v {
+            Expr::Neg(x) => (**x).clone(),
+            _ => Expr::Neg(Box::new(v.clone())),
         };
+        let mask = |c: &Expr| format!("(({}) ? -1L : 0L)", r(c));
+        return format!(
+            "(Double.longBitsToDouble(((Double.doubleToRawLongBits({}) ^ Long.MIN_VALUE) & {}) ^ Long.MIN_VALUE) - Double.longBitsToDouble(Double.doubleToRawLongBits({}) & {}))",
+            r(v1),
+            mask(c1),
+            r(&neg(v2)),
+            mask(c2),
+        );
     }
     let key_call = match fname {
         super::java_keyscan::KEY_BITS => Some("Double.doubleToRawLongBits"),

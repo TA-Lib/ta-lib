@@ -35,9 +35,9 @@
 const view = new DataView(new ArrayBuffer(8));
 
 /**
- * @internal An ordered step's three candidate sums, picked by index: V8 keeps
- * a branch on any ternary over doubles. Each step writes all three before it
- * reads one, so no read sees another step's value.
+ * @internal An ordered step's three candidate addends, picked by index: V8
+ * keeps a branch on any ternary over doubles. Each step writes all three before
+ * it reads one, so no read sees another step's value.
  */
 export const orderStepPick = new Float64Array(3);
 

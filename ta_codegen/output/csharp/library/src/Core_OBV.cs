@@ -118,7 +118,7 @@ public partial class Core
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = inReal[i];
-         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), inVolume[i], -0.0) - Pick(MaskLt(tempReal, prevReal), inVolume[i], 0.0);
+         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), inVolume[i], Pick(MaskLt(tempReal, prevReal), -inVolume[i], -0.0));
          outReal[outIdx++] = prevOBV;
          prevReal = tempReal;
       }
@@ -155,7 +155,7 @@ public partial class Core
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = (double)inReal[i];
-         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), (double)inVolume[i], -0.0) - Pick(MaskLt(tempReal, prevReal), (double)inVolume[i], 0.0);
+         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), (double)inVolume[i], Pick(MaskLt(tempReal, prevReal), -(double)inVolume[i], -0.0));
          outReal[outIdx++] = prevOBV;
          prevReal = tempReal;
       }
@@ -505,7 +505,7 @@ public partial class Core
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 ) {
          tempReal = inReal[i];
-         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), inVolume[i], -0.0) - Pick(MaskLt(tempReal, prevReal), inVolume[i], 0.0);
+         prevOBV = prevOBV + Pick(MaskLt(prevReal, tempReal), inVolume[i], Pick(MaskLt(tempReal, prevReal), -inVolume[i], -0.0));
          outReal[outIdx++ * outStride] = prevOBV;
          prevReal = tempReal;
       }

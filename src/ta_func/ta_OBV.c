@@ -176,7 +176,7 @@ static void TA_OBV_StepImpl( struct TA_OBV_Stream *sp, double inReal, double inV
    double tempReal;
 
    tempReal = inReal;
-   sp->prevOBV = TA_ORDER_STEP(sp->prevReal, tempReal, sp->prevOBV, inVolume, inVolume);
+   sp->prevOBV = TA_ORDER_STEP_ONCE(sp->prevReal, tempReal, sp->prevOBV, inVolume, inVolume);
    *outReal= sp->prevOBV;
    sp->prevReal = tempReal;
    sp->cur_outReal = *outReal;
@@ -316,7 +316,7 @@ TA_LIB_API TA_RetCode TA_OBV_Peek( const TA_OBV_Stream *stream, double inReal, d
    if( !TA_IS_FINITE( inReal ) || !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
    prevOBV = sp->prevOBV;
    tempReal = inReal;
-   prevOBV = TA_ORDER_STEP(sp->prevReal, tempReal, prevOBV, inVolume, inVolume);
+   prevOBV = TA_ORDER_STEP_ONCE(sp->prevReal, tempReal, prevOBV, inVolume, inVolume);
    *outReal= prevOBV;
    return TA_SUCCESS;
 }

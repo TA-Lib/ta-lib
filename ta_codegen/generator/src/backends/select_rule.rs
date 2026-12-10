@@ -307,27 +307,48 @@ pub(super) fn admitted_step<'s>(cond: &'s Expr, then_body: &'s [Statement], else
     Some(step)
 }
 
-/// `(condition, addend)`: the addend where the condition holds, else `-0.0`.
+/// `(c1, v1, c2, v2)`: `v1` where `c1` holds, else `v2` where `c2` holds,
+/// else `-0.0`. The conditions are exclusive.
 pub(crate) const ADDEND: &str = "ta_addend_if";
-/// `(condition, subtrahend)`: the subtrahend where the condition holds, else `+0.0`.
-pub(crate) const SUBTRAHEND: &str = "ta_subtrahend_if";
+
+/// `(c, v)`: `v` where `c` holds, else `-0.0`; and `(c, v)`: `v` where `c`
+/// holds, else `+0.0`. The two terms of [`parallel_form`].
+pub(crate) const ADDEND_ONE: &str = "ta_addend_one_if";
+pub(crate) const SUBTRAHEND_ONE: &str = "ta_subtrahend_one_if";
 
 pub(crate) fn is_accrual_pick(name: &str) -> bool {
-    name == ADDEND || name == SUBTRAHEND
+    name == ADDEND || name == ADDEND_ONE || name == SUBTRAHEND_ONE
 }
 
-/// `step` as `acc = acc op1 PICK(a < b, x) op2 PICK(b < a, y)`, each `PICK` an
-/// [`ADDEND`] or a [`SUBTRAHEND`] by its operator. Adding `-0.0` or subtracting
-/// `+0.0` leaves the bits of every sum but a signaling NaN as they were, a `-0.0`
-/// sum included, and a taken arm runs the branch's own operation on its own
-/// operands.
+/// The two arms of `step` as `(a < b, x)` and `(b < a, y)`, each value negated
+/// where its arm subtracts: `acc - y` and `acc + -y` are the same sum.
+pub(super) fn signed_arms(step: &OrderedStep<'_>) -> [(Expr, Expr); 2] {
+    let less = |l: &Expr, r: &Expr| Expr::BinOp(Box::new(l.clone()), BinOp::Less, Box::new(r.clone()));
+    let signed = |(op, v): &(BinOp, &Expr)| if *op == BinOp::Sub { Expr::Neg(Box::new((*v).clone())) } else { (*v).clone() };
+    [(less(step.a, step.b), signed(&step.below)), (less(step.b, step.a), signed(&step.above))]
+}
+
+/// `step` as `acc = acc + ADDEND(a < b, x, b < a, y)`: one add on the
+/// loop-carried chain, with the pick computed beside it. Adding `-0.0` leaves
+/// every sum but a NaN bit for bit, a `-0.0` sum included.
 pub(super) fn addend_form(step: &OrderedStep<'_>) -> (Expr, Expr) {
+    let acc = Expr::Var(step.acc.to_string());
+    let [(c1, v1), (c2, v2)] = signed_arms(step);
+    let sum = Expr::BinOp(Box::new(acc.clone()), BinOp::Add, Box::new(Expr::FuncCall(ADDEND.to_string(), vec![c1, v1, c2, v2])));
+    (acc, sum)
+}
+
+/// `step` as `acc = acc + ADDEND_ONE(a < b, x) - SUBTRAHEND_ONE(b < a, y)`
+/// (each term by its arm's operator): the two picks run side by side, which a
+/// step outside any loop wants, where no chain carries the sum. Adding `-0.0`
+/// or subtracting `+0.0` leaves every sum but a NaN bit for bit.
+pub(super) fn parallel_form(step: &OrderedStep<'_>) -> (Expr, Expr) {
     let acc = Expr::Var(step.acc.to_string());
     let less = |l: &Expr, r: &Expr| Expr::BinOp(Box::new(l.clone()), BinOp::Less, Box::new(r.clone()));
     let mut sum = acc.clone();
-    for (c, (op, v)) in [(less(step.a, step.b), &step.below), (less(step.b, step.a), &step.above)] {
-        let pick = if *op == BinOp::Add { ADDEND } else { SUBTRAHEND };
-        sum = Expr::BinOp(Box::new(sum), op.clone(), Box::new(Expr::FuncCall(pick.to_string(), vec![c, (*v).clone()])));
+    for (cond, (op, v)) in [(less(step.a, step.b), &step.below), (less(step.b, step.a), &step.above)] {
+        let pick = if *op == BinOp::Add { ADDEND_ONE } else { SUBTRAHEND_ONE };
+        sum = Expr::BinOp(Box::new(sum), op.clone(), Box::new(Expr::FuncCall(pick.to_string(), vec![cond, (*v).clone()])));
     }
     (acc, sum)
 }

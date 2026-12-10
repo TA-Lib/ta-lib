@@ -130,9 +130,9 @@ fn extreme(s: &Statement, fma: &FmaCtx, recurrent: &HashSet<String>) -> Option<S
     })
 }
 
-/// An [`super::select_rule::ordered_step`] on a real accumulator as one
-/// `select_unpredictable` of the three values its arms can leave, each spelled
-/// as the arm computes it. As an `if`, LLVM branches on a coin flip.
+/// An [`super::select_rule::ordered_step`] on a real accumulator as `acc +` a
+/// `select_unpredictable` of the three addends its arms can leave, so one add
+/// sits on the loop-carried chain. As an `if`, LLVM branches on a coin flip.
 fn ordered_step(s: &Statement, fma: &FmaCtx, steps: &HashSet<String>) -> Option<Statement> {
     let Statement::If { condition, then_body, else_body, cond_comments } = s else { return None };
     if !cond_comments.is_empty() {
@@ -143,11 +143,10 @@ fn ordered_step(s: &Statement, fma: &FmaCtx, steps: &HashSet<String>) -> Option<
     if !steps.contains(fma::stream_base(step.acc)) || !fma::expr_is_float_typed(&acc, Some(fma)) || !compares_reals(step.a, step.b, fma) {
         return None;
     }
-    let arm = |(op, v): &(BinOp, &Expr)| Expr::BinOp(Box::new(acc.clone()), op.clone(), Box::new((*v).clone()));
-    let less = |l: &Expr, r: &Expr| Expr::BinOp(Box::new(l.clone()), BinOp::Less, Box::new(r.clone()));
     let select = |c: Expr, t: Expr, e: Expr| Expr::FuncCall(super::eager_select::SELECT.into(), vec![c, t, e]);
-    let tie = select(less(step.b, step.a), arm(&step.above), acc.clone());
-    Some(Statement::Assign { target: acc.clone(), value: select(less(step.a, step.b), arm(&step.below), tie), compound: false })
+    let [(c1, x), (c2, y)] = super::select_rule::signed_arms(&step);
+    let pick = select(c1, x, select(c2, y, Expr::Neg(Box::new(Expr::Literal(0.0)))));
+    Some(Statement::Assign { target: acc.clone(), value: Expr::BinOp(Box::new(acc), BinOp::Add, Box::new(pick)), compound: false })
 }
 
 /// `if( c ) a[k] = x; else a[k] = y;` as `a[k] = c ? x : y;`. Each arm's store

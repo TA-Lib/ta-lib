@@ -2270,7 +2270,7 @@ impl<'a> Ctx<'a> {
     }
 
     /// `if c1 { acc += a } [else if c2 { acc -= b }]` over a real `acc` as
-    /// `acc = acc + selF(c1, a, -0.0) - selF(c2, b, 0.0)`, by the rule in
+    /// `acc = acc + selF(c1, a, selF(c2, -b, -0.0))`, by the rule in
     /// [`super::go_select`].
     fn if_as_accrual(&self, condition: &Expr, then_body: &[Statement], else_body: &[Statement], out: &mut Vec<String>) -> bool {
         let frame = self.float_selects.get() && self.loop_depth.get() == 0;
@@ -2295,23 +2295,23 @@ impl<'a> Ctx<'a> {
         let saved = self.counter().get();
         let mut sc = Scope::default();
         let (t, _) = self.target(&Expr::Var(acc.to_string()), &mut sc);
-        let mut sum = t.clone();
-        for (c, op, v) in arms {
+        // A Go constant `-0.0` is +0.0: the negative zero is spelled by its bits.
+        let mut pick = GExpr::call("math.Float64frombits", vec![GExpr::bin(GExpr::name("1"), GOp::Shl, GExpr::name("63"))]);
+        // The arms are exclusive, so one add of the taken arm's signed value
+        // keeps a single add on the loop-carried chain: `acc - v` is `acc + -v`.
+        for (c, op, v) in arms.iter().rev() {
             let (c, hoisted) = self.hoist(c);
             if !hoisted.is_empty() {
                 self.counter().set(saved);
                 return false;
             }
             let c = self.cond(&c, &mut sc);
-            let (v, vt) = self.lower(v, &mut sc);
+            let signed = if *op == BinOp::Sub { Expr::Neg(Box::new((*v).clone())) } else { (*v).clone() };
+            let (v, vt) = self.lower(&signed, &mut sc);
             let v = self.conv(v, vt, CType::Real);
-            // A Go constant `-0.0` is +0.0: the negative zero is spelled by its bits.
-            let (gop, zero) = match op {
-                BinOp::Add => (GOp::Add, GExpr::call("math.Float64frombits", vec![GExpr::bin(GExpr::name("1"), GOp::Shl, GExpr::name("63"))])),
-                _ => (GOp::Sub, GExpr::name("0.0")),
-            };
-            sum = GExpr::bin(sum, gop, GExpr::call("selF", vec![strip_paren(c), v, zero]));
+            pick = GExpr::call("selF", vec![strip_paren(c), v, pick]);
         }
+        let sum = GExpr::bin(t.clone(), GOp::Add, pick);
         if !sc.is_empty() {
             self.counter().set(saved);
             return false;

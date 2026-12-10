@@ -1211,9 +1211,11 @@ TA_RetCode max( int    startIdx,
 }
 
 /// OBV adds or subtracts the volume on whether the close rose, a coin flip: C
-/// and Rust select the step in batch (C's two precisions), open, step and peek;
+/// and Rust select the step in batch (C's two precisions), open, step and peek,
+/// C's step and peek in the form for a step no loop carries;
 /// Java and C# in both precisions, open and step, TypeScript in batch, open and
-/// step, their peek keeping the branch.
+/// step, their peek keeping the branch. In a loop each picks the signed volume
+/// and adds it, so one add sits on the loop-carried chain.
 /// No other function's accumulation qualifies.
 #[test]
 fn an_ordered_step_is_picked_without_a_branch() {
@@ -1231,15 +1233,20 @@ fn an_ordered_step_is_picked_without_a_branch() {
     func.streaming = true;
     let c = backends::c::generate(&func, &enums, registry, helpers);
     let rust = backends::rust_lang::generate(&func, &enums, registry, helpers);
-    for (lang, src, pick, tiers) in [("C", &c, "TA_ORDER_STEP(", 5), ("Rust", &rust, "std::hint::select_unpredictable(", 8)] {
+    assert_eq!((c.matches("TA_ORDER_STEP(").count(), c.matches("TA_ORDER_STEP_ONCE(").count()), (3, 2), "C: the loops carry the one-add step, update and peek take the short one:\n{c}");
+    for (lang, src, pick, tiers) in [("C", &c, "TA_ORDER_STEP", 5), ("Rust", &rust, "std::hint::select_unpredictable(", 8)] {
         assert_eq!(src.matches(pick).count(), tiers, "{lang}:\n{src}");
         assert!(!src.contains("tempReal > "), "{lang} keeps a branch:\n{src}");
     }
+    assert!(rust.lines().filter(|l| l.contains("select_unpredictable(")).all(|l| l.matches("prevOBV").count() == 2 && !l.contains(" - ")), "Rust:\n{rust}");
     let java = backends::java::generate(&func, &enums, registry, helpers);
     let csharp = backends::csharp::generate(&func, &enums, registry, helpers);
     let ts = backends::ts::generate(&func, &enums, registry, helpers);
-    for (lang, src, pick, tiers) in [("Java", &java, "? -1L : 0L)", 4), ("C#", &csharp, "Pick(MaskLt(", 4), ("TS", &ts, "= orderStepPick[+(", 3)] {
-        let picked = src.lines().filter(|l| l.contains(pick) && l.contains("prevOBV")).count();
+    let update = csharp.lines().find(|l| l.contains("sp.prevOBV = sp.prevOBV + Pick(MaskLt(")).unwrap_or_else(|| panic!("C#:\n{csharp}"));
+    assert!(update.contains(") - Pick(MaskLt("), "C#: outside a loop the two picks run side by side:\n{update}");
+    for (lang, src, pick, tiers) in [("Java", &java, "prevOBV + (Double.longBitsToDouble(", 4), ("C#", &csharp, "prevOBV + Pick(MaskLt(", 4), ("TS", &ts, "prevOBV + orderStepPick[+(", 3)] {
+        let one_add = |l: &str| lang == "Java" || !l.contains(" - ") || (lang == "C#" && l.contains("sp.prevOBV"));
+        let picked = src.lines().filter(|l| l.contains(pick) && one_add(l)).count();
         let branched = src.lines().filter(|l| l.trim_start().starts_with("if") && l.contains("tempReal > ")).count();
         assert_eq!((picked, branched), (tiers, 1), "{lang}: {tiers} tiers pick, the peek alone branches:\n{src}");
     }

@@ -5843,6 +5843,11 @@ fn render_func_call(
         let [c, o] = [c, o].map(|e| render_expr(e, ctx, opt_real_params, registry, helpers));
         return colour_select(&c, &o, fname == COLOUR_MAX);
     }
+    if let (super::eager_select::SELECT, [c, t, e]) = (fname, args) {
+        let c = render_condition(c, ctx, opt_real_params, registry, helpers);
+        let [t, e] = [t, e].map(|x| render_expr(x, ctx, opt_real_params, registry, helpers));
+        return format!("std::hint::select_unpredictable({c}, {t}, {e})");
+    }
     // Check if this is a call to a helper function that can be inlined
     if let Some(helper) = helpers.get(fname) {
         if let Some(mut inlined_expr) = try_inline_expr(helper, args) {

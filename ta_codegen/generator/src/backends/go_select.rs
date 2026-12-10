@@ -16,11 +16,11 @@
 //! sees consecutive bars, but not in a Peek, whose bar need not follow the
 //! handle's last one.
 //!
-//! An accumulation the rule admits selects its addend instead: `acc + selF(c1,
-//! a, -0.0) - selF(c2, b, +0.0)`. No select is on the accumulator's chain,
-//! which is one add or subtract per arm, so the handle-field limit above does
-//! not apply. A not-taken arm leaves every quiet value's bits as they were,
-//! but quiets a signaling NaN.
+//! An accumulation the rule admits selects its signed addend instead: `acc +
+//! selF(c1, a, selF(c2, -b, -0.0))`. No select is on the accumulator's chain,
+//! which takes one add, so the handle-field limit above does not apply. Only
+//! a NaN can change: a subtracted one's sign, and a signaling one comes out
+//! quiet.
 
 use std::collections::{BTreeSet, HashMap};
 

@@ -97,10 +97,10 @@ export function obvImpl(
   outIdx = 0;
   for (i = startIdx; i <= endIdx; i += 1) {
     tempReal = inReal[i];
-    orderStepPick[0] = prevOBV;
-    orderStepPick[1] = prevOBV + inVolume[i];
-    orderStepPick[2] = prevOBV - inVolume[i];
-    prevOBV = orderStepPick[+(prevReal < tempReal) | (+(tempReal < prevReal) << 1)];
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = inVolume[i];
+    orderStepPick[2] = -inVolume[i];
+    prevOBV = prevOBV + orderStepPick[+(prevReal < tempReal) | (+(tempReal < prevReal) << 1)];
     outReal[outIdx++] = prevOBV;
     prevReal = tempReal;
   }
@@ -458,10 +458,10 @@ export class ObvStream {
 function obvStepImpl(sp: ObvStream, inReal: number, inVolume: number): void {
   let tempReal = 0;
   tempReal = inReal;
-  orderStepPick[0] = sp.prevOBV;
-  orderStepPick[1] = sp.prevOBV + inVolume;
-  orderStepPick[2] = sp.prevOBV - inVolume;
-  sp.prevOBV = orderStepPick[+(sp.prevReal < tempReal) | (+(tempReal < sp.prevReal) << 1)];
+  orderStepPick[0] = -0.0;
+  orderStepPick[1] = inVolume;
+  orderStepPick[2] = -inVolume;
+  sp.prevOBV = sp.prevOBV + orderStepPick[+(sp.prevReal < tempReal) | (+(tempReal < sp.prevReal) << 1)];
   sp.cur_outReal = sp.prevOBV;
   sp.prevReal = tempReal;
 }
@@ -499,10 +499,10 @@ function obvOpenImpl(
   outIdx = 0;
   for (i = startIdx; i <= endIdx; i += 1) {
     tempReal = inReal[i];
-    orderStepPick[0] = prevOBV;
-    orderStepPick[1] = prevOBV + inVolume[i];
-    orderStepPick[2] = prevOBV - inVolume[i];
-    prevOBV = orderStepPick[+(prevReal < tempReal) | (+(tempReal < prevReal) << 1)];
+    orderStepPick[0] = -0.0;
+    orderStepPick[1] = inVolume[i];
+    orderStepPick[2] = -inVolume[i];
+    prevOBV = prevOBV + orderStepPick[+(prevReal < tempReal) | (+(tempReal < prevReal) << 1)];
     outReal[((outIdx++ * outStride) | 0)] = prevOBV;
     prevReal = tempReal;
   }
