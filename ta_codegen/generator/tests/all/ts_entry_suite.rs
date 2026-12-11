@@ -131,10 +131,12 @@ fn ts_function_entries_reach_only_their_half() {
         }
     }
     assert!(failures.is_empty(), "{} entries cross their half:\n{}", failures.len(), failures.join("\n"));
-    assert!(stems.len() >= 200, "only {} functions under src/func/", stems.len());
+    let streaming = stems.iter().filter(|s| src.join(format!("func/stream/{s}.ts")).is_file()).count();
+    assert!(streaming >= 200, "only {streaming} functions with a stream part under src/func/");
     for entry in ["js/batch", "js/stream", "batch/plain", "batch/index", "batch/node"] {
+        let want = if entry == "js/stream" { streaming } else { stems.len() };
         let n = checked.get(entry).copied().unwrap_or(0);
-        assert_eq!(n, stems.len(), "{entry}: {n} entries for {} functions", stems.len());
+        assert_eq!(n, want, "{entry}: {n} entries for {want} functions");
     }
 }
 
