@@ -196,13 +196,17 @@ impl Core {
         SumXY = 0.0;
         SumY = 0.0;
         sumAbs = 0.0;
-        // for( i = (optInTimePeriod) as usize; { let _v = i; i = i.wrapping_sub(1); _v } != 0;  )
         i = optInTimePeriod as usize;
-        while { let _v = i; i = i.wrapping_sub(1); _v } != 0 {
-            tempValue1 = inReal[today - i];
-            SumY += tempValue1;
-            SumXY += (i as f64) * tempValue1;
-            sumAbs += tempValue1.abs();
+        if i > 0 {
+            let _wn: usize = i;
+            let _w0 = &inReal[today - (i - 1)..][.._wn];
+            for _wk in 0.._wn {
+                i -= 1;
+                tempValue1 = _w0[_wk];
+                SumY += tempValue1;
+                SumXY += (i as f64) * tempValue1;
+                sumAbs += tempValue1.abs();
+            }
         }
         m = ((optInTimePeriod as f64) * SumXY - SumX * SumY) / Divisor;
         barsSinceReseed = (32 * optInTimePeriod) as usize;

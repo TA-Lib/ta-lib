@@ -156,19 +156,23 @@ impl Core {
             let mut todayDev: f64 = 0.0_f64;
             let mut i: usize = 0_usize;
             todaySum = 0.0;
-            // for( i = 0; i < ((optInTimePeriod) as usize); i += 1 )
             i = 0;
-            while i < (optInTimePeriod as usize) {
-                todaySum += inReal[today - i];
-                i += 1;
+            if i < (optInTimePeriod as usize) {
+                let _wn: usize = (optInTimePeriod as usize) - i;
+                let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    todaySum += _w0[_wk];
+                }
             }
             todayMean = todaySum / (optInTimePeriod as f64);
             todayDev = 0.0;
-            // for( i = 0; i < ((optInTimePeriod) as usize); i += 1 )
             i = 0;
-            while i < (optInTimePeriod as usize) {
-                todayDev += (inReal[today - i] - todayMean).abs();
-                i += 1;
+            if i < (optInTimePeriod as usize) {
+                let _wn: usize = (optInTimePeriod as usize) - i;
+                let _w0 = &inReal[today - (i + (_wn - 1))..][.._wn];
+                for _wk in (0.._wn).rev() {
+                    todayDev += (_w0[_wk] - todayMean).abs();
+                }
             }
             outReal[outIdx] = todayDev / (optInTimePeriod as f64);
             outIdx += 1;

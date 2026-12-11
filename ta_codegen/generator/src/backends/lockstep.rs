@@ -447,6 +447,11 @@ pub(crate) fn flatten<'e>(e: &'e Expr, plus: bool, out: &mut Vec<(&'e Expr, bool
 /// `(v, invariant terms, c)` for an index `inv + v + c`, `v` one of `steps`;
 /// the invariant terms with their signs, sorted, as `Debug` text.
 pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -> Option<(String, Vec<String>, i64)> {
+    signed_linear(idx, steps, facts).filter(|l| !l.1).map(|(v, _, inv, c)| (v, inv, c))
+}
+
+/// [`linear`], also for an index `inv - v + c`: `(v, negated, inv, c)`.
+pub(crate) fn signed_linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -> Option<(String, bool, Vec<String>, i64)> {
     let mut terms = Vec::new();
     flatten(idx, true, &mut terms);
     let mut var = None;
@@ -456,7 +461,7 @@ pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -
         match e {
             Expr::IntLiteral(n) => c += if plus { *n } else { -*n },
             Expr::Var(n) if steps.contains_key(n) => {
-                if !plus || var.replace(n.clone()).is_some() {
+                if var.replace((n.clone(), !plus)).is_some() {
                     return None;
                 }
             }
@@ -465,7 +470,8 @@ pub(crate) fn linear(idx: &Expr, steps: &BTreeMap<String, i64>, facts: &Facts) -
         }
     }
     inv.sort();
-    Some((var?, inv, c))
+    let (v, negated) = var?;
+    Some((v, negated, inv, c))
 }
 
 /// `v`, `v + k` or `v - k`.

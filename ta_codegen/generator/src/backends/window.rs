@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 
 use super::builtins::MathFn;
 pub(crate) use super::lockstep::Names;
-use super::lockstep::{as_step, bin, each_access, flatten, form, int, invariant, linear, shifted, step, step_of, substitute, trailing_step, var, Facts, Reach};
+use super::lockstep::{as_step, bin, each_access, flatten, form, int, invariant, shifted, signed_linear, step, step_of, substitute, trailing_step, var, Facts, Reach};
 use crate::ir::{BinOp, CircBuf, Expr, Statement};
 
 /// The pass count and the pass index in the emitted code.
@@ -64,9 +64,12 @@ pub(crate) struct Policy {
     pub checked: bool,
     /// A branch that makes no access does not count as one that varies.
     pub scalar_branches: bool,
+    /// An index may be `inv - v + c` when every such access in the loop is,
+    /// with one direction.
+    pub negated_index: bool,
 }
 
-pub(crate) const RUST: Policy = Policy { counter_reads_bounded: true, checked: true, scalar_branches: false };
+pub(crate) const RUST: Policy = Policy { counter_reads_bounded: true, checked: true, scalar_branches: false, negated_index: true };
 
 pub(crate) struct Window {
     pub array: String,
@@ -326,11 +329,12 @@ fn mentions_reserved(cond: &Expr, body: &[Statement]) -> bool {
 // Accesses
 // ---------------------------------------------------------------------------
 
-/// An access `array[inv + var + c]`, less `c`: what a window is cut by.
+/// An access `array[inv ± var + c]`, less `c`: what a window is cut by.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
 struct Group {
     array: String,
     var: String,
+    negated: bool,
     /// The invariant terms with their signs, sorted, as `Debug` text.
     inv: Vec<String>,
 }
@@ -339,8 +343,8 @@ struct Occ {
     array: String,
     /// The index as written, less any `v++`.
     index: Expr,
-    /// Its group, and `c` plus the variable's steps so far in the pass: the
-    /// element it reaches, relative to the pass.
+    /// Its group, and `c` plus (minus, negated) the variable's steps so far in
+    /// the pass: the element it reaches, relative to the pass.
     elem: Option<(Group, i64)>,
     /// The variable's steps so far in the pass.
     offset: i64,
@@ -357,9 +361,9 @@ struct Analysis<'a> {
 }
 
 impl Analysis<'_> {
-    /// `(v, invariant terms, c)` for an index `inv + v + c`.
-    fn linear(&self, idx: &Expr) -> Option<(String, Vec<String>, i64)> {
-        linear(idx, self.steps, self.facts)
+    /// Which way the group's element moves per pass.
+    fn dir(&self, g: &Group) -> i64 {
+        if g.negated { -self.steps[&g.var] } else { self.steps[&g.var] }
     }
 
     /// Every element access, in the order [`rewrite`] meets them.
@@ -377,13 +381,25 @@ impl Analysis<'_> {
                     && (self.names.sliceable)(array)
                     && !self.facts.assigned.contains(array)
                     && !self.facts.bare.contains(array);
-                let lin = if usable { self.linear(&index) } else { None };
-                let offset = lin.as_ref().map_or(0, |(v, _, _)| off.get(v).copied().unwrap_or(0));
-                let elem = lin.map(|(var, inv, c)| (Group { array: array.to_string(), var, inv }, c + offset));
+                let lin = if usable { signed_linear(&index, self.steps, self.facts) } else { None };
+                let offset = lin.as_ref().map_or(0, |(v, _, _, _)| off.get(v).copied().unwrap_or(0));
+                let elem = lin.map(|(var, negated, inv, c)| {
+                    let e = if negated { c - offset } else { c + offset };
+                    (Group { array: array.to_string(), var, negated, inv }, e)
+                });
                 out.push(Occ { array: array.to_string(), index, elem, offset, every: reach == Reach::Every });
             });
             if let Some((v, d)) = step_of(s) {
                 *off.entry(v.to_string()).or_default() += d;
+            }
+        }
+        let kinds: std::collections::BTreeSet<(bool, i64)> = out.iter().filter_map(|o| o.elem.as_ref()).map(|(g, _)| (g.negated, self.dir(g))).collect();
+        let negated_only = self.policy.negated_index && kinds.len() == 1 && kinds.iter().all(|k| k.0);
+        if !negated_only {
+            for o in &mut out {
+                if o.elem.as_ref().is_some_and(|(g, _)| g.negated) {
+                    o.elem = None;
+                }
             }
         }
         out
@@ -411,9 +427,9 @@ impl Analysis<'_> {
         };
         let (mut sure, mut all) = (extent(true), extent(false));
         let led = if sure.is_empty() { &all } else { &sure };
-        let dir = if led.keys().any(|g| self.steps[&g.var] > 0) { 1 } else { -1 };
-        sure.retain(|g, _| self.steps[&g.var] == dir);
-        all.retain(|g, _| self.steps[&g.var] == dir);
+        let dir = if led.keys().any(|g| self.dir(g) > 0) { 1 } else { -1 };
+        sure.retain(|g, _| self.dir(g) == dir);
+        all.retain(|g, _| self.dir(g) == dir);
         let fits = |span: &BTreeMap<Group, (i64, i64)>, o: &Occ| {
             o.elem.clone().filter(|(g, e)| span.get(&pooled(g)).is_some_and(|(lo, hi)| lo <= e && e <= hi))
         };
@@ -454,7 +470,7 @@ impl Analysis<'_> {
             }
             let (lo, hi) = own[g];
             let reach = if self.branches { lo <= 0 && hi <= 0 } else { (lo, hi) == (0, 0) };
-            (self.names.same_len)(&g.array) && g.var == counter && g.inv.is_empty() && reach
+            (self.names.same_len)(&g.array) && g.var == counter && !g.negated && g.inv.is_empty() && reach
         };
         if own.keys().all(free) {
             return None;
@@ -480,13 +496,17 @@ impl Analysis<'_> {
                 .find(|o| (o.every || checked) && o.elem.as_ref().is_some_and(|(x, e)| pooled(x) == key && *e == lo))?;
             let at = if dir > 0 {
                 shifted(&g.var, rep.offset)
-            } else {
+            } else if self.steps[&g.var] < 0 {
                 // The last pass, where a descending index is lowest: never below
                 // a value the variable takes.
                 match rep.offset + 1 {
                     0 => bin(var(&g.var), BinOp::Sub, var(TRIP)),
                     k => bin(var(&g.var), BinOp::Sub, bin(var(TRIP), BinOp::Sub, int(k))),
                 }
+            } else {
+                // The last pass, where an ascending variable is highest: never
+                // above a value it takes.
+                bin(var(&g.var), BinOp::Add, shifted(TRIP, rep.offset - 1))
             };
             let first = substitute(&rep.index, &g.var, &at);
             // A checked start may come from an access the loop never makes, so
@@ -799,6 +819,42 @@ mod tests {
         let last = bin(v("i"), BinOp::Sub, v(TRIP));
         assert_eq!(text(&p.windows[0].start), text(&last));
         assert_eq!(text(&p.windows[1].start), text(&bin(last, BinOp::Sub, v("b"))));
+    }
+
+    #[test]
+    fn an_index_negating_its_variable_runs_its_window_the_other_way() {
+        // while( i < p ) { s += in[b - i]; i++; }: reads b - i0 down to b - i0 - _wn + 1.
+        let sum = |i: Expr| Statement::Assign { target: v("s"), value: plus(v("s"), at("in", i)), compound: true };
+        let up = [sum(bin(v("b"), BinOp::Sub, v("i"))), inc("i")];
+        let p = run_with(&bin(v("i"), BinOp::Less, v("p")), &up, true).expect("windowed");
+        assert!(p.reverse);
+        let last = plus(v("i"), bin(v(TRIP), BinOp::Sub, int(1)));
+        assert_eq!((text(&p.windows[0].start), p.windows[0].extra), (text(&bin(v("b"), BinOp::Sub, last)), 0));
+        assert_eq!(accesses(&p), ["in[_w0[_wk]]"]);
+        // for( i = n; i-- != 0; ) { x = in[b - i]; s += i * x; }: reads b - n + 1 up to b.
+        let down = [set(v("x"), at("in", bin(v("b"), BinOp::Sub, v("i")))), Statement::Assign { target: v("s"), value: bin(v("i"), BinOp::Mul, v("x")), compound: true }];
+        let p = run(&bin(Expr::PostDecrement(Box::new(v("i"))), BinOp::NotEq, int(0)), &down).expect("windowed");
+        assert!(!p.reverse);
+        assert_eq!(text(&p.windows[0].start), text(&bin(v("b"), BinOp::Sub, bin(v("i"), BinOp::Sub, int(1)))));
+        assert_eq!(accesses(&p), ["in[_w0[_wk]]"]);
+    }
+
+    #[test]
+    fn a_negated_index_beside_another_kind_keeps_its_check() {
+        let lt = bin(v("i"), BinOp::Less, v("p"));
+        let back = |n: &str| at("in", bin(v("b"), BinOp::Sub, v(n)));
+        // while( i < p ) { s += in[b - i]; out[i] = s; i++; }: the output still windows.
+        let mixed = [Statement::Assign { target: v("s"), value: plus(v("s"), back("i")), compound: true }, set(at("out", v("i")), v("s")), inc("i")];
+        let a = accesses(&run(&lt, &mixed).expect("out windows"));
+        assert!(a[0].starts_with("in[BinOp") && a[1] == "out[_w0[_wk]]", "{a:?}");
+        // in[b - i] and in[b - j] move opposite ways.
+        let apart = [set(v("x"), back("i")), set(v("y"), back("j")), inc("i"), dec("j")];
+        assert!(run(&lt, &apart).is_none());
+        // Policies that do not take a negated index leave it as written.
+        let off = Policy { negated_index: false, ..RUST };
+        let alone = [Statement::Assign { target: v("s"), value: plus(v("s"), back("i")), compound: true }, inc("i")];
+        assert!(run_under(&lt, &alone, None, false, &RUST).is_some());
+        assert!(run_under(&lt, &alone, None, false, &off).is_none());
     }
 
     #[test]
