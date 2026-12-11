@@ -185,9 +185,9 @@ impl Core {
                         highest = tmpHigh;
                     }
                 }
-            } else if tmpHigh >= highest {
-                highestIdx = today as i32;
-                highest = tmpHigh;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
             }
             if lowestIdx < (trailingIdx as i32) {
                 // Newest bar first, and only a strictly better bar replaces it: a tie
@@ -203,9 +203,9 @@ impl Core {
                         lowest = tmpLow;
                     }
                 }
-            } else if tmpLow <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmpLow;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
             }
             outMaxIdx[outIdx] = highestIdx as i32;
             outMinIdx[outIdx] = lowestIdx as i32;
@@ -486,9 +486,9 @@ impl Core {
                         highest = tmpHigh;
                     }
                 }
-            } else if tmpHigh >= highest {
-                highestIdx = today as i32;
-                highest = tmpHigh;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
             }
             if lowestIdx < (trailingIdx as i32) {
                 lowestIdx = trailingIdx as i32;
@@ -501,9 +501,9 @@ impl Core {
                         lowest = tmpLow;
                     }
                 }
-            } else if tmpLow <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmpLow;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
             }
             outMaxIdx[outIdx * outStride] = highestIdx as i32;
             outMinIdx[outIdx * outStride] = lowestIdx as i32;

@@ -197,9 +197,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Keep track of the highestIdx
             tmp = inHigh[today];
@@ -214,9 +214,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             // The oscillator is the following:
             //  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));
@@ -524,9 +524,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Keep track of the highestIdx
             tmp = inHigh[today];
@@ -541,9 +541,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             // The oscillator is the following:
             //  AroonUp   = factor*(optInTimePeriod-(today-highestIdx));

@@ -193,9 +193,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Keep track of the highestIdx
             tmp = inHigh[today];
@@ -210,9 +210,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             // Note: Do not forget that input and output buffer can be the same,
             //       so writing to the output is the last thing being done here.
@@ -512,9 +512,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Keep track of the highestIdx
             tmp = inHigh[today];
@@ -529,9 +529,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             // Note: Do not forget that input and output buffer can be the same,
             //       so writing to the output is the last thing being done here.

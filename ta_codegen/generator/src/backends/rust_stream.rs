@@ -1790,7 +1790,7 @@ fn peek_frame_arm(
         .filter(|p| p.param_type == ParamType::Real)
         .map(|p| p.name.clone())
         .collect();
-    let body_ir = respell(func, &body_ir, ctx, helpers);
+    let body_ir = respell(func, &body_ir, ctx, helpers, false);
     let var_inits: HashMap<String, &Expr> = HashMap::new();
     let mut body = String::new();
     for st in &body_ir {
@@ -1961,11 +1961,12 @@ fn emit_step_end(o: &mut String, fallible: bool) {
     let _ = writeln!(o, "    }}\n");
 }
 
-/// [`super::rust_respell::rewrite`] over a list this tier is about to render.
-fn respell(func: &FuncDef, body: &[Statement], ctx: &RustRenderCtx, helpers: &HelperRegistry) -> Vec<Statement> {
+/// [`super::rust_respell::rewrite`] over a list this tier is about to render;
+/// `batch` for an open's transcribed history loop.
+fn respell(func: &FuncDef, body: &[Statement], ctx: &RustRenderCtx, helpers: &HelperRegistry, batch: bool) -> Vec<Statement> {
     let recurrent = super::select_chain::recurrent_select_targets(func.stream_source());
     let steps = super::select_rule::ordered_step_targets(func.stream_source());
-    super::rust_respell::rewrite(body, &ctx.fma_view(), helpers, &recurrent, &steps)
+    super::rust_respell::rewrite(body, &ctx.fma_view(), helpers, &recurrent, &steps, batch)
 }
 
 /// One model's per-bar step body at a given indent: temp decls, candle
@@ -2025,7 +2026,7 @@ fn emit_step_body(
         .filter(|p| p.param_type == ParamType::Real)
         .map(|p| p.name.clone())
         .collect();
-    let transition = respell(func, &transition, ctx, helpers);
+    let transition = respell(func, &transition, ctx, helpers, false);
     let var_inits: HashMap<String, &Expr> = HashMap::new();
     let mut body = String::new();
     for s in &transition {
@@ -2612,7 +2613,7 @@ fn fold_open_region(
     );
     let folded = super::ir_cleanup::drop_answered_lookback_guards(&folded);
     let folded = super::ir_cleanup::drop_deallocation(&folded);
-    respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers)
+    respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers, true)
 }
 
 /// [`emit_open_region`] over a region [`fold_open_region`] already cleaned.
@@ -5305,7 +5306,7 @@ fn emit_composed_step(
         } else {
             let transition = streaming::build_transition(model, &names)
                 .unwrap_or_else(|e| panic!("streaming transition: {e}"));
-            let transition = respell(func, &transition, &ctx, helpers);
+            let transition = respell(func, &transition, &ctx, helpers, false);
             let mut body = String::new();
             for st in &transition {
                 body.push_str(&render_statement(
@@ -5332,7 +5333,7 @@ fn emit_composed_step(
     let _ = writeln!(o, "\n{pad}// Pipeline the new bar through the sub-streams (batch tail order).");
     let lag_names = RustComposedNames { series: cp.series.clone().unwrap_or_default() };
     let render_all = |o: &mut String, stmts: &[Statement]| {
-        for st in &respell(func, stmts, &ctx, helpers) {
+        for st in &respell(func, stmts, &ctx, helpers, false) {
             o.push_str(&render_statement(
                 st, indent, &ctx, &[], &var_inits, &output_names, &opt_real_params, enums,
                 registry, helpers, counter,
@@ -5902,7 +5903,7 @@ fn emit_composed_region(
     );
     let folded = super::ir_cleanup::drop_answered_lookback_guards(&folded);
     let folded = super::ir_cleanup::drop_deallocation(&folded);
-    let folded = respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers);
+    let folded = respell(func, &super::ir_cleanup::drop_inert_guards(&folded), &typing.ctx, helpers, true);
     let body: &[Statement] = &folded;
     let ctx = &RustRenderCtx {
         function_scope: true,

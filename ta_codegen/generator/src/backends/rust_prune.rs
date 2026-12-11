@@ -25,6 +25,7 @@ const READ_ONLY_METHODS: &[&str] = &[
     "is_nan", "iter", "len", "max", "min", "powf", "powi", "round", "signum", "sqrt", "to_vec",
     "trunc", "wrapping_add", "wrapping_mul", "wrapping_sub", "ln", "log10", "exp", "sin", "cos",
     "tan", "asin", "acos", "atan", "atan2", "sinh", "cosh", "tanh", "mul_add", "to_bits",
+    "select_unpredictable",
 ];
 
 // Called on every line of every scope scan, so these stay plain byte loops.

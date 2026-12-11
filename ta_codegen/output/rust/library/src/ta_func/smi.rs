@@ -361,9 +361,9 @@ impl Core {
                             lowest = tmp;
                         }
                     }
-                } else if tmp <= lowest {
-                    lowestIdx = today as i32;
-                    lowest = tmp;
+                } else {
+                    lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                    lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
                 }
                 // Set the highest high
                 tmp = inHigh[today];
@@ -378,9 +378,9 @@ impl Core {
                             highest = tmp;
                         }
                     }
-                } else if tmp >= highest {
-                    highestIdx = today as i32;
-                    highest = tmp;
+                } else {
+                    highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                    highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
                 }
                 den = highest - lowest;
                 num = inClose[today] - (highest + lowest) * 0.5;
@@ -448,9 +448,9 @@ impl Core {
                             lowest = tmp;
                         }
                     }
-                } else if tmp <= lowest {
-                    lowestIdx = today as i32;
-                    lowest = tmp;
+                } else {
+                    lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                    lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
                 }
                 // Set the highest high
                 tmp = inHigh[today];
@@ -465,9 +465,9 @@ impl Core {
                             highest = tmp;
                         }
                     }
-                } else if tmp >= highest {
-                    highestIdx = today as i32;
-                    highest = tmp;
+                } else {
+                    highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                    highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
                 }
                 den = highest - lowest;
                 num = inClose[today] - (highest + lowest) * 0.5;
@@ -559,9 +559,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Set the highest high
             tmp = inHigh[today];
@@ -576,9 +576,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             den = highest - lowest;
             num = inClose[today] - (highest + lowest) * 0.5;
@@ -1058,9 +1058,9 @@ impl Core {
                             lowest = tmp;
                         }
                     }
-                } else if tmp <= lowest {
-                    lowestIdx = today as i32;
-                    lowest = tmp;
+                } else {
+                    lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                    lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
                 }
                 // Set the highest high
                 tmp = inHigh[today];
@@ -1075,9 +1075,9 @@ impl Core {
                             highest = tmp;
                         }
                     }
-                } else if tmp >= highest {
-                    highestIdx = today as i32;
-                    highest = tmp;
+                } else {
+                    highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                    highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
                 }
                 den = highest - lowest;
                 num = inClose[today] - (highest + lowest) * 0.5;
@@ -1145,9 +1145,9 @@ impl Core {
                             lowest = tmp;
                         }
                     }
-                } else if tmp <= lowest {
-                    lowestIdx = today as i32;
-                    lowest = tmp;
+                } else {
+                    lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                    lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
                 }
                 // Set the highest high
                 tmp = inHigh[today];
@@ -1162,9 +1162,9 @@ impl Core {
                             highest = tmp;
                         }
                     }
-                } else if tmp >= highest {
-                    highestIdx = today as i32;
-                    highest = tmp;
+                } else {
+                    highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                    highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
                 }
                 den = highest - lowest;
                 num = inClose[today] - (highest + lowest) * 0.5;
@@ -1256,9 +1256,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Set the highest high
             tmp = inHigh[today];
@@ -1273,9 +1273,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             den = highest - lowest;
             num = inClose[today] - (highest + lowest) * 0.5;

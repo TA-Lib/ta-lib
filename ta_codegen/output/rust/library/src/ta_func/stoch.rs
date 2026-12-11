@@ -916,9 +916,9 @@ impl Core {
                         lowest = tmp;
                     }
                 }
-            } else if tmp <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmp;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmp <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmp <= lowest, tmp, lowest);
             }
             // Set the highest high
             tmp = inHigh[today];
@@ -933,9 +933,9 @@ impl Core {
                         highest = tmp;
                     }
                 }
-            } else if tmp >= highest {
-                highestIdx = today as i32;
-                highest = tmp;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmp >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmp >= highest, tmp, highest);
             }
             // Divide by the range itself and scale after: the guard has to test the
             // very expression the division uses, or a scaling step can carry a

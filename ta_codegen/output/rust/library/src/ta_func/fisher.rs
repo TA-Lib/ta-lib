@@ -750,9 +750,9 @@ impl Core {
                         highest = tempReal;
                     }
                 }
-            } else if price >= highest {
-                highestIdx = today as i32;
-                highest = price;
+            } else {
+                highestIdx = std::hint::select_unpredictable(price >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(price >= highest, price, highest);
             }
             if lowestIdx < (trailingIdx as i32) {
                 lowestIdx = trailingIdx as i32;
@@ -769,9 +769,9 @@ impl Core {
                         lowest = tempReal;
                     }
                 }
-            } else if price <= lowest {
-                lowestIdx = today as i32;
-                lowest = price;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(price <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(price <= lowest, price, lowest);
             }
             // A flat window answers the neutral position rather than dividing by
             // its own zero range. The band is the range against its own two

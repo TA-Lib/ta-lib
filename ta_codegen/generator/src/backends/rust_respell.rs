@@ -28,7 +28,8 @@ pub(crate) const CANDLE_RANGE_DIFF: &str = "ta_candlerange_diff";
 ///
 /// `recurrent` is [`super::select_chain::recurrent_select_targets`] of the body
 /// being rendered; an extreme on such a target stays a branch. `steps` is its
-/// [`super::select_rule::ordered_step_targets`].
+/// [`super::select_rule::ordered_step_targets`]. `batch` is false for a stream
+/// step, update or peek: see [`else_if_pick`].
 #[must_use]
 pub(crate) fn rewrite(
     body: &[Statement],
@@ -36,29 +37,39 @@ pub(crate) fn rewrite(
     helpers: &HelperRegistry,
     recurrent: &HashSet<String>,
     steps: &HashSet<String>,
+    batch: bool,
 ) -> Vec<Statement> {
-    let lists = rewrite_lists(body, fma, helpers, recurrent, steps);
+    let lists = rewrite_lists(body, fma, helpers, recurrent, steps, batch, None);
     crate::streaming::rewrite_stmts(&lists, &fuse_candle_range_diff, &|s| Some(s))
 }
 
+/// `picks` is whether the loop pass `body` belongs to takes its
+/// [`else_if_pick`]s; `None` when `body` starts one.
 fn rewrite_lists(
     body: &[Statement],
     fma: &FmaCtx,
     helpers: &HelperRegistry,
     recurrent: &HashSet<String>,
     steps: &HashSet<String>,
+    batch: bool,
+    picks: Option<bool>,
 ) -> Vec<Statement> {
-    let pass = |b: &[Statement]| rewrite_lists(b, fma, helpers, recurrent, steps);
     // The inlined helpers only compute from their arguments.
     let pure = |e: &Expr| !expr_effect(e, &|n| MathFn::from_name(n).is_some() || helpers.get(n).is_some());
+    let picks = picks.unwrap_or_else(|| batch && pass_picks(body, fma, recurrent, &pure) >= 2);
     let mut out: Vec<Statement> = body
         .iter()
         .map(|s| {
-            let s = recurse(s, &pass);
+            let inner = if super::select_rule::loop_body(s).is_some() { None } else { Some(picks) };
+            let s = recurse(s, &|b| rewrite_lists(b, fma, helpers, recurrent, steps, batch, inner));
             if hinted(&s) {
                 return s;
             }
-            extreme(&s, fma, recurrent).or_else(|| ordered_step(&s, fma, steps)).or_else(|| merged_store(&s, &pure)).unwrap_or(s)
+            extreme(&s, fma, recurrent)
+                .or_else(|| ordered_step(&s, fma, steps))
+                .or_else(|| merged_store(&s, &pure))
+                .or_else(|| if picks { else_if_pick(&s, fma, recurrent, &pure) } else { None })
+                .unwrap_or(s)
         })
         .collect();
     for i in 1..out.len() {
@@ -179,6 +190,83 @@ fn merged_store(s: &Statement, pure: &dyn Fn(&Expr) -> bool) -> Option<Statement
         value: Expr::Ternary(Box::new(condition.clone()), Box::new(a.clone()), Box::new(b.clone())),
         compound: false,
     })
+}
+
+/// `else if( v >= t ) { t = v; k = i; }`, a running extreme's update closing
+/// its chain with no `else`, as one `select_unpredictable` per local. Its join
+/// is the enclosing `if`'s, so LLVM keeps a branch on what is a coin flip of
+/// two reals. A pick that stores no compared operand into the other, a flag
+/// flip, is a rare event and stays a branch.
+///
+/// Only in a batch loop pass holding two or more: on a random walk a running
+/// high and a running low each update unpredictably, where one alone is a
+/// rarely taken, well-predicted branch that selects only slow. A stream step,
+/// update or peek keeps its branch: there selects run slower with one extreme
+/// and no faster with two.
+///
+/// Every value is computed on every pass, so each must be [`is_cheap`]. The
+/// condition is evaluated again before each store, so only the last store may
+/// write a local it reads.
+fn else_if_pick(
+    s: &Statement,
+    fma: &FmaCtx,
+    recurrent: &HashSet<String>,
+    pure: &dyn Fn(&Expr) -> bool,
+) -> Option<Statement> {
+    let Statement::If { condition: outer, then_body, else_body, cond_comments } = s else { return None };
+    let [Statement::If { condition, then_body: picks, else_body: rest, cond_comments: inner_comments }] =
+        else_body.as_slice()
+    else {
+        return None;
+    };
+    if !rest.is_empty() || !inner_comments.is_empty() || hinted(&else_body[0]) || picks.is_empty() {
+        return None;
+    }
+    let Expr::BinOp(l, BinOp::Less | BinOp::LessEq | BinOp::Greater | BinOp::GreaterEq, r) = condition else {
+        return None;
+    };
+    if !super::select_rule::data_driven(condition) || !compares_reals(l, r, fma) || !pure(condition) {
+        return None;
+    }
+    let mut targets: Vec<&str> = Vec::new();
+    for p in picks {
+        let Statement::Assign { target: Expr::Var(t), value, compound: false } = p else { return None };
+        if !is_cheap(value) || targets.contains(&t.as_str()) || recurrent.contains(fma::stream_base(t)) {
+            return None;
+        }
+        targets.push(t);
+    }
+    let extreme = picks.iter().any(|p| {
+        matches!(p, Statement::Assign { target, value, .. }
+            if (exprs_equal(target, l) && exprs_equal(value, r)) || (exprs_equal(target, r) && exprs_equal(value, l)))
+    });
+    if !extreme || targets[..targets.len() - 1].iter().any(|t| mentions(condition, t)) {
+        return None;
+    }
+    let selects = picks
+        .iter()
+        .map(|p| {
+            let Statement::Assign { target, value, .. } = p else { unreachable!() };
+            let pick = vec![condition.clone(), value.clone(), target.clone()];
+            Statement::Assign { target: target.clone(), value: Expr::FuncCall(super::eager_select::SELECT.into(), pick), compound: false }
+        })
+        .collect();
+    Some(Statement::If {
+        condition: outer.clone(),
+        then_body: then_body.clone(),
+        else_body: vec![Statement::Block { body: selects }],
+        cond_comments: cond_comments.clone(),
+    })
+}
+
+/// The [`else_if_pick`]s one pass over `body` runs; a nested loop is a pass of its own.
+fn pass_picks(body: &[Statement], fma: &FmaCtx, recurrent: &HashSet<String>, pure: &dyn Fn(&Expr) -> bool) -> usize {
+    body.iter()
+        .map(|s| {
+            let nested: usize = super::select_rule::nested(s).into_iter().map(|b| pass_picks(b, fma, recurrent, pure)).sum();
+            nested + usize::from(!hinted(s) && else_if_pick(s, fma, recurrent, pure).is_some())
+        })
+        .sum()
 }
 
 /// `x = c ? p : q; y = c ? q : p;` as `x = c ? p : q; y = p ^ q ^ x` in bits.
@@ -303,7 +391,7 @@ mod tests {
             int_output_names: &none,
             sentinel_vars: &none,
         };
-        let out = rewrite(body, &fma, &HelperRegistry::empty(), &set(recurrent), &HashSet::new());
+        let out = rewrite(body, &fma, &HelperRegistry::empty(), &set(recurrent), &HashSet::new(), true);
         assert_eq!(out.len(), body.len(), "the pass must preserve length");
         out
     }
@@ -467,6 +555,73 @@ mod tests {
         ];
         for body in keep {
             same!(run(&body), body.to_vec());
+        }
+    }
+
+    fn else_if(inner: Expr, picks: Vec<Statement>) -> Statement {
+        if_(bin(var("k"), BinOp::Less, var("n")), vec![assign(var("w"), var("v"))], vec![if_(inner, picks, vec![])])
+    }
+    fn loop_(body: Vec<Statement>) -> Statement {
+        Statement::While { condition: bin(var("k"), BinOp::Less, var("n")), body }
+    }
+    fn high() -> Statement {
+        else_if(bin(var("v"), BinOp::GreaterEq, var("t")), vec![assign(var("k"), var("n")), assign(var("t"), var("v"))])
+    }
+    fn low() -> Statement {
+        else_if(bin(var("w"), BinOp::LessEq, var("c")), vec![assign(var("c"), var("w"))])
+    }
+    fn loop_body(s: &Statement) -> &[Statement] {
+        let Statement::While { body, .. } = s else { panic!("shape") };
+        body
+    }
+
+    #[test]
+    fn a_running_high_and_low_in_one_loop_pass_become_a_select_per_local() {
+        let got = run(&[loop_(vec![high(), low()])]);
+        let sel = |c: &Expr, t: &str, v: &str| assign(var(t), call(crate::backends::eager_select::SELECT, vec![c.clone(), var(v), var(t)]));
+        let (ge, le) = (bin(var("v"), BinOp::GreaterEq, var("t")), bin(var("w"), BinOp::LessEq, var("c")));
+        let picks: Vec<_> = loop_body(&got[0])
+            .iter()
+            .map(|s| {
+                let Statement::If { else_body, .. } = s else { panic!("shape") };
+                else_body.clone()
+            })
+            .collect();
+        same!(picks[0], vec![Statement::Block { body: vec![sel(&ge, "k", "n"), sel(&ge, "t", "v")] }]);
+        same!(picks[1], vec![Statement::Block { body: vec![sel(&le, "c", "w")] }]);
+    }
+
+    #[test]
+    fn one_running_extreme_per_loop_pass_keeps_its_branch() {
+        let keep = [
+            vec![loop_(vec![high()])],
+            // A nested loop is a pass of its own.
+            vec![loop_(vec![high(), loop_(vec![low()])])],
+        ];
+        for body in keep {
+            same!(run(&body), body);
+        }
+    }
+
+    #[test]
+    fn near_miss_else_if_picks_keep_their_branch() {
+        let ge = bin(var("v"), BinOp::GreaterEq, var("t"));
+        let keep = [
+            // A flag flip stores neither compared operand.
+            else_if(ge.clone(), vec![assign(var("k"), Expr::IntLiteral(1))]),
+            // Integers already lower to a CMOV.
+            else_if(bin(var("k"), BinOp::Less, var("n")), vec![assign(var("n"), var("k"))]),
+            // A value that indexes would be read on every pass.
+            else_if(ge.clone(), vec![assign(var("t"), var("v")), assign(var("w"), Expr::ArrayAccess("in".into(), Box::new(var("k"))))]),
+            // The condition would read the extreme already stored.
+            else_if(ge.clone(), vec![assign(var("t"), var("v")), assign(var("k"), var("n"))]),
+            // A closing `else`.
+            if_(var("c"), vec![], vec![if_(ge, vec![assign(var("t"), var("v"))], vec![assign(var("w"), var("v"))])]),
+        ];
+        for s in keep {
+            let got = run(&[loop_(vec![s.clone(), high(), low()])]);
+            same!(loop_body(&got[0])[0], s);
+            assert!(format!("{:?}", loop_body(&got[0])[1]).contains(crate::backends::eager_select::SELECT), "the pass's pair selects");
         }
     }
 

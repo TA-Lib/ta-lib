@@ -210,9 +210,9 @@ impl Core {
                         highest = tmpHigh;
                     }
                 }
-            } else if tmpHigh >= highest {
-                highestIdx = today as i32;
-                highest = tmpHigh;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
             }
             if lowestIdx < (trailingIdx as i32) {
                 lowestIdx = trailingIdx as i32;
@@ -225,9 +225,9 @@ impl Core {
                         lowest = tmpLow;
                     }
                 }
-            } else if tmpLow <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmpLow;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
             }
             outRealUpperBand[outIdx] = highest;
             outRealLowerBand[outIdx] = lowest;
@@ -551,9 +551,9 @@ impl Core {
                         highest = tmpHigh;
                     }
                 }
-            } else if tmpHigh >= highest {
-                highestIdx = today as i32;
-                highest = tmpHigh;
+            } else {
+                highestIdx = std::hint::select_unpredictable(tmpHigh >= highest, today as i32, highestIdx);
+                highest = std::hint::select_unpredictable(tmpHigh >= highest, tmpHigh, highest);
             }
             if lowestIdx < (trailingIdx as i32) {
                 lowestIdx = trailingIdx as i32;
@@ -566,9 +566,9 @@ impl Core {
                         lowest = tmpLow;
                     }
                 }
-            } else if tmpLow <= lowest {
-                lowestIdx = today as i32;
-                lowest = tmpLow;
+            } else {
+                lowestIdx = std::hint::select_unpredictable(tmpLow <= lowest, today as i32, lowestIdx);
+                lowest = std::hint::select_unpredictable(tmpLow <= lowest, tmpLow, lowest);
             }
             outRealUpperBand[outIdx * outStride] = highest;
             outRealLowerBand[outIdx * outStride] = lowest;
