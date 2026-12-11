@@ -118,8 +118,8 @@ static const char *const evInline[] = {
 };
 /* The functions that follow it through an MA type in evEmaFamily. */
 static const char *const evByMaType[] = {
-   "APO", "BBANDS", "BBW", "KDJ", "KSTEXT", "MA", "MACDEXT", "MAENV", "MAVP",
-   "PERCENTB", "PPO", "PVO", "STOCH", "STOCHF", "STOCHRSI"
+   "APO", "BBANDS", "BBW", "DISPARITY", "KDJ", "KSTEXT", "MA", "MACDEXT", "MAENV",
+   "MAVP", "PERCENTB", "PPO", "PVO", "STOCH", "STOCHF", "STOCHRSI"
 };
 static const int evEmaFamily[] = { TA_MAType_EMA, TA_MAType_DEMA, TA_MAType_TEMA, TA_MAType_ZLEMA };
 
