@@ -67,9 +67,11 @@ pub(crate) struct Policy {
     /// An index may be `inv - v + c` when every such access in the loop is,
     /// with one direction.
     pub negated_index: bool,
+    /// A `for( ; v >= b; v-- )` header, its last step left to [`Plan::floor`].
+    pub floor: bool,
 }
 
-pub(crate) const RUST: Policy = Policy { counter_reads_bounded: true, checked: true, scalar_branches: false, negated_index: true };
+pub(crate) const RUST: Policy = Policy { counter_reads_bounded: true, checked: true, scalar_branches: false, negated_index: true, floor: true };
 
 pub(crate) struct Window {
     pub array: String,
@@ -98,6 +100,10 @@ pub(crate) struct Plan {
     /// windows are cut only if all of them fit, and the loop as written runs
     /// otherwise. Their starts may then be below zero, so they wrap.
     pub checked: bool,
+    /// `(v, b)` for a `v >= b` header: `body` leaves out the pass's closing
+    /// `v -= 1`, which the last pass takes below zero at `b == 0`, so it must
+    /// wrap; after the last pass `v` is `b`, as in the unwindowed countdown.
+    pub floor: Option<(String, Expr)>,
 }
 
 
@@ -118,6 +124,9 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
     }
 
     let form = form(cond, names)?;
+    if form.floor && !(policy.floor && update.and_then(as_step) == Some((form.counter.as_str(), -1))) {
+        return None;
+    }
     // The condition's own step comes first in every pass.
     let mut pass: Vec<Statement> = form.cond_step.iter().map(|c| step(c, -1)).collect();
     pass.extend(body.iter().cloned());
@@ -141,11 +150,15 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         return None;
     }
 
-    let branches = variant_branches(&pass, &facts, policy.scalar_branches);
+    let branches = variant_branches(&pass, &facts, &steps, policy.scalar_branches);
     let an = Analysis { steps: &steps, facts: &facts, names, policy, branches };
     let occs = an.occurrences(&pass);
     let (windows, reverse, assign, checked) = an.windows(&occs, &form.counter)?;
-    let body = rewrite(&pass, &assign, &mut 0);
+    let mut body = rewrite(&pass, &assign, &mut 0);
+    let floor = form.floor.then(|| {
+        body.pop();
+        (form.counter, form.bound)
+    });
     Some(Plan {
         guard: form.guard,
         trip: form.trip,
@@ -155,18 +168,24 @@ pub(crate) fn plan(cond: &Expr, body: &[Statement], update: Option<&Statement>, 
         cond_step: form.cond_step,
         may_pass_unguarded: form.may_pass_unguarded,
         checked,
+        floor,
     })
 }
 
-fn variant_branches(pass: &[Statement], facts: &Facts, scalar_ok: bool) -> bool {
+fn variant_branches(pass: &[Statement], facts: &Facts, steps: &BTreeMap<String, i64>, scalar_ok: bool) -> bool {
     pass.iter().any(|statement| match statement {
         Statement::If { condition, then_body, else_body, .. } => {
+            // A branch that only counts is a compare and an add either way.
+            let counts = |arm: &[Statement]| arm.iter().all(|s| as_step(s).is_some_and(|(v, _)| !steps.contains_key(v)));
+            if counts(then_body) && counts(else_body) {
+                return false;
+            }
             let mut accesses_array = false;
             each_access(statement, &mut |_, _, _| accesses_array = true);
             (!scalar_ok && !invariant(condition, facts))
                 || accesses_array
-                || variant_branches(then_body, facts, scalar_ok)
-                || variant_branches(else_body, facts, scalar_ok)
+                || variant_branches(then_body, facts, steps, scalar_ok)
+                || variant_branches(else_body, facts, steps, scalar_ok)
         }
         _ => false,
     })
@@ -855,6 +874,38 @@ mod tests {
         let alone = [Statement::Assign { target: v("s"), value: plus(v("s"), back("i")), compound: true }, inc("i")];
         assert!(run_under(&lt, &alone, None, false, &RUST).is_some());
         assert!(run_under(&lt, &alone, None, false, &off).is_none());
+    }
+
+    #[test]
+    fn a_countdown_to_its_bound_windows_without_its_last_step() {
+        // for( ; i >= 1; i-- ) { if( in[b - i] < c ) m++; }: reads b - i0 up to b - 1.
+        let count = [branch(bin(at("in", bin(v("b"), BinOp::Sub, v("i"))), BinOp::Less, v("c")), vec![inc("m")], vec![])];
+        let ge = |b: Expr| bin(v("i"), BinOp::GreaterEq, b);
+        let p = run_full(&ge(int(1)), &count, Some(&dec("i")), false).expect("windowed");
+        assert!(!p.reverse && !p.checked);
+        assert_eq!((text(&p.trip), text(&p.windows[0].start)), (text(&v("i")), text(&bin(v("b"), BinOp::Sub, v("i")))));
+        assert_eq!(p.floor.as_ref().map(|(c, b)| (c.as_str(), text(b))), Some(("i", text(&int(1)))));
+        assert_eq!(p.body.len(), 1);
+        assert_eq!(accesses(&p), ["in[_w0[_wk]]"]);
+        assert_eq!(text(&run_full(&ge(int(0)), &count, Some(&dec("i")), false).expect("windowed").trip), text(&plus(v("i"), int(1))));
+        let trip = text(&run_full(&ge(v("e")), &count, Some(&dec("i")), false).expect("windowed").trip);
+        assert_eq!(trip, text(&plus(bin(v("i"), BinOp::Sub, v("e")), int(1))));
+    }
+
+    #[test]
+    fn a_countdown_to_its_bound_keeps_its_loop_otherwise() {
+        let ge = bin(v("i"), BinOp::GreaterEq, int(1));
+        let back = at("in", bin(v("b"), BinOp::Sub, v("i")));
+        let count = [branch(bin(back.clone(), BinOp::Less, v("c")), vec![inc("m")], vec![])];
+        // Its step in the body, not the update, would leave the last pass's
+        // step in `body`.
+        assert!(run_full(&ge, &[count[0].clone(), dec("i")], None, false).is_none());
+        let off = Policy { floor: false, ..RUST };
+        assert!(run_under(&ge, &count, Some(&dec("i")), false, &RUST).is_some());
+        assert!(run_under(&ge, &count, Some(&dec("i")), false, &off).is_none());
+        // A branch that stores, not counts, still varies.
+        let store = [branch(bin(back, BinOp::Less, v("c")), vec![set(v("m"), v("c"))], vec![])];
+        assert!(run_full(&ge, &store, Some(&dec("i")), false).is_none());
     }
 
     #[test]

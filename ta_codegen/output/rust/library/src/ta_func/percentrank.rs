@@ -155,14 +155,16 @@ impl Core {
         while today <= endIdx {
             current = inReal[today];
             count = 0;
-            // for( i = optInTimePeriod; i >= 1; i -= 1 )
             i = optInTimePeriod as usize;
-            loop {
-                if inReal[today - i] < current {
-                    count += 1;
+            if i >= 1 {
+                let _wn: usize = i;
+                let _w0 = &inReal[today - i..][.._wn];
+                for _wk in 0.._wn {
+                    if _w0[_wk] < current {
+                        count += 1;
+                    }
                 }
-                if i == 1 { break; }
-                i -= 1;
+                i = 1;
             }
             // Divide, then scale. (count/N)*100 and 100*count/N are different
             // doubles and the reference implementations round the first way.

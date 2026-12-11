@@ -2786,6 +2786,12 @@ fn extract_init_value<'a>(stmt: &'a Statement, var_name: &str) -> Option<&'a Exp
     None
 }
 
+fn reads_var(e: &Expr, v: &str) -> bool {
+    let mut reads = false;
+    crate::streaming::walk_expr(e, &mut |x| reads |= matches!(x, Expr::Var(n) if n == v));
+    reads
+}
+
 /// Extract the variable name from an init statement (handles Block wrapping too).
 fn extract_init_var(stmt: &Statement) -> Option<String> {
     match stmt {
@@ -3515,7 +3521,7 @@ impl RustStmt<'_, '_> {
             as_is.window_loops = false;
             as_is.for_range_lowering = false;
             // The same loop: its carried locals are already declared.
-            if let Statement::While { body, .. } | Statement::DoWhile { body, .. } = as_written {
+            if let Statement::While { body, .. } | Statement::DoWhile { body, .. } | Statement::ForC { body, .. } = as_written {
                 as_is.carry_loop = body.as_ptr() as usize;
             }
             RustStmt { ctx: &as_is, ..*self }.walk_stmt(as_written, indent)
@@ -3527,8 +3533,14 @@ impl RustStmt<'_, '_> {
         let inner_stmt = RustStmt { ctx: &inner, ..*self };
         let idx = |e: &Expr| render_index_expr(e, &inner, self.opt_real_params, self.registry, self.helpers);
         let pad = " ".repeat(indent);
-        let guard = render_condition(&plan.guard, &inner, self.opt_real_params, self.registry, self.helpers);
-        let mut out = format!("{pad}if {guard} {{\n{pad}    let {TRIP}: usize = {};\n", idx(&plan.trip));
+        // Clippy rejects a usize `v >= 0` as always true.
+        let always = matches!(&plan.floor, Some((_, Expr::IntLiteral(0))));
+        let open = if always {
+            String::new()
+        } else {
+            format!("if {} ", render_condition(&plan.guard, &inner, self.opt_real_params, self.registry, self.helpers))
+        };
+        let mut out = format!("{pad}{open}{{\n{pad}    let {TRIP}: usize = {};\n", idx(&plan.trip));
         let len = |extra: i64| if extra == 0 { TRIP.to_string() } else { format!("{TRIP} + {extra}") };
         let deep = if plan.checked {
             let (names, cuts): (Vec<String>, Vec<String>) = plan
@@ -3573,7 +3585,12 @@ impl RustStmt<'_, '_> {
         for s in &plan.body {
             out.push_str(&inner_stmt.walk_stmt(s, indent + deep + 8));
         }
-        out.push_str(&format!("{dpad}    }}\n"));
+        if let Some((v, b)) = &plan.floor {
+            let v = idx(&Expr::Var(v.clone()));
+            out.push_str(&format!("{dpad}        {v} = {v}.wrapping_sub(1);\n{dpad}    }}\n{dpad}    {v} = {};\n", idx(b)));
+        } else {
+            out.push_str(&format!("{dpad}    }}\n"));
+        }
         let last = plan.cond_step.as_ref().map(|c| format!("{c} = {c}.wrapping_sub(1);"));
         if let Some(last) = &last {
             out.push_str(&format!("{dpad}    {last}\n"));
@@ -4301,8 +4318,19 @@ impl StatementEmitter for RustStmt<'_, '_> {
         }
         let mut after_init = for_body.to_vec();
         after_init.push(update.clone());
-        let as_written = Statement::While { condition: condition.clone(), body: after_init };
-        if let Some(out) = self.windowed(condition, for_body, Some(update), &as_written, false, indent) {
+        let as_written = match condition {
+            // The countdown below, its init run again: the counter already
+            // holds that value. A literal start and bound make a few passes
+            // that the window's entry checks would outweigh.
+            Expr::BinOp(c, BinOp::GreaterEq, b) => match (c.as_ref(), b.as_ref()) {
+                (Expr::Var(c), b) if is_simple_decrement(update, c) => extract_init_value(init, c)
+                    .filter(|x| !reads_var(x, c) && !matches!((x, b), (Expr::IntLiteral(_), Expr::IntLiteral(_))))
+                    .map(|_| Statement::ForC { init: Box::new(init.clone()), condition: condition.clone(), update: Box::new(update.clone()), body: for_body.to_vec() }),
+                _ => None,
+            },
+            _ => Some(Statement::While { condition: condition.clone(), body: after_init }),
+        };
+        if let Some(out) = as_written.and_then(|w| self.windowed(condition, for_body, Some(update), &w, false, indent)) {
             let inits = match init {
                 Statement::Block { body } => body.clone(),
                 other => vec![other.clone()],
