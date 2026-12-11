@@ -8,6 +8,9 @@ Build control:
   --no-generate-servers      Skip the separate server/bench regeneration step. An
                              unfiltered indicator regeneration writes those too, so
                              pair it with --no-generate-indicators or --function=
+  --rust-debug               Build the Rust server with the debug profile (overflow
+                             checks on), so codegen traps arithmetic overflow instead
+                             of wrapping it away
 
 Test control:
   --no-regtest               Skip correctness verification
@@ -15,14 +18,22 @@ Test control:
   --no-test                  Skip both regtest and perftest
   --test-only                Skip all build/generate, just run tests
   --direct-bench-only        Skip build/generate/regtest/perftest, just run direct bench
+  --no-direct-bench          Skip direct bench (independent of --no-perftest)
+  --no-guarded               Hide guarded timing columns in codegen results (display only)
 
 Filters (applied to generate AND test):
   --language=c,rust          Filter languages
-  --function=SMA,RSI         Filter indicators
+  --function=SMA,RSI         Filter indicators (aliases: --indicator=,
+                             --indicators=, --functions=)
+  --codegen=CSV              ta_regtest codegen language filter (step 5 only;
+                             bare --codegen = no filter; unlike --language=,
+                             does not narrow generate/bench)
 
 Perftest options:
   --points=5000              Data points (default: each bench's own)
   --iters=20                 Iterations (default: each bench's own)
+  --period=30                Override every optInTimePeriod (default: each
+                             function's own)
   --shape=trend-chop-1p      Benchmark input class (default randwalk;
                              ta_bench --list-shapes prints them)
   --seed=42                  Corpus seed (default 42)
