@@ -52,6 +52,7 @@
  */
 
 /**** Headers ****/
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -97,6 +98,7 @@ typedef struct
 /**** Local functions declarations.    ****/
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test );
+static ErrorNumber do_test_sarext( const TA_Test *test );
 
 /**** Local variables definitions.     ****/
 
@@ -156,6 +158,18 @@ ErrorNumber test_func_sar( TA_History *history )
       if( retValue != 0 )
       {
          printf( "%s Failed Test #%d (Code=%d)\n", __FILE__,
+                 i, retValue );
+         return retValue;
+      }
+   }
+
+   /* SAREXT on the same Wilder data, with settings equivalent to SAR. */
+   for( i=0; i < NB_TEST; i++ )
+   {
+      retValue = do_test_sarext( &tableTest[i] );
+      if( retValue != 0 )
+      {
+         printf( "%s Failed SAREXT Test #%d (Code=%d)\n", __FILE__,
                  i, retValue );
          return retValue;
       }
@@ -304,3 +318,61 @@ static ErrorNumber do_test( const TA_History *history,
    return TA_TEST_PASS;
 }
 
+
+/* SAREXT with start value 0, offset on reverse 0, and the same initial,
+ * step and maximum acceleration for long and short as the SAR cases use.
+ * It returns a negative value while short, so the absolute value is
+ * compared with the Wilder values above, and the sign is asserted at a
+ * bar on each side of the reversal (output 21 long, output 22 short).
+ */
+static ErrorNumber do_test_sarext( const TA_Test *test )
+{
+   TA_RetCode retCode;
+   ErrorNumber errNb;
+   TA_Integer outBegIdx;
+   TA_Integer outNbElement;
+   unsigned int i;
+
+   clearAllBuffers();
+   setInputBuffer( 0, wilderHigh, WILDER_NB_BAR );
+   setInputBuffer( 1, wilderLow,  WILDER_NB_BAR );
+
+   retCode = TA_SAREXT( test->startIdx,
+                        test->endIdx,
+                        gBuffer[0].in,
+                        gBuffer[1].in,
+                        0.0,
+                        0.0,
+                        test->optInAcceleration,
+                        test->optInAcceleration,
+                        test->optInMaximum,
+                        test->optInAcceleration,
+                        test->optInAcceleration,
+                        test->optInMaximum,
+                        &outBegIdx,
+                        &outNbElement,
+                        gBuffer[0].out0 );
+
+   errNb = checkDataSame( gBuffer[0].in, wilderHigh, WILDER_NB_BAR );
+   if( errNb != TA_TEST_PASS )
+      return errNb;
+   errNb = checkDataSame( gBuffer[1].in, wilderLow, WILDER_NB_BAR );
+   if( errNb != TA_TEST_PASS )
+      return errNb;
+
+   if( retCode == TA_SUCCESS )
+   {
+      if( gBuffer[0].out0[21] <= 0.0 || gBuffer[0].out0[22] >= 0.0 )
+      {
+         printf( "Fail: SAREXT sign at reversal, output 21 = %f, output 22 = %f\n",
+                 gBuffer[0].out0[21], gBuffer[0].out0[22] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+      for( i=0; i < (unsigned int)outNbElement; i++ )
+         gBuffer[0].out0[i] = fabs( gBuffer[0].out0[i] );
+   }
+
+   CHECK_EXPECTED_VALUE( gBuffer[0].out0, 0 );
+
+   return TA_TEST_PASS;
+}
