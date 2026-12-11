@@ -79,7 +79,7 @@ BACKENDS = [
                 r"return\s+RetCode\.(BadParam|InsufficientHistory)\s*;"), 11,
      None, 0),
 
-    ("TypeScript", os.path.join("ta_codegen", "output", "ts", "library", "src", "func"), ".ts",
+    ("TypeScript", os.path.join("ta_codegen", "output", "ts", "library", "src", "func", "stream"), ".ts",
      r"RetCode.BAD_PARAM", r"RetCode.INSUFFICIENT_HISTORY",
      re.compile(r"(?:historyLen\s*<\s*(?!1\s*\))[^\n)]*?\+\s*1|outNBElement\.value\s*<\s*1)\s*\)\s*\{\s*\n\s*"
                 r"return\s+RetCode\.(BAD_PARAM|INSUFFICIENT_HISTORY)\s*;"), 11,
@@ -113,7 +113,7 @@ EMPTY_ARMS = [
      "InsufficientHistory",
      re.compile(r"if\(\s*startIdx\s*>=\s*historyLen\s*\)\s*\{[\s\S]{0,160}?return\s+RetCode\.(\w+)\s*;"), 220),
 
-    ("TypeScript", os.path.join("ta_codegen", "output", "ts", "library", "src", "func"), ".ts",
+    ("TypeScript", os.path.join("ta_codegen", "output", "ts", "library", "src", "func", "stream"), ".ts",
      "INSUFFICIENT_HISTORY",
      re.compile(r"if\s*\(\s*startIdx\s*>=\s*historyLen\s*\)\s*\{[\s\S]{0,160}?return\s+RetCode\.(\w+)\s*;"), 220),
 

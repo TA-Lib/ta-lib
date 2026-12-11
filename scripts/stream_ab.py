@@ -289,7 +289,9 @@ def parse_ts_library(lib):
             continue
         base = fn[:-3]
         name = re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", base).upper()
-        src = open(os.path.join(d, fn)).read()
+        # A function's code sits in its parts beside the facade.
+        src = "".join(open(p).read() for p in [os.path.join(d, fn)] + [os.path.join(d, part, fn) for part in ("shared", "batch", "stream")]
+                      if os.path.isfile(p))
         if not re.search(r"^export function %sLookback\(" % re.escape(base), src, re.M):
             continue
         # camelCase drops an underscore before a digit (swak2php is SWAK_2PHP):
