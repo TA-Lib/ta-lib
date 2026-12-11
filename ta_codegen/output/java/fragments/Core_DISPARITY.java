@@ -207,7 +207,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li><b>The input is assumed positive.</b> The moving average is the divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
-    * <li>A window of bars that are all exactly zero gives 0.</li>
+    * <li>With SMA, WMA, TRIMA or HMA, 0 once the last lookback + 1 bars are all exactly zero (N bars for all but HMA). Any other type gives 0 only where its average is exactly 0; until then a zero input gives -100.</li>
     * <li>An average that overshoots the input (DEMA, TEMA, T3, HMA, ZLEMA) can turn negative after a sharp drop in a positive series, which flips the sign of the output.</li>
     * <li>{@code TA_MAType_MAMA} ignores the period.</li>
     * </ul>
@@ -279,7 +279,7 @@
     * <p><b>Notes</b>
     * <ul>
     * <li><b>The input is assumed positive.</b> The moving average is the divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.</li>
-    * <li>A window of bars that are all exactly zero gives 0.</li>
+    * <li>With SMA, WMA, TRIMA or HMA, 0 once the last lookback + 1 bars are all exactly zero (N bars for all but HMA). Any other type gives 0 only where its average is exactly 0; until then a zero input gives -100.</li>
     * <li>An average that overshoots the input (DEMA, TEMA, T3, HMA, ZLEMA) can turn negative after a sharp drop in a positive series, which flips the sign of the output.</li>
     * <li>{@code TA_MAType_MAMA} ignores the period.</li>
     * </ul>

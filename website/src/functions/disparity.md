@@ -40,7 +40,7 @@ where $X$ is the input series, $n$ the period and $\text{matype}$ the moving-ave
 ## Notes
 
 - **The input is assumed positive.** The moving average is the divisor. Near zero the divisor is small and the output very large; no error is returned. A series that reaches or crosses zero, such as an oscillator or a spread, has no meaningful result here.
-- A window of bars that are all exactly zero gives 0.
+- With SMA, WMA, TRIMA or HMA, 0 once the last lookback + 1 bars are all exactly zero (N bars for all but HMA). Any other type gives 0 only where its average is exactly 0; until then a zero input gives -100.
 - An average that overshoots the input (DEMA, TEMA, T3, HMA, ZLEMA) can turn negative after a sharp drop in a positive series, which flips the sign of the output.
 - `TA_MAType_MAMA` ignores the period.
 

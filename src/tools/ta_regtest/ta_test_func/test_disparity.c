@@ -43,6 +43,7 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  The zero leg checks the bar before the first dead window.
  */
 
 /* Description:
@@ -354,6 +355,14 @@ static ErrorNumber test_disparity_zero( void )
          printf( "DISPARITY zero Fail [type %d]: rc=%d begIdx=%d nb=%d\n",
                  (int)windowed[w], (int)retCode, begIdx, nbElement );
          return TA_TESTUTIL_TFRR_BAD_RETCODE;
+      }
+
+      /* One bar short of a dead window: the average is not 0, so -100 exactly. */
+      if( out[200 + lookback - 1 - begIdx] != -100.0 )
+      {
+         printf( "DISPARITY zero Fail [type %d] bar %d: got %.17g, expected -100\n",
+                 (int)windowed[w], 200 + lookback - 1, out[200 + lookback - 1 - begIdx] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
       }
 
       nbZero = 0;
