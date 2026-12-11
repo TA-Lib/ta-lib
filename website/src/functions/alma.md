@@ -204,7 +204,7 @@ TA-Lib Definition: [`alma.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | Rust | [`alma.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/alma.rs) |
 | Java | [`Core_ALMA.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ALMA.java) |
 | C# | [`Core_ALMA.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ALMA.cs) |
-| TypeScript | [`alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/alma.ts) |
+| TypeScript | [`alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/alma.ts) · [`shared/alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/alma.ts) · [`batch/alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/alma.ts) · [`stream/alma.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/alma.ts) |
 | Go | [`alma.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/alma.go) |
 
 Python: `talib.ALMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

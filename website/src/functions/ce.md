@@ -233,7 +233,7 @@ TA-Lib Definition: [`ce.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codege
 | Rust | [`ce.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ce.rs) |
 | Java | [`Core_CE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CE.java) |
 | C# | [`Core_CE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CE.cs) |
-| TypeScript | [`ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ce.ts) |
+| TypeScript | [`ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ce.ts) · [`shared/ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/ce.ts) · [`batch/ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/ce.ts) · [`stream/ce.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/ce.ts) |
 | Go | [`ce.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ce.go) |
 
 Python: `talib.CE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

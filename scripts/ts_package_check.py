@@ -178,6 +178,8 @@ def pack(out_dir, allow_dirty):
         return ["tsc failed on the library's JavaScript; see its output above"]
     if run([TSC, "-p", LIB_DIR, "--emitDeclarationOnly"]).returncode:
         return ["tsc failed on the library's declarations; see its output above"]
+    if run(["node", os.path.join(ROOT, "scripts", "ts_dts_links.mjs"), LIB_DIR]).returncode:
+        return ["the declarations' {@link}s do not all resolve; see its output above"]
     if run(["node", os.path.join(ROOT, "scripts", "ts_wasm_bytes.mjs"), LIB_DIR]).returncode:
         return ["the WASM engine's bytes module was not written; see its output above"]
     if run([NPM, "pack", "--pack-destination", out_dir], cwd=LIB_DIR).returncode:
@@ -292,7 +294,10 @@ def dts_names(entries, path, seen=frozenset()):
         names |= {n.split(" as ")[-1].strip() for n in listed.split(",") if n.strip()}
     for target in re.findall(r"^export\s+\*\s+from\s+'([^']+)'", text, re.M):
         resolved = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-        names |= dts_names(entries, re.sub(r"\.js$", ".d.ts", resolved), seen | {path})
+        declared = re.sub(r"\.[jt]s$", ".d.ts", resolved)
+        if "package/" + declared not in entries:
+            raise SystemExit("%s re-exports %s, which is not packed" % (path, target))
+        names |= dts_names(entries, declared, seen | {path})
     return names
 
 

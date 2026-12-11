@@ -199,7 +199,7 @@ TA-Lib Definition: [`hv.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codege
 | Rust | [`hv.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/hv.rs) |
 | Java | [`Core_HV.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_HV.java) |
 | C# | [`Core_HV.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_HV.cs) |
-| TypeScript | [`hv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/hv.ts) |
+| TypeScript | [`hv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/hv.ts) · [`shared/hv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/hv.ts) · [`batch/hv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/hv.ts) · [`stream/hv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/hv.ts) |
 | Go | [`hv.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/hv.go) |
 
 Python: `talib.HV`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

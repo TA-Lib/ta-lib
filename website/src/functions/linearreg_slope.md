@@ -186,7 +186,7 @@ TA-Lib Definition: [`linearreg_slope.c`](https://github.com/TA-Lib/ta-lib/blob/m
 | Rust | [`linearreg_slope.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/linearreg_slope.rs) |
 | Java | [`Core_LINEARREG_SLOPE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_LINEARREG_SLOPE.java) |
 | C# | [`Core_LINEARREG_SLOPE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_LINEARREG_SLOPE.cs) |
-| TypeScript | [`linearregSlope.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/linearregSlope.ts) |
+| TypeScript | [`linearregSlope.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/linearregSlope.ts) · [`shared/linearregSlope.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/linearregSlope.ts) · [`batch/linearregSlope.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/linearregSlope.ts) · [`stream/linearregSlope.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/linearregSlope.ts) |
 | Go | [`linearreg_slope.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/linearreg_slope.go) |
 
 Python: `talib.LINEARREG_SLOPE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).

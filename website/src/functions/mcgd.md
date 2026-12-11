@@ -200,7 +200,7 @@ TA-Lib Definition: [`mcgd.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | Rust | [`mcgd.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/mcgd.rs) |
 | Java | [`Core_MCGD.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MCGD.java) |
 | C# | [`Core_MCGD.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MCGD.cs) |
-| TypeScript | [`mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/mcgd.ts) |
+| TypeScript | [`mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/mcgd.ts) · [`shared/mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/mcgd.ts) · [`batch/mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/mcgd.ts) · [`stream/mcgd.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/mcgd.ts) |
 | Go | [`mcgd.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/mcgd.go) |
 
 Python: `talib.MCGD`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

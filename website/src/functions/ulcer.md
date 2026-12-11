@@ -197,7 +197,7 @@ TA-Lib Definition: [`ulcer.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`ulcer.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ulcer.rs) |
 | Java | [`Core_ULCER.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ULCER.java) |
 | C# | [`Core_ULCER.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ULCER.cs) |
-| TypeScript | [`ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ulcer.ts) |
+| TypeScript | [`ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ulcer.ts) · [`shared/ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/ulcer.ts) · [`batch/ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/ulcer.ts) · [`stream/ulcer.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/ulcer.ts) |
 | Go | [`ulcer.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ulcer.go) |
 
 Python: `talib.ULCER`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

@@ -211,7 +211,7 @@ TA-Lib Definition: [`cdlpiercing.c`](https://github.com/TA-Lib/ta-lib/blob/main/
 | Rust | [`cdlpiercing.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlpiercing.rs) |
 | Java | [`Core_CDLPIERCING.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLPIERCING.java) |
 | C# | [`Core_CDLPIERCING.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLPIERCING.cs) |
-| TypeScript | [`cdlpiercing.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlpiercing.ts) |
+| TypeScript | [`cdlpiercing.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlpiercing.ts) · [`shared/cdlpiercing.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlpiercing.ts) · [`batch/cdlpiercing.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlpiercing.ts) · [`stream/cdlpiercing.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlpiercing.ts) |
 | Go | [`cdlpiercing.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlpiercing.go) |
 
 Python: `talib.CDLPIERCING`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

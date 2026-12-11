@@ -205,7 +205,7 @@ TA-Lib Definition: [`dosc.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_code
 | Rust | [`dosc.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/dosc.rs) |
 | Java | [`Core_DOSC.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_DOSC.java) |
 | C# | [`Core_DOSC.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_DOSC.cs) |
-| TypeScript | [`dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/dosc.ts) |
+| TypeScript | [`dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/dosc.ts) · [`shared/dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/dosc.ts) · [`batch/dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/dosc.ts) · [`stream/dosc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/dosc.ts) |
 | Go | [`dosc.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/dosc.go) |
 
 Python: `talib.DOSC`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

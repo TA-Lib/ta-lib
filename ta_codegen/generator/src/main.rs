@@ -1805,6 +1805,14 @@ fn build_ts_library(root: &Path, bin_dir: &Path) -> bool {
     if !report(&declare, false) {
         return false;
     }
+    let links = run_build_step(
+        "Restoring the type imports the declarations' {@link}s need",
+        "node",
+        std::process::Command::new("node").arg(root.join("scripts/ts_dts_links.mjs")).arg(&lib_dir),
+    );
+    if !report(&links, true) {
+        return false;
+    }
     let bytes = run_build_step(
         "Writing the WASM engine's bytes module into dist/ from bin/ta_lib.wasm",
         "node",

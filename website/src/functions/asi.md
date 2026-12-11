@@ -216,7 +216,7 @@ TA-Lib Definition: [`asi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`asi.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/asi.rs) |
 | Java | [`Core_ASI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_ASI.java) |
 | C# | [`Core_ASI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_ASI.cs) |
-| TypeScript | [`asi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/asi.ts) |
+| TypeScript | [`asi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/asi.ts) · [`shared/asi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/asi.ts) · [`batch/asi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/asi.ts) · [`stream/asi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/asi.ts) |
 | Go | [`asi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/asi.go) |
 
 Python: `talib.ASI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

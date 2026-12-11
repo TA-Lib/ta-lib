@@ -222,7 +222,7 @@ TA-Lib Definition: [`emv.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`emv.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/emv.rs) |
 | Java | [`Core_EMV.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_EMV.java) |
 | C# | [`Core_EMV.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_EMV.cs) |
-| TypeScript | [`emv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/emv.ts) |
+| TypeScript | [`emv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/emv.ts) · [`shared/emv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/emv.ts) · [`batch/emv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/emv.ts) · [`stream/emv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/emv.ts) |
 | Go | [`emv.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/emv.go) |
 
 Python: `talib.EMV`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volume_indicators.html).

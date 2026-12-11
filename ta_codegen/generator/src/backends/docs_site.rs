@@ -431,10 +431,17 @@ fn implementation_section(func: &FuncDef, root: &Path, releases: &Releases) -> S
     s.push_str("| Native | File |\n|--------|------|\n");
     let out_base = root.join("ta_codegen/output");
     for backend in super::all() {
-        let abs = backend.lib_output_dir(&out_base).join(backend.file_name(func));
-        let rel = abs.strip_prefix(root).expect("backend output lies under the repo root");
-        let rel = rel.to_string_lossy().replace('\\', "/");
-        s.push_str(&format!("| {} | {} |\n", backend.label(), link(&rel)));
+        let names = backend.file_names(func);
+        let cells: Vec<String> = names
+            .iter()
+            .map(|name| {
+                let abs = backend.lib_output_dir(&out_base).join(name);
+                let rel = abs.strip_prefix(root).expect("backend output lies under the repo root");
+                let rel = rel.to_string_lossy().replace('\\', "/");
+                if names.len() == 1 { link(&rel) } else { format!("[`{name}`]({REPO}/{rel})") }
+            })
+            .collect();
+        s.push_str(&format!("| {} | {} |\n", backend.label(), cells.join(" · ")));
     }
     s.push_str(&format!("\n{}\n", added.python));
     s.push_str("\nTA-Lib is also available for R and more using a [wrapper](/install/#wrappers).\n");

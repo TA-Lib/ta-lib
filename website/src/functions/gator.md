@@ -234,7 +234,7 @@ TA-Lib Definition: [`gator.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`gator.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/gator.rs) |
 | Java | [`Core_GATOR.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_GATOR.java) |
 | C# | [`Core_GATOR.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_GATOR.cs) |
-| TypeScript | [`gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/gator.ts) |
+| TypeScript | [`gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/gator.ts) · [`shared/gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/gator.ts) · [`batch/gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/gator.ts) · [`stream/gator.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/gator.ts) |
 | Go | [`gator.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/gator.go) |
 
 Python: `talib.GATOR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

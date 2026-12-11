@@ -211,7 +211,7 @@ TA-Lib Definition: [`cdlsticksandwich.c`](https://github.com/TA-Lib/ta-lib/blob/
 | Rust | [`cdlsticksandwich.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlsticksandwich.rs) |
 | Java | [`Core_CDLSTICKSANDWICH.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLSTICKSANDWICH.java) |
 | C# | [`Core_CDLSTICKSANDWICH.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLSTICKSANDWICH.cs) |
-| TypeScript | [`cdlsticksandwich.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlsticksandwich.ts) |
+| TypeScript | [`cdlsticksandwich.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlsticksandwich.ts) · [`shared/cdlsticksandwich.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlsticksandwich.ts) · [`batch/cdlsticksandwich.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlsticksandwich.ts) · [`stream/cdlsticksandwich.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlsticksandwich.ts) |
 | Go | [`cdlsticksandwich.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlsticksandwich.go) |
 
 Python: `talib.CDLSTICKSANDWICH`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

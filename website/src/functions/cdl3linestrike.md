@@ -214,7 +214,7 @@ TA-Lib Definition: [`cdl3linestrike.c`](https://github.com/TA-Lib/ta-lib/blob/ma
 | Rust | [`cdl3linestrike.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdl3linestrike.rs) |
 | Java | [`Core_CDL3LINESTRIKE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDL3LINESTRIKE.java) |
 | C# | [`Core_CDL3LINESTRIKE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDL3LINESTRIKE.cs) |
-| TypeScript | [`cdl3linestrike.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdl3linestrike.ts) |
+| TypeScript | [`cdl3linestrike.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdl3linestrike.ts) · [`shared/cdl3linestrike.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdl3linestrike.ts) · [`batch/cdl3linestrike.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdl3linestrike.ts) · [`stream/cdl3linestrike.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdl3linestrike.ts) |
 | Go | [`cdl3linestrike.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdl3linestrike.go) |
 
 Python: `talib.CDL3LINESTRIKE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

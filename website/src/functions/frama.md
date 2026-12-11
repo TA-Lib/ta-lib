@@ -201,7 +201,7 @@ TA-Lib Definition: [`frama.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`frama.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/frama.rs) |
 | Java | [`Core_FRAMA.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_FRAMA.java) |
 | C# | [`Core_FRAMA.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_FRAMA.cs) |
-| TypeScript | [`frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/frama.ts) |
+| TypeScript | [`frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/frama.ts) · [`shared/frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/frama.ts) · [`batch/frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/frama.ts) · [`stream/frama.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/frama.ts) |
 | Go | [`frama.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/frama.go) |
 
 Python: `talib.FRAMA`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

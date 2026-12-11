@@ -216,7 +216,7 @@ TA-Lib Definition: [`cdlhomingpigeon.c`](https://github.com/TA-Lib/ta-lib/blob/m
 | Rust | [`cdlhomingpigeon.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlhomingpigeon.rs) |
 | Java | [`Core_CDLHOMINGPIGEON.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLHOMINGPIGEON.java) |
 | C# | [`Core_CDLHOMINGPIGEON.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLHOMINGPIGEON.cs) |
-| TypeScript | [`cdlhomingpigeon.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhomingpigeon.ts) |
+| TypeScript | [`cdlhomingpigeon.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhomingpigeon.ts) · [`shared/cdlhomingpigeon.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlhomingpigeon.ts) · [`batch/cdlhomingpigeon.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlhomingpigeon.ts) · [`stream/cdlhomingpigeon.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlhomingpigeon.ts) |
 | Go | [`cdlhomingpigeon.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlhomingpigeon.go) |
 
 Python: `talib.CDLHOMINGPIGEON`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

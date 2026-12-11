@@ -254,7 +254,7 @@ TA-Lib Definition: [`kstext.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_co
 | Rust | [`kstext.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/kstext.rs) |
 | Java | [`Core_KSTEXT.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_KSTEXT.java) |
 | C# | [`Core_KSTEXT.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_KSTEXT.cs) |
-| TypeScript | [`kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/kstext.ts) |
+| TypeScript | [`kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/kstext.ts) · [`shared/kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/kstext.ts) · [`batch/kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/kstext.ts) · [`stream/kstext.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/kstext.ts) |
 | Go | [`kstext.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/kstext.go) |
 
 Python: `talib.KSTEXT`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

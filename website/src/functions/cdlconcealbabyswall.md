@@ -214,7 +214,7 @@ TA-Lib Definition: [`cdlconcealbabyswall.c`](https://github.com/TA-Lib/ta-lib/bl
 | Rust | [`cdlconcealbabyswall.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlconcealbabyswall.rs) |
 | Java | [`Core_CDLCONCEALBABYSWALL.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLCONCEALBABYSWALL.java) |
 | C# | [`Core_CDLCONCEALBABYSWALL.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLCONCEALBABYSWALL.cs) |
-| TypeScript | [`cdlconcealbabyswall.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlconcealbabyswall.ts) |
+| TypeScript | [`cdlconcealbabyswall.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlconcealbabyswall.ts) · [`shared/cdlconcealbabyswall.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlconcealbabyswall.ts) · [`batch/cdlconcealbabyswall.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlconcealbabyswall.ts) · [`stream/cdlconcealbabyswall.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlconcealbabyswall.ts) |
 | Go | [`cdlconcealbabyswall.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlconcealbabyswall.go) |
 
 Python: `talib.CDLCONCEALBABYSWALL`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

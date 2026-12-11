@@ -213,7 +213,7 @@ TA-Lib Definition: [`massi.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`massi.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/massi.rs) |
 | Java | [`Core_MASSI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MASSI.java) |
 | C# | [`Core_MASSI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MASSI.cs) |
-| TypeScript | [`massi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/massi.ts) |
+| TypeScript | [`massi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/massi.ts) · [`shared/massi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/massi.ts) · [`batch/massi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/massi.ts) · [`stream/massi.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/massi.ts) |
 | Go | [`massi.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/massi.go) |
 
 Python: `talib.MASSI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/volatility_indicators.html).

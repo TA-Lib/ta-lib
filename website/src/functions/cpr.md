@@ -247,7 +247,7 @@ TA-Lib Definition: [`cpr.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`cpr.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cpr.rs) |
 | Java | [`Core_CPR.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CPR.java) |
 | C# | [`Core_CPR.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CPR.cs) |
-| TypeScript | [`cpr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cpr.ts) |
+| TypeScript | [`cpr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cpr.ts) · [`shared/cpr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cpr.ts) · [`batch/cpr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cpr.ts) · [`stream/cpr.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cpr.ts) |
 | Go | [`cpr.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cpr.go) |
 
 Python: `talib.CPR`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

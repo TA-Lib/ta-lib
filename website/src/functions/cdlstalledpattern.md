@@ -213,7 +213,7 @@ TA-Lib Definition: [`cdlstalledpattern.c`](https://github.com/TA-Lib/ta-lib/blob
 | Rust | [`cdlstalledpattern.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlstalledpattern.rs) |
 | Java | [`Core_CDLSTALLEDPATTERN.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLSTALLEDPATTERN.java) |
 | C# | [`Core_CDLSTALLEDPATTERN.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLSTALLEDPATTERN.cs) |
-| TypeScript | [`cdlstalledpattern.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlstalledpattern.ts) |
+| TypeScript | [`cdlstalledpattern.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlstalledpattern.ts) · [`shared/cdlstalledpattern.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlstalledpattern.ts) · [`batch/cdlstalledpattern.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlstalledpattern.ts) · [`stream/cdlstalledpattern.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlstalledpattern.ts) |
 | Go | [`cdlstalledpattern.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlstalledpattern.go) |
 
 Python: `talib.CDLSTALLEDPATTERN`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

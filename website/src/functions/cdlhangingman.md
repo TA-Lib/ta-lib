@@ -212,7 +212,7 @@ TA-Lib Definition: [`cdlhangingman.c`](https://github.com/TA-Lib/ta-lib/blob/mai
 | Rust | [`cdlhangingman.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdlhangingman.rs) |
 | Java | [`Core_CDLHANGINGMAN.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLHANGINGMAN.java) |
 | C# | [`Core_CDLHANGINGMAN.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLHANGINGMAN.cs) |
-| TypeScript | [`cdlhangingman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhangingman.ts) |
+| TypeScript | [`cdlhangingman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdlhangingman.ts) · [`shared/cdlhangingman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdlhangingman.ts) · [`batch/cdlhangingman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdlhangingman.ts) · [`stream/cdlhangingman.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdlhangingman.ts) |
 | Go | [`cdlhangingman.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdlhangingman.go) |
 
 Python: `talib.CDLHANGINGMAN`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

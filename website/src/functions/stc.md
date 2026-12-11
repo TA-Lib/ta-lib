@@ -207,7 +207,7 @@ TA-Lib Definition: [`stc.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`stc.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/stc.rs) |
 | Java | [`Core_STC.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_STC.java) |
 | C# | [`Core_STC.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_STC.cs) |
-| TypeScript | [`stc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stc.ts) |
+| TypeScript | [`stc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stc.ts) · [`shared/stc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/stc.ts) · [`batch/stc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/stc.ts) · [`stream/stc.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/stc.ts) |
 | Go | [`stc.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/stc.go) |
 
 Python: `talib.STC`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

@@ -208,7 +208,7 @@ TA-Lib Definition: [`swak_butter.c`](https://github.com/TA-Lib/ta-lib/blob/main/
 | Rust | [`swak_butter.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/swak_butter.rs) |
 | Java | [`Core_SWAK_BUTTER.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_SWAK_BUTTER.java) |
 | C# | [`Core_SWAK_BUTTER.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_SWAK_BUTTER.cs) |
-| TypeScript | [`swakButter.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakButter.ts) |
+| TypeScript | [`swakButter.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/swakButter.ts) · [`shared/swakButter.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/swakButter.ts) · [`batch/swakButter.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/swakButter.ts) · [`stream/swakButter.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/swakButter.ts) |
 | Go | [`swak_butter.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/swak_butter.go) |
 
 Python: `talib.SWAK_BUTTER`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).

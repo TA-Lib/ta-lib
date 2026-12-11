@@ -212,7 +212,7 @@ TA-Lib Definition: [`cdl3blackcrows.c`](https://github.com/TA-Lib/ta-lib/blob/ma
 | Rust | [`cdl3blackcrows.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdl3blackcrows.rs) |
 | Java | [`Core_CDL3BLACKCROWS.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDL3BLACKCROWS.java) |
 | C# | [`Core_CDL3BLACKCROWS.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDL3BLACKCROWS.cs) |
-| TypeScript | [`cdl3blackcrows.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdl3blackcrows.ts) |
+| TypeScript | [`cdl3blackcrows.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdl3blackcrows.ts) · [`shared/cdl3blackcrows.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdl3blackcrows.ts) · [`batch/cdl3blackcrows.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdl3blackcrows.ts) · [`stream/cdl3blackcrows.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdl3blackcrows.ts) |
 | Go | [`cdl3blackcrows.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdl3blackcrows.go) |
 
 Python: `talib.CDL3BLACKCROWS`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

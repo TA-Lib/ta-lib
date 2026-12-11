@@ -500,8 +500,8 @@ impl LanguageBackend for CSharpBackend {
 }
 
 /// The TypeScript backend: per indicator, its [`ts::Part`] modules and a
-/// facade over them (`<lowerCamel>.ts`) into the shipped library tree, plus a JSON-RPC server that compiles those exact
-/// library sources, as C#'s does.
+/// facade over them (`<lowerCamel>.ts`) into the shipped library tree, plus a
+/// JSON-RPC server that compiles those exact library sources, as C#'s does.
 pub struct TsBackend;
 impl LanguageBackend for TsBackend {
     fn name(&self) -> &'static str {

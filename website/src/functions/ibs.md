@@ -210,7 +210,7 @@ TA-Lib Definition: [`ibs.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codeg
 | Rust | [`ibs.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/ibs.rs) |
 | Java | [`Core_IBS.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_IBS.java) |
 | C# | [`Core_IBS.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_IBS.cs) |
-| TypeScript | [`ibs.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ibs.ts) |
+| TypeScript | [`ibs.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/ibs.ts) · [`shared/ibs.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/ibs.ts) · [`batch/ibs.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/ibs.ts) · [`stream/ibs.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/ibs.ts) |
 | Go | [`ibs.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/ibs.go) |
 
 Python: `talib.IBS`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/momentum_indicators.html).

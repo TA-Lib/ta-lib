@@ -194,7 +194,7 @@ TA-Lib Definition: [`percentile.c`](https://github.com/TA-Lib/ta-lib/blob/main/t
 | Rust | [`percentile.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/percentile.rs) |
 | Java | [`Core_PERCENTILE.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_PERCENTILE.java) |
 | C# | [`Core_PERCENTILE.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_PERCENTILE.cs) |
-| TypeScript | [`percentile.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/percentile.ts) |
+| TypeScript | [`percentile.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/percentile.ts) · [`shared/percentile.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/percentile.ts) · [`batch/percentile.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/percentile.ts) · [`stream/percentile.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/percentile.ts) |
 | Go | [`percentile.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/percentile.go) |
 
 Python: `talib.PERCENTILE`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/statistic_functions.html).

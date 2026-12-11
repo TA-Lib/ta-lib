@@ -216,7 +216,7 @@ TA-Lib Definition: [`cdldragonflydoji.c`](https://github.com/TA-Lib/ta-lib/blob/
 | Rust | [`cdldragonflydoji.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/cdldragonflydoji.rs) |
 | Java | [`Core_CDLDRAGONFLYDOJI.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_CDLDRAGONFLYDOJI.java) |
 | C# | [`Core_CDLDRAGONFLYDOJI.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_CDLDRAGONFLYDOJI.cs) |
-| TypeScript | [`cdldragonflydoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdldragonflydoji.ts) |
+| TypeScript | [`cdldragonflydoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/cdldragonflydoji.ts) · [`shared/cdldragonflydoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/cdldragonflydoji.ts) · [`batch/cdldragonflydoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/cdldragonflydoji.ts) · [`stream/cdldragonflydoji.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/cdldragonflydoji.ts) |
 | Go | [`cdldragonflydoji.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/cdldragonflydoji.go) |
 
 Python: `talib.CDLDRAGONFLYDOJI`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/pattern_recognition.html).

@@ -251,7 +251,7 @@ TA-Lib Definition: [`maenv.c`](https://github.com/TA-Lib/ta-lib/blob/main/ta_cod
 | Rust | [`maenv.rs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/rust/library/src/ta_func/maenv.rs) |
 | Java | [`Core_MAENV.java`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/java/fragments/Core_MAENV.java) |
 | C# | [`Core_MAENV.cs`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/csharp/library/src/Core_MAENV.cs) |
-| TypeScript | [`maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/maenv.ts) |
+| TypeScript | [`maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/maenv.ts) · [`shared/maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/shared/maenv.ts) · [`batch/maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/batch/maenv.ts) · [`stream/maenv.ts`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/ts/library/src/func/stream/maenv.ts) |
 | Go | [`maenv.go`](https://github.com/TA-Lib/ta-lib/blob/main/ta_codegen/output/go/maenv.go) |
 
 Python: `talib.MAENV`, see [ta-lib-python](https://ta-lib.github.io/ta-lib-python/func_groups/overlap_studies.html).
