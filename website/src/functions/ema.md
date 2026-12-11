@@ -202,3 +202,7 @@ Exponential Moving Average, Exponentially Weighted Moving Average, EWMA
 ## See Also
 
 [SMA](/functions/sma.md) · [DEMA](/functions/dema.md) · [TEMA](/functions/tema.md) · [MA](/functions/ma.md) · [MACD](/functions/macd.md) · [T3](/functions/t3.md)
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Exponential Moving Average" (ISBN 0071363483)

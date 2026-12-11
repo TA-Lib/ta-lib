@@ -203,3 +203,7 @@ Triangular Moving Average
 ## See Also
 
 [SMA](/functions/sma.md) · [WMA](/functions/wma.md) · [MA](/functions/ma.md)
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Triangular Moving Average" (ISBN 0071363483)

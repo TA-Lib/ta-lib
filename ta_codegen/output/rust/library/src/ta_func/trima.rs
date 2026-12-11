@@ -477,6 +477,11 @@ impl Core {
     /// # See also
     ///
     /// [`SMA`](Core::sma) · [`WMA`](Core::wma) · [`MA`](Core::ma)
+    ///
+    /// # References
+    ///
+    /// * Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000,
+    ///   "Calculation, Triangular Moving Average" (ISBN 0071363483)
     #[doc(alias = "TA_TRIMA")]
     #[doc(alias = "TriangularMovingAverage")]
     pub fn trima(

@@ -31,3 +31,7 @@ simple moving average
 ## See Also
 
 EMA · WMA · MA · DEMA · TEMA
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Simple Moving Average" (ISBN 0071363483)

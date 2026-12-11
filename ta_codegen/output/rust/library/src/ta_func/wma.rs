@@ -375,6 +375,11 @@ impl Core {
     ///
     /// [`SMA`](Core::sma) · [`EMA`](Core::ema) · [`MA`](Core::ma) · [`DEMA`](Core::dema) ·
     /// [`TEMA`](Core::tema)
+    ///
+    /// # References
+    ///
+    /// * Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000,
+    ///   "Calculation, Weighted Moving Average" (ISBN 0071363483)
     #[doc(alias = "TA_WMA")]
     #[doc(alias = "WeightedMovingAverage")]
     #[doc(alias = "LinearlyWeightedMovingAverage")]

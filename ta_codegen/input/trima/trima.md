@@ -32,3 +32,7 @@ Triangular Moving Average
 ## See Also
 
 SMA · WMA · MA
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Triangular Moving Average" (ISBN 0071363483)

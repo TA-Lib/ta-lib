@@ -202,3 +202,7 @@ simple moving average
 ## See Also
 
 [EMA](/functions/ema.md) · [WMA](/functions/wma.md) · [MA](/functions/ma.md) · [DEMA](/functions/dema.md) · [TEMA](/functions/tema.md)
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Simple Moving Average" (ISBN 0071363483)

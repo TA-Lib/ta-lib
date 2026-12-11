@@ -246,6 +246,11 @@ impl Core {
     ///
     /// [`EMA`](Core::ema) · [`WMA`](Core::wma) · [`MA`](Core::ma) · [`DEMA`](Core::dema) ·
     /// [`TEMA`](Core::tema)
+    ///
+    /// # References
+    ///
+    /// * Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000,
+    ///   "Calculation, Simple Moving Average" (ISBN 0071363483)
     #[doc(alias = "TA_SMA")]
     #[doc(alias = "simplemovingaverage")]
     pub fn sma(

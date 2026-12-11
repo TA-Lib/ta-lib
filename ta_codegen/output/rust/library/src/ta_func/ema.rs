@@ -312,6 +312,11 @@ impl Core {
     ///
     /// [`SMA`](Core::sma) · [`DEMA`](Core::dema) · [`TEMA`](Core::tema) · [`MA`](Core::ma) ·
     /// [`MACD`](Core::macd) · [`T3`](Core::t3)
+    ///
+    /// # References
+    ///
+    /// * Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000,
+    ///   "Calculation, Exponential Moving Average" (ISBN 0071363483)
     #[doc(alias = "TA_EMA")]
     #[doc(alias = "ExponentialMovingAverage")]
     #[doc(alias = "ExponentiallyWeightedMovingAverage")]

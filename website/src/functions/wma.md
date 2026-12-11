@@ -202,3 +202,7 @@ Weighted Moving Average, Linearly Weighted Moving Average, LWMA
 ## See Also
 
 [SMA](/functions/sma.md) · [EMA](/functions/ema.md) · [MA](/functions/ma.md) · [DEMA](/functions/dema.md) · [TEMA](/functions/tema.md)
+
+## References
+
+- Steven B. Achelis, *Technical Analysis from A to Z*, 2nd edition, McGraw-Hill, 2000, "Calculation, Weighted Moving Average" (ISBN 0071363483)
