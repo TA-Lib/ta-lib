@@ -3035,7 +3035,7 @@ fn classified_corpus() -> Vec<(String, ir::Lang, Result<Vec<String>, String>)> {
 /// hand derivation of that 0.
 #[test]
 fn composed_edge_classes_are_pinned() {
-    let expected: [(&str, &[&str], &str); 28] = [
+    let expected: [(&str, &[&str], &str); 29] = [
         ("ADXR", &["tap lagdepth.adx.1.t0 ge1 Oldest <- (adx,1) map0 adx[outIdx]"],
             "outReal[i] averages adx[i+(p-1)] with adx[i], a lag fixed by the period and \
              at least 1 for every accepted one"),
@@ -3092,6 +3092,7 @@ fn composed_edge_classes_are_pinned() {
         ], "after the period swap both MAs start at startIdx - lookbackSignal, at or after the \
             larger of their lookbacks, so both begin there with equal counts; an MA lookback over \
             a swapped parameter has no interval, so the prover cannot order it against that max"),
+        ("DISPARITY", &[], ""),
         ("MAENV", &[], ""),
         ("PERCENTB", &[
             "presumed lagzero.tempX.1.map0.r0 <- (tempX,1) map0.then tempX[i]",
