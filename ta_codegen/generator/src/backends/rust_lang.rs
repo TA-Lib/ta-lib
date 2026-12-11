@@ -6050,11 +6050,13 @@ fn render_func_call(
             .collect();
         format!("({})", super::eager_select::join(&atoms, op))
     } else if fname == super::eager_select::EAGER_ALL {
-        let terms: Vec<String> = args
-            .iter()
-            .map(|a| format!("u32::from({})", render_condition(a, ctx, opt_real_params, registry, helpers)))
-            .collect();
-        format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
+        let conds: Vec<String> = args.iter().map(|a| render_condition(a, ctx, opt_real_params, registry, helpers)).collect();
+        if conds.len() == 2 {
+            format!("count_two!({})", super::eager_select::join(&conds, ", "))
+        } else {
+            let terms: Vec<String> = conds.iter().map(|c| format!("u32::from({c})")).collect();
+            format!("(({}) == {})", super::eager_select::join(&terms, " + "), args.len())
+        }
     } else if fname == super::rust_respell::SELECT_OTHER && args.len() == 3 {
         let r: Vec<String> = args.iter().map(|a| render_expr(a, ctx, opt_real_params, registry, helpers)).collect();
         format!("f64::from_bits(f64::to_bits({}) ^ f64::to_bits({}) ^ f64::to_bits({}))", r[0], r[1], r[2])
