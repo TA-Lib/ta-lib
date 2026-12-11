@@ -104,6 +104,7 @@ CTI                 Correlation Trend Indicator
 CUMSUM              Cumulative Sum
 CVI                 Chaikin's Volatility
 DEMA                Double Exponential Moving Average
+DISPARITY           Disparity Index
 DIV                 Vector Arithmetic Div
 DONCHIAN            Donchian Channels
 DOSC                Derivative Oscillator

@@ -1105,6 +1105,18 @@ export function catalog(dispatch: ReadonlyMap<string, Thunks>): FunctionCatalog 
         { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000001 },
       ],
       '{}', undefined, dispatch),
+    FuncInfo.of('DISPARITY', 'Momentum Indicators', 'Disparity Index', 0x02000008,
+      [
+        { type: InputType.REAL, paramName: 'inReal', key: 'real', flags: 0x00000100 },
+      ],
+      [
+        { type: OptInputType.INTEGER_RANGE, paramName: 'optInTimePeriod', key: 'timePeriod', flags: 0x00000000, displayName: 'Time Period', hint: 'Time period', defaultValue: 20.0, min: 2, max: 10000, suggestedStart: 4, suggestedEnd: 200, suggestedIncrement: 1 },
+        { type: OptInputType.INTEGER_LIST, paramName: 'optInMAType', key: 'maType', flags: 0x00000000, displayName: 'MA Type', hint: 'Type of Moving Average', defaultValue: 0.0, values: [{ value: 0, name: 'SMA' }, { value: 1, name: 'EMA' }, { value: 2, name: 'WMA' }, { value: 3, name: 'DEMA' }, { value: 4, name: 'TEMA' }, { value: 5, name: 'TRIMA' }, { value: 6, name: 'KAMA' }, { value: 7, name: 'MAMA' }, { value: 8, name: 'T3' }, { value: 9, name: 'HMA' }, { value: 10, name: 'DISABLED' }, { value: 11, name: 'DEFAULT' }, { value: 12, name: 'ZLEMA' }, { value: 13, name: 'RMA' }, { value: 14, name: 'VIDYA' }, { value: 15, name: 'ALMA' }, { value: 16, name: 'SSF' }] },
+      ],
+      [
+        { type: OutputType.REAL, paramName: 'outReal', key: 'values', flags: 0x00000701 },
+      ],
+      '{}', undefined, dispatch),
     FuncInfo.of('DIV', 'Math Operators', 'Vector Arithmetic Div', 0x42000000,
       [
         { type: InputType.REAL, paramName: 'inReal0', key: 'real0', flags: 0x00000700 },

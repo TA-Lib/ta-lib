@@ -2955,6 +2955,32 @@ int TA_DEMA_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
 {
    return TA_DEMA_DisplayShift( params->optIn[0].data.optInInteger, outputIdx );
 }
+TA_RetCode TA_DISPARITY_FramePP( const TA_ParamHolderPriv *params,
+                           int            startIdx,
+                           int            endIdx,
+                           int           *outBegIdx,
+                           int           *outNBElement )
+{
+   return TA_DISPARITY(
+               startIdx,
+               endIdx,
+               params->in[0].data.inReal, /* inReal */
+               params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+               (TA_MAType)params->optIn[1].data.optInInteger, /* optInMAType*/
+               outBegIdx, 
+               outNBElement, 
+               params->out[0].data.outReal /*  outReal */
+               );
+}
+unsigned int TA_DISPARITY_FramePPLB( const TA_ParamHolderPriv *params )
+{
+   return TA_DISPARITY_Lookback(params->optIn[0].data.optInInteger, /* optInTimePeriod*/
+                    (TA_MAType)params->optIn[1].data.optInInteger /* optInMAType*/ );
+}
+int TA_DISPARITY_FramePPDS( const TA_ParamHolderPriv *params, int outputIdx )
+{
+   return TA_DISPARITY_DisplayShift( params->optIn[0].data.optInInteger, (TA_MAType)params->optIn[1].data.optInInteger, outputIdx );
+}
 TA_RetCode TA_DIV_FramePP( const TA_ParamHolderPriv *params,
                            int            startIdx,
                            int            endIdx,

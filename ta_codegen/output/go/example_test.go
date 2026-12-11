@@ -2717,6 +2717,21 @@ func ExampleCore_DEMA() {
 	// Output: 194 values from bar 58: [94.5185, ..., 100.0249]
 }
 
+func ExampleCore_DISPARITY() {
+	series := make([]float64, 252) // your data, oldest first
+	for i := range series {
+		series[i] = 90 + float64((i%40-20)*(i%40-20))/20
+	}
+	out := make([]float64, 252)
+
+	core := talib.NewCore()
+	r, err := core.DISPARITY(0, len(series)-1, series, 20, talib.MATypeSMA, out)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+}
+
 func ExampleCore_DIV() {
 	series0 := make([]float64, 252) // your data, oldest first
 	for i := range series0 {

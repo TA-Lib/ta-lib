@@ -755,6 +755,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["DISPARITY"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.DisparityImpl(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["DIV"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.DivImpl(
@@ -2278,6 +2284,12 @@ internal static class NoPhantomIoBinder
                 startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), out int b, out int n, c.RealOut(0));
             return new CallOutcome(rc, b, n);
         },
+        ["DISPARITY"] = static (core, c, startIdx, endIdx) =>
+        {
+            RetCode rc = core.DisparityImpl(
+                startIdx, endIdx, Narrow(c.Series(0)), c.IntOpt(0), (MAType)c.IntOpt(1), out int b, out int n, c.RealOut(0));
+            return new CallOutcome(rc, b, n);
+        },
         ["DIV"] = static (core, c, startIdx, endIdx) =>
         {
             RetCode rc = core.DivImpl(
@@ -3271,6 +3283,7 @@ internal static class NoPhantomIoBinder
         ["CUMSUM"] = static (core, c) => core.CumsumOpen(c.Series(0)),
         ["CVI"] = static (core, c) => core.CviOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0), c.IntOpt(1)),
         ["DEMA"] = static (core, c) => core.DemaOpen(c.Series(0), c.IntOpt(0)),
+        ["DISPARITY"] = static (core, c) => core.DisparityOpen(c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1)),
         ["DIV"] = static (core, c) => core.DivOpen(c.Series(0), c.Series(1)),
         ["DONCHIAN"] = static (core, c) => core.DonchianOpen(c.Price(0, PriceComponents.High), c.Price(0, PriceComponents.Low), c.IntOpt(0)),
         ["DOSC"] = static (core, c) => core.DoscOpen(c.Series(0), c.IntOpt(0), c.IntOpt(1), c.IntOpt(2), c.IntOpt(3)),

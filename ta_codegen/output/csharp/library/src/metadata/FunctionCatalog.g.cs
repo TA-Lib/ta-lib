@@ -222,6 +222,7 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
             MakeCumsum(),
             MakeCvi(),
             MakeDema(),
+            MakeDisparity(),
             MakeDiv(),
             MakeDonchian(),
             MakeDosc(),
@@ -2903,6 +2904,32 @@ public sealed class FunctionCatalog : IReadOnlyList<FuncInfo>
         invoke: static (core, c, startIdx, endIdx) =>
             core.Dema(
                 startIdx, endIdx, c.Series(0), c.IntOpt(0), c.RealOut(0)));
+
+    private static FuncInfo MakeDisparity() => new(
+        name: "DISPARITY",
+        group: FunctionGroup.MomentumIndicators,
+        hint: "Disparity Index",
+        flags: FuncFlags.Stream | FuncFlags.PositiveInput,
+        unstableId: null,
+        inputs:
+        [
+            new InputInfo(InputKind.Real, "inReal", InputFlags.Positive),
+        ],
+        optInputs:
+        [
+            new OptInputInfo("optInTimePeriod", "Time Period", "Time period", OptInputFlags.None, new OptInputDomain.IntegerRange(2, 10000, 20, 4, 200, 1)),
+            new OptInputInfo("optInMAType", "MA Type", "Type of Moving Average", OptInputFlags.None, new OptInputDomain.IntegerList(MATypeValues, 0)),
+        ],
+        outputs:
+        [
+            new OutputInfo(OutputKind.Real, "outReal", OutputFlags.Line | OutputFlags.Positive | OutputFlags.Negative | OutputFlags.Zero),
+        ],
+        attributes: "{}",
+        lookback: static (core, c) => core.DisparityLookback(c.IntOpt(0), (MAType)c.IntOpt(1)),
+        displayShift: static (core, c, outputIdx) => core.DisparityDisplayShift(c.IntOpt(0), (MAType)c.IntOpt(1), outputIdx),
+        invoke: static (core, c, startIdx, endIdx) =>
+            core.Disparity(
+                startIdx, endIdx, c.Series(0), c.IntOpt(0), (MAType)c.IntOpt(1), c.RealOut(0)));
 
     private static FuncInfo MakeDiv() => new(
         name: "DIV",

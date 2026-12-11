@@ -63,6 +63,61 @@ DEF_FUNCTION( DEMA,
              );
 /* DEMA END */
 
+/* DISPARITY BEGIN */
+static const TA_IntegerRange TA_DEF_DISPARITY_TimePeriod =
+{
+   2,
+   10000,
+   4,
+   200,
+   1
+};
+
+static const TA_OptInputParameterInfo TA_DEF_UI_D_DISPARITY_TimePeriod =
+{
+   TA_OptInput_IntegerRange,
+   "optInTimePeriod",
+   0,
+
+   "Time Period",
+   (const void *)&TA_DEF_DISPARITY_TimePeriod,
+   20,
+   "Time period",
+
+   NULL
+};
+
+const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DISPARITY_Default =
+                               { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
+
+static const TA_InputParameterInfo TA_DISPARITY_Input0 =
+                               { TA_Input_Real, "inReal", TA_IN_POSITIVE };
+
+static const TA_InputParameterInfo    *TA_DISPARITY_Inputs[]    =
+{
+  &TA_DISPARITY_Input0,
+  NULL
+};
+
+static const TA_OutputParameterInfo   *TA_DISPARITY_Outputs[]   =
+{
+  &TA_DEF_UI_Output_Real_DISPARITY_Default,
+  NULL
+};
+
+static const TA_OptInputParameterInfo *TA_DISPARITY_OptInputs[] =
+{ &TA_DEF_UI_D_DISPARITY_TimePeriod,
+  &TA_DEF_UI_MA_Method,
+  NULL
+};
+
+DEF_FUNCTION( DISPARITY,
+              TA_GroupId_MomentumIndicators,
+              "Disparity Index",
+              TA_FUNC_FLG_STREAM | TA_FUNC_FLG_POSITIVE_INPUT
+             );
+/* DISPARITY END */
+
 /* DIV BEGIN */
 const TA_OutputParameterInfo TA_DEF_UI_Output_Real_DIV_Default =
                                { TA_Output_Real, "outReal", TA_OUT_LINE | TA_OUT_ZERO | TA_OUT_POSITIVE | TA_OUT_NEGATIVE };
@@ -329,6 +384,7 @@ DEF_FUNCTION( DX,
 const TA_FuncDef *TA_DEF_TableD[] =
 {
    ADD_TO_TABLE(DEMA),
+   ADD_TO_TABLE(DISPARITY),
    ADD_TO_TABLE(DIV),
    ADD_TO_TABLE(DONCHIAN),
    ADD_TO_TABLE(DOSC),

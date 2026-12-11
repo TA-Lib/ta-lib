@@ -1150,6 +1150,18 @@ var registry = [...]FuncInfo{
 			{OutputReal, "outReal", 0x00000001},
 		},
 		"{}", lookbackDEMA, displayShiftDEMA, callDEMA},
+	{"DISPARITY", GroupMomentumIndicators, "Disparity Index", 0x02000008, -1,
+		[]InputInfo{
+			{InputReal, "inReal", 0x00000100},
+		},
+		[]OptInputInfo{
+			{OptIntegerRange, "optInTimePeriod", "Time Period", "Time period", 0x00000000, 20.0, IntegerRange{2, 10000, 20, 4, 200, 1}},
+			{OptIntegerList, "optInMAType", "MA Type", "Type of Moving Average", 0x00000000, 0.0, IntegerList{[]NamedValue{{0, "SMA"}, {1, "EMA"}, {2, "WMA"}, {3, "DEMA"}, {4, "TEMA"}, {5, "TRIMA"}, {6, "KAMA"}, {7, "MAMA"}, {8, "T3"}, {9, "HMA"}, {10, "DISABLED"}, {11, "DEFAULT"}, {12, "ZLEMA"}, {13, "RMA"}, {14, "VIDYA"}, {15, "ALMA"}, {16, "SSF"}}, 0}},
+		},
+		[]OutputInfo{
+			{OutputReal, "outReal", 0x00000701},
+		},
+		"{}", lookbackDISPARITY, displayShiftDISPARITY, callDISPARITY},
 	{"DIV", GroupMathOperators, "Vector Arithmetic Div", 0x42000000, -1,
 		[]InputInfo{
 			{InputReal, "inReal0", 0x00000700},
@@ -4138,6 +4150,18 @@ func displayShiftDEMA(c *talib.Core, h *ParamHolder, outputIdx int) (int, error)
 
 func callDEMA(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
 	return c.DEMA(startIdx, endIdx, h.reals[0], h.intOpts[0], h.realOuts[0])
+}
+
+func lookbackDISPARITY(c *talib.Core, h *ParamHolder) (int, error) {
+	return c.DISPARITYLookback(h.intOpts[0], talib.MAType(h.intOpts[1]))
+}
+
+func displayShiftDISPARITY(c *talib.Core, h *ParamHolder, outputIdx int) (int, error) {
+	return c.DISPARITYDisplayShift(h.intOpts[0], talib.MAType(h.intOpts[1]), outputIdx)
+}
+
+func callDISPARITY(c *talib.Core, h *ParamHolder, startIdx, endIdx int) (talib.OutRange, error) {
+	return c.DISPARITY(startIdx, endIdx, h.reals[0], h.intOpts[0], talib.MAType(h.intOpts[1]), h.realOuts[0])
 }
 
 func lookbackDIV(c *talib.Core, h *ParamHolder) (int, error) {
