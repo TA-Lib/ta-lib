@@ -52,6 +52,9 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
+ *                window zeroes its average, and the quotient is stored, then
+ *                overwritten, so gcc vectorizes.
  */
 
 // Import types from parent module
@@ -143,47 +146,54 @@ impl Core {
         let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
-        let mut tempBuffer: Vec<f64> = Vec::new();
-        let mut x: f64 = 0.0_f64;
         let mut average: f64 = 0.0_f64;
         let mut lookback: usize = 0_usize;
         let mut windowed: usize = 0_usize;
         let mut zeroRun: usize = 0_usize;
+        let mut beg: usize = 0_usize;
+        let mut nb: usize = 0_usize;
         let mut i: usize = 0_usize;
         if self.ma_lookback(optInTimePeriod, optInMAType).unwrap_or(usize::MAX) > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return RetCode::Success;
         }
-        // The average goes to scratch so outReal may alias inReal.
-        tempBuffer = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
-        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, &mut tempBuffer[..]) { Ok(_r) => _r, Err(_e) => return _e };
+        // In place, an average written to outReal would overwrite input the map
+        // still reads; only then does it go to scratch.
+        // Rust: C's pointer election here is a rename, so the calculation runs
+        // directly in the caller's slices:
+        //   C's `tempBuffer` is `outReal`
+        // C's aliasing arms and any guard or copy-back they need are
+        // unreachable here: `&[T]` and `&mut [T]` parameters can never
+        // overlap, and neither can two `&mut [T]`. See issue #146.
+        let _xr0 = match self.ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, outReal) { Ok(_r) => _r, Err(_e) => return _e };
         *outBegIdx = _xr0.beg_idx;
         *outNBElement = _xr0.count;
         lookback = self.ma_lookback(optInTimePeriod, optInMAType).unwrap_or(usize::MAX);
+        beg = *outBegIdx;
+        nb = *outNBElement;
         // The windowed types leave a rounding residue, not 0, over a window of
         // zero bars; zeroRun answers those bars with 0 as the spec does.
         windowed = if optInMAType == MAType::SMA || optInMAType == MAType::WMA || optInMAType == MAType::TRIMA || optInMAType == MAType::HMA { 1 } else { 0 };
         zeroRun = 0;
-        i = *outBegIdx - lookback;
-        if i < *outBegIdx {
-            let _wn: usize = *outBegIdx - i;
+        i = beg - lookback;
+        if i < beg {
+            let _wn: usize = beg - i;
             let _w0 = &inReal[i..][.._wn];
             for _wk in 0.._wn {
                 zeroRun = if _w0[_wk].abs() <= 0.0 { zeroRun + 1 } else { 0 };
             }
         }
-        // for( i = 0; i < (*outNBElement); i += 1 )
+        // for( i = 0; i < nb; i += 1 )
         i = 0;
-        while i < *outNBElement {
-            x = inReal[*outBegIdx + i];
-            average = tempBuffer[i];
-            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+        while i < nb {
+            average = outReal[i];
+            zeroRun = if inReal[beg + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 zeroRun = lookback;
                 outReal[i] = 0.0;
             } else if average != 0.0 {
-                outReal[i] = (x - average) / average * 100.0;
+                outReal[i] = ((inReal[beg + i] - average) / average * 100.0) as f64;
             } else {
                 outReal[i] = 0.0;
             }
@@ -337,7 +347,6 @@ struct DisparityStreamState {
 impl Core {
     fn disparity_step_impl(sp: &mut DisparityStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut average: f64 = 0.0_f64;
-        let mut x: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
 
@@ -347,14 +356,14 @@ impl Core {
         let windowed: usize = sp.windowed;
         let mut zeroRun: usize = sp.zeroRun;
         // Combine map (batch tail, per bar).
-        x = inReal;
-        average = cur_tempBuffer;
-        zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+        cur_outReal = cur_tempBuffer;
+        average = cur_outReal;
+        zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
         if windowed != 0 && zeroRun > lookback {
             zeroRun = lookback;
             cur_outReal = 0.0;
         } else if average != 0.0 {
-            cur_outReal = (x - average) / average * 100.0;
+            cur_outReal = (inReal - average) / average * 100.0;
         } else {
             cur_outReal = 0.0;
         }
@@ -391,44 +400,47 @@ impl Core {
         let sc_outReal: &mut [f64] =
             if outStride == 1 { &mut *outReal } else { &mut owned_sc_outReal };
         let mut tempBuffer: Vec<f64> = Vec::new();
-        let mut x: f64 = 0.0_f64;
         let mut average: f64 = 0.0_f64;
         let mut lookback: usize = 0_usize;
         let mut windowed: usize = 0_usize;
         let mut zeroRun: usize = 0_usize;
+        let mut beg: usize = 0_usize;
+        let mut nb: usize = 0_usize;
         let mut i: usize = 0_usize;
         if self.ma_lookback(optInTimePeriod, optInMAType)? > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // The average goes to scratch so outReal may alias inReal.
-        tempBuffer = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
+        // In place, an average written to outReal would overwrite input the map
+        // still reads; only then does it go to scratch.
+        tempBuffer = sc_outReal.to_vec();
         // Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut tempBuffer[..])?;
         lookback = self.ma_lookback(optInTimePeriod, optInMAType)?;
+        beg = *outBegIdx;
+        nb = *outNBElement;
         // The windowed types leave a rounding residue, not 0, over a window of
         // zero bars; zeroRun answers those bars with 0 as the spec does.
         windowed = if optInMAType == MAType::SMA || optInMAType == MAType::WMA || optInMAType == MAType::TRIMA || optInMAType == MAType::HMA { 1 } else { 0 };
         zeroRun = 0;
-        // for( i = (*outBegIdx) - lookback; i < (*outBegIdx); i += 1 )
-        i = *outBegIdx - lookback;
-        while i < *outBegIdx {
+        // for( i = beg - lookback; i < beg; i += 1 )
+        i = beg - lookback;
+        while i < beg {
             zeroRun = if inReal[i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
             i += 1;
         }
-        // for( i = 0; i < (*outNBElement); i += 1 )
+        // for( i = 0; i < nb; i += 1 )
         i = 0;
-        while i < *outNBElement {
-            x = inReal[*outBegIdx + i];
+        while i < nb {
             average = tempBuffer[i];
-            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            zeroRun = if inReal[beg + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 zeroRun = lookback;
                 sc_outReal[i] = 0.0;
             } else if average != 0.0 {
-                sc_outReal[i] = (x - average) / average * 100.0;
+                sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
             } else {
                 sc_outReal[i] = 0.0;
             }
@@ -612,7 +624,6 @@ impl DisparityStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut average: f64 = 0.0_f64;
-            let mut x: f64 = 0.0_f64;
             let mut cur_tempBuffer: f64 = 0.0_f64;
             let mut cur_outReal: f64 = 0.0_f64;
 
@@ -622,13 +633,13 @@ impl DisparityStream {
             let windowed: usize = sp.windowed;
             let mut zeroRun: usize = sp.zeroRun;
             // Combine map (batch tail, per bar).
-            x = inReal;
-            average = cur_tempBuffer;
-            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            cur_outReal = cur_tempBuffer;
+            average = cur_outReal;
+            zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 cur_outReal = 0.0;
             } else if average != 0.0 {
-                cur_outReal = (x - average) / average * 100.0;
+                cur_outReal = (inReal - average) / average * 100.0;
             } else {
                 cur_outReal = 0.0;
             }

@@ -13,6 +13,9 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
+ *                window zeroes its average, and the quotient is stored, then
+ *                overwritten, so gcc vectorizes.
  */
 
 import { MAType, MATypes } from '../../enums.ts';
@@ -21,13 +24,10 @@ import { Core } from '../../runtime/core.ts';
 import { RetCode } from '../../runtime/errors.ts';
 import { MInteger } from '../../runtime/mInteger.ts';
 import { OutRange } from '../../runtime/outRange.ts';
-import { keepScratch, scratchF64 } from '../../runtime/scratch.ts';
 import { maLookbackPositional } from '../shared/ma.ts';
 import { maPositional } from '../batch/ma.ts';
 import { PARAM_RANGES, disparityLookbackPositional, disparityOptionsOf } from '../shared/disparity.ts';
 import type { DisparityOptions, DisparityResult, disparityLookback } from '../shared/disparity.ts';
-
-let disparity_tempBuffer_slot: Float64Array | null = null;
 
 /** @internal */
 export function disparityImpl(
@@ -42,11 +42,12 @@ export function disparityImpl(
   outReal: Float64Array,
 ): RetCode {
   let tempBuffer!: Float64Array;
-  let x = 0;
   let average = 0;
   let lookback = 0;
   let windowed = 0;
   let zeroRun = 0;
+  let beg = 0;
+  let nb = 0;
   let i = 0;
   if (startIdx < 0 || startIdx > Core.INDEX_MAX) {
     return RetCode.OUT_OF_RANGE_START_INDEX;
@@ -69,35 +70,40 @@ export function disparityImpl(
     outNBElement.value = 0;
     return RetCode.SUCCESS;
   }
-  /* The average goes to scratch so outReal may alias inReal. */
-  tempBuffer = scratchF64(disparity_tempBuffer_slot, endIdx - startIdx + 1);
-  disparity_tempBuffer_slot = null;
+  /* In place, an average written to outReal would overwrite input the map
+   * still reads; only then does it go to scratch.
+   */
+  if ((inReal.buffer === outReal.buffer && inReal.byteOffset === outReal.byteOffset)) {
+    tempBuffer = new Float64Array(endIdx - startIdx + 1);
+  } else {
+    tempBuffer = outReal;
+  }
   const _xr0 = maPositional(startIdx, endIdx, inReal, optInTimePeriod, (optInMAType as MAType), tempBuffer, core);
   outBegIdx.value = _xr0.begIdx;
   outNBElement.value = _xr0.count;
   lookback = maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core);
+  beg = outBegIdx.value;
+  nb = outNBElement.value;
   /* The windowed types leave a rounding residue, not 0, over a window of
    * zero bars; zeroRun answers those bars with 0 as the spec does.
    */
   windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
   zeroRun = 0;
-  for (i = outBegIdx.value - lookback; i < outBegIdx.value; i += 1) {
+  for (i = beg - lookback; i < beg; i += 1) {
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
   }
-  for (i = 0; i < outNBElement.value; i += 1) {
-    x = inReal[outBegIdx.value + i];
+  for (i = 0; i < nb; i += 1) {
     average = tempBuffer[i];
-    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+    zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       outReal[i] = 0.0;
     } else if (average !== 0.0) {
-      outReal[i] = (x - average) / average * 100.0;
+      outReal[i] = (inReal[beg + i] - average) / average * 100.0;
     } else {
       outReal[i] = 0.0;
     }
   }
-  disparity_tempBuffer_slot = keepScratch(disparity_tempBuffer_slot, tempBuffer);
   return RetCode.SUCCESS;
 }
 

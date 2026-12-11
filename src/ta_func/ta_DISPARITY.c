@@ -54,7 +54,12 @@
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
+ *                window zeroes its average, and the quotient is stored, then
+ *                overwritten, so gcc vectorizes.
  */
+
+/* Using disparity_ALT1 for TA_ALT={BATCH,C} */
 
 TA_LIB_API int TA_DISPARITY_Lookback( int optInTimePeriod, TA_MAType optInMAType )
 {
@@ -89,11 +94,13 @@ TA_LIB_API TA_RetCode TA_DISPARITY( int    startIdx,
 {
    double *tempBuffer;
    TA_RetCode retCode;
-   double x;
    double average;
+   int isAllocated;
    int lookback;
    int windowed;
    int zeroRun;
+   int beg;
+   int nb;
    int i;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -122,50 +129,72 @@ TA_LIB_API TA_RetCode TA_DISPARITY( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* The average goes to scratch so outReal may alias inReal. */
-   tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
-   if( !tempBuffer )
+   /* In place, an average written to outReal would overwrite input the map
+    * still reads; only then does it go to scratch.
+    */
+   isAllocated = 0;
+   if( inReal == outReal )
    {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
+      isAllocated = 1;
+      tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempBuffer )
+      {
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
+   } else 
+   {
+      tempBuffer = outReal;
    }
    retCode = TA_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,outBegIdx,outNBElement,tempBuffer);
    if( retCode != TA_SUCCESS )
    {
-      free(tempBuffer);
+      if( isAllocated )
+      {
+         free(tempBuffer);
+      }
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
    lookback = TA_MA_Lookback(optInTimePeriod,optInMAType);
-   /* The windowed types leave a rounding residue, not 0, over a window of
-    * zero bars; zeroRun answers those bars with 0 as the spec does.
+   beg = *outBegIdx;
+   nb = *outNBElement;
+   /* A dead window's average is set to 0, which the map answers with 0: the
+    * base's answer, with the count moved out of the loop gcc vectorizes.
     */
    windowed = (optInMAType == TA_MAType_SMA || optInMAType == TA_MAType_WMA || optInMAType == TA_MAType_TRIMA || optInMAType == TA_MAType_HMA) ? 1 : 0;
-   zeroRun = 0;
-   for( i = *outBegIdx - lookback; i < *outBegIdx; i += 1 )
+   if( windowed != 0 )
    {
-      zeroRun = (fabs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      zeroRun = 0;
+      for( i = beg - lookback; i < beg; i += 1 )
+      {
+         zeroRun = (fabs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for( i = 0; i < nb; i += 1 )
+      {
+         zeroRun = (fabs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         if( zeroRun > lookback )
+         {
+            zeroRun = lookback;
+            tempBuffer[i] = 0.0;
+         }
+      }
    }
-   for( i = 0; i < *outNBElement; i += 1 )
+   for( i = 0; i < nb; i += 1 )
    {
-      x = inReal[*outBegIdx + i];
       average = tempBuffer[i];
-      zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
-      if( windowed != 0 && zeroRun > lookback )
-      {
-         zeroRun = lookback;
-         outReal[i] = 0.0;
-      } else if( average != 0.0 )
-      {
-         outReal[i] = (x - average) / average * 100.0;
-      } else 
+      outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+      if( average == 0.0 )
       {
          outReal[i] = 0.0;
       }
    }
-   free(tempBuffer);
+   if( isAllocated )
+   {
+      free(tempBuffer);
+   }
    return TA_SUCCESS;
 }
 
@@ -180,11 +209,13 @@ TA_RetCode TA_S_DISPARITY( int    startIdx,
 {
    double *tempBuffer;
    TA_RetCode retCode;
-   double x;
    double average;
+   int isAllocated;
    int lookback;
    int windowed;
    int zeroRun;
+   int beg;
+   int nb;
    int i;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
@@ -213,46 +244,66 @@ TA_RetCode TA_S_DISPARITY( int    startIdx,
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
-   if( !tempBuffer )
+   isAllocated = 0;
+   if( 0 )
    {
-      *outBegIdx= 0;
-      *outNBElement= 0;
-      return TA_ALLOC_ERR;
+      isAllocated = 1;
+      tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
+      if( !tempBuffer )
+      {
+         *outBegIdx= 0;
+         *outNBElement= 0;
+         return TA_ALLOC_ERR;
+      }
+   } else 
+   {
+      tempBuffer = outReal;
    }
    retCode = TA_S_MA(startIdx,endIdx,inReal,optInTimePeriod,optInMAType,outBegIdx,outNBElement,tempBuffer);
    if( retCode != TA_SUCCESS )
    {
-      free(tempBuffer);
+      if( isAllocated )
+      {
+         free(tempBuffer);
+      }
       *outBegIdx= 0;
       *outNBElement= 0;
       return retCode;
    }
    lookback = TA_MA_Lookback(optInTimePeriod,optInMAType);
+   beg = *outBegIdx;
+   nb = *outNBElement;
    windowed = (optInMAType == TA_MAType_SMA || optInMAType == TA_MAType_WMA || optInMAType == TA_MAType_TRIMA || optInMAType == TA_MAType_HMA) ? 1 : 0;
-   zeroRun = 0;
-   for( i = *outBegIdx - lookback; i < *outBegIdx; i += 1 )
+   if( windowed != 0 )
    {
-      zeroRun = (fabs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      zeroRun = 0;
+      for( i = beg - lookback; i < beg; i += 1 )
+      {
+         zeroRun = (fabs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
+      }
+      for( i = 0; i < nb; i += 1 )
+      {
+         zeroRun = (fabs((double)inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         if( zeroRun > lookback )
+         {
+            zeroRun = lookback;
+            tempBuffer[i] = 0.0;
+         }
+      }
    }
-   for( i = 0; i < *outNBElement; i += 1 )
+   for( i = 0; i < nb; i += 1 )
    {
-      x = (double)inReal[*outBegIdx + i];
       average = tempBuffer[i];
-      zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
-      if( windowed != 0 && zeroRun > lookback )
-      {
-         zeroRun = lookback;
-         outReal[i] = 0.0;
-      } else if( average != 0.0 )
-      {
-         outReal[i] = (x - average) / average * 100.0;
-      } else 
+      outReal[i] = ((double)inReal[beg + i] - average) / average * 100.0;
+      if( average == 0.0 )
       {
          outReal[i] = 0.0;
       }
    }
-   free(tempBuffer);
+   if( isAllocated )
+   {
+      free(tempBuffer);
+   }
    return TA_SUCCESS;
 }
 
@@ -276,7 +327,6 @@ struct TA_DISPARITY_Stream {
 static TA_RetCode TA_DISPARITY_StepImpl( struct TA_DISPARITY_Stream *sp, double inReal, double *outReal )
 {
    double average;
-   double x;
    int lookback;
    int windowed;
    int zeroRun;
@@ -293,16 +343,16 @@ static TA_RetCode TA_DISPARITY_StepImpl( struct TA_DISPARITY_Stream *sp, double 
    windowed = sp->windowed;
    zeroRun = sp->zeroRun;
    /* Combine map (batch tail, per bar). */
-   x = inReal;
-   average = cur_tempBuffer;
-   zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
+   cur_outReal = cur_tempBuffer;
+   average = cur_outReal;
+   zeroRun = (fabs(inReal) <= 0.0) ? zeroRun + 1 : 0;
    if( windowed != 0 && zeroRun > lookback )
    {
       zeroRun = lookback;
       cur_outReal = 0.0;
    } else if( average != 0.0 )
    {
-      cur_outReal = (x - average) / average * 100.0;
+      cur_outReal = (inReal - average) / average * 100.0;
    } else 
    {
       cur_outReal = 0.0;
@@ -337,11 +387,13 @@ static TA_OPEN_INLINE TA_RetCode TA_DISPARITY_OpenBody( struct TA_DISPARITY_Stre
    {
       double *tempBuffer;
       TA_RetCode retCode;
-      double x;
       double average;
+      int isAllocated;
       int lookback;
       int windowed;
       int zeroRun;
+      int beg;
+      int nb;
       int i;
       if( TA_MA_Lookback(optInTimePeriod,optInMAType) > endIdx )
       {
@@ -351,20 +403,21 @@ static TA_OPEN_INLINE TA_RetCode TA_DISPARITY_OpenBody( struct TA_DISPARITY_Stre
          TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outReal );
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* The average goes to scratch so outReal may alias inReal. */
-      tempBuffer = malloc((endIdx - startIdx + 1) * sizeof(double));
-      if( !tempBuffer )
-      {
-         TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outReal );
-         return TA_ALLOC_ERR;
-      }
+      /* In place, an average written to outReal would overwrite input the map
+       * still reads; only then does it go to scratch.
+       */
+      isAllocated = 0;
+      tempBuffer = sc_outReal;
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       {
          subRc = TA_MA_OpenAndFillInternal( &sub0, inReal, (startIdx), (endIdx) + 1, optInTimePeriod, optInMAType, &dummyBegIdx, &dummyNBElement, tempBuffer );
          if( TA_UNLIKELY(subRc != TA_SUCCESS) )
          {
-            free(tempBuffer);
+            if( isAllocated )
+            {
+               free(tempBuffer);
+            }
             TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outReal );
             return subRc;
          }
@@ -372,40 +425,47 @@ static TA_OPEN_INLINE TA_RetCode TA_DISPARITY_OpenBody( struct TA_DISPARITY_Stre
       retCode = subRc;
       if( retCode != TA_SUCCESS )
       {
-         free(tempBuffer);
+         if( isAllocated )
+         {
+            free(tempBuffer);
+         }
          dummyBegIdx = 0;
          dummyNBElement = 0;
          TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outReal );
          return retCode;
       }
       lookback = TA_MA_Lookback(optInTimePeriod,optInMAType);
+      beg = dummyBegIdx;
+      nb = dummyNBElement;
       /* The windowed types leave a rounding residue, not 0, over a window of
        * zero bars; zeroRun answers those bars with 0 as the spec does.
        */
       windowed = (optInMAType == TA_MAType_SMA || optInMAType == TA_MAType_WMA || optInMAType == TA_MAType_TRIMA || optInMAType == TA_MAType_HMA) ? 1 : 0;
       zeroRun = 0;
-      for( i = dummyBegIdx - lookback; i < dummyBegIdx; i += 1 )
+      for( i = beg - lookback; i < beg; i += 1 )
       {
          zeroRun = (fabs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
-      for( i = 0; i < dummyNBElement; i += 1 )
+      for( i = 0; i < nb; i += 1 )
       {
-         x = inReal[dummyBegIdx + i];
          average = tempBuffer[i];
-         zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (fabs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback )
          {
             zeroRun = lookback;
             sc_outReal[i] = 0.0;
          } else if( average != 0.0 )
          {
-            sc_outReal[i] = (x - average) / average * 100.0;
+            sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
          } else 
          {
             sc_outReal[i] = 0.0;
          }
       }
-      free(tempBuffer);
+      if( isAllocated )
+      {
+         free(tempBuffer);
+      }
 
       /* Capture the live producer state + sub handles. */
       if( dummyNBElement < 1 ) { *outBegIdx = 0; *outNBElement = 0; TA_MA_Close( sub0 ); if( !outStride ) TA_Free( sc_outReal ); return TA_INSUFFICIENT_HISTORY; }
@@ -530,7 +590,6 @@ TA_LIB_API TA_RetCode TA_DISPARITY_Peek( const TA_DISPARITY_Stream *stream, doub
 {
    const struct TA_DISPARITY_Stream *sp = stream;
    double average;
-   double x;
    int lookback;
    int windowed;
    int zeroRun;
@@ -549,16 +608,16 @@ TA_LIB_API TA_RetCode TA_DISPARITY_Peek( const TA_DISPARITY_Stream *stream, doub
    windowed = sp->windowed;
    zeroRun = sp->zeroRun;
    /* Combine map (batch tail, per bar). */
-   x = inReal;
-   average = cur_tempBuffer;
-   zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
+   cur_outReal = cur_tempBuffer;
+   average = cur_outReal;
+   zeroRun = (fabs(inReal) <= 0.0) ? zeroRun + 1 : 0;
    if( windowed != 0 && zeroRun > lookback )
    {
       zeroRun = lookback;
       cur_outReal = 0.0;
    } else if( average != 0.0 )
    {
-      cur_outReal = (x - average) / average * 100.0;
+      cur_outReal = (inReal - average) / average * 100.0;
    } else 
    {
       cur_outReal = 0.0;

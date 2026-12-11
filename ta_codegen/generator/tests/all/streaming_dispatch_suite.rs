@@ -2209,8 +2209,8 @@ fn rust_bbands_elects_output_scratch_only_in_the_sma_fast_path() {
     );
 }
 
-/// Only the terminal `else` of an election chain runs in Rust. That elects `MAVP`,
-/// whose allocating arm is the in-place one Rust never takes, and declines `STOCH`
+/// Only the terminal `else` of an election chain runs in Rust. That elects `MAVP`
+/// and `DISPARITY`, whose allocating arm is the in-place one Rust never takes, and declines `STOCH`
 /// and `STOCHF`, whose terminal `else` allocates the buffer Rust needs.
 #[test]
 fn rust_scratch_election_takes_only_the_arm_rust_reaches() {
@@ -2244,7 +2244,7 @@ fn rust_scratch_election_takes_only_the_arm_rust_reaches() {
         "MAVP's single-period pass must write outReal directly: {rust_out}"
     );
 
-    // The pass must not have fired for a function other than those two. The
+    // The pass must not have fired for a function other than those three. The
     // election note is emitted exactly when an election is installed, so its
     // absence across the whole `input/` tree is the non-firing proof — and it is
     // proven over every indicator rather than a hand-picked list, so a widening of
@@ -2259,12 +2259,12 @@ fn rust_scratch_election_takes_only_the_arm_rust_reaches() {
     }
     assert_eq!(
         fired,
-        ["bbands", "mavp"]
+        ["bbands", "disparity", "mavp"]
             .into_iter()
             .filter(|n| common::swept(n))
             .map(str::to_string)
             .collect::<Vec<_>>(),
-        "the scratch election must fire for BBANDS and MAVP and nothing else"
+        "the scratch election must fire for BBANDS, DISPARITY and MAVP and nothing else"
     );
 }
 

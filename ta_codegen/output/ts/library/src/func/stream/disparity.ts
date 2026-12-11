@@ -113,21 +113,20 @@ export class DisparityStream {
     const sp = this;
     const inReal = real;
     let average = 0;
-    let x = 0;
     let cur_tempBuffer = 0;
     let cur_outReal = 0;
     cur_tempBuffer = sp.sub0.peek(inReal);
     let lookback = sp.lookback;
     let windowed = sp.windowed;
     let zeroRun = sp.zeroRun;
-    x = inReal;
-    average = cur_tempBuffer;
-    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+    cur_outReal = cur_tempBuffer;
+    average = cur_outReal;
+    zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       cur_outReal = 0.0;
     } else if (average !== 0.0) {
-      cur_outReal = (x - average) / average * 100.0;
+      cur_outReal = (inReal - average) / average * 100.0;
     } else {
       cur_outReal = 0.0;
     }
@@ -162,21 +161,20 @@ export class DisparityStream {
 
 function disparityStepImpl(sp: DisparityStream, inReal: number): void {
   let average = 0;
-  let x = 0;
   let cur_tempBuffer = 0;
   let cur_outReal = 0;
   cur_tempBuffer = sp.sub0.update(inReal);
   let lookback = sp.lookback;
   let windowed = sp.windowed;
   let zeroRun = sp.zeroRun;
-  x = inReal;
-  average = cur_tempBuffer;
-  zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+  cur_outReal = cur_tempBuffer;
+  average = cur_outReal;
+  zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
   if (windowed !== 0 && zeroRun > lookback) {
     zeroRun = lookback;
     cur_outReal = 0.0;
   } else if (average !== 0.0) {
-    cur_outReal = (x - average) / average * 100.0;
+    cur_outReal = (inReal - average) / average * 100.0;
   } else {
     cur_outReal = 0.0;
   }
@@ -197,11 +195,12 @@ function disparityOpenImpl(
 ): RetCode {
   const core = sp.core;
   let tempBuffer!: Float64Array;
-  let x = 0;
   let average = 0;
   let lookback = 0;
   let windowed = 0;
   let zeroRun = 0;
+  let beg = 0;
+  let nb = 0;
   let i = 0;
   const historyLen = inReal.length;
   let endIdx = historyLen - 1;
@@ -232,27 +231,30 @@ function disparityOpenImpl(
     outNBElement.value = 0;
     return RetCode.INSUFFICIENT_HISTORY;
   }
-  /* The average goes to scratch so outReal may alias inReal. */
-  tempBuffer = new Float64Array(endIdx - startIdx + 1);
+  /* In place, an average written to outReal would overwrite input the map
+   * still reads; only then does it go to scratch.
+   */
+  tempBuffer = sc_outReal;
   const sub0 = maOpenAndFillInternal(core, inReal, startIdx, optInTimePeriod, (optInMAType as MAType), outBegIdx, outNBElement, tempBuffer);
   lookback = maLookbackPositional(optInTimePeriod, (optInMAType as MAType), core);
+  beg = outBegIdx.value;
+  nb = outNBElement.value;
   /* The windowed types leave a rounding residue, not 0, over a window of
    * zero bars; zeroRun answers those bars with 0 as the spec does.
    */
   windowed = +(optInMAType === MAType.SMA || optInMAType === MAType.WMA || optInMAType === MAType.TRIMA || optInMAType === MAType.HMA);
   zeroRun = 0;
-  for (i = outBegIdx.value - lookback; i < outBegIdx.value; i += 1) {
+  for (i = beg - lookback; i < beg; i += 1) {
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
   }
-  for (i = 0; i < outNBElement.value; i += 1) {
-    x = inReal[outBegIdx.value + i];
+  for (i = 0; i < nb; i += 1) {
     average = tempBuffer[i];
-    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+    zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       sc_outReal[i] = 0.0;
     } else if (average !== 0.0) {
-      sc_outReal[i] = (x - average) / average * 100.0;
+      sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
     } else {
       sc_outReal[i] = 0.0;
     }

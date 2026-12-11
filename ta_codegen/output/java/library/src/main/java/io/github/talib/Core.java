@@ -105199,6 +105199,9 @@ public final class Core {
  *  MMDDYY BY     Description
  *  -------------------------------------------------------------------
  *  121126 BK,CC  First version (issue #698).
+ *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
+ *                window zeroes its average, and the quotient is stored, then
+ *                overwritten, so gcc vectorizes.
  */
 
    /**
@@ -105269,11 +105272,13 @@ public final class Core {
    {
       double[] tempBuffer;
       RetCode retCode;
-      double x;
       double average;
+      int isAllocated;
       int lookback;
       int windowed;
       int zeroRun;
+      int beg;
+      int nb;
       int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -105294,30 +105299,39 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      /* The average goes to scratch so outReal may alias inReal. */
-      tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      /* In place, an average written to outReal would overwrite input the map
+       * still reads; only then does it go to scratch.
+       */
+      isAllocated = 0;
+      if( inReal == outReal ) {
+         isAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      } else {
+         tempBuffer = outReal;
+      }
       OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
       /* The windowed types leave a rounding residue, not 0, over a window of
        * zero bars; zeroRun answers those bars with 0 as the spec does.
        */
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
       zeroRun = 0;
-      for( i = outBegIdx.value - lookback; i < outBegIdx.value; i += 1 ) {
+      for( i = beg - lookback; i < beg; i += 1 ) {
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
-      for( i = 0; i < outNBElement.value; i += 1 ) {
-         x = inReal[outBegIdx.value + i];
+      for( i = 0; i < nb; i += 1 ) {
          average = tempBuffer[i];
-         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            outReal[i] = (x - average) / average * 100.0;
+            outReal[i] = (inReal[beg + i] - average) / average * 100.0;
          } else {
             outReal[i] = 0.0;
          }
@@ -105335,11 +105349,13 @@ public final class Core {
    {
       double[] tempBuffer;
       RetCode retCode;
-      double x;
       double average;
+      int isAllocated;
       int lookback;
       int windowed;
       int zeroRun;
+      int beg;
+      int nb;
       int i;
       if( (startIdx < 0) || (startIdx > INDEX_MAX) ) {
          return RetCode.OUT_OF_RANGE_START_INDEX ;
@@ -105360,26 +105376,33 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.SUCCESS ;
       }
-      tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      isAllocated = 0;
+      if( false ) {
+         isAllocated = 1;
+         tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      } else {
+         tempBuffer = outReal;
+      }
       OutRange _xr0 = ma(startIdx, endIdx, inReal, optInTimePeriod, optInMAType, tempBuffer);
       outBegIdx.value = _xr0.begIdx();
       outNBElement.value = _xr0.count();
       retCode = RetCode.SUCCESS;
       lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
       zeroRun = 0;
-      for( i = outBegIdx.value - lookback; i < outBegIdx.value; i += 1 ) {
+      for( i = beg - lookback; i < beg; i += 1 ) {
          zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
-      for( i = 0; i < outNBElement.value; i += 1 ) {
-         x = (double)inReal[outBegIdx.value + i];
+      for( i = 0; i < nb; i += 1 ) {
          average = tempBuffer[i];
-         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs((double)inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            outReal[i] = (x - average) / average * 100.0;
+            outReal[i] = ((double)inReal[beg + i] - average) / average * 100.0;
          } else {
             outReal[i] = 0.0;
          }
@@ -105651,7 +105674,6 @@ public final class Core {
             throw nonFiniteBar("DISPARITY peek", "inReal");
          DisparityStream sp = this;
          double average = 0.0;
-         double x = 0.0;
          double cur_tempBuffer = 0.0;
          double cur_outReal = 0.0;
          /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -105660,14 +105682,14 @@ public final class Core {
          int windowed = sp.windowed;
          int zeroRun = sp.zeroRun;
          /* Combine map (batch tail, per bar). */
-         x = inReal;
-         average = cur_tempBuffer;
-         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         cur_outReal = cur_tempBuffer;
+         average = cur_outReal;
+         zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             cur_outReal = 0.0;
          } else if( average != 0.0 ) {
-            cur_outReal = (x - average) / average * 100.0;
+            cur_outReal = (inReal - average) / average * 100.0;
          } else {
             cur_outReal = 0.0;
          }
@@ -105703,7 +105725,6 @@ public final class Core {
    private void disparityStepImpl( DisparityStream sp, double inReal )
    {
       double average = 0.0;
-      double x = 0.0;
       double cur_tempBuffer = 0.0;
       double cur_outReal = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -105712,14 +105733,14 @@ public final class Core {
       int windowed = sp.windowed;
       int zeroRun = sp.zeroRun;
       /* Combine map (batch tail, per bar). */
-      x = inReal;
-      average = cur_tempBuffer;
-      zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+      cur_outReal = cur_tempBuffer;
+      average = cur_outReal;
+      zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
       if( windowed != 0 && zeroRun > lookback ) {
          zeroRun = lookback;
          cur_outReal = 0.0;
       } else if( average != 0.0 ) {
-         cur_outReal = (x - average) / average * 100.0;
+         cur_outReal = (inReal - average) / average * 100.0;
       } else {
          cur_outReal = 0.0;
       }
@@ -105730,11 +105751,13 @@ public final class Core {
    {
       double[] tempBuffer;
       RetCode retCode;
-      double x = 0;
       double average = 0;
+      int isAllocated;
       int lookback;
       int windowed;
       int zeroRun;
+      int beg;
+      int nb;
       int i;
       int historyLen = inReal.length;
       int endIdx = historyLen - 1;
@@ -105763,30 +105786,34 @@ public final class Core {
          outNBElement.value = 0;
          return RetCode.INSUFFICIENT_HISTORY ;
       }
-      /* The average goes to scratch so outReal may alias inReal. */
-      tempBuffer = new double[(int)((endIdx - startIdx + 1) * 1)];
+      /* In place, an average written to outReal would overwrite input the map
+       * still reads; only then does it go to scratch.
+       */
+      isAllocated = 0;
+      tempBuffer = sc_outReal;
       /* Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
        * sub-call's own startIdx (the seeding point). */
       MaStream sub0 = maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer);
       retCode = RetCode.SUCCESS;
       lookback = maLookback(optInTimePeriod, optInMAType);
+      beg = outBegIdx.value;
+      nb = outNBElement.value;
       /* The windowed types leave a rounding residue, not 0, over a window of
        * zero bars; zeroRun answers those bars with 0 as the spec does.
        */
       windowed = (optInMAType == MAType.SMA || optInMAType == MAType.WMA || optInMAType == MAType.TRIMA || optInMAType == MAType.HMA) ? 1 : 0;
       zeroRun = 0;
-      for( i = outBegIdx.value - lookback; i < outBegIdx.value; i += 1 ) {
+      for( i = beg - lookback; i < beg; i += 1 ) {
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
-      for( i = 0; i < outNBElement.value; i += 1 ) {
-         x = inReal[outBegIdx.value + i];
+      for( i = 0; i < nb; i += 1 ) {
          average = tempBuffer[i];
-         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             sc_outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            sc_outReal[i] = (x - average) / average * 100.0;
+            sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
          } else {
             sc_outReal[i] = 0.0;
          }

@@ -57,11 +57,12 @@ func (c *Core) disparityLookback(optInTimePeriod, optInMAType int32) int32 {
 
 func (c *Core) disparityImpl(startIdx, endIdx int32, inReal []float64, optInTimePeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64) RetCode {
 	var tempBuffer []float64
-	var x float64
 	var average float64
 	var lookback int32
 	var windowed int32
 	var zeroRun int32
+	var beg int32
+	var nb int32
 	var i int32
 	if startIdx < 0 || startIdx > IndexMax {
 		return OutOfRangeStartIndex
@@ -84,7 +85,11 @@ func (c *Core) disparityImpl(startIdx, endIdx int32, inReal []float64, optInTime
 		*outNBElement = 0
 		return Success
 	}
-	tempBuffer = make([]float64, endIdx-startIdx+1)
+	if sameStart(inReal, outReal) {
+		tempBuffer = make([]float64, endIdx-startIdx+1)
+	} else {
+		tempBuffer = outReal
+	}
 	_X0, _E0 := c.MA(int(startIdx), int(endIdx), inReal, int(optInTimePeriod), MAType(optInMAType), tempBuffer)
 	if _E0 != nil {
 		return _E0.(RetCode)
@@ -92,10 +97,12 @@ func (c *Core) disparityImpl(startIdx, endIdx int32, inReal []float64, optInTime
 	*outBegIdx = int32(_X0.BegIdx)
 	*outNBElement = int32(_X0.NBElement)
 	lookback = c.maLookback(optInTimePeriod, optInMAType)
+	beg = *outBegIdx
+	nb = *outNBElement
 	windowed = b2i(optInMAType == int32(MATypeSMA) || optInMAType == int32(MATypeWMA) || optInMAType == int32(MATypeTRIMA) || optInMAType == int32(MATypeHMA))
 	zeroRun = 0
-	i = *outBegIdx - lookback
-	if _n1 := int(*outBegIdx) - int(i); _n1 > 0 {
+	i = beg - lookback
+	if _n1 := int(beg) - int(i); _n1 > 0 {
 		_r3 := inReal[i:][:_n1]
 		for _k2 := range _r3 {
 			var _T4 int32
@@ -108,14 +115,13 @@ func (c *Core) disparityImpl(startIdx, endIdx int32, inReal []float64, optInTime
 		}
 	}
 	i = 0
-	if _n5 := int(*outNBElement) - int(i); _n5 > 0 {
-		_r7 := inReal[*outBegIdx+i:][:_n5]
+	if _n5 := int(nb) - int(i); _n5 > 0 {
+		_r7 := inReal[beg+i:][:_n5]
 		_r8 := outReal[i:][:_n5]
 		for _k6 := range _r7 {
-			x = _r7[_k6]
 			average = tempBuffer[i+int32(_k6)]
 			var _T9 int32
-			if math.Abs(x) <= 0.0 {
+			if math.Abs(_r7[_k6]) <= 0.0 {
 				_T9 = zeroRun + 1
 			} else {
 				_T9 = 0
@@ -125,7 +131,7 @@ func (c *Core) disparityImpl(startIdx, endIdx int32, inReal []float64, optInTime
 				zeroRun = lookback
 				_r8[_k6] = 0.0
 			} else if average != 0.0 {
-				_r8[_k6] = float64((x - average) / average * 100.0)
+				_r8[_k6] = float64((_r7[_k6] - average) / average * 100.0)
 			} else {
 				_r8[_k6] = 0.0
 			}
@@ -284,7 +290,6 @@ func (sp *DISPARITYStream) Update(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var average float64
-	var x float64
 	var cur_tempBuffer float64
 	var cur_outReal float64
 	var subErr error
@@ -295,10 +300,10 @@ func (sp *DISPARITYStream) Update(inReal float64) (float64, error) {
 	lookback := sp.lookback
 	windowed := sp.windowed
 	zeroRun := sp.zeroRun
-	x = inReal
-	average = cur_tempBuffer
+	cur_outReal = cur_tempBuffer
+	average = cur_outReal
 	var _T1 int32
-	if math.Abs(x) <= 0.0 {
+	if math.Abs(inReal) <= 0.0 {
 		_T1 = zeroRun + 1
 	} else {
 		_T1 = 0
@@ -308,7 +313,7 @@ func (sp *DISPARITYStream) Update(inReal float64) (float64, error) {
 		zeroRun = lookback
 		cur_outReal = 0.0
 	} else if average != 0.0 {
-		cur_outReal = float64((x - average) / average * 100.0)
+		cur_outReal = float64((inReal - average) / average * 100.0)
 	} else {
 		cur_outReal = 0.0
 	}
@@ -325,7 +330,6 @@ func (sp *DISPARITYStream) Peek(inReal float64) (float64, error) {
 		return 0, BadParam
 	}
 	var average float64
-	var x float64
 	var cur_tempBuffer float64
 	var cur_outReal float64
 	var subErr error
@@ -336,10 +340,10 @@ func (sp *DISPARITYStream) Peek(inReal float64) (float64, error) {
 	lookback := sp.lookback
 	windowed := sp.windowed
 	zeroRun := sp.zeroRun
-	x = inReal
-	average = cur_tempBuffer
+	cur_outReal = cur_tempBuffer
+	average = cur_outReal
 	var _T0 int32
-	if math.Abs(x) <= 0.0 {
+	if math.Abs(inReal) <= 0.0 {
 		_T0 = zeroRun + 1
 	} else {
 		_T0 = 0
@@ -349,7 +353,7 @@ func (sp *DISPARITYStream) Peek(inReal float64) (float64, error) {
 		zeroRun = lookback
 		cur_outReal = 0.0
 	} else if average != 0.0 {
-		cur_outReal = float64((x - average) / average * 100.0)
+		cur_outReal = float64((inReal - average) / average * 100.0)
 	} else {
 		cur_outReal = 0.0
 	}
@@ -371,11 +375,12 @@ func (sp *DISPARITYStream) Clone() *DISPARITYStream {
 
 func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx, optInTimePeriod, optInMAType int32, outBegIdx, outNBElement *int32, outReal []float64, outStride int32) RetCode {
 	var tempBuffer []float64
-	var x float64
 	var average float64
 	var lookback int32
 	var windowed int32
 	var zeroRun int32
+	var beg int32
+	var nb int32
 	var i int32
 	if len(inReal) > IndexMax+1 {
 		return OutOfRangeEndIndex
@@ -411,15 +416,17 @@ func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx
 		*outNBElement = 0
 		return InsufficientHistory
 	}
-	tempBuffer = make([]float64, endIdx-startIdx+1)
+	tempBuffer = sc_outReal
 	sub0, _E2 := c.maOpenAndFillInternal(inReal, startIdx, optInTimePeriod, optInMAType, outBegIdx, outNBElement, tempBuffer)
 	if _E2 != nil {
 		return _E2.(RetCode)
 	}
 	lookback = c.maLookback(optInTimePeriod, optInMAType)
+	beg = *outBegIdx
+	nb = *outNBElement
 	windowed = b2i(optInMAType == int32(MATypeSMA) || optInMAType == int32(MATypeWMA) || optInMAType == int32(MATypeTRIMA) || optInMAType == int32(MATypeHMA))
 	zeroRun = 0
-	for i = *outBegIdx - lookback; i < *outBegIdx; i += 1 {
+	for i = beg - lookback; i < beg; i += 1 {
 		var _T3 int32
 		if math.Abs(inReal[i]) <= 0.0 {
 			_T3 = zeroRun + 1
@@ -428,11 +435,10 @@ func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx
 		}
 		zeroRun = _T3
 	}
-	for i = 0; i < *outNBElement; i += 1 {
-		x = inReal[*outBegIdx+i]
+	for i = 0; i < nb; i += 1 {
 		average = tempBuffer[i]
 		var _T4 int32
-		if math.Abs(x) <= 0.0 {
+		if math.Abs(inReal[beg+i]) <= 0.0 {
 			_T4 = zeroRun + 1
 		} else {
 			_T4 = 0
@@ -442,7 +448,7 @@ func (c *Core) disparityOpenImpl(sp *DISPARITYStream, inReal []float64, startIdx
 			zeroRun = lookback
 			sc_outReal[i] = 0.0
 		} else if average != 0.0 {
-			sc_outReal[i] = float64((x - average) / average * 100.0)
+			sc_outReal[i] = float64((inReal[beg+i] - average) / average * 100.0)
 		} else {
 			sc_outReal[i] = 0.0
 		}
