@@ -177,7 +177,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyShort_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[2] = 0.0;
@@ -2497,7 +2497,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyShort_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[2] = 0.0;
@@ -4462,7 +4462,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyShort_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyShort_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[2] = 0.0;

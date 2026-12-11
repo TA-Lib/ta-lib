@@ -151,7 +151,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if ShadowVeryShort_rangeType == 0 {
+        if ShadowVeryShort_rangeType == 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -546,7 +546,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if ShadowVeryShort_rangeType == 1 {
+        } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -941,7 +941,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if ShadowVeryShort_rangeType == 2 {
+        } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -2060,7 +2060,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if ShadowVeryShort_rangeType == 0 {
+        if ShadowVeryShort_rangeType == 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -2461,7 +2461,7 @@ impl Core {
                 ring_ShadowVeryShortTrailingIdx_derived,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if ShadowVeryShort_rangeType == 1 {
+        } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -2862,7 +2862,7 @@ impl Core {
                 ring_ShadowVeryShortTrailingIdx_derived,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if ShadowVeryShort_rangeType == 2 {
+        } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -3702,7 +3702,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if ShadowVeryShort_rangeType == 0 {
+        if ShadowVeryShort_rangeType == 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -4138,7 +4138,7 @@ impl Core {
                 ring_ShadowVeryShortTrailingIdx_derived,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if ShadowVeryShort_rangeType == 1 {
+        } else if ShadowVeryShort_rangeType == 1 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;
@@ -4574,7 +4574,7 @@ impl Core {
                 ring_ShadowVeryShortTrailingIdx_derived,
             };
             Ok(CdlconcealbabyswallStream { cs_shadow_very_short: self.candle_settings.shadow_very_short, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if ShadowVeryShort_rangeType == 2 {
+        } else if ShadowVeryShort_rangeType == 2 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal[3] = 0.0;

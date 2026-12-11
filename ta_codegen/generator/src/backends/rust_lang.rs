@@ -5809,18 +5809,25 @@ fn range_type_code(t: super::range_type_copy::RangeType) -> i64 {
 }
 
 /// `body`'s range-type copies, each folded type a literal so the `match` on it
-/// resolves at compile time.
+/// resolves at compile time, each guarded on its averaged periods as shipped.
 pub(crate) fn range_type_copies(body: &[Statement], func: &FuncDef) -> Option<super::range_type_copy::Copies> {
-    super::range_type_copy::split(body, &func.opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))
+    let mut copies = super::range_type_copy::split(body, &func.opt_outs, &|t| Expr::IntLiteral(range_type_code(t)))?;
+    super::range_type_copy::guard_avg_periods(&mut copies);
+    Some(copies)
 }
 
 /// The line that opens arm `k` at `pad`, closing the one before; the caller
 /// closes the last with `{pad}}`.
 pub(crate) fn open_range_type_arm(k: usize, arm: &super::range_type_copy::Arm, pad: &str) -> String {
+    use super::range_type_copy::{avg_period_var, range_type_var};
     let Some(guard) = &arm.guard else { return format!("{pad}}} else {{\n") };
+    let periods = arm.periods.iter().map(|(s, nonzero)| {
+        format!("{} {} 0", avg_period_var(s), if *nonzero { "!=" } else { "==" })
+    });
     let cond: Vec<String> = guard
         .iter()
-        .map(|(s, t)| format!("{} == {}", super::range_type_copy::range_type_var(s), range_type_code(*t)))
+        .map(|(s, t)| format!("{} == {}", range_type_var(s), range_type_code(*t)))
+        .chain(periods)
         .collect();
     let close = if k == 0 { "" } else { "} else " };
     format!("{pad}{close}if {} {{\n", cond.join(" && "))
@@ -6204,8 +6211,6 @@ fn render_func_call(
         let (rt, open, high, low, close) = (&r[0], &r[1], &r[2], &r[3], &r[4]);
         format!("(match {rt} {{ {} }})", candle_range_arms(open, high, low, close, !ctx.stream_step))
     } else if fname == "ta_candleaverage" && args.len() == 8 {
-        // Inline as a single nested expression (no let bindings) matching C's ternary structure.
-        // This enables LLVM loop unswitching on the invariant rangeType checks.
         // ta_candleaverage(rangeType, avgPeriod, factor, sum, open, high, low, close)
         let r: Vec<String> = args.iter()
             .map(|a| render_expr(a, ctx, opt_real_params, registry, helpers))

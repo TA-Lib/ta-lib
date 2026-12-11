@@ -156,7 +156,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyLong_avgPeriod != 0 && Equal_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal = 0.0;
@@ -984,7 +984,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyLong_avgPeriod != 0 && Equal_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal = 0.0;
@@ -1500,7 +1500,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 {
+        if BodyLong_rangeType == 0 && Equal_rangeType == 1 && ShadowVeryShort_rangeType == 1 && BodyLong_avgPeriod != 0 && Equal_avgPeriod != 0 && ShadowVeryShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowVeryShortPeriodTotal = 0.0;

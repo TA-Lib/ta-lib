@@ -144,7 +144,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if Near_rangeType == 0 {
+        if Near_rangeType == 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -314,7 +314,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if Near_rangeType == 1 {
+        } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -484,7 +484,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if Near_rangeType == 2 {
+        } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1132,7 +1132,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Near_rangeType == 0 {
+        if Near_rangeType == 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1286,7 +1286,7 @@ impl Core {
                 ring_NearTrailingIdx_derived,
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Near_rangeType == 1 {
+        } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1440,7 +1440,7 @@ impl Core {
                 ring_NearTrailingIdx_derived,
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Near_rangeType == 2 {
+        } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1780,7 +1780,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Near_rangeType == 0 {
+        if Near_rangeType == 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1981,7 +1981,7 @@ impl Core {
                 ring_NearTrailingIdx_derived,
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Near_rangeType == 1 {
+        } else if Near_rangeType == 1 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -2182,7 +2182,7 @@ impl Core {
                 ring_NearTrailingIdx_derived,
             };
             Ok(CdltasukigapStream { cs_near: self.candle_settings.near, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Near_rangeType == 2 {
+        } else if Near_rangeType == 2 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;

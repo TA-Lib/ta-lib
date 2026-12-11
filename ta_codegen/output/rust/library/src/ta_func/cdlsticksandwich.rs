@@ -144,7 +144,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if Equal_rangeType == 0 {
+        if Equal_rangeType == 0 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -279,7 +279,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if Equal_rangeType == 1 {
+        } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -414,7 +414,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if Equal_rangeType == 2 {
+        } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -977,7 +977,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Equal_rangeType == 0 {
+        if Equal_rangeType == 0 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -1120,7 +1120,7 @@ impl Core {
                 ring_EqualTrailingIdx_derived,
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Equal_rangeType == 1 {
+        } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -1263,7 +1263,7 @@ impl Core {
                 ring_EqualTrailingIdx_derived,
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Equal_rangeType == 2 {
+        } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -1581,7 +1581,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Equal_rangeType == 0 {
+        if Equal_rangeType == 0 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -1749,7 +1749,7 @@ impl Core {
                 ring_EqualTrailingIdx_derived,
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Equal_rangeType == 1 {
+        } else if Equal_rangeType == 1 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;
@@ -1917,7 +1917,7 @@ impl Core {
                 ring_EqualTrailingIdx_derived,
             };
             Ok(CdlsticksandwichStream { cs_equal: self.candle_settings.equal, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if Equal_rangeType == 2 {
+        } else if Equal_rangeType == 2 && Equal_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             EqualPeriodTotal = 0.0;

@@ -150,7 +150,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if Equal_rangeType == 1 && Near_rangeType == 1 {
+        if Equal_rangeType == 1 && Near_rangeType == 1 && Equal_avgPeriod != 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -893,7 +893,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Equal_rangeType == 1 && Near_rangeType == 1 {
+        if Equal_rangeType == 1 && Near_rangeType == 1 && Equal_avgPeriod != 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;
@@ -1374,7 +1374,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if Equal_rangeType == 1 && Near_rangeType == 1 {
+        if Equal_rangeType == 1 && Near_rangeType == 1 && Equal_avgPeriod != 0 && Near_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             NearPeriodTotal = 0.0;

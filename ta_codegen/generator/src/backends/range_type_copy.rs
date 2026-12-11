@@ -94,11 +94,20 @@ pub fn range_type_var(setting: &str) -> String {
     format!("{setting}_rangeType")
 }
 
+/// The local a body reads `setting`'s average period from.
+#[must_use]
+pub fn avg_period_var(setting: &str) -> String {
+    format!("{setting}_avgPeriod")
+}
+
 /// One copy: taken when every `(setting, range type)` of `guard` holds; `None`
 /// is the last arm, the body as written.
 #[derive(Debug, Clone)]
 pub struct Arm {
     pub guard: Option<Vec<(String, RangeType)>>,
+    /// Settings whose `avgPeriod != 0` answer this copy's guard also requires,
+    /// paired with that answer.
+    pub periods: Vec<(String, bool)>,
     pub body: Vec<Statement>,
 }
 
@@ -153,11 +162,45 @@ pub fn split(body: &[Statement], opt_outs: &[OptOut], fold: &dyn Fn(RangeType) -
                 Expr::Var(v) if by_var.contains_key(&v) => fold(by_var[&v]),
                 other => other,
             };
-            Arm { body: rewrite_stmts(rest, &fe, &|s| Some(s)), guard: Some(guard) }
+            Arm { body: rewrite_stmts(rest, &fe, &|s| Some(s)), guard: Some(guard), periods: Vec::new() }
         })
         .collect();
-    arms.push(Arm { guard: None, body: rest.to_vec() });
+    arms.push(Arm { guard: None, periods: Vec::new(), body: rest.to_vec() });
     Some(Copies { head: head.to_vec(), arms })
+}
+
+/// Guards each guarded copy also on the `avgPeriod != 0` answer every averaged
+/// guarded setting's shipped period gives, so the copy's own test of it is
+/// decided by the guard; the copy's body is unchanged.
+pub fn guard_avg_periods(copies: &mut Copies) {
+    for arm in &mut copies.arms {
+        let Some(guard) = &arm.guard else { continue };
+        let shipped: BTreeMap<String, (&String, bool)> =
+            guard.iter().map(|(s, _)| (avg_period_var(s), (s, shipped_row(s).2 != 0))).collect();
+        let mut read = BTreeSet::new();
+        for s in &arm.body {
+            walk_stmt_exprs(s, &mut |e| {
+                walk_expr(e, &mut |x| {
+                    if let Expr::FuncCall(n, args) = x {
+                        if n == AVERAGE {
+                            read.extend(averaged_period(args).and_then(|v| shipped.get(v)).map(|&(s, nonzero)| (s.clone(), nonzero)));
+                        }
+                    }
+                });
+            });
+        }
+        arm.periods = read.into_iter().collect();
+    }
+}
+
+const AVERAGE: &str = "ta_candleaverage";
+
+/// The period local a `ta_candleaverage` call's arguments test against zero.
+fn averaged_period(args: &[Expr]) -> Option<&str> {
+    match args {
+        [_, Expr::Var(v), _, _, _, _, _, _] => Some(v),
+        _ => None,
+    }
 }
 
 #[cfg(test)]
@@ -225,4 +268,29 @@ mod tests {
         assert!(split(&body(vec![read("BodyDoji_rangeType")]), &[OptOut::RangeTypeCopy], &fold).is_none());
         assert!(split(&body(vec![read("BodyDoji_avgPeriod")]), &[], &fold).is_none());
     }
+
+    fn average(setting: &str) -> Statement {
+        let arg = |field: &str| var(&format!("{setting}_{field}"));
+        let mut args = vec![arg("rangeType"), arg("avgPeriod"), arg("factor"), var("sum")];
+        args.extend(["inOpen", "inHigh", "inLow", "inClose"].map(var));
+        Statement::Expr(Expr::FuncCall("ta_candleaverage".into(), args))
+    }
+
+    #[test]
+    fn guards_each_copy_on_its_averaged_periods_as_shipped() {
+        let mut copies = split(&body(vec![average("BodyDoji"), average("ShadowVeryLong"), read("Near_avgPeriod")]), &[], &fold)
+            .expect("several settings copy");
+        let before: Vec<Vec<Statement>> = copies.arms.iter().map(|a| a.body.clone()).collect();
+        guard_avg_periods(&mut copies);
+        let [shipped, written] = copies.arms.as_slice() else { panic!("one shipped copy and the body as written") };
+        assert_eq!(shipped.periods, [("BodyDoji".to_string(), true), ("ShadowVeryLong".to_string(), false)]);
+        assert!(written.periods.is_empty());
+        assert_eq!(format!("{:?}", copies.arms.iter().map(|a| a.body.clone()).collect::<Vec<_>>()), format!("{before:?}"));
+
+        let mut one = split(&body(vec![average("Near"), read("BodyDoji_rangeType"), read("BodyDoji_avgPeriod")]), &[], &fold)
+            .expect("two settings copy");
+        guard_avg_periods(&mut one);
+        assert!(one.arms[..one.arms.len() - 1].iter().all(|a| a.periods == [("Near".to_string(), true)]));
+    }
+
 }

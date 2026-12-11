@@ -179,7 +179,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if BodyLong_rangeType == 0 {
+        if BodyLong_rangeType == 0 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -366,7 +366,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if BodyLong_rangeType == 1 {
+        } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -553,7 +553,7 @@ impl Core {
             *outNBElement = outIdx;
             *outBegIdx = startIdx;
             return RetCode::Success;
-        } else if BodyLong_rangeType == 2 {
+        } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -1226,7 +1226,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 {
+        if BodyLong_rangeType == 0 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -1413,7 +1413,7 @@ impl Core {
                 ring_BodyLongTrailingIdx_derived,
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if BodyLong_rangeType == 1 {
+        } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -1600,7 +1600,7 @@ impl Core {
                 ring_BodyLongTrailingIdx_derived,
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if BodyLong_rangeType == 2 {
+        } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -2025,7 +2025,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 {
+        if BodyLong_rangeType == 0 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -2241,7 +2241,7 @@ impl Core {
                 ring_BodyLongTrailingIdx_derived,
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if BodyLong_rangeType == 1 {
+        } else if BodyLong_rangeType == 1 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;
@@ -2457,7 +2457,7 @@ impl Core {
                 ring_BodyLongTrailingIdx_derived,
             };
             Ok(CdlpiercingStream { cs_body_long: self.candle_settings.body_long, state, out: OutRange { beg_idx: *outBegIdx, count: *outNBElement } })
-        } else if BodyLong_rangeType == 2 {
+        } else if BodyLong_rangeType == 2 && BodyLong_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             BodyLongPeriodTotal[1] = 0.0;

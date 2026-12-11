@@ -187,7 +187,7 @@ impl Core {
         let inHigh = &inHigh[..=endIdx];
         let inLow = &inLow[..=endIdx];
         let inClose = &inClose[..=endIdx];
-        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 {
+        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 && BodyLong_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowLong_avgPeriod == 0 && ShadowShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowShortPeriodTotal[2] = 0.0;
@@ -3075,7 +3075,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 {
+        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 && BodyLong_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowLong_avgPeriod == 0 && ShadowShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowShortPeriodTotal[2] = 0.0;
@@ -5605,7 +5605,7 @@ impl Core {
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 {
+        if BodyLong_rangeType == 0 && Far_rangeType == 1 && Near_rangeType == 1 && ShadowLong_rangeType == 0 && ShadowShort_rangeType == 2 && BodyLong_avgPeriod != 0 && Far_avgPeriod != 0 && Near_avgPeriod != 0 && ShadowLong_avgPeriod == 0 && ShadowShort_avgPeriod != 0 {
             // Do the calculation using tight loops.
             // Add-up the initial period, except for the last value.
             ShadowShortPeriodTotal[2] = 0.0;
