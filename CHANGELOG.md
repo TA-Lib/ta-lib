@@ -10,6 +10,7 @@ See [github commits](https://github.com/TA-Lib/ta-lib/commits) for complete list
 ### Added
 - New TA Functions:
   - MAXDD: Rolling Maximum Drawdown, the largest percent fall from each window's running peak (#666)
+  - DISPARITY: Disparity Index, the input's distance from its moving average in percent of the average (#698)
   - ZSCORE: Z-Score, how many standard deviations the value sits from its trailing mean (#685)
 
 ## [0.8.4] 2026-12-04
