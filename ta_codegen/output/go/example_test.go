@@ -2730,6 +2730,7 @@ func ExampleCore_DISPARITY() {
 		log.Fatal(err)
 	}
 	fmt.Printf("%d values from bar %d: [%.4f, ..., %.4f]\n", r.NBElement, r.BegIdx, out[0], out[r.NBElement-1])
+	// Output: 233 values from bar 19: [-7.3321, ..., -7.4083]
 }
 
 func ExampleCore_DIV() {
