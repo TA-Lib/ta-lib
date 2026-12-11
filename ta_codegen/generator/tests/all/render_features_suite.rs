@@ -3102,6 +3102,77 @@ fn stream_step_has_no_reloaded_coefficient() {
     }
 }
 
+/// HA's shape, `ha = (ha + hc) / 2.0; hc = (fresh) / 4.0;`, reloads `hc` in Rust
+/// alone. Refused: MACD's EMA pair, a feed that reads its own last value, a bare
+/// copy (OBV's `prevReal`), and the same assignment outside the loop.
+#[test]
+fn fresh_feed_of_a_recurrence_is_reloaded() {
+    let src = r#"
+int sma_lookback( int optInTimePeriod )
+{
+   return optInTimePeriod - 1;
+}
+
+TA_RetCode sma( int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[] )
+{
+   double ha, hc, t, fe, se, k1, k2, ca, cb, pv, ob, x;
+   int i;
+   k1 = 2.0 / (double)(optInTimePeriod + 1);
+   k2 = 2.0 / (double)(optInTimePeriod + 2);
+   ha = inReal[startIdx];
+   hc = (inReal[startIdx] + inReal[startIdx]) / 4.0;
+   fe = ha;
+   se = ha;
+   ca = ha;
+   cb = ha;
+   pv = ha;
+   ob = 0.0;
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      t = inReal[i];
+      ha = (ha + hc) / 2.0;
+      hc = (t + inReal[i]) / 4.0;
+      outReal[i - startIdx] = ha + hc;
+   }
+   for( i = startIdx; i <= endIdx; i++ )
+   {
+      x = inReal[i];
+      fe = (k1 * x) + ((1.0 - k1) * fe);
+      se = (k2 * x) + ((1.0 - k2) * se);
+      ca = (ca + cb) * k1;
+      cb = (cb + x) * k2;
+      ob = ob + (pv < x ? x : -x);
+      pv = x;
+      outReal[i - startIdx] = fe - se + ca + ob;
+   }
+   *outBegIdx = startIdx;
+   *outNBElement = endIdx - startIdx + 1;
+   return TA_SUCCESS;
+}
+"#;
+    let (func, enums) = load_indicator_with_source("sma", src);
+    let out = generate_all(&func, &enums);
+    let assigns = |text: &str, name: &str| -> Vec<String> {
+        text.lines()
+            .map(str::trim)
+            .filter(|l| l.strip_prefix(name).is_some_and(|r| r.starts_with(" = ")))
+            .map(str::to_string)
+            .collect()
+    };
+    let hc = assigns(&out.rust, "hc");
+    assert!(hc.iter().any(|l| l.starts_with("hc = reload!(")), "Rust: the in-loop `hc` must be reloaded:\n{}", out.rust);
+    assert!(hc.iter().any(|l| !l.contains("reload!(")), "Rust: the `hc` before the loop must stay plain:\n{}", out.rust);
+    for name in ["ha", "t", "fe", "se", "ca", "cb", "ob", "pv", "x"] {
+        let plain = assigns(&out.rust, name).iter().all(|l| !l.contains("reload!("));
+        assert!(plain, "Rust: `{name}` must stay plain:\n{}", out.rust);
+    }
+    assert!(!out.c.contains("TA_RELOAD("), "C has no feed reload:\n{}", out.c);
+}
+
 /// A hint keeps its own `if` a branch and must leave every other select on the
 /// same name alone: a lost `c_max` or `MaxGt` changes no value.
 #[test]

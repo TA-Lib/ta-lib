@@ -375,6 +375,7 @@ fn build_typing_from(
             one_path_open: false,
             function_scope: false,
             reload_assigns: Vec::new(),
+            reload_feeds: Vec::new(),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -2633,6 +2634,7 @@ fn render_open_region(
     let ctx = &RustRenderCtx {
         function_scope: true,
         reload_assigns: super::common::reload_coefficient_assigns(body),
+        reload_feeds: super::common::reload_fresh_feeds(body),
         ..typing.ctx.clone()
     };
     let for_loop_vars = collect_for_loop_vars(body);
@@ -4132,6 +4134,7 @@ fn plan_ctx(func: &FuncDef, enums: &HashMap<String, EnumDef>) -> RustRenderCtx {
         one_path_open: false,
         function_scope: false,
         reload_assigns: Vec::new(),
+        reload_feeds: Vec::new(),
         carried: Vec::new(),
         carry_loop: 0,
         carry_site: None,
@@ -5908,6 +5911,7 @@ fn emit_composed_region(
     let ctx = &RustRenderCtx {
         function_scope: true,
         reload_assigns: super::common::reload_coefficient_assigns(body),
+        reload_feeds: super::common::reload_fresh_feeds(body),
         ..typing.ctx.clone()
     };
     let for_loop_vars = collect_for_loop_vars(body);

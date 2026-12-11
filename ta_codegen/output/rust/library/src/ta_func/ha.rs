@@ -172,7 +172,7 @@ impl Core {
                 // it must advance before haClose is overwritten. Swapping these two
                 // still yields a plausible smoothed series.
                 haOpen = (haOpen + haClose) / 2.0;
-                haClose = (_w3[_wk] + _w1[_wk] + _w2[_wk] + _w0[_wk]) / 4.0;
+                haClose = reload!((_w3[_wk] + _w1[_wk] + _w2[_wk] + _w0[_wk]) / 4.0);
                 today += 1;
             }
         }
@@ -213,7 +213,7 @@ impl Core {
                 tempLow = _w2[_wk];
                 tempClose = _w0[_wk];
                 haOpen = (haOpen + haClose) / 2.0;
-                haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+                haClose = reload!((tempOpen + tempHigh + tempLow + tempClose) / 4.0);
                 haHigh = tempHigh;
                 haHigh = c_max(haOpen, haHigh);
                 haHigh = c_max(haClose, haHigh);
@@ -516,7 +516,7 @@ impl Core {
             // it must advance before haClose is overwritten. Swapping these two
             // still yields a plausible smoothed series.
             haOpen = (haOpen + haClose) / 2.0;
-            haClose = (inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0;
+            haClose = reload!((inOpen[today] + inHigh[today] + inLow[today] + inClose[today]) / 4.0);
             today += 1;
             i -= 1;
         }
@@ -547,7 +547,7 @@ impl Core {
             tempLow = inLow[today];
             tempClose = inClose[today];
             haOpen = (haOpen + haClose) / 2.0;
-            haClose = (tempOpen + tempHigh + tempLow + tempClose) / 4.0;
+            haClose = reload!((tempOpen + tempHigh + tempLow + tempClose) / 4.0);
             haHigh = tempHigh;
             haHigh = c_max(haOpen, haHigh);
             haHigh = c_max(haClose, haHigh);

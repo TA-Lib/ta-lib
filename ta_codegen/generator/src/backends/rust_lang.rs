@@ -172,6 +172,8 @@ pub struct RustRenderCtx {
     pub function_scope: bool,
     /// The assignments rendered through `reload!`, in function scope only.
     pub reload_assigns: Vec<(String, Expr)>,
+    /// The float locals every in-loop assignment of which renders through `reload!`.
+    pub reload_feeds: Vec<String>,
     /// The float locals the loop being rendered carries for `fmadd!`'s WASM arm.
     pub carried: Vec<String>,
     /// That loop's body, by address.
@@ -297,6 +299,7 @@ impl RustRenderCtx {
             one_path_open: false,
             function_scope: false,
             reload_assigns: Vec::new(),
+            reload_feeds: Vec::new(),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -811,6 +814,7 @@ fn gen_impl_block(func: &FuncDef, enums: &HashMap<String, EnumDef>, registry: &R
         one_path_open: false,
         function_scope: true,
         reload_assigns: super::common::reload_coefficient_assigns(&body_func.body),
+        reload_feeds: super::common::reload_fresh_feeds(&body_func.body),
         carried: Vec::new(),
         carry_loop: 0,
         carry_site: None,
@@ -1251,6 +1255,7 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            reload_feeds: super::common::reload_fresh_feeds(&func.body),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -1363,6 +1368,7 @@ fn gen_guarded_func(
             one_path_open: false,
             function_scope: true,
             reload_assigns: super::common::reload_coefficient_assigns(&func.body),
+            reload_feeds: super::common::reload_fresh_feeds(&func.body),
             carried: Vec::new(),
             carry_loop: 0,
             carry_site: None,
@@ -3077,7 +3083,12 @@ impl RustStmt<'_, '_> {
 
     fn is_reload_assign(&self, target: &Expr, value: &Expr, compound: bool) -> bool {
         let Expr::Var(x) = target else { return false };
-        self.ctx.function_scope && !compound && self.ctx.reload_assigns.iter().any(|(n, v)| n == x && v == value)
+        !compound
+            && if self.ctx.function_scope {
+                self.ctx.reload_assigns.iter().any(|(n, v)| n == x && v == value)
+            } else {
+                self.ctx.reload_feeds.contains(x)
+            }
     }
 
     /// The float locals loop L carries in a WASM `v128` (`c_math.rs`'s `fmadd!`). `v` is
