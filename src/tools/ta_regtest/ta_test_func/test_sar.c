@@ -52,6 +52,7 @@
  */
 
 /**** Headers ****/
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -97,6 +98,7 @@ typedef struct
 /**** Local functions declarations.    ****/
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test );
+static ErrorNumber do_test_sarext( void );
 
 /**** Local variables definitions.     ****/
 
@@ -161,6 +163,13 @@ ErrorNumber test_func_sar( TA_History *history )
       }
    }
 
+   retValue = do_test_sarext();
+   if( retValue != 0 )
+   {
+      printf( "%s Failed SAREXT (Code=%d)\n", __FILE__, retValue );
+      return retValue;
+   }
+
    /* Re-initialize all the unstable period to zero. */
    TA_SetUnstablePeriod( TA_FUNC_UNST_ALL, 0 );
 
@@ -169,6 +178,77 @@ ErrorNumber test_func_sar( TA_History *history )
 }
 
 /**** Local functions definitions.     ****/
+
+/* SAREXT on the same Wilder data with SAR-equivalent settings: auto start,
+ * no reverse offset, and the same initial/step/maximum acceleration long and
+ * short. It is negative while short, so the Wilder values are checked on the
+ * magnitude and the sign is checked on both sides of a reversal.
+ */
+static ErrorNumber do_test_sarext( void )
+{
+   TA_RetCode retCode;
+   TA_Integer outBegIdx;
+   TA_Integer outNbElement;
+   TA_Real absOut[MAX_NB_TEST_ELEMENT];
+   unsigned int i;
+
+   clearAllBuffers();
+   setInputBuffer( 0, wilderHigh, WILDER_NB_BAR );
+   setInputBuffer( 1, wilderLow,  WILDER_NB_BAR );
+
+   retCode = TA_SAREXT( 0,
+                        (WILDER_NB_BAR-1),
+                        gBuffer[0].in,
+                        gBuffer[1].in,
+                        0.0, 0.0,
+                        0.02, 0.02, 0.20,
+                        0.02, 0.02, 0.20,
+                        &outBegIdx,
+                        &outNbElement,
+                        gBuffer[0].out0 );
+
+   if( retCode != TA_SUCCESS )
+   {
+      printf( "Fail: SAREXT RetCode %d different than expected %d\n",
+              retCode, TA_SUCCESS );
+      return TA_TESTUTIL_TFRR_BAD_RETCODE;
+   }
+
+   if( outBegIdx != tableTest[0].expectedBegIdx ||
+       outNbElement != tableTest[0].expectedNbElement )
+   {
+      printf( "Fail: SAREXT expected (outBegIdx,outNbElement)=(%d,%d) but got (%d,%d)\n",
+              tableTest[0].expectedBegIdx, tableTest[0].expectedNbElement,
+              outBegIdx, outNbElement );
+      return TA_TESTUTIL_TFRR_BAD_OUTNBELEMENT;
+   }
+
+   /* Long through bar 22 and short from bar 23; the output starts at bar 1. */
+   if( !(gBuffer[0].out0[21] > 0.0) || !(gBuffer[0].out0[22] < 0.0) )
+   {
+      printf( "Fail: SAREXT sign around reversal is (%f,%f), expected (+, -)\n",
+              gBuffer[0].out0[21], gBuffer[0].out0[22] );
+      return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+   }
+
+   for( i=0; i < (unsigned int)outNbElement; i++ )
+      absOut[i] = fabs( gBuffer[0].out0[i] );
+
+   for( i=0; i < NB_TEST; i++ )
+   {
+      if( !TA_REAL_EQ( tableTest[i].oneOfTheExpectedOutReal0,
+                       absOut[tableTest[i].oneOfTheExpectedOutRealIndex0], 0.01 ) )
+      {
+         printf( "Fail: SAREXT index %d expected magnitude %f but got %f\n",
+                 tableTest[i].oneOfTheExpectedOutRealIndex0,
+                 tableTest[i].oneOfTheExpectedOutReal0,
+                 absOut[tableTest[i].oneOfTheExpectedOutRealIndex0] );
+         return TA_TESTUTIL_TFRR_BAD_CALCULATION;
+      }
+   }
+
+   return TA_TEST_PASS;
+}
 
 static ErrorNumber do_test( const TA_History *history,
                             const TA_Test *test )
