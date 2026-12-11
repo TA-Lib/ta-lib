@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  112400 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
    /**

@@ -53,6 +53,8 @@ public partial class Core
     *  -------------------------------------------------------------------
     *  010802 MF   Template creation.
     *  052603 MF   Adapt code to compile with .NET Managed C++
+    *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+    *               vectorizes the loop.
     */
    /// <summary>
    /// Number of leading input bars <c>Rocp</c> consumes before it can produce

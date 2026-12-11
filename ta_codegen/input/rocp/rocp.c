@@ -11,6 +11,8 @@
  *  -------------------------------------------------------------------
  *  010802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  *
  */
 
@@ -91,6 +93,50 @@ TA_RetCode rocp(int startIdx, int endIdx,
    }
 
    /* Set output limits. */
+   *outNBElement = outIdx;
+   *outBegIdx    = startIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={ALL_API,C} gcc vectorizes a stored-then-overwritten quotient, never a guarded one, under -ftrapping-math */
+TA_RetCode rocp_ALT1(int startIdx, int endIdx,
+   const double inReal[],
+   int optInTimePeriod,
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int inIdx, outIdx, trailingIdx;
+   double tempReal;
+
+   if( startIdx < optInTimePeriod )
+      startIdx = optInTimePeriod;
+
+   if( startIdx > endIdx )
+   {
+      *outBegIdx = 0;
+      *outNBElement = 0;
+      return TA_SUCCESS;
+   }
+
+   outIdx      = 0;
+   inIdx       = startIdx;
+   trailingIdx = startIdx - optInTimePeriod;
+
+   while( inIdx <= endIdx )
+   {
+      tempReal = inReal[trailingIdx++];
+      /* The test reads a local: a batch call's outReal may be its input.
+       * Spelled == so a NaN divisor keeps the quotient's NaN.
+       */
+      outReal[outIdx] = (inReal[inIdx]-tempReal)/tempReal;
+      if( tempReal == 0.0 )
+         outReal[outIdx] = 0.0;
+      outIdx++;
+
+      inIdx++;
+   }
+
    *outNBElement = outIdx;
    *outBegIdx    = startIdx;
 

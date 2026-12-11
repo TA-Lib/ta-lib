@@ -45,6 +45,8 @@
  *  -------------------------------------------------------------------
  *  010802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
 import { NO_OPTIONS, clampedStart, coreOf, failure, fillCapacity, float64, insufficientHistory, isPlainOptions, nonFiniteBar, notPlainOptions, openFillCount, orDefault, overlaps, overlapsPartly, rejectedParams, requireArgument, requireHistory, requireIndexRange, requireInt32, requireLength, requireOutput, requireSeries, sharedMemory, streamFailure, unknownOption } from '../runtime/checks.ts';

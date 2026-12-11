@@ -57,6 +57,8 @@
  *               instrument quoted small enough to fall under it.
  *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
  *               Bit-identical.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
 
 // Import types from parent module

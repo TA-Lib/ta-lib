@@ -59,7 +59,11 @@
  *               instrument quoted small enough to fall under it.
  *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
  *               Bit-identical.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
+
+/* Using bop_ALT2 for TA_ALT={ALL_API,C} */
 
 TA_LIB_API int TA_BOP_Lookback( void )
 {
@@ -105,18 +109,19 @@ TA_LIB_API TA_RetCode TA_BOP( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* BOP = (Close - Open)/(High - Low) */
    outIdx = 0;
    for( i = startIdx; i <= endIdx; i += 1 )
    {
-      /* BOP is a fraction of the bar's own range, so it is scale-free and the
-       * divisor only has to be positive. An exact test, not the fixed
-       * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
-       * and that band zeroed the output for any instrument quoted below it
-       * (issue #253).
-       */
       tempReal = inHigh[i] - inLow[i];
-      outReal[outIdx++] = ((tempReal <= 0.0) ? (0.0) : ((inClose[i] - inOpen[i]) / tempReal));
+      /* The test reads a local: a batch call's outReal may be its input.
+       * Spelled <= so a NaN range keeps the quotient's NaN.
+       */
+      outReal[outIdx] = (inClose[i] - inOpen[i]) / tempReal;
+      if( tempReal <= 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -159,7 +164,12 @@ TA_RetCode TA_S_BOP( int    startIdx,
    for( i = startIdx; i <= endIdx; i += 1 )
    {
       tempReal = (double)inHigh[i] - (double)inLow[i];
-      outReal[outIdx++] = ((tempReal <= 0.0) ? (0.0) : (((double)inClose[i] - (double)inOpen[i]) / tempReal));
+      outReal[outIdx] = ((double)inClose[i] - (double)inOpen[i]) / tempReal;
+      if( tempReal <= 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
    }
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
@@ -167,6 +177,8 @@ TA_RetCode TA_S_BOP( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using bop_ALT2 for TA_ALT={ALL_API,C} */
 
 struct TA_BOP_Stream {
    /* The bars this handle has an output for (see TA_BOP_OutRange). */
@@ -181,19 +193,14 @@ static void TA_BOP_StepImpl( struct TA_BOP_Stream *sp, double inOpen, double inH
 {
    double tempReal;
 
-   /* BOP is a fraction of the bar's own range, so it is scale-free and the
-    * divisor only has to be positive. An exact test, not the fixed
-    * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
-    * and that band zeroed the output for any instrument quoted below it
-    * (issue #253).
-    */
    tempReal = inHigh - inLow;
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled <= so a NaN range keeps the quotient's NaN.
+    */
+   *outReal= (inClose - inOpen) / tempReal;
    if( tempReal <= 0.0 )
    {
       *outReal= 0.0;
-   } else 
-   {
-      *outReal= (inClose - inOpen) / tempReal;
    }
    sp->cur_outReal = *outReal;
 }
@@ -209,18 +216,19 @@ static TA_OPEN_INLINE TA_RetCode TA_BOP_OpenBody( struct TA_BOP_Stream **stream,
       int outIdx;
       int i;
       double tempReal;
-      /* BOP = (Close - Open)/(High - Low) */
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 )
       {
-         /* BOP is a fraction of the bar's own range, so it is scale-free and the
-          * divisor only has to be positive. An exact test, not the fixed
-          * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
-          * and that band zeroed the output for any instrument quoted below it
-          * (issue #253).
-          */
          tempReal = inHigh[i] - inLow[i];
-         outReal[outIdx++ * outStride] = ((tempReal <= 0.0) ? (0.0) : ((inClose[i] - inOpen[i]) / tempReal));
+         /* The test reads a local: a batch call's outReal may be its input.
+          * Spelled <= so a NaN range keeps the quotient's NaN.
+          */
+         outReal[outIdx * outStride] = (inClose[i] - inOpen[i]) / tempReal;
+         if( tempReal <= 0.0 )
+         {
+            outReal[outIdx * outStride] = 0.0;
+         }
+         outIdx += 1;
       }
       *outNBElement= outIdx;
       *outBegIdx= startIdx;
@@ -332,19 +340,14 @@ TA_LIB_API TA_RetCode TA_BOP_Peek( const TA_BOP_Stream *stream, double inOpen, d
 
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inOpen ) || !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inClose ) ) return TA_BAD_PARAM;
-   /* BOP is a fraction of the bar's own range, so it is scale-free and the
-    * divisor only has to be positive. An exact test, not the fixed
-    * TA_IS_ZERO_OR_NEG band it used to be: the range carries the quote unit,
-    * and that band zeroed the output for any instrument quoted below it
-    * (issue #253).
-    */
    tempReal = inHigh - inLow;
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled <= so a NaN range keeps the quotient's NaN.
+    */
+   *outReal= (inClose - inOpen) / tempReal;
    if( tempReal <= 0.0 )
    {
       *outReal= 0.0;
-   } else 
-   {
-      *outReal= (inClose - inOpen) / tempReal;
    }
    return TA_SUCCESS;
 }

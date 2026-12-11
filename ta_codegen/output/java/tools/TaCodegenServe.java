@@ -21423,6 +21423,8 @@ class Core {
      *               instrument quoted small enough to fall under it.
      *  120926 MF,CC #691 TS batch divides on every bar and picks the result.
      *               Bit-identical.
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -163943,6 +163945,8 @@ class Core {
      *  MMDDYY BY   Description
      *  -------------------------------------------------------------------
      *  081226 KL   Initial version.
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -198919,6 +198923,8 @@ class Core {
      *  -------------------------------------------------------------------
      *  112400 MF   Template creation.
      *  052603 MF   Adapt code to compile with .NET Managed C++
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -199574,6 +199580,8 @@ class Core {
      *  -------------------------------------------------------------------
      *  010802 MF   Template creation.
      *  052603 MF   Adapt code to compile with .NET Managed C++
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -200229,6 +200237,8 @@ class Core {
      *  -------------------------------------------------------------------
      *  112400 MF   Template creation.
      *  052603 MF   Adapt code to compile with .NET Managed C++
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -200886,6 +200896,8 @@ class Core {
      *  -------------------------------------------------------------------
      *  010802 MF   Template creation.
      *  052603 MF   Adapt code to compile with .NET Managed C++
+     *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+     *               vectorizes the loop.
      */
 
        /**
@@ -259957,7 +259969,7 @@ class Core {
 
 public class TaCodegenServe {
     static Core core = new Core();
-    static final String SPLICED_GENCODE_DIGEST = "fff30cd435f496db";
+    static final String SPLICED_GENCODE_DIGEST = "d3f89a3308f7ffa3";
     static String shippedGencodeDigest() {
         try {
             java.lang.reflect.Field f = Class.forName("io.github.talib.BuildStamp").getDeclaredField("GENCODE_DIGEST");

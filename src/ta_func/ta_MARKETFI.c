@@ -53,7 +53,11 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
+
+/* Using marketfi_ALT1 for TA_ALT={ALL_API,C} */
 
 TA_LIB_API int TA_MARKETFI_Lookback( void )
 {
@@ -81,6 +85,7 @@ TA_LIB_API TA_RetCode TA_MARKETFI( int    startIdx,
 {
    int outIdx;
    int i;
+   double volume;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -98,34 +103,19 @@ TA_LIB_API TA_RetCode TA_MARKETFI( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* Bill Williams' Market Facilitation Index: the price range a bar
-    * travelled per unit of volume traded, i.e. how much movement the
-    * market "facilitated" per tick.
-    *
-    *      MARKETFI = ( High - Low ) / Volume
-    *
-    * Stateless and per-bar: no seeding, no smoothing, no accumulator and
-    * no unstable period, so the output for a bar never depends on where
-    * the caller started the range.
-    *
-    * Retail material often abbreviates this "MFI" or "BW MFI". TA_MFI is
-    * already the Money Flow Index, so this carries the name Tulip and
-    * pandas-ta-classic use.
-    */
    outIdx = 0;
    for( i = startIdx; i <= endIdx; i += 1 )
    {
-      /* A zero-volume bar would divide by zero. Neither reference guards
-       * it -- they emit +/-Inf, or NaN when the range is zero too -- but
-       * issue #112 settled that a successful call never emits NaN or Inf,
-       * so an untraded bar facilitated no movement and reports 0.
-       *
-       * The comparison is an exact != 0.0 rather than TA_IS_ZERO, whose
-       * 1e-14 band is an absolute threshold and meaningless against an
-       * unbounded volume scale. Same reasoning as the prevClose guard in
-       * ta_codegen/input/nvi/nvi.c.
+      /* The test reads a local: a batch call's outReal may be its input.
+       * Spelled == so a NaN volume keeps the quotient's NaN.
        */
-      outReal[outIdx++] = ((inVolume[i] != 0.0) ? ((inHigh[i] - inLow[i]) / inVolume[i]) : (0.0));
+      volume = inVolume[i];
+      outReal[outIdx] = (inHigh[i] - inLow[i]) / volume;
+      if( volume == 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -143,6 +133,7 @@ TA_RetCode TA_S_MARKETFI( int    startIdx,
 {
    int outIdx;
    int i;
+   double volume;
 
    if( (startIdx < 0) || (startIdx > TA_INDEX_MAX) )
       return TA_OUT_OF_RANGE_START_INDEX;
@@ -163,7 +154,13 @@ TA_RetCode TA_S_MARKETFI( int    startIdx,
    outIdx = 0;
    for( i = startIdx; i <= endIdx; i += 1 )
    {
-      outReal[outIdx++] = (((double)inVolume[i] != 0.0) ? (((double)inHigh[i] - (double)inLow[i]) / (double)inVolume[i]) : (0.0));
+      volume = (double)inVolume[i];
+      outReal[outIdx] = ((double)inHigh[i] - (double)inLow[i]) / volume;
+      if( volume == 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
    }
    *outBegIdx= startIdx;
    *outNBElement= outIdx;
@@ -171,6 +168,8 @@ TA_RetCode TA_S_MARKETFI( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using marketfi_ALT1 for TA_ALT={ALL_API,C} */
 
 struct TA_MARKETFI_Stream {
    /* The bars this handle has an output for (see TA_MARKETFI_OutRange). */
@@ -183,20 +182,14 @@ struct TA_MARKETFI_Stream {
 /* Private function, not in public API. */
 static void TA_MARKETFI_StepImpl( struct TA_MARKETFI_Stream *sp, double inHigh, double inLow, double inVolume, double *outReal )
 {
-   /* A zero-volume bar would divide by zero. Neither reference guards
-    * it -- they emit +/-Inf, or NaN when the range is zero too -- but
-    * issue #112 settled that a successful call never emits NaN or Inf,
-    * so an untraded bar facilitated no movement and reports 0.
-    *
-    * The comparison is an exact != 0.0 rather than TA_IS_ZERO, whose
-    * 1e-14 band is an absolute threshold and meaningless against an
-    * unbounded volume scale. Same reasoning as the prevClose guard in
-    * ta_codegen/input/nvi/nvi.c.
+   double volume;
+
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled == so a NaN volume keeps the quotient's NaN.
     */
-   if( inVolume != 0.0 )
-   {
-      *outReal= (inHigh - inLow) / inVolume;
-   } else 
+   volume = inVolume;
+   *outReal= (inHigh - inLow) / volume;
+   if( volume == 0.0 )
    {
       *outReal= 0.0;
    }
@@ -213,34 +206,20 @@ static TA_OPEN_INLINE TA_RetCode TA_MARKETFI_OpenBody( struct TA_MARKETFI_Stream
    {
       int outIdx;
       int i;
-      /* Bill Williams' Market Facilitation Index: the price range a bar
-       * travelled per unit of volume traded, i.e. how much movement the
-       * market "facilitated" per tick.
-       *
-       *      MARKETFI = ( High - Low ) / Volume
-       *
-       * Stateless and per-bar: no seeding, no smoothing, no accumulator and
-       * no unstable period, so the output for a bar never depends on where
-       * the caller started the range.
-       *
-       * Retail material often abbreviates this "MFI" or "BW MFI". TA_MFI is
-       * already the Money Flow Index, so this carries the name Tulip and
-       * pandas-ta-classic use.
-       */
+      double volume;
       outIdx = 0;
       for( i = startIdx; i <= endIdx; i += 1 )
       {
-         /* A zero-volume bar would divide by zero. Neither reference guards
-          * it -- they emit +/-Inf, or NaN when the range is zero too -- but
-          * issue #112 settled that a successful call never emits NaN or Inf,
-          * so an untraded bar facilitated no movement and reports 0.
-          *
-          * The comparison is an exact != 0.0 rather than TA_IS_ZERO, whose
-          * 1e-14 band is an absolute threshold and meaningless against an
-          * unbounded volume scale. Same reasoning as the prevClose guard in
-          * ta_codegen/input/nvi/nvi.c.
+         /* The test reads a local: a batch call's outReal may be its input.
+          * Spelled == so a NaN volume keeps the quotient's NaN.
           */
-         outReal[outIdx++ * outStride] = ((inVolume[i] != 0.0) ? ((inHigh[i] - inLow[i]) / inVolume[i]) : (0.0));
+         volume = inVolume[i];
+         outReal[outIdx * outStride] = (inHigh[i] - inLow[i]) / volume;
+         if( volume == 0.0 )
+         {
+            outReal[outIdx * outStride] = 0.0;
+         }
+         outIdx += 1;
       }
       *outBegIdx= startIdx;
       *outNBElement= outIdx;
@@ -348,22 +327,16 @@ TA_LIB_API TA_RetCode TA_MARKETFI_Update( TA_MARKETFI_Stream *stream, double inH
 
 TA_LIB_API TA_RetCode TA_MARKETFI_Peek( const TA_MARKETFI_Stream *stream, double inHigh, double inLow, double inVolume, double *outReal )
 {
+   double volume;
+
    if( !stream || !outReal ) return TA_BAD_PARAM;
    if( !TA_IS_FINITE( inHigh ) || !TA_IS_FINITE( inLow ) || !TA_IS_FINITE( inVolume ) ) return TA_BAD_PARAM;
-   /* A zero-volume bar would divide by zero. Neither reference guards
-    * it -- they emit +/-Inf, or NaN when the range is zero too -- but
-    * issue #112 settled that a successful call never emits NaN or Inf,
-    * so an untraded bar facilitated no movement and reports 0.
-    *
-    * The comparison is an exact != 0.0 rather than TA_IS_ZERO, whose
-    * 1e-14 band is an absolute threshold and meaningless against an
-    * unbounded volume scale. Same reasoning as the prevClose guard in
-    * ta_codegen/input/nvi/nvi.c.
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled == so a NaN volume keeps the quotient's NaN.
     */
-   if( inVolume != 0.0 )
-   {
-      *outReal= (inHigh - inLow) / inVolume;
-   } else 
+   volume = inVolume;
+   *outReal= (inHigh - inLow) / volume;
+   if( volume == 0.0 )
    {
       *outReal= 0.0;
    }

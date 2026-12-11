@@ -9,6 +9,8 @@
  *  MMDDYY BY   Description
  *  -------------------------------------------------------------------
  *  081226 KL   Initial version.
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  *
  */
 
@@ -60,6 +62,36 @@ TA_RetCode marketfi(int startIdx, int endIdx,
          outReal[outIdx++] = (inHigh[i] - inLow[i]) / inVolume[i];
       else
          outReal[outIdx++] = 0.0;
+   }
+
+   *outBegIdx    = startIdx;
+   *outNBElement = outIdx;
+
+   return TA_SUCCESS;
+}
+
+/* PRAGMA TA_ALT={ALL_API,C} gcc vectorizes a stored-then-overwritten quotient, never a guarded one, under -ftrapping-math */
+TA_RetCode marketfi_ALT1(int startIdx, int endIdx,
+   const double inHigh[],
+   const double inLow[],
+   const double inVolume[],
+   int *outBegIdx, int *outNBElement,
+   double outReal[])
+{
+   int outIdx, i;
+   double volume;
+
+   outIdx = 0;
+   for( i=startIdx; i <= endIdx; i++ )
+   {
+      /* The test reads a local: a batch call's outReal may be its input.
+       * Spelled == so a NaN volume keeps the quotient's NaN.
+       */
+      volume = inVolume[i];
+      outReal[outIdx] = (inHigh[i] - inLow[i]) / volume;
+      if( volume == 0.0 )
+         outReal[outIdx] = 0.0;
+      outIdx++;
    }
 
    *outBegIdx    = startIdx;

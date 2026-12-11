@@ -55,7 +55,11 @@
  *  -------------------------------------------------------------------
  *  010802 MF   Template creation.
  *  052603 MF   Adapt code to compile with .NET Managed C++
+ *  121026 MF,CC C alternate: store the quotient, then overwrite it, so gcc
+ *               vectorizes the loop.
  */
+
+/* Using rocr100_ALT1 for TA_ALT={ALL_API,C} */
 
 TA_LIB_API int TA_ROCR100_Lookback( int optInTimePeriod )
 {
@@ -104,62 +108,33 @@ TA_LIB_API TA_RetCode TA_ROCR100( int    startIdx,
    if( !outReal )
       return TA_BAD_PARAM;
 
-   /* The interpretation of the rate of change varies widely depending
-    * which software and/or books you are refering to.
-    *
-    * The following is the table of Rate-Of-Change implemented in TA-LIB:
-    *       MOM     = (price - prevPrice)         [Momentum]
-    *       ROC     = ((price/prevPrice)-1)*100   [Rate of change]
-    *       ROCP    = (price-prevPrice)/prevPrice [Rate of change Percentage]
-    *       ROCR    = (price/prevPrice)           [Rate of change ratio]
-    *       ROCR100 = (price/prevPrice)*100       [Rate of change ratio 100 Scale]
-    *
-    * Here are the equivalent function in other software:
-    *       TA-Lib  |   Tradestation   |    Metastock
-    *       =================================================
-    *       MOM     |   Momentum       |    ROC (Point)
-    *       ROC     |   ROC            |    ROC (Percent)
-    *       ROCP    |   PercentChange  |    -
-    *       ROCR    |   -              |    -
-    *       ROCR100 |   -              |    MO
-    *
-    * The MOM function is the only one who is not normalized, and thus
-    * should be avoided for comparing different time serie of prices.
-    *
-    * ROC and ROCP are centered at zero and can have positive and negative
-    * value. Here are some equivalence:
-    *    ROC = ROCP/100
-    *        = ((price-prevPrice)/prevPrice)/100
-    *        = ((price/prevPrice)-1)*100
-    *
-    * ROCR and ROCR100 are ratio respectively centered at 1 and 100 and are
-    * always positive values.
-    */
-   /* Move up the start index if there is not
-    * enough initial data.
-    */
    if( startIdx < optInTimePeriod )
    {
       startIdx = optInTimePeriod;
    }
-   /* Make sure there is still something to evaluate. */
    if( startIdx > endIdx )
    {
       *outBegIdx= 0;
       *outNBElement= 0;
       return TA_SUCCESS;
    }
-   /* Calculate Rate of change Ratio: (price / prevPrice) */
    outIdx = 0;
    inIdx = startIdx;
    trailingIdx = startIdx - optInTimePeriod;
    while( inIdx <= endIdx )
    {
       tempReal = inReal[trailingIdx++];
-      outReal[outIdx++] = ((tempReal != 0.0) ? (inReal[inIdx] / tempReal * 100.0) : (0.0));
+      /* The test reads a local: a batch call's outReal may be its input.
+       * Spelled == so a NaN divisor keeps the quotient's NaN.
+       */
+      outReal[outIdx] = inReal[inIdx] / tempReal * 100.0;
+      if( tempReal == 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
       inIdx += 1;
    }
-   /* Set output limits. */
    *outNBElement= outIdx;
    *outBegIdx= startIdx;
    return TA_SUCCESS;
@@ -210,7 +185,12 @@ TA_RetCode TA_S_ROCR100( int    startIdx,
    while( inIdx <= endIdx )
    {
       tempReal = (double)inReal[trailingIdx++];
-      outReal[outIdx++] = ((tempReal != 0.0) ? ((double)inReal[inIdx] / tempReal * 100.0) : (0.0));
+      outReal[outIdx] = (double)inReal[inIdx] / tempReal * 100.0;
+      if( tempReal == 0.0 )
+      {
+         outReal[outIdx] = 0.0;
+      }
+      outIdx += 1;
       inIdx += 1;
    }
    *outNBElement= outIdx;
@@ -219,6 +199,8 @@ TA_RetCode TA_S_ROCR100( int    startIdx,
 }
 
 /**** Streaming API *****/
+
+/* Using rocr100_ALT1 for TA_ALT={ALL_API,C} */
 
 struct TA_ROCR100_Stream {
    /* The bars this handle has an output for (see TA_ROCR100_OutRange). */
@@ -248,10 +230,11 @@ static void TA_ROCR100_StepImpl( struct TA_ROCR100_Stream *sp, double inReal, do
    int ringCapL_trailingIdx;
 
    tempReal = sp->ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   if( tempReal != 0.0 )
-   {
-      *outReal= inReal / tempReal * 100.0;
-   } else 
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled == so a NaN divisor keeps the quotient's NaN.
+    */
+   *outReal= inReal / tempReal * 100.0;
+   if( tempReal == 0.0 )
    {
       *outReal= 0.0;
    }
@@ -279,62 +262,33 @@ static TA_OPEN_INLINE TA_RetCode TA_ROCR100_OpenBody( struct TA_ROCR100_Stream *
       int outIdx;
       int trailingIdx;
       double tempReal;
-      /* The interpretation of the rate of change varies widely depending
-       * which software and/or books you are refering to.
-       *
-       * The following is the table of Rate-Of-Change implemented in TA-LIB:
-       *       MOM     = (price - prevPrice)         [Momentum]
-       *       ROC     = ((price/prevPrice)-1)*100   [Rate of change]
-       *       ROCP    = (price-prevPrice)/prevPrice [Rate of change Percentage]
-       *       ROCR    = (price/prevPrice)           [Rate of change ratio]
-       *       ROCR100 = (price/prevPrice)*100       [Rate of change ratio 100 Scale]
-       *
-       * Here are the equivalent function in other software:
-       *       TA-Lib  |   Tradestation   |    Metastock
-       *       =================================================
-       *       MOM     |   Momentum       |    ROC (Point)
-       *       ROC     |   ROC            |    ROC (Percent)
-       *       ROCP    |   PercentChange  |    -
-       *       ROCR    |   -              |    -
-       *       ROCR100 |   -              |    MO
-       *
-       * The MOM function is the only one who is not normalized, and thus
-       * should be avoided for comparing different time serie of prices.
-       *
-       * ROC and ROCP are centered at zero and can have positive and negative
-       * value. Here are some equivalence:
-       *    ROC = ROCP/100
-       *        = ((price-prevPrice)/prevPrice)/100
-       *        = ((price/prevPrice)-1)*100
-       *
-       * ROCR and ROCR100 are ratio respectively centered at 1 and 100 and are
-       * always positive values.
-       */
-      /* Move up the start index if there is not
-       * enough initial data.
-       */
       if( startIdx < optInTimePeriod )
       {
          startIdx = optInTimePeriod;
       }
-      /* Make sure there is still something to evaluate. */
       if( startIdx > endIdx )
       {
          *outBegIdx= 0;
          *outNBElement= 0;
          return TA_INSUFFICIENT_HISTORY;
       }
-      /* Calculate Rate of change Ratio: (price / prevPrice) */
       outIdx = 0;
       inIdx = startIdx;
       trailingIdx = startIdx - optInTimePeriod;
       while( inIdx <= endIdx )
       {
          tempReal = inReal[trailingIdx++];
-         outReal[outIdx++ * outStride] = ((tempReal != 0.0) ? (inReal[inIdx] / tempReal * 100.0) : (0.0));
+         /* The test reads a local: a batch call's outReal may be its input.
+          * Spelled == so a NaN divisor keeps the quotient's NaN.
+          */
+         outReal[outIdx * outStride] = inReal[inIdx] / tempReal * 100.0;
+         if( tempReal == 0.0 )
+         {
+            outReal[outIdx * outStride] = 0.0;
+         }
+         outIdx += 1;
          inIdx += 1;
       }
-      /* Set output limits. */
       *outNBElement= outIdx;
       *outBegIdx= startIdx;
 
@@ -462,10 +416,11 @@ TA_LIB_API TA_RetCode TA_ROCR100_Peek( const TA_ROCR100_Stream *stream, double i
    if( !TA_IS_FINITE( inReal ) ) return TA_BAD_PARAM;
    ring_trailingIdx_inReal = sp->ring_trailingIdx_inReal;
    tempReal = ring_trailingIdx_inReal[sp->ringPos_trailingIdx];
-   if( tempReal != 0.0 )
-   {
-      *outReal= inReal / tempReal * 100.0;
-   } else 
+   /* The test reads a local: a batch call's outReal may be its input.
+    * Spelled == so a NaN divisor keeps the quotient's NaN.
+    */
+   *outReal= inReal / tempReal * 100.0;
+   if( tempReal == 0.0 )
    {
       *outReal= 0.0;
    }
