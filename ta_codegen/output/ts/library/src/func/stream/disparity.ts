@@ -113,6 +113,7 @@ export class DisparityStream {
     const sp = this;
     const inReal = real;
     let average = 0;
+    let x = 0;
     let cur_tempBuffer = 0;
     let cur_outReal = 0;
     cur_tempBuffer = sp.sub0.peek(inReal);
@@ -120,13 +121,14 @@ export class DisparityStream {
     let windowed = sp.windowed;
     let zeroRun = sp.zeroRun;
     cur_outReal = cur_tempBuffer;
+    x = inReal;
     average = cur_outReal;
-    zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       cur_outReal = 0.0;
     } else if (average !== 0.0) {
-      cur_outReal = (inReal - average) / average * 100.0;
+      cur_outReal = (x - average) / average * 100.0;
     } else {
       cur_outReal = 0.0;
     }
@@ -161,6 +163,7 @@ export class DisparityStream {
 
 function disparityStepImpl(sp: DisparityStream, inReal: number): void {
   let average = 0;
+  let x = 0;
   let cur_tempBuffer = 0;
   let cur_outReal = 0;
   cur_tempBuffer = sp.sub0.update(inReal);
@@ -168,13 +171,14 @@ function disparityStepImpl(sp: DisparityStream, inReal: number): void {
   let windowed = sp.windowed;
   let zeroRun = sp.zeroRun;
   cur_outReal = cur_tempBuffer;
+  x = inReal;
   average = cur_outReal;
-  zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+  zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
   if (windowed !== 0 && zeroRun > lookback) {
     zeroRun = lookback;
     cur_outReal = 0.0;
   } else if (average !== 0.0) {
-    cur_outReal = (inReal - average) / average * 100.0;
+    cur_outReal = (x - average) / average * 100.0;
   } else {
     cur_outReal = 0.0;
   }
@@ -195,6 +199,7 @@ function disparityOpenImpl(
 ): RetCode {
   const core = sp.core;
   let tempBuffer!: Float64Array;
+  let x = 0;
   let average = 0;
   let lookback = 0;
   let windowed = 0;
@@ -248,13 +253,14 @@ function disparityOpenImpl(
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
   }
   for (i = 0; i < nb; i += 1) {
+    x = inReal[beg + i];
     average = tempBuffer[i];
-    zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       sc_outReal[i] = 0.0;
     } else if (average !== 0.0) {
-      sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+      sc_outReal[i] = (x - average) / average * 100.0;
     } else {
       sc_outReal[i] = 0.0;
     }

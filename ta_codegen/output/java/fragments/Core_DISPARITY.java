@@ -12,7 +12,8 @@
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
  *                window zeroes its average, and the quotient is stored, then
- *                overwritten, so gcc vectorizes.
+ *                overwritten, so gcc vectorizes. Rust stream alternate: the
+ *                first version's allocation.
  */
 
    /**
@@ -83,6 +84,7 @@
    {
       double[] tempBuffer;
       RetCode retCode;
+      double x;
       double average;
       int isAllocated;
       int lookback;
@@ -136,13 +138,14 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       for( i = 0; i < nb; i += 1 ) {
+         x = inReal[beg + i];
          average = tempBuffer[i];
-         zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+            outReal[i] = (x - average) / average * 100.0;
          } else {
             outReal[i] = 0.0;
          }
@@ -160,6 +163,7 @@
    {
       double[] tempBuffer;
       RetCode retCode;
+      double x;
       double average;
       int isAllocated;
       int lookback;
@@ -207,13 +211,14 @@
          zeroRun = (Math.abs((double)inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       for( i = 0; i < nb; i += 1 ) {
+         x = (double)inReal[beg + i];
          average = tempBuffer[i];
-         zeroRun = (Math.abs((double)inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            outReal[i] = ((double)inReal[beg + i] - average) / average * 100.0;
+            outReal[i] = (x - average) / average * 100.0;
          } else {
             outReal[i] = 0.0;
          }
@@ -485,6 +490,7 @@
             throw nonFiniteBar("DISPARITY peek", "inReal");
          DisparityStream sp = this;
          double average = 0.0;
+         double x = 0.0;
          double cur_tempBuffer = 0.0;
          double cur_outReal = 0.0;
          /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -494,13 +500,14 @@
          int zeroRun = sp.zeroRun;
          /* Combine map (batch tail, per bar). */
          cur_outReal = cur_tempBuffer;
+         x = inReal;
          average = cur_outReal;
-         zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             cur_outReal = 0.0;
          } else if( average != 0.0 ) {
-            cur_outReal = (inReal - average) / average * 100.0;
+            cur_outReal = (x - average) / average * 100.0;
          } else {
             cur_outReal = 0.0;
          }
@@ -536,6 +543,7 @@
    private void disparityStepImpl( DisparityStream sp, double inReal )
    {
       double average = 0.0;
+      double x = 0.0;
       double cur_tempBuffer = 0.0;
       double cur_outReal = 0.0;
       /* Pipeline the new bar through the sub-streams (batch tail order). */
@@ -545,13 +553,14 @@
       int zeroRun = sp.zeroRun;
       /* Combine map (batch tail, per bar). */
       cur_outReal = cur_tempBuffer;
+      x = inReal;
       average = cur_outReal;
-      zeroRun = (Math.abs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+      zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
       if( windowed != 0 && zeroRun > lookback ) {
          zeroRun = lookback;
          cur_outReal = 0.0;
       } else if( average != 0.0 ) {
-         cur_outReal = (inReal - average) / average * 100.0;
+         cur_outReal = (x - average) / average * 100.0;
       } else {
          cur_outReal = 0.0;
       }
@@ -562,6 +571,7 @@
    {
       double[] tempBuffer;
       RetCode retCode;
+      double x = 0;
       double average = 0;
       int isAllocated;
       int lookback;
@@ -618,13 +628,14 @@
          zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
       }
       for( i = 0; i < nb; i += 1 ) {
+         x = inReal[beg + i];
          average = tempBuffer[i];
-         zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback ) {
             zeroRun = lookback;
             sc_outReal[i] = 0.0;
          } else if( average != 0.0 ) {
-            sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+            sc_outReal[i] = (x - average) / average * 100.0;
          } else {
             sc_outReal[i] = 0.0;
          }

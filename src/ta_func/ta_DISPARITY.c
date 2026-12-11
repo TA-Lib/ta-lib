@@ -56,7 +56,8 @@
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
  *                window zeroes its average, and the quotient is stored, then
- *                overwritten, so gcc vectorizes.
+ *                overwritten, so gcc vectorizes. Rust stream alternate: the
+ *                first version's allocation.
  */
 
 /* Using disparity_ALT1 for TA_ALT={BATCH,C} */
@@ -327,6 +328,7 @@ struct TA_DISPARITY_Stream {
 static TA_RetCode TA_DISPARITY_StepImpl( struct TA_DISPARITY_Stream *sp, double inReal, double *outReal )
 {
    double average;
+   double x;
    int lookback;
    int windowed;
    int zeroRun;
@@ -344,15 +346,16 @@ static TA_RetCode TA_DISPARITY_StepImpl( struct TA_DISPARITY_Stream *sp, double 
    zeroRun = sp->zeroRun;
    /* Combine map (batch tail, per bar). */
    cur_outReal = cur_tempBuffer;
+   x = inReal;
    average = cur_outReal;
-   zeroRun = (fabs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+   zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
    if( windowed != 0 && zeroRun > lookback )
    {
       zeroRun = lookback;
       cur_outReal = 0.0;
    } else if( average != 0.0 )
    {
-      cur_outReal = (inReal - average) / average * 100.0;
+      cur_outReal = (x - average) / average * 100.0;
    } else 
    {
       cur_outReal = 0.0;
@@ -387,6 +390,7 @@ static TA_OPEN_INLINE TA_RetCode TA_DISPARITY_OpenBody( struct TA_DISPARITY_Stre
    {
       double *tempBuffer;
       TA_RetCode retCode;
+      double x;
       double average;
       int isAllocated;
       int lookback;
@@ -448,15 +452,16 @@ static TA_OPEN_INLINE TA_RetCode TA_DISPARITY_OpenBody( struct TA_DISPARITY_Stre
       }
       for( i = 0; i < nb; i += 1 )
       {
+         x = inReal[beg + i];
          average = tempBuffer[i];
-         zeroRun = (fabs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+         zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
          if( windowed != 0 && zeroRun > lookback )
          {
             zeroRun = lookback;
             sc_outReal[i] = 0.0;
          } else if( average != 0.0 )
          {
-            sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+            sc_outReal[i] = (x - average) / average * 100.0;
          } else 
          {
             sc_outReal[i] = 0.0;
@@ -590,6 +595,7 @@ TA_LIB_API TA_RetCode TA_DISPARITY_Peek( const TA_DISPARITY_Stream *stream, doub
 {
    const struct TA_DISPARITY_Stream *sp = stream;
    double average;
+   double x;
    int lookback;
    int windowed;
    int zeroRun;
@@ -609,15 +615,16 @@ TA_LIB_API TA_RetCode TA_DISPARITY_Peek( const TA_DISPARITY_Stream *stream, doub
    zeroRun = sp->zeroRun;
    /* Combine map (batch tail, per bar). */
    cur_outReal = cur_tempBuffer;
+   x = inReal;
    average = cur_outReal;
-   zeroRun = (fabs(inReal) <= 0.0) ? zeroRun + 1 : 0;
+   zeroRun = (fabs(x) <= 0.0) ? zeroRun + 1 : 0;
    if( windowed != 0 && zeroRun > lookback )
    {
       zeroRun = lookback;
       cur_outReal = 0.0;
    } else if( average != 0.0 )
    {
-      cur_outReal = (inReal - average) / average * 100.0;
+      cur_outReal = (x - average) / average * 100.0;
    } else 
    {
       cur_outReal = 0.0;

@@ -54,7 +54,8 @@
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
  *                window zeroes its average, and the quotient is stored, then
- *                overwritten, so gcc vectorizes.
+ *                overwritten, so gcc vectorizes. Rust stream alternate: the
+ *                first version's allocation.
  */
 
 // Import types from parent module
@@ -146,6 +147,7 @@ impl Core {
         let _assertStart = if startIdx > _assertLb { startIdx } else { _assertLb };
         assert!(_assertStart > endIdx || endIdx < inReal.len());
         assert!(_assertStart > endIdx || endIdx - _assertStart < outReal.len());
+        let mut x: f64 = 0.0_f64;
         let mut average: f64 = 0.0_f64;
         let mut lookback: usize = 0_usize;
         let mut windowed: usize = 0_usize;
@@ -187,13 +189,14 @@ impl Core {
         // for( i = 0; i < nb; i += 1 )
         i = 0;
         while i < nb {
+            x = inReal[beg + i];
             average = outReal[i];
-            zeroRun = if inReal[beg + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 zeroRun = lookback;
                 outReal[i] = 0.0;
             } else if average != 0.0 {
-                outReal[i] = ((inReal[beg + i] - average) / average * 100.0) as f64;
+                outReal[i] = (x - average) / average * 100.0;
             } else {
                 outReal[i] = 0.0;
             }
@@ -321,6 +324,8 @@ impl Core {
 }
 /**** Streaming API *****/
 
+/* Using disparity_ALT2 for TA_ALT={STREAM,RUST} */
+
 /// Live DISPARITY stream: one value per closed bar, bit-identical to [`Core::disparity`]
 /// over the same series. Open with [`Core::disparity_open`]; dropping the handle
 /// closes the stream. Cloning it forks an independent stream.
@@ -347,6 +352,7 @@ struct DisparityStreamState {
 impl Core {
     fn disparity_step_impl(sp: &mut DisparityStreamState, inReal: f64, outReal: &mut f64) -> Result<(), RetCode> {
         let mut average: f64 = 0.0_f64;
+        let mut x: f64 = 0.0_f64;
         let mut cur_tempBuffer: f64 = 0.0_f64;
         let mut cur_outReal: f64 = 0.0_f64;
 
@@ -356,14 +362,14 @@ impl Core {
         let windowed: usize = sp.windowed;
         let mut zeroRun: usize = sp.zeroRun;
         // Combine map (batch tail, per bar).
-        cur_outReal = cur_tempBuffer;
-        average = cur_outReal;
-        zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+        x = inReal;
+        average = cur_tempBuffer;
+        zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
         if windowed != 0 && zeroRun > lookback {
             zeroRun = lookback;
             cur_outReal = 0.0;
         } else if average != 0.0 {
-            cur_outReal = (inReal - average) / average * 100.0;
+            cur_outReal = (x - average) / average * 100.0;
         } else {
             cur_outReal = 0.0;
         }
@@ -400,47 +406,43 @@ impl Core {
         let sc_outReal: &mut [f64] =
             if outStride == 1 { &mut *outReal } else { &mut owned_sc_outReal };
         let mut tempBuffer: Vec<f64> = Vec::new();
+        let mut x: f64 = 0.0_f64;
         let mut average: f64 = 0.0_f64;
         let mut lookback: usize = 0_usize;
         let mut windowed: usize = 0_usize;
         let mut zeroRun: usize = 0_usize;
-        let mut beg: usize = 0_usize;
-        let mut nb: usize = 0_usize;
         let mut i: usize = 0_usize;
         if self.ma_lookback(optInTimePeriod, optInMAType)? > endIdx {
             *outBegIdx = 0;
             *outNBElement = 0;
             return Err(RetCode::InsufficientHistory);
         }
-        // In place, an average written to outReal would overwrite input the map
-        // still reads; only then does it go to scratch.
-        tempBuffer = sc_outReal.to_vec();
+        tempBuffer = vec![0.0_f64; ((endIdx - startIdx + 1) * 1) as usize];
         // Sub-stream 0: ma over `inReal`, warmed from bar 0 up to the
         // sub-call's own startIdx (the seeding point).
         let sub0 = self.ma_open_and_fill_internal(&inReal[..(endIdx as usize) + 1], startIdx as usize, optInTimePeriod, optInMAType, outBegIdx, outNBElement, &mut tempBuffer[..])?;
         lookback = self.ma_lookback(optInTimePeriod, optInMAType)?;
-        beg = *outBegIdx;
-        nb = *outNBElement;
         // The windowed types leave a rounding residue, not 0, over a window of
         // zero bars; zeroRun answers those bars with 0 as the spec does.
         windowed = if optInMAType == MAType::SMA || optInMAType == MAType::WMA || optInMAType == MAType::TRIMA || optInMAType == MAType::HMA { 1 } else { 0 };
         zeroRun = 0;
-        // for( i = beg - lookback; i < beg; i += 1 )
-        i = beg - lookback;
-        while i < beg {
+        // for( i = (*outBegIdx) - lookback; i < (*outBegIdx); i += 1 )
+        i = *outBegIdx - lookback;
+        while i < *outBegIdx {
             zeroRun = if inReal[i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
             i += 1;
         }
-        // for( i = 0; i < nb; i += 1 )
+        // for( i = 0; i < (*outNBElement); i += 1 )
         i = 0;
-        while i < nb {
+        while i < *outNBElement {
+            x = inReal[*outBegIdx + i];
             average = tempBuffer[i];
-            zeroRun = if inReal[beg + i].abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 zeroRun = lookback;
                 sc_outReal[i] = 0.0;
             } else if average != 0.0 {
-                sc_outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+                sc_outReal[i] = (x - average) / average * 100.0;
             } else {
                 sc_outReal[i] = 0.0;
             }
@@ -624,6 +626,7 @@ impl DisparityStream {
             let sp = &self.state;
             let outReal = &mut outReal;
             let mut average: f64 = 0.0_f64;
+            let mut x: f64 = 0.0_f64;
             let mut cur_tempBuffer: f64 = 0.0_f64;
             let mut cur_outReal: f64 = 0.0_f64;
 
@@ -633,13 +636,13 @@ impl DisparityStream {
             let windowed: usize = sp.windowed;
             let mut zeroRun: usize = sp.zeroRun;
             // Combine map (batch tail, per bar).
-            cur_outReal = cur_tempBuffer;
-            average = cur_outReal;
-            zeroRun = if inReal.abs() <= 0.0 { zeroRun + 1 } else { 0 };
+            x = inReal;
+            average = cur_tempBuffer;
+            zeroRun = if x.abs() <= 0.0 { zeroRun + 1 } else { 0 };
             if windowed != 0 && zeroRun > lookback {
                 cur_outReal = 0.0;
             } else if average != 0.0 {
-                cur_outReal = (inReal - average) / average * 100.0;
+                cur_outReal = (x - average) / average * 100.0;
             } else {
                 cur_outReal = 0.0;
             }

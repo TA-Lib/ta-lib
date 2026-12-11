@@ -15,7 +15,8 @@
  *  121126 BK,CC  First version (issue #698).
  *  121126 MF,CC  Only an in-place call allocates. C batch alternate: a dead
  *                window zeroes its average, and the quotient is stored, then
- *                overwritten, so gcc vectorizes.
+ *                overwritten, so gcc vectorizes. Rust stream alternate: the
+ *                first version's allocation.
  */
 
 import { MAType, MATypes } from '../../enums.ts';
@@ -42,6 +43,7 @@ export function disparityImpl(
   outReal: Float64Array,
 ): RetCode {
   let tempBuffer!: Float64Array;
+  let x = 0;
   let average = 0;
   let lookback = 0;
   let windowed = 0;
@@ -93,13 +95,14 @@ export function disparityImpl(
     zeroRun = (Math.abs(inReal[i]) <= 0.0) ? zeroRun + 1 : 0;
   }
   for (i = 0; i < nb; i += 1) {
+    x = inReal[beg + i];
     average = tempBuffer[i];
-    zeroRun = (Math.abs(inReal[beg + i]) <= 0.0) ? zeroRun + 1 : 0;
+    zeroRun = (Math.abs(x) <= 0.0) ? zeroRun + 1 : 0;
     if (windowed !== 0 && zeroRun > lookback) {
       zeroRun = lookback;
       outReal[i] = 0.0;
     } else if (average !== 0.0) {
-      outReal[i] = (inReal[beg + i] - average) / average * 100.0;
+      outReal[i] = (x - average) / average * 100.0;
     } else {
       outReal[i] = 0.0;
     }
